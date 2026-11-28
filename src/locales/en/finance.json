@@ -410,6 +410,7 @@
     "archive": "Archive",
     "archived": "Template archived.",
     "saveFirst": "Save the changes first, then activate.",
-    "senderFirst": "Activating needs the sender."
+    "senderFirst": "Activating needs the sender.",
+    "stale": "The sample changed after it was read. Press “Read again” so the marks fit the new text."
   }
 }

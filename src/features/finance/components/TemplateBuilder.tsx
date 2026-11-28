@@ -73,6 +73,8 @@ export function TemplateBuilder({
   const [extras, setExtras] = useState<string[]>(template?.samples.slice(1) ?? []);
   const [extra, setExtra] = useState('');
   const [tokens, setTokens] = useState<SmsToken[] | null>(null);
+  // The sample text the tokens (and so the marks) came from.
+  const [readText, setReadText] = useState<string | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
   const [current, setCurrent] = useState<number | null>(null);
   const [unmapped, setUnmapped] = useState(false);
@@ -88,6 +90,7 @@ export function TemplateBuilder({
       onSuccess: ({ tokens: found }) => {
         const mapped = fromTemplate && template ? rolesFromParts(found, template.parts) : null;
         setTokens(found);
+        setReadText(text);
         setRoles(mapped ?? found.map(() => 'fixed'));
         if (mapped) setBaseline(buildParts(found, mapped));
         setUnmapped(fromTemplate && mapped === null);
@@ -110,7 +113,9 @@ export function TemplateBuilder({
     () => [sample, ...extras].filter((text) => text.trim()),
     [sample, extras],
   );
-  const ready = tokens !== null && missing.length === 0;
+  // The sample was edited after it was read: the marks belong to the old text, so nothing is tried or saved.
+  const stale = tokens !== null && readText !== null && sample !== readText;
+  const ready = tokens !== null && missing.length === 0 && !stale;
   const body = { name: name.trim(), unit, senders, parts, samples };
   const dirty =
     !template ||
@@ -250,6 +255,7 @@ export function TemplateBuilder({
             <span className="text-sm text-text-2">{t('templates.step2Hint')}</span>
           </div>
           {unmapped && <Notice tone="warn">{t('templates.unmapped')}</Notice>}
+          {stale && <Notice tone="warn">{t('templates.stale')}</Notice>}
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,17rem)]">
             <TokenGrid
               lines={lines}

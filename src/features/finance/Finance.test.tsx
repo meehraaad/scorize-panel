@@ -211,6 +211,21 @@ describe('finance panel', () => {
     await user.click(screen.getByRole('button', { name: 'فعال کردن قالب' }));
     expect(await toasts().findByText('قالب فعال شد.')).toBeInTheDocument();
   });
+
+  it('asks to read the sample again once it is edited', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/templates?template=2');
+    expect(await screen.findByText('این پیام خوانده شد')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('نمونهٔ پیامک واریز'), ' تغییر');
+    expect(screen.getByText(/نمونه بعد از خواندن عوض شده/)).toBeInTheDocument();
+    // The old marks aren't tried on the new text, or saved.
+    expect(screen.getByRole('button', { name: 'ذخیرهٔ پیش‌نویس' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /خواندن دوباره/ }));
+    await waitFor(() => {
+      expect(screen.queryByText(/نمونه بعد از خواندن عوض شده/)).toBeNull();
+    });
+  });
 });
 
 describe('bank SMS marks', () => {
