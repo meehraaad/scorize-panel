@@ -71,9 +71,7 @@ export default function ReceiptsPage() {
           onOpen={(id) => change({ open: id === null ? null : String(id) })}
           renderRow={(row) => <ReceiptLine row={row} />}
           rowLabel={(row) => row.customer?.name ?? t('receipts.noCustomer')}
-          renderDetail={(row, done) => (
-            <ReceiptDetail key={row.id} receipt={row} deposits={deposits.results} onDone={done} />
-          )}
+          renderDetail={(row, done) => <ReceiptDetail key={row.id} receipt={row} onDone={done} />}
         />
       ) : (
         <MasterDetail

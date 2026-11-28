@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
-import '@/test/server';
+import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 import { buildParts, rolesFromParts, type Role } from './smsParts';
 import type { SmsToken } from './api';
@@ -55,6 +56,21 @@ describe('finance panel', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: 'سارا محمدی' })).toBeNull();
     });
+  });
+
+  it('compares a receipt with its deposit even when the deposit is not on the list page', async () => {
+    // The deposits tab's first page doesn't have it (older, or past page 1): the row carries it.
+    server.use(
+      http.get('/api/finance/v1/deposits/', () =>
+        HttpResponse.json({ count: 0, page_size: 30, results: [] }),
+      ),
+    );
+    loginAs(FATEMEH);
+    renderApp('/finance?open=48217');
+    const sheet = await screen.findByRole('dialog', { name: 'سارا محمدی' });
+    const compare = within(sheet).getByRole('table', { name: 'مقایسه با پیام بانک' });
+    expect(within(compare).queryByText('نیامده')).toBeNull();
+    expect(within(sheet).getByRole('button', { name: 'تأیید و فعال کردن خرید' })).toBeEnabled();
   });
 
   it('never lets a reviewer decide on a receipt they recorded', async () => {

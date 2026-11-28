@@ -1,5 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ACCOUNT_KEY } from '@/lib/account/api';
 import { api } from '@/lib/api/client';
+import { SALES_KEY } from '@/lib/sales/api';
+import { TASKS_KEY } from '@/lib/tasks/api';
 import {
   FINANCE_API,
   FINANCE_KEY,
@@ -26,22 +29,39 @@ function useFinanceMutation<V, T>(send: (value: V) => Promise<T>) {
   });
 }
 
+/**
+ * A decision on a payment: it also closes the reviewers' task (the bell and task counts) and changes
+ * the payment's state on the sales pages.
+ */
+function useDecisionMutation<V, T>(send: (value: V) => Promise<T>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: () =>
+      Promise.all(
+        [FINANCE_KEY, TASKS_KEY, [...ACCOUNT_KEY, 'notifications'], SALES_KEY].map((queryKey) =>
+          client.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}
+
 const post = <T>(path: string, body: unknown = {}) =>
   api<T>(`${FINANCE_API}/${path}`, { method: 'POST', body });
 
 // Receipts and deposits: confirm and decline go through Django's one settle path (`decide`).
 export const useConfirmReceipt = () =>
-  useFinanceMutation(({ id, deposit }: { id: number; deposit?: number | undefined }) =>
+  useDecisionMutation(({ id, deposit }: { id: number; deposit?: number | undefined }) =>
     post(`receipts/${String(id)}/confirm/`, deposit === undefined ? {} : { deposit }),
   );
 
 export const useDeclineReceipt = () =>
-  useFinanceMutation(({ id, reason }: { id: number; reason: string }) =>
+  useDecisionMutation(({ id, reason }: { id: number; reason: string }) =>
     post(`receipts/${String(id)}/decline/`, { reason }),
   );
 
 export const useLinkDeposit = () =>
-  useFinanceMutation(({ id, payment }: { id: number; payment: number }) =>
+  useDecisionMutation(({ id, payment }: { id: number; payment: number }) =>
     post(`deposits/${String(id)}/link/`, { payment }),
   );
 
@@ -77,16 +97,21 @@ export const useEditAccount = () =>
 
 export const useDeactivateAccount = () =>
   useFinanceMutation(({ id, move_to }: { id: number; move_to?: number | undefined }) =>
-    post<{ moved: number; move_to: number | null }>(
+    post<{ moved: number; kept: number; move_to: number | null }>(
       `accounts/${String(id)}/deactivate/`,
       move_to === undefined ? {} : { move_to },
     ),
   );
 
-export const useNewDevice = () =>
-  useFinanceMutation((body: { name: string; wallets: number[] }) =>
-    post<NewDevice>('devices/', body),
-  );
+// The answer holds the phone's key, shown once: not kept in the mutation cache after the form closes.
+export const useNewDevice = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string; wallets: number[] }) => post<NewDevice>('devices/', body),
+    gcTime: 0,
+    onSuccess: () => client.invalidateQueries({ queryKey: FINANCE_KEY }),
+  });
+};
 
 export const useRevokeDevice = () =>
   useFinanceMutation((id: number) => post(`devices/${String(id)}/revoke/`));

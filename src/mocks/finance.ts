@@ -98,7 +98,9 @@ const decision = (action: Decision['action'], by: string | null, minutes: number
   reason: '',
 });
 
-interface QueueRow extends ReceiptRow {
+interface QueueRow extends Omit<ReceiptRow, 'match'> {
+  /** The fitting deposits' ids; `row` adds their details as Django does. */
+  match: Omit<ReceiptRow['match'], 'rows'>;
   /** Users who sold, sent the receipt or pay it: they may not decide. */
   parties: number[];
 }
@@ -353,7 +355,21 @@ const forbiddenSelf = () =>
 
 const row = (item: QueueRow): ReceiptRow => {
   const { parties, ...rest } = item;
-  return { ...rest, can_decide: !parties.includes(storage.get() ?? 0) };
+  const rows = deposits
+    .filter((other) => item.match.deposits.includes(other.id))
+    .map(({ id, amount, account, occurred_at, received_at, device }) => ({
+      id,
+      amount,
+      account,
+      occurred_at,
+      received_at,
+      device,
+    }));
+  return {
+    ...rest,
+    match: { ...item.match, rows },
+    can_decide: !parties.includes(storage.get() ?? 0),
+  };
 };
 
 const pay = (item: QueueRow, depositId: number | null) => {

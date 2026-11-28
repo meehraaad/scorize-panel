@@ -151,7 +151,12 @@ export function DepositDetail({
           />
         </InlineConfirm>
       ) : (
-        <Button variant="danger" className="self-start" onClick={() => setDismissing(true)}>
+        <Button
+          variant="danger"
+          className="self-start"
+          disabled={link.isPending}
+          onClick={() => setDismissing(true)}
+        >
           {t('deposits.dismissAction')}
         </Button>
       )}

@@ -189,10 +189,26 @@ export interface ReceiptRow {
   created_at: string;
   uploaded_at: string | null;
   receipt_url: string | null;
-  match: { state: MatchState; deposits: number[] };
+  match: {
+    state: MatchState;
+    deposits: number[];
+    /** The same deposits, newest first, with what the reviewer compares (not only page 1's). */
+    rows: MatchingDeposit[];
+  };
   history: Decision[];
   /** False on your own sale, upload or payment. */
   can_decide: boolean;
+}
+
+/** A bank deposit that fits a receipt row, as Django sends it with the row. */
+export interface MatchingDeposit {
+  id: number;
+  /** Tomans. */
+  amount: number;
+  account: MaskedAccount;
+  occurred_at: string | null;
+  received_at: string;
+  device: string;
 }
 
 export type DepositState = 'one' | 'none' | 'several' | 'late' | 'dismissed' | 'used';
@@ -325,8 +341,12 @@ export const receivedQuery = (filter: ReceivedFilter) =>
       api<ReceivedData>(`${FINANCE_API}/received/${searchOf({ ...filter })}`, { signal }),
   });
 
+// Accounts and templates change only through this panel, whose writes refresh them: not on every focus.
+const SETTINGS_STALE = 5 * 60_000;
+
 export const accountsQuery = queryOptions({
   queryKey: [...FINANCE_KEY, 'accounts'],
+  staleTime: SETTINGS_STALE,
   queryFn: ({ signal }) => api<AccountsData>(`${FINANCE_API}/accounts/`, { signal }),
 });
 
@@ -344,6 +364,7 @@ export const devicesQuery = queryOptions({
 
 export const templatesQuery = queryOptions({
   queryKey: [...FINANCE_KEY, 'templates'],
+  staleTime: SETTINGS_STALE,
   queryFn: ({ signal }) => api<SmsTemplate[]>(`${FINANCE_API}/sms-templates/`, { signal }),
 });
 

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
@@ -22,7 +22,8 @@ import { useNewDevice, useRevokeDevice } from '../mutations';
  */
 export function DevicesCard({ accounts }: { accounts: Account[] }) {
   const { t } = useTranslation('finance');
-  const { data: devices = [] } = useQuery(devicesQuery);
+  // Preloaded with the page for whoever sees this card; a failed load shows the page's error, not «none».
+  const devices = useSuspenseQuery(devicesQuery).data;
   const [adding, setAdding] = useState(false);
   const [made, setMade] = useState<NewDevice | null>(null);
   const bankAccounts = accounts.filter(

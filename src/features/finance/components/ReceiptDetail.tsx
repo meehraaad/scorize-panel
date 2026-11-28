@@ -9,7 +9,7 @@ import { Notice } from '@/components/ui/Notice';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { safeHref } from '@/lib/url';
-import type { Deposit, ReceiptRow } from '../api';
+import type { ReceiptRow } from '../api';
 import { financeError } from '../errors';
 import { MATCH_TONE, useFinanceFormat } from '../format';
 import { useConfirmReceipt, useDeclineReceipt } from '../mutations';
@@ -22,13 +22,10 @@ import { useConfirmReceipt, useDeclineReceipt } from '../mutations';
  */
 export function ReceiptDetail({
   receipt,
-  deposits,
   onDone,
   inSheet = false,
 }: {
   receipt: ReceiptRow;
-  /** The open deposits loaded with the page, to compare the matching ones. */
-  deposits: Deposit[];
   onDone: () => void;
   /** In a phone's sheet, whose title names the item. */
   inSheet?: boolean;
@@ -38,15 +35,14 @@ export function ReceiptDetail({
   const m = useFinanceFormat();
   const confirm = useConfirmReceipt();
   const decline = useDeclineReceipt();
-  const matching = receipt.match.deposits;
-  const [chosen, setChosen] = useState<string | null>(
-    matching.length === 1 ? String(matching[0]) : null,
-  );
+  // The fitting deposits come with the row, whichever page of the deposits list they are on.
+  const matching = receipt.match.rows;
+  const only = matching.length === 1 ? matching[0] : undefined;
+  const [chosen, setChosen] = useState<string | null>(only ? String(only.id) : null);
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState('');
   const state = receipt.match.state;
-  const known = matching.map((id) => deposits.find((deposit) => deposit.id === id));
-  const shown = known.find((deposit) => deposit && String(deposit.id) === chosen) ?? known[0];
+  const shown = matching.find((deposit) => String(deposit.id) === chosen) ?? matching[0];
   // A payment with no receipt is in the queue only because a deposit fits it: confirm needs one.
   const needsDeposit = receipt.status === 'waiting' || state === 'several';
   const locked = !receipt.can_decide;
@@ -159,22 +155,11 @@ export function ReceiptDetail({
           look="cards"
           value={chosen}
           onChange={setChosen}
-          options={known.flatMap((deposit, index) =>
-            deposit
-              ? [
-                  {
-                    value: String(deposit.id),
-                    label: f.dateTime(deposit.occurred_at ?? deposit.received_at),
-                    hint: t('receipts.depositFrom', { device: deposit.device }),
-                  },
-                ]
-              : [
-                  {
-                    value: String(matching[index]),
-                    label: t('deposits.rowLabel', { id: f.digits(String(matching[index])) }),
-                  },
-                ],
-          )}
+          options={matching.map((deposit) => ({
+            value: String(deposit.id),
+            label: f.dateTime(deposit.occurred_at ?? deposit.received_at),
+            hint: t('receipts.depositFrom', { device: deposit.device }),
+          }))}
         />
       )}
 
@@ -233,7 +218,11 @@ export function ReceiptDetail({
             {t(`receipts.confirm.${state === 'none' ? 'manual' : state}`)}
           </Button>
           {receipt.status === 'receipt' && (
-            <Button variant="danger" disabled={locked} onClick={() => setDeclining(true)}>
+            <Button
+              variant="danger"
+              disabled={locked || confirm.isPending}
+              onClick={() => setDeclining(true)}
+            >
               {t('receipts.declineAction')}
             </Button>
           )}
