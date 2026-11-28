@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -105,7 +105,7 @@ export function TemplateBuilder({
   }, []);
 
   const parts = useMemo(() => (tokens ? buildParts(tokens, roles) : []), [tokens, roles]);
-  const missing = tokens ? missingRoles(roles) : [];
+  const missing = useMemo(() => (tokens ? missingRoles(roles) : []), [tokens, roles]);
   const samples = useMemo(
     () => [sample, ...extras].filter((text) => text.trim()),
     [sample, extras],
@@ -139,11 +139,12 @@ export function TemplateBuilder({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, ready]);
 
-  const covered = tokens ? coveredBy(tokens, roles) : [];
+  // Typing in a field re-renders the builder: the token grid only follows the sample and its marks.
+  const covered = useMemo(() => (tokens ? coveredBy(tokens, roles) : []), [tokens, roles]);
   const token = current !== null && current >= 0 ? tokens?.[current] : undefined;
   const first = result?.results[0];
   const reads = Boolean(first?.reading) && (first?.clashes.length ?? 0) === 0 && !result?.error;
-  const lines = tokens ? splitLines(tokens) : [];
+  const lines = useMemo(() => (tokens ? splitLines(tokens) : []), [tokens]);
 
   const submit = () =>
     save.mutate(
@@ -250,39 +251,14 @@ export function TemplateBuilder({
           </div>
           {unmapped && <Notice tone="warn">{t('templates.unmapped')}</Notice>}
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,17rem)]">
-            <div dir="auto" className="flex flex-col gap-2 rounded-2xl bg-canvas p-4">
-              {lines.map((line) => (
-                <div key={line[0]?.index ?? 0} className="flex flex-wrap gap-1.5">
-                  {line.map(({ token: item, index }) =>
-                    covered[index] ? (
-                      <span
-                        key={index}
-                        className={`rounded-lg px-2 py-1.5 text-sm opacity-60 ${ROLE_CLASS.rest}`}
-                      >
-                        {item.text}
-                      </span>
-                    ) : (
-                      <button
-                        key={index}
-                        type="button"
-                        aria-pressed={current === index}
-                        aria-label={t('templates.tokenLabel', {
-                          text: item.text,
-                          role: t(`templates.roles.${roles[index] ?? 'fixed'}`),
-                        })}
-                        disabled={archived}
-                        onClick={() => setCurrent(index)}
-                        className={`min-h-9 rounded-lg px-2 py-1 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
-                          ROLE_CLASS[roles[index] ?? 'fixed']
-                        } ${current === index ? 'outline-2 outline-offset-2 outline-primary' : ''}`}
-                      >
-                        {item.text}
-                      </button>
-                    ),
-                  )}
-                </div>
-              ))}
-            </div>
+            <TokenGrid
+              lines={lines}
+              covered={covered}
+              roles={roles}
+              current={current}
+              disabled={archived}
+              onPick={setCurrent}
+            />
             {token && current !== null && (
               <div className="flex flex-col gap-3">
                 <ChoiceGroup
@@ -483,3 +459,57 @@ function splitLines(tokens: SmsToken[]) {
   });
   return lines.filter((line) => line.length > 0);
 }
+
+/** The sample's tokens to tap, one row per line of the message. */
+const TokenGrid = memo(function TokenGrid({
+  lines,
+  covered,
+  roles,
+  current,
+  disabled,
+  onPick,
+}: {
+  lines: ReturnType<typeof splitLines>;
+  covered: boolean[];
+  roles: Role[];
+  current: number | null;
+  disabled: boolean;
+  onPick: (index: number) => void;
+}) {
+  const { t } = useTranslation('finance');
+  return (
+    <div dir="auto" className="flex flex-col gap-2 rounded-2xl bg-canvas p-4">
+      {lines.map((line) => (
+        <div key={line[0]?.index ?? 0} className="flex flex-wrap gap-1.5">
+          {line.map(({ token: item, index }) =>
+            covered[index] ? (
+              <span
+                key={index}
+                className={`rounded-lg px-2 py-1.5 text-sm opacity-60 ${ROLE_CLASS.rest}`}
+              >
+                {item.text}
+              </span>
+            ) : (
+              <button
+                key={index}
+                type="button"
+                aria-pressed={current === index}
+                aria-label={t('templates.tokenLabel', {
+                  text: item.text,
+                  role: t(`templates.roles.${roles[index] ?? 'fixed'}`),
+                })}
+                disabled={disabled}
+                onClick={() => onPick(index)}
+                className={`min-h-9 rounded-lg px-2 py-1 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                  ROLE_CLASS[roles[index] ?? 'fixed']
+                } ${current === index ? 'outline-2 outline-offset-2 outline-primary' : ''}`}
+              >
+                {item.text}
+              </button>
+            ),
+          )}
+        </div>
+      ))}
+    </div>
+  );
+});

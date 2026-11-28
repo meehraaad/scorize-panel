@@ -120,7 +120,7 @@ function AccountCard({
     >
       <span className="flex items-center justify-between gap-2">
         <span className="truncate font-bold">{account.title}</span>
-        <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold">
+        <span className="shrink-0 rounded-full bg-on-hero/15 px-2.5 py-0.5 text-xs font-semibold">
           {t(`accounts.state.${state}`)}
         </span>
       </span>
