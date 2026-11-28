@@ -1300,7 +1300,8 @@
     "preview": "What the customer sees",
     "previewCard": "Destination card",
     "previewAmount": "Exactly {{amount}}",
-    "previewNoItem": "The amount once a product is picked"
+    "previewNoItem": "The amount once a product is picked",
+    "accountClosed": "This account was just turned off. Choose another."
   },
   "offer": {
     "title": "Offer for {{name}}",

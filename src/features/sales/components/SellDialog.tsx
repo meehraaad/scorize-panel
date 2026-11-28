@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -6,6 +6,7 @@ import { PickChip } from '@/components/tasks/CalendarSlots';
 import { Button } from '@/components/ui/Button';
 import { ChoiceGroup } from '@/components/ui/Choices';
 import { Dialog } from '@/components/ui/Dialog';
+import { ApiError } from '@/lib/api/client';
 import { FilterTabs } from '@/components/ui/Filters';
 import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Notice';
@@ -55,6 +56,7 @@ export function SellDialog({
   const s = useSalesFormat();
   const f = useFormat();
   const navigate = useNavigate();
+  const client = useQueryClient();
   const { data } = useQuery({ ...productsQuery, enabled: category !== null });
   const quote = useQuote(customer.id);
   const sell = useSell(customer.id);
@@ -105,7 +107,18 @@ export function SellDialog({
         ...(method === 'receipt' && wallet ? { wallet: wallet.id } : {}),
       },
       {
-        onError: () => toast.error(t('error')),
+        onError: (error) => {
+          // Finance turned the picked account off meanwhile: say so and offer the accounts left.
+          if (
+            error instanceof ApiError &&
+            (error.body as { code?: unknown } | null)?.code === 'account_closed'
+          ) {
+            toast.error(t('sell.accountClosed'));
+            void client.invalidateQueries({ queryKey: productsQuery.queryKey });
+            return;
+          }
+          toast.error(t('error'));
+        },
         onSuccess: ({ payment }) => {
           onClose();
           void navigate(`${customerPath(customer.id)}/money?payment=${String(payment)}`);

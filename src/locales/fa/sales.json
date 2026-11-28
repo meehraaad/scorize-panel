@@ -1300,7 +1300,8 @@
     "preview": "مشتری این را می‌بیند",
     "previewCard": "کارت مقصد",
     "previewAmount": "دقیقاً {{amount}}",
-    "previewNoItem": "مبلغ بعد از انتخاب محصول"
+    "previewNoItem": "مبلغ بعد از انتخاب محصول",
+    "accountClosed": "این حساب همین حالا خاموش شد. حساب دیگری انتخاب کنید."
   },
   "offer": {
     "title": "پیشنهاد برای {{name}}",

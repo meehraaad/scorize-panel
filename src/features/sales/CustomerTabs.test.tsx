@@ -117,6 +117,29 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     await waitFor(() => expect(saleWallet()).toBe(2));
   });
 
+  it('says so when the picked account was just turned off', async () => {
+    server.use(
+      http.post('/api/sales/v1/customers/:id/sell/', () =>
+        HttpResponse.json(
+          { detail: 'This account was just turned off: choose another.', code: 'account_closed' },
+          { status: 409 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    await user.click(await screen.findByText('فروش تازه'));
+    await user.click(screen.getByRole('button', { name: /^فروش محصول/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'فروش محصول به عرفان ملکی' });
+    await user.click(await within(dialog).findByRole('button', { name: 'نگارش' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
+    await user.click(within(dialog).getByRole('radio', { name: /کارت‌به‌کارت با رسید/ }));
+    await user.click(screen.getByRole('button', { name: 'ساختن پرداخت و ارسال اطلاعات حساب' }));
+    expect(
+      await toasts().findByText('این حساب همین حالا خاموش شد. حساب دیگری انتخاب کنید.'),
+    ).toBeInTheDocument();
+  });
+
   it('sells a consultation at a time picked on the schedule', async () => {
     const user = userEvent.setup();
     const router = renderApp(ERFAN);
