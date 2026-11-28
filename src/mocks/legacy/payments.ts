@@ -37,7 +37,8 @@ export interface PaymentRow {
 
 export interface PaymentsData {
   /** Destination accounts for card transfers; empty until Django lists them (S22). */
-  wallets: { id: number; name: string }[];
+  /** Sellable accounts, masked: the bank and the card's last 4 digits (lang `tabs.card_wallets`). */
+  wallets: { id: number; name: string; bank?: string; tail?: string }[];
   results: PaymentRow[];
 }
 

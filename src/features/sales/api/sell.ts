@@ -17,9 +17,19 @@ export interface Product {
   slots: { id: number; starts_at: string; consultant: string }[];
 }
 
+/** An account a card transfer can go to, without its numbers (`finance.accounts.masked`). */
+export interface SaleAccount {
+  id: number;
+  title: string;
+  bank: string;
+  /** The card's (or IBAN's) last 4 digits. */
+  tail: string;
+}
+
 export const productsQuery = queryOptions({
   queryKey: [...SALES_KEY, 'products'],
-  queryFn: ({ signal }) => api<{ products: Product[] }>(`${SALES_API}/products/`, { signal }),
+  queryFn: ({ signal }) =>
+    api<{ products: Product[]; accounts?: SaleAccount[] }>(`${SALES_API}/products/`, { signal }),
   staleTime: 5 * 60_000,
 });
 
@@ -37,6 +47,8 @@ export interface NewSale {
   discount_code?: string;
   use_credit: boolean;
   method: PaymentMethod;
+  /** A card transfer's account (`receipt` only); none: the default one. */
+  wallet?: number;
 }
 
 /** The price with a discount code, as the cart would compute it (check-content; S29). */

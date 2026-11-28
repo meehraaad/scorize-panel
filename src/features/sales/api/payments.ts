@@ -50,7 +50,8 @@ export interface CustomerInstalment extends Instalment {
 
 export interface PaymentsData {
   /** Destination accounts for card transfers. */
-  wallets: { id: number; name: string }[];
+  /** Sellable accounts, masked: the bank and the card's last 4 digits (lang `tabs.card_wallets`). */
+  wallets: { id: number; name: string; bank?: string; tail?: string }[];
   results: PaymentRow[];
   /** The customer's contract instalments, the prepayment first; empty without a contract. */
   instalments: CustomerInstalment[];

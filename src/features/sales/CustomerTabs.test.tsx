@@ -9,6 +9,7 @@ import type { CustomerData } from './api';
 import { scheduleComplete, scheduleTotal, spreadRest, suggestedSchedule } from './plan';
 import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
+import { saleWallet } from '@/mocks/salesCustomer';
 
 const NIMA = 3;
 const ERFAN = '/sales/customers/105';
@@ -94,6 +95,26 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
 
     expect(await screen.findByRole('region', { name: 'نگارش رزومه' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`${ERFAN}/money`);
+  });
+
+  it('sends a card transfer to the account the seller picks, showing what the customer sees', async () => {
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    await user.click(await screen.findByText('فروش تازه'));
+    await user.click(screen.getByRole('button', { name: /^فروش محصول/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'فروش محصول به عرفان ملکی' });
+    await user.click(await within(dialog).findByRole('button', { name: 'نگارش' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
+    // Online needs no account.
+    expect(within(dialog).queryByRole('group', { name: 'به کدام حساب واریز کند' })).toBeNull();
+    await user.click(within(dialog).getByRole('radio', { name: /کارت‌به‌کارت با رسید/ }));
+    const accounts = within(dialog).getByRole('group', { name: 'به کدام حساب واریز کند' });
+    expect(within(dialog).getByText('•••• ۴۴۲۱')).toBeInTheDocument();
+    await user.click(within(accounts).getByRole('radio', { name: /سامان، فروش/ }));
+    // The preview shows the chosen card, masked: sellers never see the whole number.
+    expect(within(dialog).getByText('•••• ۹۰۱۲')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'ساختن پرداخت و ارسال اطلاعات حساب' }));
+    await waitFor(() => expect(saleWallet()).toBe(2));
   });
 
   it('sells a consultation at a time picked on the schedule', async () => {

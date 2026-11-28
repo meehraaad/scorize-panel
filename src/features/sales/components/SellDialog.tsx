@@ -53,6 +53,7 @@ export function SellDialog({
   const { t } = useTranslation('sales');
   const named = useDisplayName();
   const s = useSalesFormat();
+  const f = useFormat();
   const navigate = useNavigate();
   const { data } = useQuery({ ...productsQuery, enabled: category !== null });
   const quote = useQuote(customer.id);
@@ -64,9 +65,13 @@ export function SellDialog({
   const [applied, setApplied] = useState<SaleQuote | null>(null);
   const [credit, setCredit] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>('online');
+  const [account, setAccount] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
 
   const products = data?.products ?? [];
+  // Card transfers go to an account the seller picks (the first, the default, until they do).
+  const accounts = data?.accounts ?? [];
+  const wallet = accounts.find((item) => String(item.id) === account) ?? accounts[0];
   const chosen = products.filter((product) => picked.has(product.id));
   const subtotal = chosen.reduce((sum, product) => sum + product.price, 0);
   const consultation = chosen.find((product) => product.slots.length > 0);
@@ -97,6 +102,7 @@ export function SellDialog({
           : {}),
         use_credit: credit,
         method,
+        ...(method === 'receipt' && wallet ? { wallet: wallet.id } : {}),
       },
       {
         onError: () => toast.error(t('error')),
@@ -243,6 +249,42 @@ export function SellDialog({
             hint: t(`sell.methodHint.${value}`),
           }))}
         />
+        {method === 'receipt' && wallet && (
+          <>
+            <ChoiceGroup
+              legend={t('sell.account')}
+              hint={t('sell.accountHint')}
+              look="cards"
+              value={String(wallet.id)}
+              onChange={setAccount}
+              options={accounts.map((item) => ({
+                value: String(item.id),
+                label: item.title,
+                hint: t('sell.accountTail', { bank: item.bank, tail: f.digits(item.tail) }),
+              }))}
+            />
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-semibold text-text-2">{t('sell.preview')}</span>
+              <div className="flex flex-col gap-3 rounded-2xl bg-hero p-5 text-on-hero">
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <span className="font-semibold">{wallet.bank || wallet.title}</span>
+                  <span className="opacity-80">{t('sell.previewCard')}</span>
+                </div>
+                <span
+                  dir="ltr"
+                  className="text-end text-xl font-bold tracking-[0.12em] tabular-nums"
+                >
+                  •••• {f.digits(wallet.tail)}
+                </span>
+                <span className="text-sm opacity-85">
+                  {chosen.length
+                    ? t('sell.previewAmount', { amount: s.toman(total) })
+                    : t('sell.previewNoItem')}
+                </span>
+              </div>
+            </div>
+          </>
+        )}
       </form>
     </Dialog>
   );

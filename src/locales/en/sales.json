@@ -1088,6 +1088,7 @@
       "receipt": "Card transfer with receipt"
     },
     "wallet": "Destination account (for receipts)",
+    "walletTail": "{{name}} •••• {{tail}}",
     "sendFactor": "Text the invoice",
     "copyLink": "Copy payment link",
     "factorOpened": "Invoice last sent {{when}} · the customer opened the link",
@@ -1292,7 +1293,14 @@
       "receipt": "The customer uploads the receipt in their panel"
     },
     "submitOnline": "Create the payment and text the invoice",
-    "submitReceipt": "Create the payment and send the account details"
+    "submitReceipt": "Create the payment and send the account details",
+    "account": "Which account they pay into",
+    "accountHint": "Only active accounts offered in sales",
+    "accountTail": "{{bank}} •••• {{tail}}",
+    "preview": "What the customer sees",
+    "previewCard": "Destination card",
+    "previewAmount": "Exactly {{amount}}",
+    "previewNoItem": "The amount once a product is picked"
   },
   "offer": {
     "title": "Offer for {{name}}",
