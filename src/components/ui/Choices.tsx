@@ -89,7 +89,9 @@ export function ChoiceGroup<T extends string>({
       </legend>
       <div className={LOOKS[look].list}>
         {options.map((option) => (
-          <label key={option.value} className={LOOKS[look].item}>
+          // `relative`: the hidden radio stays inside its label, so it never stretches a scrolling
+          // ancestor (a phone sheet scrolled as a whole, its footer left mid-screen).
+          <label key={option.value} className={`relative ${LOOKS[look].item}`}>
             <input
               type="radio"
               name={name}
@@ -152,7 +154,7 @@ export function TogglePill({
 }) {
   return (
     <label
-      className={`${pill} gap-2 bg-surface ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
+      className={`relative ${pill} gap-2 bg-surface ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
     >
       <input
         type="checkbox"
