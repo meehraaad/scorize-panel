@@ -77,6 +77,8 @@ export function TemplateBuilder({
   const [current, setCurrent] = useState<number | null>(null);
   const [unmapped, setUnmapped] = useState(false);
   const [result, setResult] = useState<DryRun | null>(null);
+  // The saved parts as the builder writes them (fixed runs may be split differently): what "changed" compares to.
+  const [baseline, setBaseline] = useState(template?.parts ?? null);
   const run = useRef(0);
   const archived = template?.status === 'archived';
   const failed = (error: unknown) => toast.error(t(financeError(error)));
@@ -87,6 +89,7 @@ export function TemplateBuilder({
         const mapped = fromTemplate && template ? rolesFromParts(found, template.parts) : null;
         setTokens(found);
         setRoles(mapped ?? found.map(() => 'fixed'));
+        if (mapped) setBaseline(buildParts(found, mapped));
         setUnmapped(fromTemplate && mapped === null);
         setCurrent(found.findIndex((token) => token.kind === 'num'));
         setResult(null);
@@ -116,7 +119,7 @@ export function TemplateBuilder({
         name: template.name,
         unit: template.unit,
         senders: template.senders,
-        parts: template.parts,
+        parts: baseline ?? template.parts,
         samples: template.samples,
       });
 
