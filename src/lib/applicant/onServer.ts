@@ -45,6 +45,7 @@ export type ServerFeature =
   | 'teamBreaks'
   | 'attendance'
   | 'hr'
+  | 'finance'
   | 'hrOnboarding'
   | 'hrAccountLookup'
   | 'marketing'
@@ -84,6 +85,14 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
    * `claude/project-thread-79hhr6`). Tasks: `?panel=hr`.
    */
   hr: true,
+  /**
+   * `api/finance/v1/`: the finance panel's receipt queue, bank deposits, received payments,
+   * receiving accounts with the phones that forward bank SMS, and the bank-SMS templates
+   * (lang `feat/finance-inputs`, finance phase 1). Deploy Django first and run its
+   * `backfill_payment_method`, `mark_sellable_wallets` and `load_sms_templates` once. Off: no
+   * finance panel.
+   */
+  finance: true,
   /**
    * OB1–OB8 `hr/v1/me/onboarding/…` and `hr/v1/staff/<id>/onboarding/…`: the new-hire form
    * (replaces the Porsline «ثبت اطلاعات فردی» link), HR's review of it and the invite to send, plus

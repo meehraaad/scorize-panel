@@ -1,0 +1,261 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import i18n from '@/lib/i18n';
+import { renderApp } from '@/test/renderApp';
+import '@/test/server';
+import { toasts } from '@/test/toasts';
+import { buildParts, rolesFromParts, type Role } from './smsParts';
+import type { SmsToken } from './api';
+
+const AMIR = 6; // superuser: every finance key (src/mocks/finance.ts)
+const FATEMEH = 8; // reviews receipts and reads the received list
+const NIMA = 3; // seller: no finance key
+
+const loginAs = (id: number) => {
+  localStorage.setItem('scorize.mock.session', String(id));
+};
+
+describe('finance panel', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await i18n.changeLanguage('fa');
+  });
+
+  it('keeps people without a finance key out', async () => {
+    loginAs(NIMA);
+    renderApp('/finance');
+    await waitFor(() => {
+      expect(window.location.pathname).not.toMatch(/^\/finance/);
+    });
+  });
+
+  it('sends a reviewer without the accounts key to the first page they may open', async () => {
+    loginAs(FATEMEH);
+    renderApp('/finance/accounts');
+    expect(
+      await screen.findByRole('heading', { name: 'بررسی رسیدها', level: 1 }),
+    ).toBeInTheDocument();
+    // The menu shows only what her keys open.
+    expect(screen.queryByRole('link', { name: 'حساب‌ها' })).toBeNull();
+  });
+
+  it('confirms a receipt with its matching deposit', async () => {
+    const user = userEvent.setup();
+    loginAs(FATEMEH);
+    renderApp('/finance');
+    // Phones (the tests' width) open a receipt in a sheet.
+    await user.click(await screen.findByRole('button', { name: 'سارا محمدی' }));
+    const sheet = await screen.findByRole('dialog', { name: 'سارا محمدی' });
+    expect(within(sheet).getByText('یک واریز منطبق پیدا شد')).toBeInTheDocument();
+    expect(within(sheet).getByText(/مشاورهٔ یک‌ساعتهٔ آلمان · فاکتور/)).toBeInTheDocument();
+    expect(within(sheet).getByText(/فروشنده: نیما رستمی/)).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'تأیید و فعال کردن خرید' }));
+    expect(await toasts().findByText('تأیید شد و خرید فعال شد.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'سارا محمدی' })).toBeNull();
+    });
+  });
+
+  it('never lets a reviewer decide on a receipt they recorded', async () => {
+    loginAs(FATEMEH);
+    renderApp('/finance?open=48220');
+    const sheet = await screen.findByRole('dialog', { name: 'نگار صادقی' });
+    expect(within(sheet).getByText('۲ واریز با همین مبلغ')).toBeInTheDocument();
+    expect(
+      within(sheet).getByText('این فروش یا رسید مال خودتان است، پس همکار دیگری باید تصمیم بگیرد.'),
+    ).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'انتخاب واریز و تأیید' })).toBeDisabled();
+    expect(within(sheet).getByRole('button', { name: 'رد با دلیل' })).toBeDisabled();
+  });
+
+  it('confirms with the deposit the reviewer picks when two have the same amount', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance?open=48220');
+    const sheet = await screen.findByRole('dialog', { name: 'نگار صادقی' });
+    const confirm = within(sheet).getByRole('button', { name: 'انتخاب واریز و تأیید' });
+    expect(confirm).toBeDisabled();
+    const picks = within(sheet).getByRole('group', { name: 'کدام واریز مال این فاکتور است' });
+    await user.click(within(picks).getAllByRole('radio')[1] as HTMLElement);
+    await user.click(confirm);
+    expect(await toasts().findByText('تأیید شد و خرید فعال شد.')).toBeInTheDocument();
+  });
+
+  it('declines a receipt only with a reason', async () => {
+    const user = userEvent.setup();
+    loginAs(FATEMEH);
+    renderApp('/finance?open=48209');
+    const sheet = await screen.findByRole('dialog', { name: 'امیر رستمی' });
+    expect(within(sheet).getByText('هنوز پیام بانکی نیامده')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'رد با دلیل' }));
+    await user.click(screen.getByRole('button', { name: 'رد رسید' }));
+    expect(await toasts().findByText('دلیل را بنویسید.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('دلیل'), 'مبلغ با فاکتور یکی نیست');
+    await user.click(screen.getByRole('button', { name: 'رد رسید' }));
+    expect(await toasts().findByText('رسید رد شد و به مشتری خبر داده شد.')).toBeInTheDocument();
+  });
+
+  it('links a bank deposit to the invoice it proves', async () => {
+    const user = userEvent.setup();
+    loginAs(FATEMEH);
+    renderApp('/finance?tab=deposits&open=901');
+    const sheet = await screen.findByRole('dialog', { name: 'واریز ۹۰۱' });
+    expect(within(sheet).getByText('سارا محمدی')).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'وصل و تأیید' }));
+    expect(await toasts().findByText('واریز به فاکتور وصل و پرداخت تأیید شد.')).toBeInTheDocument();
+  });
+
+  it('sums the received money per currency and filters by one', async () => {
+    const user = userEvent.setup();
+    loginAs(FATEMEH);
+    renderApp('/finance/received');
+    const totals = await screen.findByRole('group', { name: 'جمع هر ارز' });
+    const toman = within(totals).getByRole('button', { name: /تومان/ });
+    expect(within(toman).getByText('۵٬۴۹۰٬۰۰۰ تومان')).toBeInTheDocument();
+    expect(within(totals).getAllByRole('button')).toHaveLength(2);
+    expect(screen.getByText('حسین کریمی')).toBeInTheDocument();
+    expect(screen.getByText('کد پیگیری ۸۳۲۱۹۴۰')).toBeInTheDocument();
+    expect(screen.getByText('پرونده‌ی ۲۱۴۳')).toBeInTheDocument();
+    await user.click(toman);
+    await waitFor(() => {
+      expect(screen.queryByText('پرونده‌ی ۲۱۴۳')).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: /تومان/, pressed: true })).toBeInTheDocument();
+  });
+
+  it('turns auto-settle on for an account and logs who did it', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/accounts');
+    expect(
+      await screen.findByRole('heading', { name: 'ملت، حساب اصلی', level: 2 }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: /تأیید خودکار با پیام بانک/ }));
+    expect(await toasts().findByText('ذخیره شد.')).toBeInTheDocument();
+    expect(await screen.findByLabelText('حداکثر مبلغ تأیید خودکار (تومان)')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'تاریخچهٔ تغییرات' }));
+    expect(await screen.findByText(/تأیید خودکار \(امیر عابدی\)/)).toBeInTheDocument();
+  });
+
+  it('moves the open invoices before turning an account off', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/accounts?account=2');
+    expect(
+      await screen.findByRole('heading', { name: 'سامان، فروش', level: 2 }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'غیرفعال کردن' }));
+    await user.click(screen.getAllByRole('button', { name: 'غیرفعال کردن' }).at(-1) as HTMLElement);
+    expect(
+      await screen.findByText('۱ فاکتور باز به این حساب است. آن‌ها را به حساب دیگری منتقل کنید.'),
+    ).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('فاکتورهای باز به این حساب بروند'), '1');
+    await user.click(screen.getByRole('button', { name: 'انتقال و غیرفعال کردن' }));
+    expect(await toasts().findByText('۱ فاکتور منتقل و حساب غیرفعال شد.')).toBeInTheDocument();
+  });
+
+  it('shows a new phone’s key once', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/accounts');
+    const phones = await screen.findByRole('region', { name: 'گوشی‌های پیام بانک' });
+    expect(within(phones).getByText(/۲ پیام خوانده نشد/)).toBeInTheDocument();
+    await user.click(within(phones).getByRole('button', { name: 'افزودن گوشی' }));
+    await user.type(within(phones).getByLabelText('نام گوشی'), 'آیفون فروش');
+    await user.click(within(phones).getByRole('checkbox', { name: /سامان/ }));
+    await user.click(within(phones).getByRole('button', { name: 'ساختن کلید' }));
+    expect(await within(phones).findByText('fin_dev_mock_token_Zq7w')).toBeInTheDocument();
+    await user.click(within(phones).getByRole('button', { name: 'در Shortcut گذاشتم' }));
+    expect(within(phones).queryByText('fin_dev_mock_token_Zq7w')).toBeNull();
+    expect(within(phones).getByText('آیفون فروش')).toBeInTheDocument();
+  });
+
+  it('opens a bank template with its marks, tries it and activates it', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/templates?template=2');
+    expect(
+      await screen.findByRole('heading', { name: '۲. روی هر بخش بزنید و بگویید چیست' }),
+    ).toBeInTheDocument();
+    // The saved parts land on the sample's tokens: the amount is marked.
+    expect(screen.getByRole('button', { name: '12,000,000، مبلغ' })).toBeInTheDocument();
+    expect(await screen.findByText('این پیام خوانده شد')).toBeInTheDocument();
+    // Activating needs the bank's sender, saved first.
+    expect(screen.getByRole('button', { name: 'فعال کردن قالب' })).toBeDisabled();
+    await user.type(screen.getByLabelText('شمارهٔ فرستنده'), '+989000001234');
+    await user.click(screen.getAllByRole('button', { name: 'افزودن' })[0] as HTMLElement);
+    await user.click(screen.getByRole('button', { name: 'ذخیرهٔ پیش‌نویس' }));
+    expect(await toasts().findByText('قالب ذخیره شد.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'فعال کردن قالب' })).toBeEnabled();
+    });
+    await user.click(screen.getByRole('button', { name: 'فعال کردن قالب' }));
+    expect(await toasts().findByText('قالب فعال شد.')).toBeInTheDocument();
+  });
+});
+
+describe('bank SMS marks', () => {
+  const token = (kind: SmsToken['kind'], text: string, fits: SmsToken['fits'] = []): SmsToken => ({
+    kind,
+    text,
+    fits,
+  });
+  const tokens = [
+    token('word', 'بانک'),
+    token('word', 'ملت'),
+    token('nl', '\n'),
+    token('word', 'واریز'),
+    token('punct', ':'),
+    token('num', '12,000,000', ['amount', 'card']),
+    token('word', 'ریال'),
+    token('nl', '\n'),
+    token('word', 'مانده'),
+    token('num', '87,450,000', ['amount', 'card']),
+    token('word', 'ریال'),
+    token('nl', '\n'),
+    token('num', '*4421', ['card']),
+    token('nl', '\n'),
+    token('num', '1405/09/08', ['date']),
+  ];
+  const roles: Role[] = [
+    'fixed',
+    'fixed',
+    'fixed',
+    'keyword',
+    'fixed',
+    'amount',
+    'fixed',
+    'fixed',
+    'fixed',
+    'rest',
+    'fixed',
+    'fixed',
+    'card',
+    'fixed',
+    'date',
+  ];
+
+  it('joins fixed runs and covers the rest of a line', () => {
+    expect(buildParts(tokens, roles)).toEqual([
+      { kind: 'fixed', text: 'بانک ملت\n' },
+      { kind: 'keyword', text: 'واریز' },
+      { kind: 'fixed', text: ':' },
+      { kind: 'amount' },
+      { kind: 'fixed', text: 'ریال\nمانده' },
+      { kind: 'ignore', shape: 'line' },
+      { kind: 'fixed', text: '\n' },
+      { kind: 'card' },
+      { kind: 'fixed', text: '\n' },
+      { kind: 'date', shape: 'ymd' },
+    ]);
+  });
+
+  it('puts saved parts back on the sample, and gives up on a sample that changed', () => {
+    const parts = buildParts(tokens, roles);
+    const back = rolesFromParts(tokens, parts);
+    // The covered «ریال» after the balance comes back as fixed: only the mark that starts the rest counts.
+    expect(back).toEqual(roles);
+    expect(rolesFromParts(tokens.slice(0, -1), parts)).toBeNull();
+  });
+});

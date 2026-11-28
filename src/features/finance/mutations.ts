@@ -1,0 +1,128 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '@/lib/api/client';
+import {
+  FINANCE_API,
+  FINANCE_KEY,
+  type Account,
+  type AccountKind,
+  type Currency,
+  type DryRun,
+  type NewDevice,
+  type SmsPart,
+  type SmsTemplate,
+  type SmsToken,
+  type SmsUnit,
+} from './api';
+
+/**
+ * The writes of `./api`, apart from its queries: the routes' page data imports those, so this code
+ * comes with the pages that change something. Every write refreshes the finance lists.
+ */
+function useFinanceMutation<V, T>(send: (value: V) => Promise<T>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: () => client.invalidateQueries({ queryKey: FINANCE_KEY }),
+  });
+}
+
+const post = <T>(path: string, body: unknown = {}) =>
+  api<T>(`${FINANCE_API}/${path}`, { method: 'POST', body });
+
+// Receipts and deposits: confirm and decline go through Django's one settle path (`decide`).
+export const useConfirmReceipt = () =>
+  useFinanceMutation(({ id, deposit }: { id: number; deposit?: number | undefined }) =>
+    post(`receipts/${String(id)}/confirm/`, deposit === undefined ? {} : { deposit }),
+  );
+
+export const useDeclineReceipt = () =>
+  useFinanceMutation(({ id, reason }: { id: number; reason: string }) =>
+    post(`receipts/${String(id)}/decline/`, { reason }),
+  );
+
+export const useLinkDeposit = () =>
+  useFinanceMutation(({ id, payment }: { id: number; payment: number }) =>
+    post(`deposits/${String(id)}/link/`, { payment }),
+  );
+
+export const useDismissDeposit = () =>
+  useFinanceMutation(({ id, reason }: { id: number; reason: string }) =>
+    post(`deposits/${String(id)}/dismiss/`, { reason }),
+  );
+
+// Accounts and phones.
+export interface AccountWrite {
+  title?: string;
+  kind?: AccountKind;
+  holder_name?: string;
+  card_number?: string | null;
+  iban?: string | null;
+  currency?: Currency;
+  is_default?: boolean;
+  is_active?: boolean;
+  sellable?: boolean;
+  auto_settle?: boolean;
+  auto_settle_max?: number;
+  sms_senders?: string[];
+  description?: string;
+}
+
+export const useNewAccount = () =>
+  useFinanceMutation((body: AccountWrite) => post<Account>('accounts/', body));
+
+export const useEditAccount = () =>
+  useFinanceMutation(({ id, ...body }: AccountWrite & { id: number }) =>
+    api<Account>(`${FINANCE_API}/accounts/${String(id)}/`, { method: 'PATCH', body }),
+  );
+
+export const useDeactivateAccount = () =>
+  useFinanceMutation(({ id, move_to }: { id: number; move_to?: number | undefined }) =>
+    post<{ moved: number; move_to: number | null }>(
+      `accounts/${String(id)}/deactivate/`,
+      move_to === undefined ? {} : { move_to },
+    ),
+  );
+
+export const useNewDevice = () =>
+  useFinanceMutation((body: { name: string; wallets: number[] }) =>
+    post<NewDevice>('devices/', body),
+  );
+
+export const useRevokeDevice = () =>
+  useFinanceMutation((id: number) => post(`devices/${String(id)}/revoke/`));
+
+// Bank-SMS templates. Tokenise and the dry run store nothing, so they refresh no list.
+export interface TemplateWrite {
+  name: string;
+  unit: SmsUnit;
+  senders: string[];
+  parts: SmsPart[];
+  samples: string[];
+}
+
+export const useTokenise = () =>
+  useMutation({
+    mutationFn: (text: string) => post<{ tokens: SmsToken[] }>('sms-templates/tokenise/', { text }),
+  });
+
+export const useDryRun = () =>
+  useMutation({
+    mutationFn: (body: Omit<TemplateWrite, 'name'> & { template?: number | undefined }) =>
+      post<DryRun>('sms-templates/dry-run/', body),
+  });
+
+export const useSaveTemplate = () =>
+  useFinanceMutation(({ id, ...body }: TemplateWrite & { id?: number | undefined }) =>
+    id === undefined
+      ? post<SmsTemplate>('sms-templates/', body)
+      : api<SmsTemplate>(`${FINANCE_API}/sms-templates/${String(id)}/`, {
+          method: 'PATCH',
+          body,
+        }),
+  );
+
+export const useActivateTemplate = () =>
+  useFinanceMutation((id: number) => post<SmsTemplate>(`sms-templates/${String(id)}/activate/`));
+
+export const useArchiveTemplate = () =>
+  useFinanceMutation((id: number) => post<SmsTemplate>(`sms-templates/${String(id)}/archive/`));

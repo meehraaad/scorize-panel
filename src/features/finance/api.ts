@@ -1,0 +1,384 @@
+import { queryOptions } from '@tanstack/react-query';
+import { api } from '@/lib/api/client';
+import { monthRange, toValue, type CalendarKind } from '@/lib/calendar';
+
+/**
+ * The finance panel (lang `api/finance/v1/`, finance phase 1 «ورودی‌ها»): card-transfer receipts and
+ * bank deposits waiting for a decision, the money received, the receiving accounts with the phones
+ * that forward bank SMS, and the bank-SMS templates. Each part has its own key; the API checks
+ * every request and never lets anyone decide on their own sale, upload or payment.
+ */
+/** finance.can_review_payment_receipt: the receipt queue and the deposits. */
+export const REVIEW_PERMISSION = 'can_review_payment_receipt';
+/** finance.can_generate_payment_reports: the received list. */
+export const REPORTS_PERMISSION = 'can_generate_payment_reports';
+/** finance.can_manage_all_wallet: every account, the auto-settle switch, phones and templates. */
+export const ALL_ACCOUNTS_PERMISSION = 'can_manage_all_wallet';
+/** finance.can_manage_wallet: the accounts the person manages (read and edit only). */
+export const OWN_ACCOUNTS_PERMISSION = 'can_manage_wallet';
+export const ACCOUNTS_PERMISSIONS = [ALL_ACCOUNTS_PERMISSION, OWN_ACCOUNTS_PERMISSION] as const;
+export const FINANCE_PERMISSIONS = [
+  REVIEW_PERMISSION,
+  REPORTS_PERMISSION,
+  ...ACCOUNTS_PERMISSIONS,
+] as const;
+
+export const FINANCE_API = '/finance/v1';
+export const FINANCE_KEY = ['finance'] as const;
+
+export type Currency = 'eur' | 'usd' | 'cad' | 'pound' | 'toman';
+/** Django's currency codes for `useFormat().price` (the toman is `IRT`). */
+export const CURRENCY_CODE: Record<Currency, string> = {
+  eur: 'EUR',
+  usd: 'USD',
+  cad: 'CAD',
+  pound: 'GBP',
+  toman: 'IRT',
+};
+
+export interface Named {
+  id: number;
+  name: string;
+}
+
+export interface Page<T> {
+  count: number;
+  page_size: number;
+  results: T[];
+}
+
+/** An account without its numbers (what sellers and the lists show). */
+export interface MaskedAccount {
+  id: number;
+  title: string;
+  bank: string;
+  tail: string;
+}
+
+export type AccountKind = 'account' | 'cash';
+
+export interface Account extends MaskedAccount {
+  kind: AccountKind;
+  holder_name: string;
+  /** Full for its managers, `****1234` otherwise. */
+  card_number: string | null;
+  iban: string | null;
+  currency: Currency;
+  is_default: boolean;
+  is_active: boolean;
+  sellable: boolean;
+  auto_settle: boolean;
+  /** Tomans; 0: nothing settles by itself. */
+  auto_settle_max: number;
+  sms_senders: string[];
+  manager: Named;
+  description: string;
+}
+
+export interface AccountsData {
+  results: Account[];
+  /** May add accounts and change every setting. */
+  manages_all: boolean;
+}
+
+export interface AccountChange {
+  id: number;
+  field: string;
+  old: string;
+  new: string;
+  at: string;
+  by: string | null;
+}
+
+export interface Device {
+  id: number;
+  name: string;
+  /** The token's last 4 characters. */
+  hint: string;
+  wallets: MaskedAccount[];
+  is_active: boolean;
+  created_at: string;
+  created_by: string;
+  last_seen_at: string | null;
+  revoked_at: string | null;
+  /** Messages no template or account could read (none are kept). */
+  unread_count: number;
+  last_unread_at: string | null;
+}
+
+export interface NewDevice extends Device {
+  /** Shown only in this answer. */
+  token: string;
+}
+
+export type ReceivedMethod = 'online' | 'card' | 'unknown';
+
+export interface Proof {
+  kind: 'gateway' | 'receipt' | 'deposit' | 'legacy';
+  ref?: string;
+  by?: string | null;
+  at?: string;
+  deposit?: number;
+  occurred_at?: string | null;
+}
+
+/** What a payment paid for: a finance type (lang `FinanceType`, lower case), or a contract instalment. */
+export type Item =
+  | 'general'
+  | 'consultation_reservation'
+  | 'writing'
+  | 'lottery'
+  | 'campaign'
+  | 'product'
+  | 'service'
+  | 'event'
+  | 'instalment';
+
+export interface ReceivedRow {
+  id: number;
+  items: Item[];
+  customer: Named | null;
+  amount: number;
+  currency: Currency;
+  received_at: string | null;
+  /** True: proven by a bank deposit; false: the payment date. */
+  received_known: boolean;
+  payment_date: string | null;
+  method: ReceivedMethod;
+  account: MaskedAccount;
+  proof: Proof;
+  receipt_url: string | null;
+}
+
+export interface ReceivedData extends Page<ReceivedRow> {
+  totals: { currency: Currency; amount: number; count: number }[];
+}
+
+export interface ReceivedFilter {
+  from?: string | undefined;
+  to?: string | undefined;
+  currency?: Currency | undefined;
+  method?: ReceivedMethod | undefined;
+  account?: number | undefined;
+  page?: number | undefined;
+}
+
+export type MatchState = 'one' | 'none' | 'several';
+export type DecisionAction = 'confirm' | 'decline' | 'auto_confirm' | 'reopen';
+
+export interface Decision {
+  action: DecisionAction;
+  /** null: the system (a bank deposit). */
+  by: string | null;
+  at: string;
+  reason: string;
+}
+
+export interface ReceiptRow {
+  id: number;
+  items: Item[];
+  /** The bought items' names. */
+  title: string;
+  seller: string | null;
+  uploaded_by: { kind: 'customer' | 'staff'; name: string } | null;
+  /** waiting: no receipt yet, a bank deposit fits it. */
+  status: 'receipt' | 'waiting';
+  customer: Named | null;
+  amount: number;
+  account: MaskedAccount | null;
+  created_at: string;
+  uploaded_at: string | null;
+  receipt_url: string | null;
+  match: { state: MatchState; deposits: number[] };
+  history: Decision[];
+  /** False on your own sale, upload or payment. */
+  can_decide: boolean;
+}
+
+export type DepositState = 'one' | 'none' | 'several' | 'late' | 'dismissed' | 'used';
+export type SmsUnit = 'rial' | 'toman';
+
+export interface SuggestedPayment {
+  id: number;
+  amount: number;
+  created_at: string;
+  status: string;
+  customer: Named | null;
+}
+
+export interface Deposit {
+  id: number;
+  account: MaskedAccount;
+  /** Tomans. */
+  amount: number;
+  raw_amount: number;
+  raw_unit: SmsUnit;
+  card_tail: string;
+  /** The bank's time; null: the message had none. */
+  occurred_at: string | null;
+  received_at: string;
+  state: DepositState;
+  device: string;
+  template: string | null;
+  payment: number | null;
+  handled_by: string | null;
+  handled_at: string | null;
+  dismiss_reason: string;
+  suggestions: SuggestedPayment[];
+}
+
+export type PartKind =
+  'fixed' | 'keyword' | 'amount' | 'card' | 'date' | 'time' | 'datetime' | 'ignore';
+export type PartShape = 'ymd' | 'md' | 'token' | 'line';
+
+export interface SmsPart {
+  kind: PartKind;
+  text?: string;
+  shape?: PartShape;
+}
+
+export type TemplateStatus = 'draft' | 'active' | 'archived';
+
+export interface SmsTemplate {
+  id: number;
+  family: string;
+  version: number;
+  name: string;
+  /** A built-in bank's key; empty for the team's own. */
+  preset: string;
+  senders: string[];
+  unit: SmsUnit;
+  parts: SmsPart[];
+  samples: string[];
+  status: TemplateStatus;
+  created_by: string | null;
+  created_at: string;
+  activated_by: string | null;
+  activated_at: string | null;
+  archived_by: string | null;
+  archived_at: string | null;
+  matched_count: number;
+  last_matched_at: string | null;
+}
+
+export type TokenKind = 'num' | 'word' | 'punct' | 'nl';
+export type ValueKind = 'amount' | 'card' | 'date' | 'time' | 'datetime';
+
+export interface SmsToken {
+  kind: TokenKind;
+  text: string;
+  /** The value kinds this token could be. */
+  fits: ValueKind[];
+}
+
+export interface SmsReading {
+  /** Tomans. */
+  amount: number;
+  raw_amount: number;
+  unit: SmsUnit;
+  card_tail: string;
+  occurred_at: string | null;
+}
+
+export interface DryRun {
+  /** Why the parts don't compile. */
+  error: string | null;
+  results: { reading: SmsReading | null; clashes: number[] }[];
+}
+
+const searchOf = (values: Record<string, string | number | undefined>) => {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(values))
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  const text = params.toString();
+  return text ? `?${text}` : '';
+};
+
+export const receiptsQuery = (page = 1) =>
+  queryOptions({
+    queryKey: [...FINANCE_KEY, 'receipts', page],
+    queryFn: ({ signal }) =>
+      api<Page<ReceiptRow>>(
+        `${FINANCE_API}/receipts/${searchOf({ page: page > 1 ? page : undefined })}`,
+        {
+          signal,
+        },
+      ),
+  });
+
+export const depositsQuery = (page = 1) =>
+  queryOptions({
+    queryKey: [...FINANCE_KEY, 'deposits', page],
+    queryFn: ({ signal }) =>
+      api<Page<Deposit>>(
+        `${FINANCE_API}/deposits/${searchOf({ page: page > 1 ? page : undefined })}`,
+        {
+          signal,
+        },
+      ),
+  });
+
+export const receivedQuery = (filter: ReceivedFilter) =>
+  queryOptions({
+    queryKey: [...FINANCE_KEY, 'received', filter],
+    queryFn: ({ signal }) =>
+      api<ReceivedData>(`${FINANCE_API}/received/${searchOf({ ...filter })}`, { signal }),
+  });
+
+export const accountsQuery = queryOptions({
+  queryKey: [...FINANCE_KEY, 'accounts'],
+  queryFn: ({ signal }) => api<AccountsData>(`${FINANCE_API}/accounts/`, { signal }),
+});
+
+export const accountChangesQuery = (id: number) =>
+  queryOptions({
+    queryKey: [...FINANCE_KEY, 'accounts', id, 'changes'],
+    queryFn: ({ signal }) =>
+      api<AccountChange[]>(`${FINANCE_API}/accounts/${String(id)}/changes/`, { signal }),
+  });
+
+export const devicesQuery = queryOptions({
+  queryKey: [...FINANCE_KEY, 'devices'],
+  queryFn: ({ signal }) => api<Device[]>(`${FINANCE_API}/devices/`, { signal }),
+});
+
+export const templatesQuery = queryOptions({
+  queryKey: [...FINANCE_KEY, 'templates'],
+  queryFn: ({ signal }) => api<SmsTemplate[]>(`${FINANCE_API}/sms-templates/`, { signal }),
+});
+
+export type ReceivedPeriod = 'today' | 'month' | 'last' | 'range';
+export const RECEIVED_PERIODS: readonly ReceivedPeriod[] = ['today', 'month', 'last', 'range'];
+
+/**
+ * The received list's filter, read from the page address (so the route's page data reads the same):
+ * `period` today, this month (the default), last month (calendar months: Jalali in Persian) or a
+ * `range` with its own `from` and `to`.
+ */
+export function receivedFilterOf(params: URLSearchParams, kind: CalendarKind): ReceivedFilter {
+  const currency = params.get('currency');
+  const method = params.get('method');
+  const account = Number(params.get('account'));
+  const page = Number(params.get('page'));
+  const period = periodOf(params);
+  const today = toValue(new Date(), false);
+  const days =
+    period === 'today'
+      ? { from: today, to: today }
+      : period === 'range'
+        ? { from: params.get('from') ?? undefined, to: params.get('to') ?? undefined }
+        : monthRange(kind, period === 'last' ? -1 : 0);
+  return {
+    from: days.from,
+    to: days.to,
+    currency: currency && currency in CURRENCY_CODE ? (currency as Currency) : undefined,
+    method: method === 'online' || method === 'card' || method === 'unknown' ? method : undefined,
+    account: Number.isInteger(account) && account > 0 ? account : undefined,
+    page: Number.isInteger(page) && page > 1 ? page : undefined,
+  };
+}
+
+export function periodOf(params: URLSearchParams): ReceivedPeriod {
+  const value = params.get('period');
+  return RECEIVED_PERIODS.find((period) => period === value) ?? 'month';
+}

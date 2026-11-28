@@ -12,6 +12,7 @@ import { assistantHandlers, resetAssistantMocks } from './assistant';
 import { handoffHandlers, resetHandoffMocks } from './handoff';
 import { mailHandlers, resetMailMocks } from './mail';
 import { attendanceHandlers, resetAttendanceMocks } from './attendance';
+import { financeHandlers, resetFinanceMocks } from './finance';
 import { hrHandlers, openFormStatus, resetHrMocks } from './hr';
 import { marketingHandlers } from './marketing';
 import { leadSourceHandlers, resetLeadSourceMocks } from './leadSources';
@@ -59,6 +60,8 @@ import { boardHandlers, resetBoardMocks } from './boards';
  *                                               keys and access page (src/mocks/messages.ts); the attendance section
  *                                               (src/mocks/attendance.ts); the HR panel (src/mocks/hr.ts)
  *   09120000006 / elham.nouri@scorize.local    marketing team: the marketing panel (src/mocks/marketing.ts)
+ *   09120000007 / fatemeh.sadeghi@scorize.local finance reviewer: the finance panel's receipts and
+ *                                               received list (src/mocks/finance.ts)
  */
 
 export const MOCK_OTP = '123456';
@@ -199,6 +202,25 @@ const users: MockUser[] = [
     ...workspace(),
     is_superuser: false,
     permissions: [],
+    group_permissions: [],
+  },
+  {
+    // Finance: reviews receipts and reads the received list, no account keys (src/mocks/finance.ts).
+    id: 8,
+    first_name: 'فاطمه',
+    last_name: 'صادقی',
+    email: 'fatemeh.sadeghi@scorize.local',
+    phone_number: '09120000007',
+    password: MOCK_PASSWORD,
+    staff: { id: 30, full_name: 'فاطمه صادقی', team: 3, is_active: true },
+    applicant: null,
+    is_country_supervisor: false,
+    ...workspace(),
+    is_superuser: false,
+    permissions: [
+      { codename: 'can_review_payment_receipt' },
+      { codename: 'can_generate_payment_reports' },
+    ],
     group_permissions: [],
   },
   {
@@ -446,10 +468,12 @@ export const handlers = [
   ...marketingBoardHandlers,
   ...leadSourceHandlers,
   ...hrPayHandlers,
+  ...financeHandlers,
 ];
 
 /** Test helper: forget the mock login session and server-side flow. */
 export function resetMockSession() {
+  resetFinanceMocks();
   resetExecutiveMocks();
   resetAssessmentMocks();
   resetWorkflowMocks();

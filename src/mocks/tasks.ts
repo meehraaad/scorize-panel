@@ -347,8 +347,11 @@ export function colleaguesFound(request: Request) {
 const HR_USER = 6;
 const MARKETING_USER = 7;
 const NEW_HIRE = 603;
+/** The finance reviewer (src/mocks/finance.ts): no panel with tasks, nothing open. */
+const FINANCE_USER = 8;
 let hrTasks: TasksState | null = null;
 let hireTasks: TasksState | null = null;
+let financeTasks: TasksState | null = null;
 let marketingTasks: TasksState | null = null;
 let supervisorTasks: TasksState | null = null;
 
@@ -372,6 +375,10 @@ function tasksOrError(): TasksContext | Response {
   if (storage.get() === NEW_HIRE) {
     hireTasks ??= emptyTasksState();
     return { tasks: hireTasks, me: 'بهار نیکو', onPerson: () => undefined };
+  }
+  if (storage.get() === FINANCE_USER) {
+    financeTasks ??= emptyTasksState();
+    return { tasks: financeTasks, me: 'فاطمه صادقی', onPerson: () => undefined };
   }
   if (storage.get() !== SUPERVISOR) return forbidden();
   supervisorTasks ??= supervisorTasksState();
@@ -663,5 +670,6 @@ export function resetTaskMocks() {
   hrTasks = null;
   marketingTasks = null;
   hireTasks = null;
+  financeTasks = null;
   resetTaskReactionMocks();
 }
