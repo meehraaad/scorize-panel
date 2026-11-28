@@ -48,6 +48,8 @@ describe('finance panel', () => {
     // Phones (the tests' width) open a receipt in a sheet.
     await user.click(await screen.findByRole('button', { name: 'سارا محمدی' }));
     const sheet = await screen.findByRole('dialog', { name: 'سارا محمدی' });
+    // The sheet's title names the customer: the detail doesn't repeat it.
+    expect(within(sheet).getAllByText('سارا محمدی')).toHaveLength(1);
     expect(within(sheet).getByText('یک واریز منطبق پیدا شد')).toBeInTheDocument();
     expect(within(sheet).getByText(/مشاورهٔ یک‌ساعتهٔ آلمان · فاکتور/)).toBeInTheDocument();
     expect(within(sheet).getByText(/فروشنده: نیما رستمی/)).toBeInTheDocument();
