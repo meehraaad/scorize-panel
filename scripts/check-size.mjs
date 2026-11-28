@@ -59,7 +59,10 @@ import { gzipSync } from 'node:zlib';
 // automation pass; CI (Node 24) measured 201.1, 200.9 locally (2026-11-28).
 // JS 201.5: the executive customer page's case-file links (#212) merged after the budget above;
 // 201.169 → 201.230 locally, CI (Node 24) measures ~0.2 more (2026-11-28).
-const BUDGET_KB = { js: 201.5, css: 23.2 };
+// JS 202.8 / CSS 23.4: the finance panel (finance phase 1): its definition, role, nav strings and the
+// queries its routes start; every page stays lazy. 201.2 → 202.6 JS and 23.0 → 23.3 CSS locally,
+// plus CI's ~0.2 (2026-11-28).
+const BUDGET_KB = { js: 202.8, css: 23.4 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
