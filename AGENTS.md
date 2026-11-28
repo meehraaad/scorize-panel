@@ -41,6 +41,11 @@ versions V6/V7 for the applicant panel.
 - **Messages**: what an action did goes in a toast (`toast.success/error` from `src/lib/toast.ts`;
   uploads through `uploadFile`/`uploadWithToast` in `src/lib/upload.ts`). `<Notice>` is only for what
   must be fixed on the page first or describes the page (docs/architecture.md, "Messages").
+- **Money** (the finance panel, `src/features/finance/`, and the sale's account pick): the panel never
+  decides a payment's state or shows a full card number itself. Decisions are Django's (`/api/finance/v1/`,
+  one settle path), and a decision also refreshes tasks, the bell and the sales pages. Gate each page and
+  nav item by its own finance key, like the route guard. A new locale namespace only reaches the tests
+  after `node_modules/.vitest-cache` is cleared.
 - **Links from API data** go through `safeHref()` (`src/lib/url.ts`). The CSP (`security-headers.conf`)
   allows no inline scripts except the hashed boot script in `index.html`.
 
