@@ -61,6 +61,16 @@ export function ReceiptForm({
       title={t('payment.receipt.title')}
       subtitle={t('payment.receipt.subtitle')}
     >
+      {payment.bank.changed_at && (
+        <Notice tone="info">
+          {t('payment.receipt.changed', { date: f.date(payment.bank.changed_at) })}
+        </Notice>
+      )}
+      {payment.bank.bank && (
+        <p className="m-0 text-sm">
+          {t('payment.receipt.bank')} <b>{payment.bank.bank}</b>
+        </p>
+      )}
       <CopyRow label={t('payment.receipt.card')} value={payment.bank.card} />
       <CopyRow label={t('payment.receipt.iban')} value={payment.bank.iban} />
       <p className="m-0 text-sm">

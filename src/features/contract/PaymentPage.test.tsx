@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { getResponse, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
+import { handlers } from '@/mocks/handlers';
 import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 
@@ -65,6 +66,23 @@ describe('payment page', () => {
     await openPayment('/payments/501?method=receipt');
     expect(screen.getByRole('region', { name: 'پرداخت با رسید' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^پرداخت ۴۵/ })).toBeNull();
+  });
+
+  it('tells the customer when the invoice moved to a new account', async () => {
+    server.use(
+      http.get('/api/applicant/v1/payments/501/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        const data = (await answer?.json()) as { bank: object };
+        return HttpResponse.json({
+          ...data,
+          bank: { ...data.bank, changed_at: '2026-11-23T08:00:00Z' },
+        });
+      }),
+    );
+    await openPayment('/payments/501?method=receipt');
+    const form = screen.getByRole('region', { name: 'پرداخت با رسید' });
+    expect(within(form).getByText(/حساب مقصد این فاکتور .* عوض شد/)).toBeInTheDocument();
+    expect(within(form).getByText('ملت')).toBeInTheDocument();
   });
 
   it('takes a discount code and the wallet credit before the bank', async () => {

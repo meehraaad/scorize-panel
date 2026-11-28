@@ -631,6 +631,8 @@ const BANK = {
   card: 'XXXX XXXX XXXX XXXX',
   iban: 'IR00 0000 0000 0000 0000 0000 00',
   holder: 'شرکت اسکورایز',
+  bank: 'ملت',
+  changed_at: null as string | null,
 };
 
 function saraContract(): ContractData {

@@ -172,7 +172,15 @@ export interface PaymentData {
   /** Why the sales team declined the receipt. */
   decline_reason: string | null;
   /** Where to transfer for a receipt payment (from the server, never hard-coded here). */
-  bank: { card: string; iban: string; holder: string };
+  bank: {
+    card: string;
+    iban: string;
+    holder: string;
+    /** The bank's name, from the card or IBAN (lang finance phase 1; older answers lack it). */
+    bank?: string;
+    /** When finance moved this invoice to this account (its old one was closed); null: never. */
+    changed_at?: string | null;
+  };
   /** The code and the credit can change: unpaid, made by the person, not at the bank yet. */
   editable: boolean;
   /** The wallet's credit now (for the switch); null when it can't change. */
