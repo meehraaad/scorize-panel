@@ -569,6 +569,24 @@ export const financeHandlers = [
   ),
 
   http.get(`${API}/devices/`, () => (holds(ALL) ? HttpResponse.json(devices) : forbidden())),
+  http.post(`${API}/devices/pairings/`, async ({ request }) => {
+    if (!holds(ALL)) return forbidden();
+    const body = (await request.json()) as { wallets?: number[]; device?: number };
+    const device = devices.find((other) => other.id === body.device);
+    if (body.device && !device) return notFound();
+    if (device && !device.is_active) return conflict('revoked');
+    return HttpResponse.json(
+      {
+        code: '48291736',
+        expires_at: new Date(Date.now() + 15 * 60_000).toISOString(),
+        device: device?.id ?? null,
+        wallets: device
+          ? device.wallets
+          : accounts.filter((account) => body.wallets?.includes(account.id)).map(masked),
+      },
+      { status: 201 },
+    );
+  }),
   http.post(`${API}/devices/`, async ({ request }) => {
     if (!holds(ALL)) return forbidden();
     const body = (await request.json()) as { name: string; wallets: number[] };

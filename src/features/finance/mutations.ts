@@ -10,7 +10,7 @@ import {
   type AccountKind,
   type Currency,
   type DryRun,
-  type NewDevice,
+  type Pairing,
   type SmsPart,
   type SmsTemplate,
   type SmsToken,
@@ -103,11 +103,12 @@ export const useDeactivateAccount = () =>
     ),
   );
 
-// The answer holds the phone's key, shown once: not kept in the mutation cache after the form closes.
-export const useNewDevice = () => {
+// The answer holds the one-time code, shown once: not kept in the mutation cache.
+export const usePairing = () => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string; wallets: number[] }) => post<NewDevice>('devices/', body),
+    mutationFn: (body: { wallets: number[] } | { device: number }) =>
+      post<Pairing>('devices/pairings/', body),
     gcTime: 0,
     onSuccess: () => client.invalidateQueries({ queryKey: FINANCE_KEY }),
   });

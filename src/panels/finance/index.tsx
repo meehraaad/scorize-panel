@@ -116,8 +116,8 @@ export const financePanel: PanelDefinition = {
       path: 'accounts',
       ...lazyPage(() => import('@/features/finance/AccountsPage'), ['finance'], {
         guard: holders(ACCOUNTS_PERMISSIONS),
-        // The phones card is for managers of every account.
-        data: () => [accountsQuery, holds(ALL_ACCOUNTS_PERMISSION) && devicesQuery],
+        // The phones card: every phone for a finance admin, a holder's own phones for a holder.
+        data: () => [accountsQuery, devicesQuery],
         skeleton: 'list',
       }),
     },

@@ -89,7 +89,7 @@ export default function AccountsPage() {
             managesAll={data.manages_all}
           />
         )}
-        {data.manages_all && <DevicesCard accounts={data.results} />}
+        <DevicesCard accounts={data.results} managesAll={data.manages_all} />
       </div>
     </PageStack>
   );

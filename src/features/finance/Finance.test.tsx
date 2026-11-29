@@ -173,20 +173,26 @@ describe('finance panel', () => {
     expect(await toasts().findByText('۱ فاکتور منتقل و حساب غیرفعال شد.')).toBeInTheDocument();
   });
 
-  it('shows a new phone’s key once', async () => {
+  it('connects a phone with a one-time code, and again', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/accounts');
-    const phones = await screen.findByRole('region', { name: 'گوشی‌های پیام بانک' });
+    const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
     expect(within(phones).getByText(/۲ پیام خوانده نشد/)).toBeInTheDocument();
-    await user.click(within(phones).getByRole('button', { name: 'افزودن گوشی' }));
-    await user.type(within(phones).getByLabelText('نام گوشی'), 'آیفون فروش');
+    await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
+    expect(within(phones).getByRole('button', { name: 'ساخت کد اتصال' })).toBeDisabled();
     await user.click(within(phones).getByRole('checkbox', { name: /سامان/ }));
-    await user.click(within(phones).getByRole('button', { name: 'ساختن کلید' }));
-    expect(await within(phones).findByText('fin_dev_mock_token_Zq7w')).toBeInTheDocument();
-    await user.click(within(phones).getByRole('button', { name: 'در Shortcut گذاشتم' }));
-    expect(within(phones).queryByText('fin_dev_mock_token_Zq7w')).toBeNull();
-    expect(within(phones).getByText('آیفون فروش')).toBeInTheDocument();
+    await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
+    const code = await within(phones).findByRole('region', { name: 'کد اتصال گوشی' });
+    expect(within(code).getByLabelText('کد اتصال')).toHaveTextContent('4829 1736');
+    expect(within(code).getByRole('button', { name: 'کپی کد اتصال' })).toBeInTheDocument();
+    expect(within(code).getByText(/فقط یک بار کار می‌کند/)).toBeInTheDocument();
+    await user.click(within(code).getByRole('button', { name: 'وصل شد' }));
+    expect(within(phones).queryByRole('region', { name: 'کد اتصال گوشی' })).toBeNull();
+
+    await user.click(within(phones).getByRole('button', { name: 'اتصال دوباره‌ی آیفون دفتر' }));
+    const again = await within(phones).findByRole('region', { name: 'کد اتصال دوباره' });
+    expect(within(again).getByText(/کلید قبلی این گوشی دیگر کار نمی‌کند/)).toBeInTheDocument();
   });
 
   it('opens a bank template with its marks, tries it and activates it', async () => {

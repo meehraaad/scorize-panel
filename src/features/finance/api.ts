@@ -106,6 +106,16 @@ export interface Device {
   last_unread_at: string | null;
 }
 
+/** A one-time code for the Shortcut (lang `devices/pairings/`): shown only in this answer. */
+export interface Pairing {
+  /** 8 digits. */
+  code: string;
+  expires_at: string;
+  /** The phone re-paired, or null for a new one. */
+  device: number | null;
+  wallets: MaskedAccount[];
+}
+
 export interface NewDevice extends Device {
   /** Shown only in this answer. */
   token: string;
