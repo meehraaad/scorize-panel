@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Dialog } from '@/components/ui/Dialog';
 import { explanationsQuery } from '@/features/finance/api';
-import { ExplainForm } from '@/features/finance/components/ExplainForm';
+import { ExplainSheet } from '@/features/finance/components/ExplainForm';
 import { toast } from '@/lib/toast';
 import { rememberExplanationsSeen } from './seen';
 
@@ -29,22 +28,20 @@ export default function ExplainPrompt({ owner }: { owner: number }) {
 
   if (closed || !ask) return null;
   return (
-    <Dialog open onClose={close} title={t('explain.title')} closeLabel={t('close')}>
-      <ExplainForm
-        key={ask.id}
-        ask={ask}
-        step={{ n: answered + 1, count: Math.max(total ?? data.count, answered + 1) }}
-        laterLabel={t('explain.later')}
-        onLater={close}
-        onDone={(outcome) => {
-          const last = data.count <= 1;
-          if (outcome === 'conflict') toast.info(t('errors.explained'));
-          else if (outcome === 'linked') toast.success(t('explain.match.linked'));
-          else toast.success(t(last ? 'explain.saved' : 'explain.next'));
-          setAnswered((n) => n + 1);
-          if (last) close();
-        }}
-      />
-    </Dialog>
+    <ExplainSheet
+      key={ask.id}
+      ask={ask}
+      step={{ n: answered + 1, count: Math.max(total ?? data.count, answered + 1) }}
+      laterLabel={t('explain.later')}
+      onLater={close}
+      onDone={(outcome) => {
+        const last = data.count <= 1;
+        if (outcome === 'conflict') toast.info(t('errors.explained'));
+        else if (outcome === 'linked') toast.success(t('explain.match.linked'));
+        else toast.success(t(last ? 'explain.saved' : 'explain.next'));
+        setAnswered((n) => n + 1);
+        if (last) close();
+      }}
+    />
   );
 }

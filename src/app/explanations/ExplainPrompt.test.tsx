@@ -30,9 +30,10 @@ describe('the withdrawal popup', () => {
     await user.type(within(popup).getByLabelText('یک خط توضیح'), 'کاغذ');
     await user.click(within(popup).getByRole('button', { name: 'ثبت توضیح' }));
     expect(await toasts().findByText(/برداشت بعدی را نشان می‌دهیم/)).toBeInTheDocument();
-    expect(await within(popup).findByText('۲ از ۲ برداشت منتظر توضیح شما')).toBeInTheDocument();
-    // The second one fits a manual expense: «همین هزینه است؟» first.
-    await user.click(within(popup).getByRole('button', { name: 'بله، همین است' }));
+    // The next one opens in a fresh sheet; it fits a manual expense: «همین هزینه است؟» first.
+    expect(await screen.findByText('۲ از ۲ برداشت منتظر توضیح شما')).toBeInTheDocument();
+    const next = screen.getByRole('dialog', { name: 'این پول برای چه بود؟' });
+    await user.click(within(next).getByRole('button', { name: 'بله، همین است' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'این پول برای چه بود؟' })).toBeNull();
     });
