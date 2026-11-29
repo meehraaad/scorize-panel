@@ -2,19 +2,21 @@ import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { CopyButton } from '@/components/ui/CopyButton';
 import { Chip, type ChipTone } from '@/components/ui/Chip';
 import { SelectField } from '@/components/ui/Choices';
 import { FileDrop, PickedFile } from '@/components/ui/Files';
 import { Notice } from '@/components/ui/Notice';
 import { checkFile, extensionOf, type FileProblem } from '@/lib/files';
-import { useFormat } from '@/lib/i18n/useFormat';
+import { TOMAN, useFormat } from '@/lib/i18n/useFormat';
+import { toast } from '@/lib/toast';
 import {
   MAX_RECEIPT_BYTES,
   RECEIPT_TYPES,
   type CustomerInstalment,
   type PaymentsData,
 } from '../api';
-import { useInstalmentReceipt } from '../api/paymentsMutations';
+import { useInstalmentInvoice, useInstalmentReceipt } from '../api/paymentsMutations';
 import { useSalesFormat } from '../format';
 
 const RULE = { types: RECEIPT_TYPES, maxBytes: MAX_RECEIPT_BYTES };
@@ -74,7 +76,9 @@ export function CustomerInstalments({ data }: { data: PaymentsData }) {
                   </span>
                 </span>
                 <span className="text-base font-bold tabular-nums">
-                  {item.amount === null ? (item.amount_text ?? '') : s.toman(item.amount)}
+                  {item.amount === null
+                    ? (item.amount_text ?? '')
+                    : s.exact(item.amount, item.currency)}
                 </span>
                 <Chip tone={TONE[shown]} small>
                   {shown === 'review'
@@ -91,6 +95,9 @@ export function CustomerInstalments({ data }: { data: PaymentsData }) {
                   </Button>
                 )}
               </div>
+              {item.state !== 'paid' &&
+                !item.review &&
+                (item.payment || item.state !== 'waiting') && <InvoiceLink item={item} />}
               {recordable && open === item.id && (
                 <ReceiptForm
                   instalment={item}
@@ -104,6 +111,64 @@ export function CustomerInstalments({ data }: { data: PaymentsData }) {
         })}
       </ul>
     </Card>
+  );
+}
+
+/**
+ * The instalment's invoice for the customer (canvas "Finance phase 2", Contract: the seller's
+ * view): made by the system when it falls due, then texted by the seller (toman) or its link
+ * copied (another currency: the SMS says toman).
+ */
+function InvoiceLink({ item }: { item: CustomerInstalment }) {
+  const { t } = useTranslation('sales');
+  const f = useFormat();
+  const send = useInstalmentInvoice();
+  const { payment } = item;
+  const sms = payment ? payment.sms : item.currency === TOMAN;
+  const go = () =>
+    send.mutate(item.id, {
+      onSuccess: ({ sent }) =>
+        toast.success(t(sent ? 'payments.instalments.sentDone' : 'payments.instalments.madeDone')),
+      onError: () => toast.error(t('error')),
+    });
+
+  return (
+    <div className="flex flex-wrap items-center gap-2.5 rounded-2xl bg-row-highlight px-4 py-3">
+      <span className="text-small">
+        {payment ? t('payments.instalments.made') : t('payments.instalments.notMade')}
+      </span>
+      {payment &&
+        (payment.factor ? (
+          <Chip tone={payment.factor.opened ? 'good' : 'info'} small>
+            {payment.factor.opened
+              ? t('payments.invoice.opened')
+              : t('payments.invoice.sent', { when: f.timeAgo(payment.factor.sent_at) })}
+          </Chip>
+        ) : (
+          <Chip tone="neutral" small>
+            {t('payments.invoice.notSent')}
+          </Chip>
+        ))}
+      <span className="flex-1" />
+      {(sms || !payment) && (
+        <Button
+          variant="outline"
+          disabled={send.isPending}
+          aria-label={t(sms ? 'payments.instalments.sendFor' : 'payments.instalments.makeFor', {
+            title: item.title,
+          })}
+          onClick={go}
+        >
+          {t(sms ? 'payments.instalments.send' : 'payments.instalments.make')}
+        </Button>
+      )}
+      {payment?.link && (
+        <CopyButton
+          text={payment.link}
+          label={t('payments.instalments.copyFor', { title: item.title })}
+        />
+      )}
+    </div>
   );
 }
 

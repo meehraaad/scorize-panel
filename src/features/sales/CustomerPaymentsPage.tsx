@@ -2,8 +2,9 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
+import { InvoiceCard } from '@/components/invoice/InvoiceCard';
+import { SellerBar } from '@/components/invoice/SellerBar';
 import { Button } from '@/components/ui/Button';
-import { CopyButton } from '@/components/ui/CopyButton';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Card } from '@/components/ui/Card';
 import { Chip, type ChipTone } from '@/components/ui/Chip';
@@ -12,7 +13,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { Notice } from '@/components/ui/Notice';
 import { PageColumns } from '@/components/ui/PageColumns';
-import { useFormat } from '@/lib/i18n/useFormat';
+import { TOMAN, useFormat } from '@/lib/i18n/useFormat';
 import { useConfirmReceipt } from '@/lib/sales/api';
 import { toast } from '@/lib/toast';
 import { safeHref } from '@/lib/url';
@@ -113,7 +114,7 @@ export default function CustomerPaymentsPage() {
                       </td>
                       <td className="px-3 py-3 text-sm">{row.what}</td>
                       <td className="px-3 py-3 text-sm font-semibold tabular-nums">
-                        {s.toman(row.amount)}
+                        {s.exact(row.amount, row.currency)}
                       </td>
                       <td className="px-3 py-3 text-sm text-text-2">
                         {t(`payments.method.${row.method}`)}
@@ -156,183 +157,192 @@ function PaymentDetail({
   const [reason, setReason] = useState('');
   const wallet = wallets.find((item) => item.id === payment.wallet)?.name ?? '';
   const paid = payment.status === 'paid' || payment.status === 'paid_by_receipt';
+  // The invoice SMS says toman: another currency's invoice is sent by its link (owner, phase 2).
+  const toman = payment.currency === TOMAN;
+  const link = payment.link ?? (payment.pay_url || null);
+  const amount = f.amountParts(payment.amount, payment.currency, t('payments.invoice.toman'));
+  const { instalment } = payment;
+  const caption = instalment
+    ? instalment.number === 0
+      ? t('payments.invoice.prepayment', { id: f.digits(String(payment.id)) })
+      : t('payments.invoice.instalment', {
+          id: f.digits(String(payment.id)),
+          n: f.number(instalment.number),
+          count: f.number(instalment.count),
+        })
+    : t('payments.invoice.caption', { id: f.digits(String(payment.id)), what: payment.what });
 
   return (
-    <Card aria-labelledby="payment-detail" className="flex flex-col gap-5 p-5 lg:p-7">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <span dir="ltr" className="text-start text-xs text-text-2">
-            #{f.digits(String(payment.id))}
-          </span>
-          <h2 id="payment-detail" className="m-0 font-display text-lg font-bold">
-            {payment.what}
-          </h2>
-        </div>
-        <Chip tone={TONE[payment.status]} small>
-          {t(`payments.status.${payment.status}`)}
-        </Chip>
-      </div>
-
-      <dl className="m-0 flex flex-col gap-2.5">
-        {payment.lines.map((line) => (
-          <div key={line.label} className="flex items-baseline justify-between gap-3 text-sm">
-            <dt className="text-neutral">{line.label}</dt>
-            <dd className="m-0 tabular-nums">{s.toman(line.amount)}</dd>
-          </div>
-        ))}
-        <div className="flex items-baseline justify-between gap-3 pt-2.5 text-[15px] font-bold shadow-[inset_0_1px_0_var(--hair)]">
-          <dt>{t('payments.payable')}</dt>
-          <dd className="m-0 tabular-nums">{s.toman(payment.amount)}</dd>
-        </div>
-      </dl>
-
-      {payment.status === 'pending_receipt' && payment.receipt && (
-        <div className="flex flex-col gap-3 rounded-2xl bg-warn-tint p-4">
-          <span className="text-sm font-semibold text-warn">{t('payments.receipt.waiting')}</span>
-          <a
-            href={safeHref(payment.receipt.url)}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonClass('outline', 'self-start text-sm')}
-          >
-            {t('payments.receipt.view')}
-          </a>
-          <span className="text-xs leading-6 text-neutral">
-            {t('payments.receipt.meta', { wallet, when: f.timeAgo(payment.receipt.uploaded_at) })}
-          </span>
-          {declining ? (
-            <InlineConfirm
-              message={t('payments.receipt.declineConfirm')}
-              confirmLabel={t('payments.receipt.decline')}
-              cancelLabel={t('cancel')}
-              pending={action.isPending}
-              onCancel={() => setDeclining(false)}
-              onConfirm={() =>
-                action.mutate(
-                  { payment: payment.id, action: { kind: 'decline', reason: reason.trim() } },
-                  {
-                    onSuccess: () => toast.success(t('payments.receipt.declined')),
-                    onError: () => toast.error(t('error')),
-                  },
-                )
+    <Card aria-labelledby="payment-detail" className="flex flex-col gap-5 pb-5 lg:pb-7">
+      <InvoiceCard
+        bare
+        headingId="payment-detail"
+        caption={caption}
+        amount={amount.amount}
+        unit={amount.unit}
+        status={{ label: t(`payments.status.${payment.status}`), tone: TONE[payment.status] }}
+        lines={payment.lines.map((line) => ({
+          label: line.label,
+          amount: s.exact(line.amount, payment.currency),
+        }))}
+        payable={{ label: t('payments.payable'), value: s.exact(payment.amount, payment.currency) }}
+        footer={
+          payment.status === 'pending' && (
+            <SellerBar
+              sent={
+                payment.factor
+                  ? t('payments.invoice.sent', { when: f.timeAgo(payment.factor.sent_at) })
+                  : null
               }
+              opened={payment.factor?.opened ? t('payments.invoice.opened') : null}
+              notSent={t('payments.invoice.notSent')}
+              send={
+                toman
+                  ? {
+                      label: t(payment.factor ? 'payments.invoice.resend' : 'payments.sendFactor'),
+                      pending: action.isPending,
+                      onSend: () =>
+                        action.mutate(
+                          { payment: payment.id, action: { kind: 'factor' } },
+                          {
+                            onSuccess: () => toast.success(t('payments.done.factor')),
+                            onError: () => toast.error(t('error')),
+                          },
+                        ),
+                    }
+                  : undefined
+              }
+              link={link ? { url: link, label: t('payments.copyLink') } : undefined}
+            />
+          )
+        }
+      />
+      <div className="flex flex-col gap-5 px-5 lg:px-7">
+        {payment.status === 'pending' && !toman && (
+          <p className="m-0 text-small leading-7 text-text-2">{t('payments.invoice.noSms')}</p>
+        )}
+        {payment.status === 'pending_receipt' && payment.receipt && (
+          <div className="flex flex-col gap-3 rounded-2xl bg-warn-tint p-4">
+            <span className="text-sm font-semibold text-warn">{t('payments.receipt.waiting')}</span>
+            <a
+              href={safeHref(payment.receipt.url)}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonClass('outline', 'self-start text-sm')}
             >
-              <TextAreaField
-                label={t('payments.receipt.reason')}
-                hint={t('payments.receipt.reasonHint')}
-                rows={2}
-                maxLength={1000}
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-              />
-            </InlineConfirm>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                disabled={confirm.isPending}
-                onClick={() =>
-                  confirm.mutate(
-                    { customer, payment: payment.id },
+              {t('payments.receipt.view')}
+            </a>
+            <span className="text-xs leading-6 text-neutral">
+              {t('payments.receipt.meta', { wallet, when: f.timeAgo(payment.receipt.uploaded_at) })}
+            </span>
+            {declining ? (
+              <InlineConfirm
+                message={t('payments.receipt.declineConfirm')}
+                confirmLabel={t('payments.receipt.decline')}
+                cancelLabel={t('cancel')}
+                pending={action.isPending}
+                onCancel={() => setDeclining(false)}
+                onConfirm={() =>
+                  action.mutate(
+                    { payment: payment.id, action: { kind: 'decline', reason: reason.trim() } },
                     {
-                      onSuccess: () => toast.success(t('payments.receipt.confirmed')),
+                      onSuccess: () => toast.success(t('payments.receipt.declined')),
                       onError: () => toast.error(t('error')),
                     },
                   )
                 }
               >
-                {t('payments.receipt.confirm')}
-              </Button>
-              <Button variant="danger" onClick={() => setDeclining(true)}>
-                {t('payments.receipt.decline')}
-              </Button>
-            </div>
-          )}
-          <span className="text-xs text-neutral">{t('payments.receipt.declineNote')}</span>
-        </div>
-      )}
+                <TextAreaField
+                  label={t('payments.receipt.reason')}
+                  hint={t('payments.receipt.reasonHint')}
+                  rows={2}
+                  maxLength={1000}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              </InlineConfirm>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  disabled={confirm.isPending}
+                  onClick={() =>
+                    confirm.mutate(
+                      { customer, payment: payment.id },
+                      {
+                        onSuccess: () => toast.success(t('payments.receipt.confirmed')),
+                        onError: () => toast.error(t('error')),
+                      },
+                    )
+                  }
+                >
+                  {t('payments.receipt.confirm')}
+                </Button>
+                <Button variant="danger" onClick={() => setDeclining(true)}>
+                  {t('payments.receipt.decline')}
+                </Button>
+              </div>
+            )}
+            <span className="text-xs text-neutral">{t('payments.receipt.declineNote')}</span>
+          </div>
+        )}
 
-      {payment.status === 'pending' && (
-        <div className="flex flex-col gap-4">
-          <SelectField
-            label={t('payments.methodLabel')}
-            value={payment.method}
-            onChange={(method: PaymentMethod) =>
-              action.mutate(
-                { payment: payment.id, action: { kind: 'method', method } },
-                {
-                  onSuccess: () => toast.success(t('payments.done.method')),
-                  onError: () => toast.error(t('error')),
-                },
-              )
-            }
-            options={(['online', 'receipt'] as const).map((value) => ({
-              value,
-              label: t(`payments.methodOption.${value}`),
-            }))}
-          />
-          {payment.method === 'receipt' && wallets.length > 0 && (
+        {payment.status === 'pending' && toman && (
+          <div className="flex flex-col gap-4">
             <SelectField
-              label={t('payments.wallet')}
-              value={String(payment.wallet)}
-              onChange={(value) =>
+              label={t('payments.methodLabel')}
+              value={payment.method}
+              onChange={(method: PaymentMethod) =>
                 action.mutate(
+                  { payment: payment.id, action: { kind: 'method', method } },
                   {
-                    payment: payment.id,
-                    action: { kind: 'wallet', wallet: Number(value) },
-                  },
-                  {
-                    onSuccess: () => toast.success(t('payments.done.wallet')),
+                    onSuccess: () => toast.success(t('payments.done.method')),
                     onError: () => toast.error(t('error')),
                   },
                 )
               }
-              options={wallets.map((item) => ({
-                value: String(item.id),
-                label: item.tail
-                  ? t('payments.walletTail', { name: item.name, tail: f.digits(item.tail) })
-                  : item.name,
+              options={(['online', 'receipt'] as const).map((value) => ({
+                value,
+                label: t(`payments.methodOption.${value}`),
               }))}
             />
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={action.isPending}
-              onClick={() =>
-                action.mutate(
-                  { payment: payment.id, action: { kind: 'factor' } },
-                  {
-                    onSuccess: () => toast.success(t('payments.done.factor')),
-                    onError: () => toast.error(t('error')),
-                  },
-                )
-              }
-            >
-              {t('payments.sendFactor')}
-            </Button>
-            {payment.pay_url && (
-              <CopyButton text={payment.pay_url} label={t('payments.copyLink')} />
+            {payment.method === 'receipt' && wallets.length > 0 && (
+              <SelectField
+                label={t('payments.wallet')}
+                value={String(payment.wallet)}
+                onChange={(value) =>
+                  action.mutate(
+                    {
+                      payment: payment.id,
+                      action: { kind: 'wallet', wallet: Number(value) },
+                    },
+                    {
+                      onSuccess: () => toast.success(t('payments.done.wallet')),
+                      onError: () => toast.error(t('error')),
+                    },
+                  )
+                }
+                options={wallets.map((item) => ({
+                  value: String(item.id),
+                  label: item.tail
+                    ? t('payments.walletTail', { name: item.name, tail: f.digits(item.tail) })
+                    : item.name,
+                }))}
+              />
             )}
           </div>
-          {payment.factor && (
-            <span className="text-xs leading-6 text-text-2">
-              {t(payment.factor.opened ? 'payments.factorOpened' : 'payments.factorNotOpened', {
-                when: f.timeAgo(payment.factor.sent_at),
-              })}
-            </span>
-          )}
-        </div>
-      )}
+        )}
 
-      {paid && (
-        <Notice tone="success">
-          {payment.reference
-            ? t('payments.paidRef', { reference: payment.reference })
-            : t('payments.paid')}
-        </Notice>
-      )}
-      {payment.status === 'receipt_declined' && (
-        <Notice tone="info">{t('payments.declinedNote')}</Notice>
-      )}
+        {paid && (
+          <Notice tone="success">
+            {payment.reference
+              ? t('payments.paidRef', { reference: payment.reference })
+              : t('payments.paid')}
+          </Notice>
+        )}
+        {payment.status === 'receipt_declined' && (
+          <Notice tone="info">{t('payments.declinedNote')}</Notice>
+        )}
+      </div>
     </Card>
   );
 }

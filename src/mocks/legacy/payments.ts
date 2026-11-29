@@ -33,6 +33,9 @@ export interface PaymentRow {
   factor: { sent_at: string; opened: boolean } | null;
   /** The payment page link to share; empty when there is none (card transfers). */
   pay_url: string;
+  currency: string;
+  link: string | null;
+  instalment: { id: number; number: number; count: number } | null;
 }
 
 export interface PaymentsData {
@@ -73,6 +76,12 @@ export function paymentRowOf(payment: DjangoPayment): PaymentRow {
       : null,
     factor: null,
     pay_url: payment.status === 0 ? payUrl(payment.authority) : '',
+    currency: 'IRT',
+    link:
+      payment.status === 0
+        ? new URL(`/panel/pay/TOKEN${String(payment.id)}`, window.location.origin).href
+        : null,
+    instalment: null,
   };
 }
 

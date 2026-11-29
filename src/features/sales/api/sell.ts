@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { SALES_API, SALES_KEY } from '@/lib/sales/api';
@@ -62,15 +63,24 @@ export function useQuote(customer: number) {
   });
 }
 
-/** Creates the invoice in the customer's name and texts them the payment link (S30). */
+/**
+ * Creates the invoice in the customer's name and texts them the payment link (S30). Each sale
+ * carries one `Idempotency-Key` until it succeeds, so a double click or a retry after a lost answer
+ * makes one sale and one SMS (Django answers the first sale again).
+ */
 export function useSell(customer: number) {
   const client = useQueryClient();
+  const key = useRef(crypto.randomUUID());
   return useMutation({
     mutationFn: (sale: NewSale) =>
       api<{ payment: number }>(`${SALES_API}/customers/${String(customer)}/sell/`, {
         method: 'POST',
         body: sale,
+        headers: { 'Idempotency-Key': key.current },
       }),
-    onSuccess: () => client.invalidateQueries({ queryKey: customerKey(customer) }),
+    onSuccess: () => {
+      key.current = crypto.randomUUID();
+      return client.invalidateQueries({ queryKey: customerKey(customer) });
+    },
   });
 }

@@ -74,3 +74,20 @@ export function useInstalmentReceipt() {
     onSuccess: () => void client.invalidateQueries({ queryKey: SALES_KEY }),
   });
 }
+
+/**
+ * Sends an instalment's invoice (lang `instalments/<id>/invoice/`): made now if the hourly task
+ * hasn't yet, then texted when it is in toman (`sent`); another currency's link is copied instead.
+ */
+export function useInstalmentInvoice() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (instalment: number) =>
+      api<{ payment: { id: number; link: string | null }; sent: boolean }>(
+        `${SALES_API}/instalments/${String(instalment)}/invoice/`,
+        { method: 'POST' },
+      ),
+    // Not awaited: the action is done when Django answers; the sales lists refresh behind it.
+    onSuccess: () => void client.invalidateQueries({ queryKey: SALES_KEY }),
+  });
+}

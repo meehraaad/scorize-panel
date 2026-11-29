@@ -55,7 +55,7 @@ export function InvoiceCard({
   const Box = bare ? 'section' : Card;
   const Heading = level === 1 ? 'h1' : 'h2';
   return (
-    <Box aria-labelledby={headingId} className="flex flex-col overflow-hidden">
+    <Box aria-labelledby={bare ? undefined : headingId} className="flex flex-col overflow-hidden">
       <div className="flex items-start justify-between gap-4 px-5 pt-5 pb-4 lg:px-[26px] lg:pt-[26px]">
         <div className="flex min-w-0 flex-col gap-1">
           <Heading id={headingId} className="m-0 text-label font-normal text-text-2">

@@ -62,6 +62,8 @@ export interface RequestOptions {
   method?: Method;
   body?: unknown;
   signal?: AbortSignal | undefined;
+  /** Extra headers (an `Idempotency-Key`). */
+  headers?: Record<string, string>;
 }
 
 export interface RawResponse {
@@ -75,9 +77,13 @@ export interface RawResponse {
 /** Sends a request and returns status + parsed JSON without throwing on HTTP errors. */
 export async function request(
   url: string,
-  { method = 'GET', body, signal }: RequestOptions = {},
+  { method = 'GET', body, signal, headers: extra }: RequestOptions = {},
 ): Promise<RawResponse> {
-  const headers = new Headers({ Accept: 'application/json', 'Accept-Language': i18n.language });
+  const headers = new Headers({
+    ...extra,
+    Accept: 'application/json',
+    'Accept-Language': i18n.language,
+  });
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm) headers.set('Content-Type', 'application/json');
   const timeout = AbortSignal.timeout(timeoutFor(body));

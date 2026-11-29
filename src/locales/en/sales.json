@@ -1125,7 +1125,27 @@
       "sending": "Recording…",
       "donePaid": "Receipt recorded and the instalment is paid.",
       "doneReview": "Receipt recorded; waiting for finance to confirm.",
-      "failed": "Receipt not recorded"
+      "failed": "Receipt not recorded",
+      "made": "Invoice made automatically",
+      "notMade": "No invoice yet",
+      "send": "Send the instalment link",
+      "sendFor": "Text the link of {{title}}",
+      "make": "Make the instalment link",
+      "makeFor": "Make the link of {{title}}",
+      "copyFor": "Copy the link of {{title}}",
+      "sentDone": "Instalment link sent by SMS.",
+      "madeDone": "The instalment link is ready: copy and send it."
+    },
+    "invoice": {
+      "caption": "Invoice {{id}}, {{what}}",
+      "instalment": "Invoice {{id}}, instalment {{n}} of {{count}}",
+      "prepayment": "Invoice {{id}}, prepayment",
+      "toman": "toman",
+      "sent": "SMS sent {{when}}",
+      "opened": "Customer opened it",
+      "notSent": "SMS not sent",
+      "resend": "Send the invoice SMS again",
+      "noSms": "This invoice isn't in toman and the SMS says toman, so it doesn't go by SMS. Copy its link and send it to the customer."
     }
   },
   "info": {

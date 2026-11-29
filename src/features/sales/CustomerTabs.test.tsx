@@ -27,11 +27,13 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
 
   // Django names a payment after its invoices (PaymentViewSet).
   const WRITING = 'نگارش انگیزه‌نامه (ارشد)، نگارش رزومه';
+  /** A payment's detail is named after its invoice: «فاکتور ۴۹۰۱، …». */
+  const invoiceOf = (what: string) => (name: string) => name.endsWith(`، ${what}`);
 
   it('payments: confirms a receipt; a pending online payment has its link', async () => {
     const user = userEvent.setup();
     renderApp(`${ERFAN}/money`);
-    const detail = await screen.findByRole('region', { name: WRITING });
+    const detail = await screen.findByRole('region', { name: invoiceOf(WRITING) });
     await user.click(within(detail).getByRole('button', { name: 'تأیید رسید' }));
     expect(await within(detail).findByText('پرداخت کامل شد.')).toBeInTheDocument();
     expect(await toasts().findByText('رسید تأیید شد.')).toBeInTheDocument();
@@ -39,7 +41,9 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     await user.click(
       screen.getByRole('button', { name: 'پرداخت شماره‌ی ۴۹۰۲، بسته‌ی نمونه انگیزه‌نامه‌ها' }),
     );
-    const pending = await screen.findByRole('region', { name: 'بسته‌ی نمونه انگیزه‌نامه‌ها' });
+    const pending = await screen.findByRole('region', {
+      name: invoiceOf('بسته‌ی نمونه انگیزه‌نامه‌ها'),
+    });
     expect(within(pending).getByRole('button', { name: 'کپی لینک پرداخت' })).toBeInTheDocument();
     await user.click(within(pending).getByRole('button', { name: 'ارسال فاکتور با پیامک' }));
     expect(within(pending).queryByRole('alert')).not.toBeInTheDocument();
@@ -48,7 +52,7 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
   it('payments: declining a receipt asks first and takes an optional reason', async () => {
     const user = userEvent.setup();
     renderApp(`${ERFAN}/money`);
-    const detail = await screen.findByRole('region', { name: WRITING });
+    const detail = await screen.findByRole('region', { name: invoiceOf(WRITING) });
     await user.click(within(detail).getByRole('button', { name: 'رد رسید' }));
     await user.type(within(detail).getByLabelText('علت رد (اختیاری)'), 'مبلغ یکی نیست');
     await user.click(within(detail).getByRole('button', { name: 'رد رسید' }));
@@ -80,6 +84,73 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     ).not.toBeInTheDocument();
   });
 
+  it("payments: sends a due instalment's invoice link, made by the system", async () => {
+    const user = userEvent.setup();
+    renderApp(`${ERFAN}/money`);
+    const card = await screen.findByRole('region', { name: 'قسط‌های قرارداد' });
+    expect(within(card).getByText('فاکتور خودکار ساخته شد')).toBeInTheDocument();
+    expect(within(card).getByText('پیامک فرستاده نشده')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'کپی لینک قسط دوم' })).toBeInTheDocument();
+    // The instalment after admission isn't due: no invoice, nothing to send.
+    expect(
+      within(card).queryByRole('button', { name: 'فرستادن لینک بعد از پذیرش با پیامک' }),
+    ).not.toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'فرستادن لینک قسط دوم با پیامک' }));
+    expect(await toasts().findByText('لینک قسط با پیامک فرستاده شد.')).toBeInTheDocument();
+    expect(await within(card).findByText(/^پیامک .* فرستاده شد$/)).toBeInTheDocument();
+  });
+
+  it('payments: a euro invoice shows euros and goes by its link, not by SMS', async () => {
+    server.use(
+      http.get('/api/sales/v1/customers/:id/payments/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        const data = (await answer?.json()) as { results: { id: number }[] };
+        return HttpResponse.json({
+          ...data,
+          results: data.results.map((row) =>
+            row.id === 4902 ? { ...row, currency: 'EUR', amount: 900 } : row,
+          ),
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${ERFAN}/money`);
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'پرداخت شماره‌ی ۴۹۰۲، بسته‌ی نمونه انگیزه‌نامه‌ها',
+      }),
+    );
+    const pending = await screen.findByRole('region', {
+      name: invoiceOf('بسته‌ی نمونه انگیزه‌نامه‌ها'),
+    });
+    expect(within(pending).getByText('یورو')).toBeInTheDocument();
+    expect(
+      within(pending).queryByRole('button', { name: 'ارسال فاکتور با پیامک' }),
+    ).not.toBeInTheDocument();
+    expect(within(pending).getByRole('button', { name: 'کپی لینک پرداخت' })).toBeInTheDocument();
+    expect(within(pending).getByText(/با پیامک نمی‌رود/)).toBeInTheDocument();
+  });
+
+  it('sends one Idempotency-Key per sale', async () => {
+    const keys: (string | null)[] = [];
+    server.use(
+      http.post('/api/sales/v1/customers/:id/sell/', async ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key'));
+        return getResponse(handlers, request);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    await user.click(await screen.findByText('فروش تازه'));
+    await user.click(screen.getByRole('button', { name: /^فروش محصول/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'فروش محصول به عرفان ملکی' });
+    await user.click(await within(dialog).findByRole('button', { name: 'نگارش' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
+    await user.click(screen.getByRole('button', { name: 'ساختن پرداخت و ارسال فاکتور با پیامک' }));
+    await waitFor(() => expect(keys).toHaveLength(1));
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
   it('sells a product with a discount code and opens its invoice', async () => {
     const user = userEvent.setup();
     const router = renderApp(ERFAN);
@@ -93,7 +164,9 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     expect(await within(dialog).findByText('تخفیف: ۳۵۰٬۰۰۰ تومان')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'ساختن پرداخت و ارسال فاکتور با پیامک' }));
 
-    expect(await screen.findByRole('region', { name: 'نگارش رزومه' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('region', { name: invoiceOf('نگارش رزومه') }),
+    ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`${ERFAN}/money`);
   });
 
@@ -267,7 +340,7 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
   it('old purchases and payments addresses open the one contract-and-money tab', async () => {
     const router = renderApp(`${ERFAN}/payments?payment=4902`);
     expect(
-      await screen.findByRole('region', { name: 'بسته‌ی نمونه انگیزه‌نامه‌ها' }),
+      await screen.findByRole('region', { name: invoiceOf('بسته‌ی نمونه انگیزه‌نامه‌ها') }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`${ERFAN}/money`);
     expect(screen.getByRole('link', { name: /^قرارداد و پول/ })).toHaveAttribute(

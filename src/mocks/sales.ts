@@ -552,6 +552,8 @@ export interface SalesState {
   fixed: FixedColumn[];
   /** Receipts sellers recorded on instalments (sales/v1/tabs.py InstalmentReceiptView), by instalment. */
   instalmentReceipts: Map<number, 'review' | 'paid'>;
+  /** Instalment invoices sent from the payments tab: when the SMS went (null: made, not sent). */
+  instalmentInvoices: Map<number, string | null>;
 }
 
 const salesState = (): SalesState => ({
@@ -568,6 +570,7 @@ const salesState = (): SalesState => ({
     { key: 'lost', name: null, position: 6 },
   ],
   instalmentReceipts: new Map(),
+  instalmentInvoices: new Map(),
 });
 
 let state: SalesState | null = null;
@@ -954,7 +957,7 @@ export function customerInstalments(data: SalesState, customer: number): Custome
   const item = data.customers.find((row) => row.id === customer);
   if (!item || (item.id !== ERFAN && item.lead.stage !== 'won')) return [];
   const today = new Date();
-  const rows: Omit<CustomerInstalment, 'review'>[] = [
+  const rows: Omit<CustomerInstalment, 'review' | 'number' | 'count' | 'currency' | 'payment'>[] = [
     {
       id: customer * 10 + 1,
       customer,
@@ -989,14 +992,44 @@ export function customerInstalments(data: SalesState, customer: number): Custome
       state: 'waiting',
     },
   ];
-  return rows.map((row) => {
+  return rows.map((row, index) => {
     const receipt = data.instalmentReceipts.get(row.id);
+    const state = receipt === 'paid' ? 'paid' : row.state;
+    // Due ones have the invoice the hourly task made; Django's `invoice_for`.
+    const made = state === 'overdue' || state === 'due' || data.instalmentInvoices.has(row.id);
+    const sent = data.instalmentInvoices.get(row.id) ?? null;
     return {
       ...row,
-      state: receipt === 'paid' ? 'paid' : row.state,
+      state,
       review: receipt === 'review',
+      number: index,
+      count: rows.length,
+      currency: 'IRT',
+      payment:
+        made && state !== 'paid'
+          ? {
+              id: 9000 + row.id,
+              status: receipt === 'review' ? ('pending_receipt' as const) : ('pending' as const),
+              factor: sent ? { sent_at: sent, opened: false } : null,
+              link:
+                receipt === 'review'
+                  ? null
+                  : new URL(`/panel/pay/TOKEN${String(9000 + row.id)}`, window.location.origin)
+                      .href,
+              sms: true,
+            }
+          : null,
     };
   });
+}
+
+/** A seller sends an instalment's invoice (`instalments/<id>/invoice/`): made once, texted. */
+export function sendInstalmentInvoice(data: SalesState, id: number) {
+  const row = customerInstalments(data, Math.floor(id / 10)).find((item) => item.id === id);
+  if (!row) return 404;
+  if (row.state === 'paid') return 409;
+  data.instalmentInvoices.set(id, new Date().toISOString());
+  return customerInstalments(data, Math.floor(id / 10)).find((item) => item.id === id) ?? 404;
 }
 
 /** A seller's receipt on an instalment: 404 for none, 409 when paid or one is in review. */
