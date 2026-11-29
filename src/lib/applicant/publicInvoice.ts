@@ -32,6 +32,8 @@ export interface PublicInvoice {
   /** Set for its owner, signed in. */
   payment_id: number | null;
   other_account: boolean;
+  /** Instalment N of M of a contract (0: the prepayment); null for any other invoice. */
+  instalment?: { number: number | null; count: number } | null;
 }
 
 /** An invoice by its public link, signed out too; null when the link is unknown. */

@@ -7,7 +7,7 @@ import { Notice } from '@/components/ui/Notice';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { checkFile, extensionOf, type FileProblem } from '@/lib/files';
 import { useFormat } from '@/lib/i18n/useFormat';
-import { MAX_RECEIPT_BYTES, RECEIPT_TYPES, type PaymentData } from '../api';
+import { hasAccount, MAX_RECEIPT_BYTES, RECEIPT_TYPES, type PaymentData } from '../api';
 import { useUploadReceipt } from '../mutations';
 
 const RULE = { types: RECEIPT_TYPES, maxBytes: MAX_RECEIPT_BYTES };
@@ -54,6 +54,23 @@ export function ReceiptForm({
       messages: { failed: t('payment.receipt.error'), retry: () => send(picked) },
     });
 
+  if (!hasAccount(payment))
+    return (
+      <SectionCard variant="panel" id="payment-receipt-title" title={t('payment.receipt.title')}>
+        <Notice tone="warn">
+          <span className="flex flex-col gap-1">
+            <b>{t('payment.receipt.noAccount')}</b>
+            <span>{t('payment.receipt.noAccountText')}</span>
+          </span>
+        </Notice>
+        {onOnline && (
+          <Button variant="outline" onClick={onOnline}>
+            {t('payment.receipt.toOnline')}
+          </Button>
+        )}
+      </SectionCard>
+    );
+
   return (
     <SectionCard
       variant="panel"
@@ -71,8 +88,8 @@ export function ReceiptForm({
           {t('payment.receipt.bank')} <b>{payment.bank.bank}</b>
         </p>
       )}
-      <CopyRow label={t('payment.receipt.card')} value={payment.bank.card} />
-      <CopyRow label={t('payment.receipt.iban')} value={payment.bank.iban} />
+      {payment.bank.card && <CopyRow label={t('payment.receipt.card')} value={payment.bank.card} />}
+      {payment.bank.iban && <CopyRow label={t('payment.receipt.iban')} value={payment.bank.iban} />}
       <p className="m-0 text-sm">
         {t('payment.receipt.holder')} <b>{payment.bank.holder}</b>
       </p>

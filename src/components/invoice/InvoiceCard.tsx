@@ -33,6 +33,7 @@ export function InvoiceCard({
   footer,
   bare = false,
   headingId,
+  level = 2,
 }: {
   /** «فاکتور ۵۶۷۸، فروشنده: …» or «فاکتور ۶۰۱۲، قسط ۳ از ۴». */
   caption: string;
@@ -48,15 +49,18 @@ export function InvoiceCard({
   /** Inside another card (the seller's side panel): no card of its own. */
   bare?: boolean;
   headingId?: string;
+  /** The caption is the page's heading (1) or a section's (2). */
+  level?: 1 | 2;
 }) {
   const Box = bare ? 'section' : Card;
+  const Heading = level === 1 ? 'h1' : 'h2';
   return (
     <Box aria-labelledby={headingId} className="flex flex-col overflow-hidden">
       <div className="flex items-start justify-between gap-4 px-5 pt-5 pb-4 lg:px-[26px] lg:pt-[26px]">
         <div className="flex min-w-0 flex-col gap-1">
-          <span id={headingId} className="text-label text-text-2">
+          <Heading id={headingId} className="m-0 text-label font-normal text-text-2">
             {caption}
-          </span>
+          </Heading>
           <span className="flex flex-wrap items-baseline gap-x-2 font-display">
             <span className="text-title font-extrabold tabular-nums">{amount}</span>
             <span className="text-section font-bold text-text-2">{unit}</span>
@@ -101,7 +105,9 @@ export function InvoiceCard({
         </dl>
       )}
 
-      {footer && <div className="bg-row-highlight px-5 py-4 lg:px-[26px] lg:py-[18px]">{footer}</div>}
+      {footer && (
+        <div className="bg-row-highlight px-5 py-4 lg:px-[26px] lg:py-[18px]">{footer}</div>
+      )}
     </Box>
   );
 }

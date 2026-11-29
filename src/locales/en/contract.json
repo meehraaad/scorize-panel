@@ -54,7 +54,15 @@
     "details": "Payment details",
     "free": "This contract is free for you and has no instalments. The university pays for the services.",
     "empty": "The contract's instalments show here once the finance team adds them.",
-    "emptyTitle": "No instalments yet"
+    "emptyTitle": "No instalments yet",
+    "dueOn": "Due {{date}}",
+    "notYet": "Not yet",
+    "pay": "Pay {{name}}",
+    "invoice": "Invoice",
+    "invoiceOf": "Invoice of {{name}}",
+    "listLabel": "Contract instalments",
+    "onInvoice": "This contract's instalments",
+    "onInvoiceSub": "{{paid}} of {{count}} instalments paid."
   },
   "profile": {
     "title": "Your details",
@@ -161,7 +169,9 @@
       "sending": "Uploading…",
       "error": "The receipt wasn't uploaded. Check your internet connection and try again.",
       "bank": "Bank",
-      "changed": "This invoice's account changed on {{date}}: this is the new card. Pay into this one."
+      "changed": "This invoice's account changed on {{date}}: this is the new card. Pay into this one.",
+      "noAccount": "No account for this currency yet",
+      "noAccountText": "Ask your seller for the account to pay this into, or check back later. The toman card is not for this amount."
     },
     "review": {
       "title": "We got your receipt",
@@ -327,7 +337,10 @@
       "loginNote": "and you'll come back to this invoice, where you can enter a discount code and see your wallet credit.",
       "paidLogin": "Your sign-in on this browser has expired. Sign in to see what's next for this purchase.",
       "loginContinue": "Sign in and continue",
-      "sum": "Total"
+      "sum": "Total",
+      "instalmentOf": "Instalment {{n}} of {{count}}",
+      "seller": "Seller: {{name}}",
+      "for": "For {{customer}}"
     },
     "cart": {
       "remove": "Remove “{{label}}” from the cart",

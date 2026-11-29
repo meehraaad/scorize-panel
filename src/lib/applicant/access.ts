@@ -32,12 +32,14 @@ export interface ApplicantAccess {
    */
   turkey: 'docs' | 'review' | 'sign' | null;
   /**
-   * While `pending`: the prepayment to pay before a supervisor takes the case (S46), toman.
-   * null otherwise, and for contracts registered before this flow.
+   * While `pending`: the prepayment to pay before a supervisor takes the case (S46), in the
+   * contract's currency. null otherwise, and for contracts registered before this flow.
    */
   prepayment: {
     payment_id: number;
     amount: number;
+    /** ISO 4217, `IRT` for the toman; older answers lack it (toman). */
+    currency?: string | null;
     status: 'unpaid' | 'review' | 'declined' | 'paid';
   } | null;
 }

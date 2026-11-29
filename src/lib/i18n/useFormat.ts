@@ -135,6 +135,24 @@ function makeFormat(locale: Locale) {
             value,
           )
         : toman(number.format(value)),
+    /**
+     * An amount and its unit apart, for a big number with a smaller unit beside it: the toman
+     * through the page's own word, anything else by the currency's name («۳٬۰۰۰», «یورو»).
+     */
+    amountParts: (value: number, currency: string | null, toman: string) => ({
+      amount: number.format(value),
+      unit:
+        currency && currency !== TOMAN
+          ? (numberFormat(`name-${currency}`, {
+              style: 'currency',
+              currency,
+              currencyDisplay: 'name',
+              maximumFractionDigits: 0,
+            })
+              .formatToParts(value)
+              .find((part) => part.type === 'currency')?.value ?? currency)
+          : toman,
+    }),
     relativeDays: (days: number) => relative.format(days, 'day'),
     /** "2.4 megabytes", "350 kilobytes". */
     fileSize: (bytes: number) => {

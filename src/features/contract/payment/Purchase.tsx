@@ -154,14 +154,18 @@ export function Purchase({
               </span>
             </Notice>
           )}
-          <Button
-            variant="outline"
-            className="self-center"
-            disabled={leaving}
-            onClick={() => setStage('receipt')}
-          >
-            {t('payment.toReceipt')}
-          </Button>
+          {/* Card transfer once this invoice can take a receipt (one started online needs an
+              account with a card to switch to). */}
+          {payment.receipt_allowed && (
+            <Button
+              variant="outline"
+              className="self-center"
+              disabled={leaving}
+              onClick={() => setStage('receipt')}
+            >
+              {t('payment.toReceipt')}
+            </Button>
+          )}
           <Dock>
             <Button size="lg" shape="rounded" disabled={leaving} onClick={pay}>
               {leaving

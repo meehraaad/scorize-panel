@@ -57,9 +57,7 @@ export function InstalmentList({
             </span>
             <span className="flex min-w-0 flex-col">
               <span className="text-body font-semibold">{item.name}</span>
-              <span
-                className={`text-label ${item.state === 'due' ? 'text-warn' : 'text-text-2'}`}
-              >
+              <span className={`text-label ${item.state === 'due' ? 'text-warn' : 'text-text-2'}`}>
                 {item.when}
               </span>
             </span>
@@ -71,7 +69,7 @@ export function InstalmentList({
               {item.amount}
             </span>
             {item.action && (
-              <span className="col-span-full flex justify-end max-sm:[&>*]:w-full sm:col-span-1">
+              <span className="col-span-full flex justify-end sm:col-span-1 max-sm:[&>*]:w-full">
                 {item.action}
               </span>
             )}

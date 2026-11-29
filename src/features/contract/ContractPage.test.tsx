@@ -1,11 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { getResponse, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
 import { queryClient } from '@/lib/api/queryClient';
 import { answerCustomerRemarks } from '@/mocks/agreement';
 import { renderApp } from '@/test/renderApp';
-import '@/test/server';
+import { handlers } from '@/mocks/handlers';
+import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 
 const SARA = 1; // applicant: 4 instalments (2 paid, 1 due, 1 later), 2 empty details (src/mocks/applicant.ts)
@@ -55,18 +57,20 @@ describe('contract page', () => {
     const rows = within(installments()).getAllByRole('listitem');
     expect(rows).toHaveLength(4);
     expect(rows[0]).toHaveTextContent('پیش‌پرداخت');
-    expect(rows[0]).toHaveTextContent('پرداخت شده');
+    expect(rows[0]).toHaveTextContent('پرداخت');
+    expect(within(installment(0)).getByRole('link', { name: 'فاکتور پیش‌پرداخت' })).toHaveAttribute(
+      'href',
+      '/payments/505',
+    );
     expect(rows[2]).toHaveTextContent('قسط ۲');
-    expect(rows[2]).toHaveTextContent('شرط پرداخت: بعد از پذیرش · پذیرش TU Munich ثبت شد');
-    expect(rows[2]).toHaveTextContent('لازم‌الپرداخت');
-    expect(within(installment(2)).getByRole('link', { name: 'پرداخت آنلاین' })).toHaveAttribute(
+    expect(rows[2]).toHaveTextContent('بعد از پذیرش، پذیرش TU Munich ثبت شد');
+    // The one due now is paid on its own invoice: one action.
+    expect(within(installment(2)).getByRole('link', { name: 'پرداخت قسط ۲' })).toHaveAttribute(
       'href',
       '/payments/501',
     );
-    expect(within(installment(2)).getByRole('link', { name: 'آپلود رسید' })).toHaveAttribute(
-      'href',
-      '/payments/501?method=receipt',
-    );
+    expect(within(installment(2)).getAllByRole('link')).toHaveLength(1);
+    expect(within(installment(3)).getByText('هنوز نه')).toBeInTheDocument();
     // Not payable yet: no buttons.
     expect(within(installment(3)).queryByRole('link')).toBeNull();
     expect(within(installments()).getByText('پرداخت‌شده').nextSibling).toHaveTextContent(
@@ -154,6 +158,26 @@ describe('contract page', () => {
     // The real instalments and details under it, not a locked preview.
     expect(installments().closest('[inert]')).toBeNull();
     expect(profile()).toBeInTheDocument();
+  });
+
+  it("shows a euro contract's prepayment in euros", async () => {
+    loginAs(SARA);
+    localStorage.setItem('scorize.mock.access', 'pending');
+    server.use(
+      http.get('/api/applicant/v1/access/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        const data = (await answer?.json()) as { prepayment: object };
+        return HttpResponse.json({
+          ...data,
+          prepayment: { ...data.prepayment, amount: 3000, currency: 'EUR' },
+        });
+      }),
+    );
+    renderApp('/contract');
+    const start = await screen.findByRole('region', { name: 'شروع پرونده' });
+    expect(within(start).getByText('۳٬۰۰۰')).toBeInTheDocument();
+    expect(within(start).getByText('یورو')).toBeInTheDocument();
+    expect(within(start).queryByText('تومان')).toBeNull();
   });
 
   it('without a contract: agrees to the offer once the question is answered (S62)', async () => {

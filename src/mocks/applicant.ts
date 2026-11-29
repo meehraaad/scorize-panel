@@ -801,6 +801,8 @@ const invoice = (id: number, extra: Partial<PaymentData>): PaymentData => {
     renew: null,
     activities: [],
     token: `TOKEN${String(id)}`,
+    receipt_allowed: true,
+    contract: null,
     ...extra,
   };
 };
@@ -947,9 +949,23 @@ function reprice(payment: PaymentData, code: string | null, useCredit: boolean) 
 
 const itemCost = (row: PaymentItem) => (row.discounted_price ?? row.price) - row.code_discount;
 
-/** What Django sends for an invoice: each item of a cart can come out while there are several. */
-const served = (payment: PaymentData): PaymentData => ({
+/**
+ * What Django sends for an invoice: each item of a cart can come out while there are several; an
+ * instalment's carries its contract and every instalment (lang finance phase 2, part 3).
+ */
+const served = (payment: PaymentData, state?: SaraState): PaymentData => ({
   ...payment,
+  contract:
+    payment.installment === null || !state
+      ? payment.contract
+      : {
+          number: state.contract.number,
+          currency: state.contract.currency,
+          total: state.contract.installments.reduce((sum, row) => sum + row.amount, 0),
+          paid_count: state.contract.installments.filter((row) => row.status === 'paid').length,
+          count: state.contract.installments.length,
+          instalments: state.contract.installments,
+        },
   items: payment.items.map((row) => ({
     ...row,
     removable: payment.editable && payment.status === 'unpaid' && payment.items.length > 1,
@@ -2527,7 +2543,7 @@ export const applicantHandlers = [
     const state = caseOrError();
     if (failed(state)) return state;
     const payment = state.payments.find((item) => item.id === Number(params.id));
-    return payment ? HttpResponse.json(served(payment)) : notFound();
+    return payment ? HttpResponse.json(served(payment, state)) : notFound();
   }),
 
   http.get(`${BASE}/payments/`, () => {
@@ -2641,6 +2657,10 @@ export const applicantHandlers = [
       phone: user ? null : '0912●●●6789',
       payment_id: user === SARA ? payment.id : null,
       other_account: user !== null && user !== SARA,
+      instalment:
+        payment.installment === null
+          ? null
+          : { number: payment.installment, count: sara.contract.installments.length },
     });
   }),
 
