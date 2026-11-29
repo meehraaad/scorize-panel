@@ -250,7 +250,13 @@
     "day": "Last day of work",
     "reason": "Reason",
     "save": "Start leaving",
-    "saved": "Leaving checklist opened"
+    "saved": "Leaving checklist opened",
+    "person": "Colleague",
+    "personHint": "An active colleague",
+    "noMatch": "No active colleague with this name.",
+    "change": "Change",
+    "saveFor": "Start {{name}}’s leaving",
+    "loading": "Loading colleagues…"
   },
   "returnDialog": {
     "title": "Bring back",
@@ -611,8 +617,7 @@
     "detailed": {
       "title": "Detailed pages",
       "results": "Every value of the month, one by one, with the reason for each change",
-      "kpis": "Every KPI in full (for anyone and any team)",
-      "rules": "Every reward and penalty rule, such as commission and team rewards"
+      "kpis": "Every KPI in full (for anyone and any team)"
     },
     "plans": {
       "hint": "Each group has one rule: a few simple goals, what reaching them pays and what missing them takes. The system measures them every night.",

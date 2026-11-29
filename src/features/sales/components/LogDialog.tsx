@@ -342,6 +342,7 @@ export function LogDialog({
       {asksFollowUp && (
         <FollowUpWhen
           legend={t('customer.logDialog.followUp')}
+          name={named(customer.name)}
           follow={follow}
           date={date}
           onChange={(next) => updateContactDraft(draft.key, next)}
@@ -439,7 +440,6 @@ export function LogDialog({
             icon="copy"
             tone="muted"
             aria-label={t('customer.logDialog.copyPhone')}
-            tip={t('customer.logDialog.copyPhone')}
             onClick={(event) =>
               void copyText(
                 toLatinDigits(customer.phone),

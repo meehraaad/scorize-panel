@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { SelectField } from '@/components/ui/Choices';
+import { ConfirmIconButton } from '@/components/ui/ConfirmIconButton';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { Dialog } from '@/components/ui/Dialog';
 import { FileDrop, FileTile } from '@/components/ui/Files';
@@ -17,6 +18,7 @@ import { toValue } from '@/lib/calendar';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { uploadFile } from '@/lib/upload';
+import { useUser } from '@/lib/auth/session';
 import { MARKETING_KEY } from '../api';
 import {
   cardPath,
@@ -29,6 +31,7 @@ import {
   type BoardData,
   type CardDetail,
   type MoveRefusal,
+  ownerChoices,
   type StageNeed,
 } from '../boardApi';
 
@@ -70,6 +73,7 @@ function CardForm({
 }) {
   const { t } = useTranslation('marketing');
   const f = useFormat();
+  const user = useUser();
   const client = useQueryClient();
   const edit = useEditCard();
   const move = useMoveCard();
@@ -332,7 +336,10 @@ function CardForm({
           onChange={set('owner')}
           options={[
             { value: NONE, label: t('card.noOwner') },
-            ...board.people.map((person) => ({ value: String(person.id), label: person.name })),
+            ...ownerChoices(board.people, user, card.owner?.id ?? null).map((person) => ({
+              value: String(person.id),
+              label: person.name,
+            })),
           ]}
         />
       </div>
@@ -442,15 +449,13 @@ function CardForm({
             href={card.file}
             meta={t('card.openFile')}
             actions={
-              <Button
-                variant="outline"
+              <ConfirmIconButton
+                aria-label={t('card.removeFile')}
                 disabled={removeFile.isPending}
-                onClick={() =>
+                onConfirm={() =>
                   removeFile.mutate(card.id, { onError: () => toast.error(t('card.error')) })
                 }
-              >
-                {t('card.removeFile')}
-              </Button>
+              />
             }
           />
         ) : (

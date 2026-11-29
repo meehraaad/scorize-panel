@@ -321,7 +321,7 @@
       "phone": "Mobile number",
       "note": "Where did they come from?",
       "notePlaceholder": "E.g. referred by a former applicant",
-      "save": "Add and open the customer page",
+      "save": "Add and open",
       "phoneInvalid": "That mobile number isn't valid (09…).",
       "phoneExists": "This number is already registered.",
       "nameRequired": "Enter a first name."
@@ -437,8 +437,6 @@
       "noteLabel": "Note",
       "noTemplate": "The manager hasn't chosen a message for this stage yet.",
       "copy": "Copy message",
-      "copied": "Message copied.",
-      "copyFailed": "Could not copy. Select the text yourself.",
       "open": {
         "offer": "Send the offer from the customer's offer page.",
         "sell": "Sell or book a session from the customer's page.",
@@ -491,45 +489,6 @@
       "language": "Language team",
       "documents": "Documents team",
       "finance": "Finance"
-    },
-    "newTask": {
-      "label": "New task about {{name}}",
-      "for": "For",
-      "forOption": {
-        "mine": "Me",
-        "request": "A colleague",
-        "team": "A team"
-      },
-      "peer": "Which colleague?",
-      "peerSearch": "Search colleagues by name or role",
-      "peerNoMatch": "No colleague matches that name or role.",
-      "peerSuggested": "Suggested for this customer",
-      "peerHint": "They get an SMS. When they mark it seen or done, you're told.",
-      "team": "Which team?",
-      "teamHint": "Goes to the team's queue; whoever takes it owns it.",
-      "when": "When",
-      "whenOption": {
-        "hour": "In 1 hour",
-        "evening": "This evening",
-        "tomorrow": "Tomorrow 10:00",
-        "other": "Another date",
-        "day": "Day only"
-      },
-      "date": "Date and time",
-      "cta": {
-        "mine": "Set a reminder for me",
-        "request": "Send the request",
-        "team": "Send to the team queue"
-      },
-      "placeholder": {
-        "mine": "E.g. send the instalment offer",
-        "request": "E.g. set up a second consultation",
-        "team": "E.g. prepare a sample SOP"
-      },
-      "required": "Write what needs to be done.",
-      "created": "Task created.",
-      "day": "Day",
-      "dayHint": "Due by the end of that day; not late before then."
     },
     "history": {
       "edit": {
@@ -691,8 +650,6 @@
       },
       "note": "The answers the customer gave in the finder; it doesn't change their profile.",
       "copyLink": "Copy finder link",
-      "copied": "Finder link copied.",
-      "copyFailed": "Couldn't copy. Try again.",
       "chances": {
         "title": "Chance of admission by country",
         "for": "For {{degree}} · GPA {{gpa}}",
@@ -1042,15 +999,8 @@
     "seller": "Assigned to {{name}}",
     "noSeller": "Not assigned",
     "tasks": {
-      "add": "New task on {{day}}",
-      "row": "Tasks",
-      "open": "{{n}} to do",
-      "late": "{{n}} overdue",
-      "allDone": "All done",
-      "requests": "{{n}} from colleagues",
-      "done": "{{n}} done",
-      "ariaMine": "{{n}} open follow-ups",
-      "aria": "Tasks on {{day}}: {{parts}}. Go to tasks"
+      "add": "Task with no hour on {{day}}",
+      "row": "Tasks"
     },
     "taskBlock": "task",
     "assign": {
@@ -1140,7 +1090,6 @@
     "wallet": "Destination account (for receipts)",
     "sendFactor": "Text the invoice",
     "copyLink": "Copy payment link",
-    "copied": "Link copied",
     "factorOpened": "Invoice last sent {{when}} · the customer opened the link",
     "factorNotOpened": "Invoice last sent {{when}} · the customer hasn't opened the link",
     "paid": "Paid in full.",
@@ -1318,6 +1267,7 @@
     },
     "nothingPicked": "Pick at least one product.",
     "slot": "Time for {{product}}",
+    "pickSlot": "Pick a time",
     "slotRequired": "Pick a consultation time.",
     "slotEmpty": "No free times this week.",
     "slotNextFree": "First free week",
@@ -1396,8 +1346,8 @@
         "text": "With the first instalment paid, the file goes to a supervisor"
       }
     },
-    "submit": "Send the contract draft for approval",
-    "send": "Send only the offer to the customer (SMS and WhatsApp)",
+    "submit": "Send for approval",
+    "send": "Send the offer only",
     "save": "Save draft",
     "incomplete": "Pick at least one service and one country.",
     "done": {
@@ -1608,7 +1558,7 @@
       "comment": "Note for the seller (required to return or reject)",
       "commentPlaceholder": "E.g. bring the discount to 10% and send it again",
       "commentRequired": "Write a note to return or reject.",
-      "approve": "Approve and send to the customer's panel",
+      "approve": "Approve and send",
       "return": "Return to the seller",
       "reject": "Reject {{name}}'s draft",
       "conflict": "Not approved: this customer has an open contract or the offer's terms no longer hold. See the checks or return it to the seller.",
@@ -1787,7 +1737,7 @@
       "stale": "The stages were changed somewhere else meanwhile. Reload the page.",
       "failed": "Could not save. Try again.",
       "list": "Board stages",
-      "listHint": "Change the order with the up and down buttons. Locked stages are fixed because the contract and payment move them.",
+      "listHint": "Change the order with the up and down buttons. System stages can be moved and renamed, but not removed.",
       "fixed": {
         "new": "First stage",
         "draft": "Manager approval",
@@ -1838,7 +1788,9 @@
         "order": "Put the “Contacted” stages first, then “Consulted”, then “Offer sent”.",
         "phases": "Each of “Contacted”, “Consulted” and “Offer sent” needs at least one stage.",
         "moves": "Choose where the cards of {{names}} go, at the bottom of the page."
-      }
+      },
+      "system": "A system stage; it can’t be removed.",
+      "systemHint": "Leave empty to keep the default name."
     },
     "tags": {
       "title": "Customer tags",
@@ -2262,7 +2214,7 @@
       "editDay": "Hours of {{day}}",
       "directFrom": "{{day}}, direct calls from",
       "directTo": "{{day}}, direct calls until",
-      "copyToAll": "Use these hours for every open day",
+      "copyToAll": "Use for every day",
       "copied": "Hours of {{day}} set for every open day; remember to save",
       "unsaved": "Changes not saved yet",
       "allSaved": "Everything is saved",
@@ -3306,18 +3258,6 @@
   "telegramPicker": {
     "title": "Which message to type in Telegram?",
     "note": "Tapping a message opens the customer's Telegram chat with that text. If the customer doesn't let people find them by number in Telegram, the chat won't open; use the copy button beside the message."
-  },
-  "whenPicker": {
-    "days": "Day",
-    "hours": "Time",
-    "hint": "Your own items are under each hour. An hour with your consultation or office meeting can’t be picked.",
-    "dayHint": "Tap a day; the follow-up shows in “Today” that day, with no time.",
-    "kind": {
-      "session": "Consultation",
-      "visit": "In person",
-      "task": "Task",
-      "call": "Follow-up"
-    }
   },
   "nextStep": {
     "pickCustomer": "Pick the customer first to see the office hours."

@@ -41,7 +41,25 @@ import { gzipSync } from 'node:zlib';
 // JS 199.8: main's personal call ratings under Me and test's pathway finder (Australia's nomination question,
 // Canada's ranking, what-if) merged measure 199.7; none of the finder's code is in the first load (its what-if
 // request has its own file), the rest is the shared chunks' module map (2026-11-25).
-const BUDGET_KB = { js: 199.9, css: 23.0 };
+// JS 200.0: meeting0's calendar picker in the task composer and the tasks row's chips: their code stays
+// lazy; the first load gains only the routes' module-map entries for the shared picker chunk, 199.896 → 199.943
+// locally (2026-11-26).
+// JS 200.4, CSS 23.1: the branch measured 200.018 / 23.010 on Node 26 before meeting0 round 2; its
+// team boards add a «برد» route and nav item to the supervisor, executive and HR panels (pages
+// lazy), 200.300 locally (2026-11-26).
+// CSS 23.2: the pre-PR audit's dark-mode pills, truncation and focus outlines; CI (Linux) measured
+// 23.1x where the local build rounds to 23.0 (2026-11-26).
+// JS 200.6: the speed pass keeps the session through a rate limit (429), retries a short one once and
+// saves the cache only on real changes; 200.3 → 200.52 locally (2026-11-27).
+// JS 200.7: PageHeader isolates a Latin name in Persian titles (<bdi>), which is in the first load; 200.61
+// locally (2026-11-27).
+// JS 201.0: the shared copy and two-step delete strings (common.json «کپی شد», «بله، حذف»), which
+// every panel reads, and icon buttons naming themselves in a tooltip (2026-11-27).
+// JS 201.2: main's personal call ratings under «من» (a route in the Me layout) merged with the
+// automation pass; CI (Node 24) measured 201.1, 200.9 locally (2026-11-28).
+// JS 201.5: the executive customer page's case-file links (#212) merged after the budget above;
+// 201.169 → 201.230 locally, CI (Node 24) measures ~0.2 more (2026-11-28).
+const BUDGET_KB = { js: 201.5, css: 23.2 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

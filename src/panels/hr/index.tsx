@@ -80,7 +80,7 @@ export const hrPanel: PanelDefinition = {
   path: 'hr',
   name: 'panels.hr.name',
   description: 'panels.hr.description',
-  icon: 'user',
+  icon: 'users',
   tone: 'info',
   navLabel: 'panels.hr.nav.label',
   navigation: [
@@ -99,6 +99,13 @@ export const hrPanel: PanelDefinition = {
       label: 'panels.hr.nav.calendar',
       tab: 'panels.hr.tabs.calendar',
       icon: 'calendar',
+    },
+    {
+      id: 'board',
+      permission: HR_PERMISSION,
+      to: 'board',
+      label: 'panels.hr.nav.board',
+      icon: 'grid',
     },
     {
       id: 'staff',
@@ -157,6 +164,15 @@ export const hrPanel: PanelDefinition = {
         data: () => [calendarQuery(weekOf(new Date(), weekStart(calendarKind(i18n.language))))],
         skeleton: 'board',
       }),
+    },
+    {
+      path: 'board',
+      ...lazyPage(
+        () =>
+          import('@/features/tasks/TeamBoardPage').then((module) => ({ default: module.HrBoard })),
+        ['tasks', 'hr'],
+        { guard: hrOnly, skeleton: 'board' },
+      ),
     },
     {
       path: 'staff',

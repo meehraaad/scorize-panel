@@ -73,9 +73,21 @@ export const supervisorPanel: PanelDefinition = {
           } as const,
         ]
       : []),
+    { id: 'board', to: 'board', label: 'panels.supervisor.nav.board', icon: 'grid' },
     { id: 'reports', to: 'reports', label: 'panels.supervisor.nav.reports', icon: 'chart' },
   ],
   routes: [
+    {
+      path: 'board',
+      ...lazyPage(
+        () =>
+          import('@/features/tasks/TeamBoardPage').then((module) => ({
+            default: module.SupervisorBoard,
+          })),
+        ['tasks'],
+        { skeleton: 'board' },
+      ),
+    },
     {
       index: true,
       ...lazyPage(() => import('@/features/supervisor/TodayPage'), ['supervisor'], {
@@ -93,6 +105,8 @@ export const supervisorPanel: PanelDefinition = {
     {
       path: 'files/:id',
       ...lazyPage(() => import('@/features/supervisor/CaseLayout'), ['supervisor', 'notes'], {
+        // Loaded with the case file, so the first load stays small.
+        guard: async (args) => (await import('./toExecutive')).caseFileToExecutive(args),
         data: ({ params }) => {
           const id = idParam(params.id);
           return [id !== null && caseQuery(id)];

@@ -262,13 +262,6 @@
       "all": "All activity"
     }
   },
-  "taskDialog": {
-    "title": "New task about this applicant",
-    "text": "What needs doing?",
-    "placeholder": "For example: review the second SOP draft",
-    "due": "Due",
-    "save": "Save task"
-  },
   "documents": {
     "aside": "Research interests",
     "title": "Requested documents",
@@ -381,8 +374,7 @@
     "hidden": "••••••••",
     "show": "Show {{label}}",
     "hide": "Hide {{label}}",
-    "copy": "Copy {{label}}",
-    "copied": "{{label}} copied"
+    "copy": "Copy {{label}}"
   },
   "activity": {
     "title": "Activity",
@@ -702,7 +694,7 @@
       "new_only": "Would see it with scopes, doesn't today"
     },
     "fromCountries": {
-      "button": "Make scopes from today's countries",
+      "button": "Make from countries",
       "hint": "Each country supervisor gets an «every service» scope in each of their countries.",
       "done": "{{n}} scopes made."
     },

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { queryClient } from '@/lib/api/queryClient';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
+import { withoutExecutivePanel } from '@/mocks/handlers';
 import '@/test/server';
 
 /*
@@ -191,7 +192,7 @@ const PAGES: PageCase[] = [
     '/supervisor/reports',
     '/executive/manager/mail',
   ].map((path) => ({ path, user: MARYAM })),
-  // Writer panel.
+  // Executive panel.
   ...[
     '/executive/customers',
     '/executive/customers/1240/desk/124000',
@@ -205,13 +206,9 @@ const PAGES: PageCase[] = [
     '/executive/tickets',
     '/executive/tickets?department=writing',
   ].map((path) => ({ path, user: MARYAM })),
-  ...['/writer', '/writer/orders/1240'].map((path) => ({ path, user: MARYAM })),
-  // Tickets pages: the thread's messages are chained after the list in the loader. (A case's
-  // tickets address in the supervisor panel opens the chat window: Supervisor.test.tsx.)
-  ...['/writer/orders/1240/tickets'].map((path) => ({
+  ...['/executive/writing', '/executive/writing/orders/1240'].map((path) => ({
     path,
     user: MARYAM,
-    later: [{ key: '"messages"', why: "the thread's id comes from the list (backend item H55)" }],
   })),
   // Founders panel.
   ...['/founders', '/founders/conversations/900', '/founders/site-health'].map((path) => ({
@@ -332,6 +329,8 @@ describe('page data loads with the page, not after it', () => {
 
   it.each(PAGES)('$path', async ({ path, user, later = [] }) => {
     localStorage.setItem('scorize.mock.session', String(user));
+    // A case file opens in the supervisor panel only for people without the executive panel.
+    if (path.startsWith('/supervisor/files/')) withoutExecutivePanel(user);
     const { fetches, location } = await openAndRecord(path);
 
     // The page itself opened (no redirect to login or elsewhere).

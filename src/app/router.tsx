@@ -34,6 +34,7 @@ import { lazyPage, prefetchQueries } from '@/lib/router/lazyPage';
 import { setPreloadRoutes } from '@/lib/router/preload';
 import { callRatingsQuery } from '@/lib/sales/callRatings';
 import { toPathways } from '@/panels/pathwayRoutes';
+import { writerRedirects } from '@/panels/executive/writing';
 import { PANELS, canOpen, panelsFor, preferredPanel, startTarget } from '@/panels/registry';
 import { panelHref, type PanelDefinition } from '@/panels/types';
 import { ErrorPage, NotFoundPage, SectionError } from './ErrorPage';
@@ -294,6 +295,7 @@ const pageRoutes: RouteObject[] = [
   // Migration pathways: from the management panel to the sales and the marketing manager's areas.
   { path: 'founders/pathways', loader: toPathways },
   { path: 'founders/pathways/:id', loader: toPathways },
+  ...writerRedirects,
   ...PANELS.map(panelRoutes),
   // The assessment preview pages: development, and the test server's build
   // (VITE_ASSESSMENT_PREVIEW=true). Production builds drop them; Django also refuses
@@ -309,7 +311,7 @@ const pageRoutes: RouteObject[] = [
               queryKey: ['assessment-management', 'viewer'],
               queryFn: async () => {
                 try {
-                  return await api<SessionUser>('/profile/auth/v1/whoami/');
+                  return await api<SessionUser>('/profile/auth/v1/whoami/?lean=1');
                 } catch (error) {
                   if (error instanceof ApiError && (error.status === 401 || error.status === 403))
                     return null;

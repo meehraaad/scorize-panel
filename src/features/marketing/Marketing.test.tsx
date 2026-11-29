@@ -55,10 +55,14 @@ describe('marketing panel', () => {
     expect(await within(own).findByText('تلگرام')).toBeInTheDocument();
     expect(await toasts().findByText('منبع اضافه شد.')).toBeInTheDocument();
 
-    // Unused: deleted. Used: archived instead.
+    // Unused: deleted. Used: archived instead. Each asks once first.
     await user.click(within(own).getByRole('button', { name: 'حذف منبع تلگرام' }));
+    await user.click(within(own).getByRole('button', { name: 'حذف منبع تلگرام: بله، حذف' }));
     await waitFor(() => expect(within(own).queryByText('تلگرام')).toBeNull());
     await user.click(within(own).getByRole('button', { name: 'بایگانی منبع اینستاگرام' }));
+    await user.click(
+      within(own).getByRole('button', { name: 'بایگانی منبع اینستاگرام: بله، بایگانی' }),
+    );
     expect(
       await toasts().findByText('لیدهایی این منبع را دارند، پس بایگانی شد.'),
     ).toBeInTheDocument();
@@ -127,7 +131,7 @@ describe('marketing board', () => {
   it('shows the manager’s stages as lanes with their cards', async () => {
     loginAs(ELHAM);
     renderApp('/marketing/board');
-    const board = await screen.findByRole('region', { name: 'مرحله‌های بُرد' });
+    const board = await screen.findByRole('region', { name: 'مرحله‌های برد' });
     const making = within(board).getByRole('region', { name: 'در حال تولید' });
     expect(
       within(making).getByRole('button', { name: 'باز کردن «ریلز «پذیرش بدون آیلتس در آلمان»»' }),
