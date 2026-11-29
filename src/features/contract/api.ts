@@ -183,6 +183,12 @@ export interface PaymentData {
     bank?: string;
     /** When finance moved this invoice to this account (its old one was closed); null: never. */
     changed_at?: string | null;
+    /**
+     * 6 digits to write in the transfer's description: the bank's SMS carries it back, so the
+     * payment is found even when others have the same amount (lang finance phase 2, part 4). Null
+     * or missing: this account's bank doesn't send it, so nothing is asked.
+     */
+    code?: string | null;
   };
   /** A transfer receipt can be sent now (an invoice started online, on an account with a card, too). */
   receipt_allowed: boolean;

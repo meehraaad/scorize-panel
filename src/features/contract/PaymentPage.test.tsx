@@ -66,6 +66,8 @@ describe('payment page', () => {
     await openPayment('/payments/501?method=receipt');
     expect(screen.getByRole('region', { name: 'پرداخت با رسید' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^پرداخت ۴۵/ })).toBeNull();
+    // No code when the account's bank SMS doesn't carry one.
+    expect(screen.queryByText('کد واریز')).toBeNull();
   });
 
   it('tells the customer when the invoice moved to a new account', async () => {
@@ -83,6 +85,20 @@ describe('payment page', () => {
     const form = screen.getByRole('region', { name: 'پرداخت با رسید' });
     expect(within(form).getByText(/حساب مقصد این فاکتور .* عوض شد/)).toBeInTheDocument();
     expect(within(form).getByText('ملت')).toBeInTheDocument();
+  });
+
+  it('asks for the transfer code when the bank sends it back', async () => {
+    server.use(
+      http.get('/api/applicant/v1/payments/501/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        const data = (await answer?.json()) as { bank: object };
+        return HttpResponse.json({ ...data, bank: { ...data.bank, code: '482913' } });
+      }),
+    );
+    await openPayment('/payments/501?method=receipt');
+    const form = screen.getByRole('region', { name: 'پرداخت با رسید' });
+    expect(within(form).getByText('482913')).toBeInTheDocument();
+    expect(within(form).getByText(/در شرح انتقال بنویسید/)).toBeInTheDocument();
   });
 
   it("shows an instalment's whole contract under its invoice", async () => {

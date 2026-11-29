@@ -633,6 +633,7 @@ const BANK = {
   holder: 'شرکت اسکورایز',
   bank: 'ملت',
   changed_at: null as string | null,
+  code: null as string | null,
 };
 
 function saraContract(): ContractData {

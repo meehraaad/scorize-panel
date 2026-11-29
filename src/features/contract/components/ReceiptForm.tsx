@@ -90,6 +90,12 @@ export function ReceiptForm({
       )}
       {payment.bank.card && <CopyRow label={t('payment.receipt.card')} value={payment.bank.card} />}
       {payment.bank.iban && <CopyRow label={t('payment.receipt.iban')} value={payment.bank.iban} />}
+      {payment.bank.code && (
+        <>
+          <CopyRow label={t('payment.receipt.code')} value={payment.bank.code} />
+          <p className="m-0 text-sm text-text-2">{t('payment.receipt.codeHint')}</p>
+        </>
+      )}
       <p className="m-0 text-sm">
         {t('payment.receipt.holder')} <b>{payment.bank.holder}</b>
       </p>

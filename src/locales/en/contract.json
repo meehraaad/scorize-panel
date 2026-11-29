@@ -154,6 +154,8 @@
       "iban": "IBAN (Sheba)",
       "copyLabel": "Copy {{name}}",
       "holder": "Account holder:",
+      "code": "Transfer code",
+      "codeHint": "Write this code in the transfer's description so your payment is found sooner. The amount stays the same.",
       "file": "Receipt file",
       "choose": "Choose the receipt file",
       "dropHint": "or drop it here",
