@@ -13,6 +13,7 @@ import { handoffHandlers, resetHandoffMocks } from './handoff';
 import { mailHandlers, resetMailMocks } from './mail';
 import { attendanceHandlers, resetAttendanceMocks } from './attendance';
 import { financeHandlers, resetFinanceMocks } from './finance';
+import { flowHandlers, resetFlowMocks } from './financeFlow';
 import { openExplanations, outgoingHandlers, resetOutgoingMocks } from './financeOutgoing';
 import { hrHandlers, openFormStatus, resetHrMocks } from './hr';
 import { marketingHandlers } from './marketing';
@@ -501,12 +502,14 @@ export const handlers = [
   ...hrPayHandlers,
   ...financeHandlers,
   ...outgoingHandlers,
+  ...flowHandlers,
 ];
 
 /** Test helper: forget the mock login session and server-side flow. */
 export function resetMockSession() {
   resetFinanceMocks();
   resetOutgoingMocks();
+  resetFlowMocks();
   resetExecutiveMocks();
   resetAssessmentMocks();
   resetWorkflowMocks();

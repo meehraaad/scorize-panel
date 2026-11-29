@@ -22,6 +22,7 @@ const CODES = [
   'explained',
   'not_a_match',
   'linked',
+  'not_open',
 ] as const;
 type Code = (typeof CODES)[number];
 const KNOWN_CODES: ReadonlySet<string> = new Set(CODES);

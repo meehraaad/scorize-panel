@@ -7,6 +7,7 @@ import {
   FINANCE_API,
   FINANCE_KEY,
   type Account,
+  type BalanceGap,
   type AccountKind,
   type Currency,
   type DryRun,
@@ -200,4 +201,10 @@ export const useSaveExpense = () =>
 export const useDeleteExpense = () =>
   useDecisionMutation((id: number) =>
     api(`${FINANCE_API}/expenses/${String(id)}/`, { method: 'DELETE' }),
+  );
+
+/** A balance gap's reason: it closes the gap and its task (the bell). */
+export const useExplainGap = () =>
+  useDecisionMutation(({ id, note }: { id: number; note: string }) =>
+    post<BalanceGap>(`gaps/${String(id)}/explain/`, { note }),
   );

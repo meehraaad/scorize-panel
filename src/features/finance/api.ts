@@ -659,3 +659,117 @@ export const explanationsQuery = queryOptions({
   queryFn: ({ signal }) =>
     api<{ count: number; results: Explanation[] }>(`${FINANCE_API}/me/explanations/`, { signal }),
 });
+
+// «گردش و مغایرت» (lang `flow.py`, `finance/reconcile.py`, finance phase 2 part 6).
+
+export type GapState = 'open' | 'resolved' | 'explained';
+/** Whether an account's balance can be checked against its bank messages. */
+export type FlowCheck = 'ok' | 'gap' | 'no_balance' | 'no_sms';
+
+export interface GapEnd {
+  /** The bank message. */
+  id: number;
+  at: string;
+  /** Tomans, as the bank wrote it. */
+  balance: number;
+}
+
+export interface GapStep {
+  id: number;
+  at: string;
+  direction: 'in' | 'out';
+  amount: number;
+  balance: number | null;
+}
+
+/**
+ * Two bank messages with a balance whose money doesn't add up between them (usually a message that
+ * never reached the phone). `difference` is the bank's figure less what it should have been: below
+ * zero, money left with no message.
+ */
+export interface BalanceGap {
+  id: number;
+  state: GapState;
+  expected: number;
+  observed: number;
+  difference: number;
+  before: GapEnd;
+  after: GapEnd;
+  created_at: string;
+  resolved_at: string | null;
+  note: string;
+  by: Named | null;
+  explained_at: string | null;
+  may_explain: boolean;
+  /** The messages between the two balances (open gaps only), at most 30. */
+  steps: GapStep[];
+  more_steps: boolean;
+}
+
+export interface FlowAccount {
+  account: MoneyAccount;
+  kind: AccountKind;
+  active: boolean;
+  holder: Named | null;
+  in: { payments: number; payments_count: number; incomes: number; total: number };
+  out: { expenses: number; unexplained: number; unexplained_count: number; total: number };
+  transfers: { in: number; out: number };
+  net: number;
+  check: FlowCheck;
+  /** The bank's last balance by the period's end, and our ledger's at that same moment. */
+  bank: { balance: number; at: string; ledger: number; difference: number } | null;
+  ledger: number;
+  open_asks: number;
+  gaps: BalanceGap[];
+}
+
+export interface FlowCurrency {
+  currency: Currency;
+  in: number;
+  out: number;
+  unexplained: number;
+  /** Moved between our own accounts, counted once. */
+  moved: number;
+  net: number;
+  accounts: number;
+  open_gaps: number;
+  open_asks: number;
+  unchecked: number;
+}
+
+export interface FlowData {
+  from: string;
+  to: string;
+  currencies: FlowCurrency[];
+  accounts: FlowAccount[];
+}
+
+export type FlowPeriod = 'month' | 'last' | 'range';
+export const FLOW_PERIODS: readonly FlowPeriod[] = ['month', 'last', 'range'];
+
+export interface FlowFilter {
+  from?: string | undefined;
+  to?: string | undefined;
+}
+
+export function flowPeriodOf(params: URLSearchParams): FlowPeriod {
+  const value = params.get('period');
+  return FLOW_PERIODS.find((period) => period === value) ?? 'month';
+}
+
+/** The period from the page address: this month (the default), last month, or a range of days. */
+export function flowFilterOf(params: URLSearchParams, kind: CalendarKind): FlowFilter {
+  const period = flowPeriodOf(params);
+  const days =
+    period === 'range'
+      ? { from: params.get('from') ?? undefined, to: params.get('to') ?? undefined }
+      : monthRange(kind, period === 'last' ? -1 : 0);
+  return { from: days.from, to: days.to };
+}
+
+export const flowQuery = (filter: FlowFilter) =>
+  queryOptions({
+    queryKey: [...FINANCE_KEY, 'flow', filter],
+    queryFn: ({ signal }) =>
+      api<FlowData>(`${FINANCE_API}/flow/${searchOf({ ...filter })}`, { signal }),
+  });

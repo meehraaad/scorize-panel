@@ -70,7 +70,9 @@ import { gzipSync } from 'node:zlib';
 // lists stay lazy. +0.2 KB JS and +0.1 CSS locally, plus CI's Node 24 margin (2026-11-29).
 // JS 203.6: the withdrawal popup's once-a-session check in the workspace and finance in the task
 // panels (bell, dock); the popup and its form stay lazy, +0.2 KB locally (2026-11-29).
-const BUDGET_KB = { js: 203.6, css: 23.6 };
+// JS 203.8: «گردش و مغایرت» in the finance nav and its route's page data (the period filter); the
+// page, its gap card and dialog stay lazy, +0.1 KB locally (2026-11-30).
+const BUDGET_KB = { js: 203.8, css: 23.6 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

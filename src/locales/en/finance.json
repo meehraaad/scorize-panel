@@ -46,7 +46,8 @@
     "ambiguous": "Another active template reads this message too.",
     "explained": "A colleague has just explained it. Nothing was booked twice.",
     "not_a_match": "This expense doesn't fit this withdrawal (account or amount), or is linked already.",
-    "linked": "An expense from a bank SMS keeps its account, amount and time."
+    "linked": "An expense from a bank SMS keeps its account, amount and time.",
+    "not_open": "This gap was just closed or explained."
   },
   "match": {
     "short": {
@@ -615,5 +616,84 @@
       "other": "Fix this field."
     },
     "changedAt": "{{when}}: {{fields}}"
+  },
+  "flow": {
+    "title": "Balance check",
+    "subtitle": "Every bank SMS with a balance checks the one before it. When the money in and out between two of them doesn't add up to the bank's balance, a message probably never arrived, and the account's holder is told. Each currency is counted on its own.",
+    "period": "Period",
+    "periods": {
+      "month": "This month",
+      "last": "Last month",
+      "range": "Other dates"
+    },
+    "from": "From",
+    "to": "To",
+    "empty": {
+      "title": "Nothing moved in this period",
+      "text": "Pick another period. Accounts are set up on the Accounts page."
+    },
+    "currency": "Currency",
+    "totals": "In {{currency}}, every account",
+    "stat": {
+      "in": "Money in",
+      "out": "Explained money out",
+      "unexplained": "Unexplained withdrawals",
+      "gaps": "Open gaps",
+      "gapsUnit": "open"
+    },
+    "moved": "Moved between our own accounts: {{amount}}. Not counted in the totals above.",
+    "allFit": "Every account with a balance agrees with its bank.",
+    "gapsHeading": "Accounts with a gap",
+    "accountsHeading": "Accounts",
+    "note": "Amounts are in each account's own currency, and currencies are never added together. “Our balance” is our ledger's balance at the moment of the bank's message.",
+    "inactive": "Inactive",
+    "check": {
+      "ok": "Agrees with the bank",
+      "no_balance": "No balance: can't be checked",
+      "no_sms": "No bank SMS; our ledger only"
+    },
+    "in": "In",
+    "out": "Out",
+    "transfers": "Between our accounts",
+    "transfersValue": "{{into}} in, {{out}} out",
+    "bankBalance": "Bank balance",
+    "ourBalance": "Our balance",
+    "ledgerDifference": "On {{when}} the bank's balance differs from our ledger by {{amount}}: deposits not tied to an invoice, unexplained withdrawals, or money that was there before the system.",
+    "asks": "{{n}} withdrawals waiting for an explanation",
+    "resolved": "Gap resolved by a late SMS ({{when}}).",
+    "explained": "Gap explained: “{{note}}”, {{name}}",
+    "openCount": "{{n}} open",
+    "dayTime": "{{day}} {{time}}",
+    "gap": {
+      "short": "Between {{start}} and {{end}}, {{amount}} left with no SMS",
+      "over": "Between {{start}} and {{end}}, {{amount}} came in with no SMS",
+      "explain": "Explain the gap",
+      "late": "If the SMS arrives late, this gap closes by itself.",
+      "holderKnows": "The account's holder, {{name}}, has been told.",
+      "financeKnows": "The account has no active holder; the account managers have been told.",
+      "expected": "Should have been",
+      "bankSays": "The bank says",
+      "messages": "Messages in this span",
+      "chain": "Bank messages, in order",
+      "message": "SMS {{when}}",
+      "balance": "Balance",
+      "noBalance": "No balance",
+      "in": "Deposit {{when}}",
+      "out": "Withdrawal {{when}}",
+      "more": "and more messages…",
+      "bankBalance": "Bank balance"
+    },
+    "dialog": {
+      "title": "Explain the gap",
+      "short": "{{amount}} short",
+      "over": "{{amount}} over",
+      "where": "{{account}}, between {{start}} and {{end}}",
+      "text": "If you know why the balance doesn't add up, write the reason. The gap closes and no money moves. If you think an SMS never arrived, check the phone's messages first.",
+      "note": "Reason",
+      "hint": "For example a bank fee with no SMS, or a message deleted on the phone.",
+      "needed": "Write the reason.",
+      "save": "Save explanation",
+      "saved": "Gap explained"
+    }
   }
 }

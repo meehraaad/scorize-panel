@@ -10,6 +10,8 @@ import {
   depositsQuery,
   devicesQuery,
   expenseAccountsQuery,
+  flowFilterOf,
+  flowQuery,
   outgoingFilterOf,
   outgoingQuery,
   receiptsQuery,
@@ -58,6 +60,14 @@ const NAVIGATION = [
     permission: EXPENSES_PERMISSIONS,
   },
   {
+    id: 'flow',
+    to: 'flow',
+    label: 'panels.finance.nav.flow',
+    tab: 'panels.finance.tabs.flow',
+    icon: 'retry',
+    permission: REPORTS_PERMISSION,
+  },
+  {
     id: 'accounts',
     to: 'accounts',
     label: 'panels.finance.nav.accounts',
@@ -92,7 +102,7 @@ const holders = (permission: string | readonly string[]) => async () => {
  * sale or upload); the received list proves each payment; the accounts page keeps where money may
  * be paid to, the auto-settle switch and the phones; the template builder teaches the server a
  * bank's SMS; «خروجی‌ها» asks what each withdrawal was for and books expenses with no SMS (phase 2,
- * part 5). Django: `api/finance/v1/`. Every page is its own lazy chunk.
+ * part 5); «گردش و مغایرت» sums each account's money in and out and checks the bank's balances (part 6). Django: `api/finance/v1/`. Every page is its own lazy chunk.
  */
 export const financePanel: PanelDefinition = {
   id: 'finance',
@@ -136,6 +146,16 @@ export const financePanel: PanelDefinition = {
           outgoingQuery(
             outgoingFilterOf(new URL(request.url).searchParams, calendarKind(i18n.language)),
           ),
+        ],
+        skeleton: 'list',
+      }),
+    },
+    {
+      path: 'flow',
+      ...lazyPage(() => import('@/features/finance/FlowPage'), ['finance'], {
+        guard: holders(REPORTS_PERMISSION),
+        data: ({ request }) => [
+          flowQuery(flowFilterOf(new URL(request.url).searchParams, calendarKind(i18n.language))),
         ],
         skeleton: 'list',
       }),
