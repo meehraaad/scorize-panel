@@ -143,7 +143,7 @@ function PairingCode({ pairing, onDone }: { pairing: Pairing; onDone: () => void
       >
         {expired ? t('devices.codeExpired') : t('devices.codeLeft', { clock })}
       </span>
-      <ol className="m-0 flex flex-col gap-1.5 ps-5 text-sm leading-7">
+      <ol className="m-0 flex list-decimal flex-col gap-1.5 ps-5 text-sm leading-7 [&:lang(fa)]:list-[persian]">
         <li>{t('devices.step1')}</li>
         <li>{t('devices.step2')}</li>
         <li>{pairing.device ? t('devices.step3Again') : t('devices.step3')}</li>

@@ -62,7 +62,10 @@ import { gzipSync } from 'node:zlib';
 // JS 202.8 / CSS 23.4: the finance panel (finance phase 1): its definition, role, nav strings and the
 // queries its routes start; every page stays lazy. 201.2 → 202.6 JS and 23.0 → 23.3 CSS locally,
 // plus CI's ~0.2 (2026-11-28).
-const BUDGET_KB = { js: 202.8, css: 23.4 };
+// JS 203.0 / CSS 23.5: finance phase 2 part 4 (bank SMS): the unread-SMS query and its key that the
+// templates route starts, and the pairing card's classes; every page stays lazy. Both were a few bytes
+// over 202.8 / 23.4 locally (2026-11-29).
+const BUDGET_KB = { js: 203.0, css: 23.5 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

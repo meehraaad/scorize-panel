@@ -2,6 +2,7 @@ import { redirect } from 'react-router';
 import {
   ACCOUNTS_PERMISSIONS,
   ALL_ACCOUNTS_PERMISSION,
+  BANK_SMS_PERMISSION,
   REPORTS_PERMISSION,
   REVIEW_PERMISSION,
   accountsQuery,
@@ -11,6 +12,7 @@ import {
   receivedFilterOf,
   receivedQuery,
   templatesQuery,
+  unreadSmsQuery,
 } from '@/features/finance/api';
 import { queryClient } from '@/lib/api/queryClient';
 import { hasAnyPermission } from '@/lib/auth/roles';
@@ -125,7 +127,7 @@ export const financePanel: PanelDefinition = {
       path: 'templates',
       ...lazyPage(() => import('@/features/finance/SmsTemplatesPage'), ['finance'], {
         guard: holders(ALL_ACCOUNTS_PERMISSION),
-        data: () => [templatesQuery, accountsQuery],
+        data: () => [templatesQuery, accountsQuery, holds(BANK_SMS_PERMISSION) && unreadSmsQuery],
         skeleton: 'list',
       }),
     },

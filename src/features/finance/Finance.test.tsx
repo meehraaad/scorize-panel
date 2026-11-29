@@ -237,7 +237,7 @@ describe('finance panel', () => {
     loginAs(AMIR);
     renderApp('/finance/templates?template=2');
     expect(await screen.findByText('این پیام خوانده شد')).toBeInTheDocument();
-    await user.type(screen.getByLabelText('نمونهٔ پیامک واریز'), ' تغییر');
+    await user.type(screen.getByLabelText('نمونهٔ پیامک بانک'), ' تغییر');
     expect(screen.getByText(/نمونه بعد از خواندن عوض شده/)).toBeInTheDocument();
     // The old marks aren't tried on the new text, or saved.
     expect(screen.getByRole('button', { name: 'ذخیرهٔ پیش‌نویس' })).toBeDisabled();
