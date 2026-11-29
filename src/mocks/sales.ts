@@ -1003,7 +1003,7 @@ export function customerInstalments(data: SalesState, customer: number): Custome
       state,
       review: receipt === 'review',
       number: index,
-      count: rows.length,
+      count: rows.length - 1, // the first row is the prepayment
       currency: 'IRT',
       payment:
         made && state !== 'paid'

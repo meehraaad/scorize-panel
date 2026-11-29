@@ -2660,7 +2660,11 @@ export const applicantHandlers = [
       instalment:
         payment.installment === null
           ? null
-          : { number: payment.installment, count: sara.contract.installments.length },
+          : {
+              number: payment.installment,
+              // The prepayment isn't one of the M in «قسط N از M».
+              count: sara.contract.installments.filter((row) => row.number > 0).length,
+            },
     });
   }),
 

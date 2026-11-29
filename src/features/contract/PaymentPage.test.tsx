@@ -297,7 +297,7 @@ describe('an invoice by its public link', () => {
   it('says which instalment of the contract it is', async () => {
     renderApp('/pay/TOKEN501');
     expect(
-      await screen.findByRole('heading', { name: 'قسط ۲ از ۴', level: 1 }),
+      await screen.findByRole('heading', { name: 'قسط ۲ از ۳', level: 1 }),
     ).toBeInTheDocument();
     expect(screen.getByText('برای سارا احمدی')).toBeInTheDocument();
   });
