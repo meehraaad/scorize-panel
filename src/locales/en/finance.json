@@ -267,7 +267,8 @@
       "auto_settle_max": "Auto-settle limit",
       "sms_senders": "Senders",
       "manager_id": "Manager",
-      "moved_payment": "Invoice moved"
+      "moved_payment": "Invoice moved",
+      "balance": "Balance corrected"
     }
   },
   "accountDialog": {

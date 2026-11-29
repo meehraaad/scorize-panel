@@ -267,7 +267,8 @@
       "auto_settle_max": "سقف تأیید خودکار",
       "sms_senders": "فرستنده‌ها",
       "manager_id": "مسئول",
-      "moved_payment": "انتقال فاکتور"
+      "moved_payment": "انتقال فاکتور",
+      "balance": "اصلاح مانده"
     }
   },
   "accountDialog": {
