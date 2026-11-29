@@ -7,7 +7,7 @@ import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 
-const AMIR = 6; // superuser: every expense key, holds the Mellat account (src/mocks/financeOutgoing.ts)
+const AMIR = 6; // superuser: every expense key (src/mocks/financeOutgoing.ts)
 const FATEMEH = 8; // finance reviewer, no expense key
 
 const loginAs = (id: number) => {
@@ -17,8 +17,6 @@ const loginAs = (id: number) => {
 describe('money out («خروجی‌ها»)', () => {
   beforeEach(async () => {
     localStorage.clear();
-    // The once-a-session popup (src/app/explanations) stays out of these page tests.
-    sessionStorage.setItem('scorize.explanations.seen.6', '1');
     await i18n.changeLanguage('fa');
   });
 
@@ -28,7 +26,7 @@ describe('money out («خروجی‌ها»)', () => {
     expect(await screen.findByRole('heading', { name: 'خروجی‌ها', level: 1 })).toBeInTheDocument();
     const list = screen.getByRole('list');
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(list).getByText(/صاحب حساب: امیر عابدی/)).toBeInTheDocument();
+    expect(within(list).getByText(/صاحب حساب: مریم صادقی/)).toBeInTheDocument();
     expect(within(list).getByText(/همین هزینه است؟ خرید پذیرایی جلسه/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^نیاز به توضیح\s*۲/ })).toHaveAttribute(
       'aria-pressed',

@@ -12,16 +12,16 @@ import type {
 import { forbidden, notFound, pageOf, storage } from './session';
 
 /**
- * Fake money out (lang `api/finance/v1/outgoing.py`, `expenses.py`, finance phase 2 part 5). Amir
- * (6, a superuser, staff 10) holds the Mellat account and every key; Nima (3, a seller, staff 8)
- * holds the Saman account with no finance key, so he sees only his own asks (the popup). Two
- * withdrawals wait: Amir's 250,000 with nothing booked for it, and Nima's 1,800,000 that a manual
- * expense («خرید پذیرایی») fits. One withdrawal is explained; one office expense has no SMS.
+ * Fake money out (lang `api/finance/v1/outgoing.py`, `expenses.py`, finance phase 2 part 5). Maryam
+ * Sadeghi (611, a seller, staff 40) holds the Mellat and Saman accounts with no finance key: she
+ * sees only her own asks (the popup). Amir (6, a superuser) holds every expense key and answers for
+ * anyone. Two withdrawals wait: 250,000 with nothing booked for it, and 1,800,000 that a manual
+ * expense («خرید پذیرایی جلسه») fits. One withdrawal is explained; one office expense has no SMS.
  */
 const API = '/api/finance/v1';
 const AMIR = 6;
-const NIMA = 3;
-const STAFF: Record<number, number> = { 6: 10, 3: 8, 8: 30 };
+const MARYAM = 611;
+const STAFF: Record<number, number> = { 6: 10, 3: 8, 8: 30, 611: 40 };
 const MAX_AMOUNT = 2_147_483_647;
 
 const ACCOUNTS: Record<number, MoneyAccount> = {
@@ -30,8 +30,8 @@ const ACCOUNTS: Record<number, MoneyAccount> = {
   3: { id: 3, title: 'صندوق دلار دفتر', bank: '', tail: '', currency: 'usd' },
 };
 const HOLDERS: Record<number, { id: number; name: string }> = {
-  1: { id: 10, name: 'امیر عابدی' },
-  2: { id: 8, name: 'نیما رستمی' },
+  1: { id: 40, name: 'مریم صادقی' },
+  2: { id: 40, name: 'مریم صادقی' },
 };
 
 interface Withdrawal {
@@ -198,7 +198,7 @@ const log = (
     expense: item.id,
     action,
     changes: list,
-    by: { id: me() ?? 0, name: me() === NIMA ? 'نیما رستمی' : 'امیر عابدی' },
+    by: { id: me() ?? 0, name: me() === MARYAM ? 'مریم صادقی' : 'امیر عابدی' },
     at: new Date().toISOString(),
   });
 };
@@ -246,7 +246,7 @@ export const outgoingHandlers = [
       withdrawal: item.id,
       at: item.occurred_at,
       created_at: new Date().toISOString(),
-      by: { id: staffOf(me()) ?? 0, name: me() === NIMA ? 'نیما رستمی' : 'امیر عابدی' },
+      by: { id: staffOf(me()) ?? 0, name: me() === MARYAM ? 'مریم صادقی' : 'امیر عابدی' },
       file: body.file instanceof File ? '/media/receipt-files/upload.png' : null,
     });
     expenses.push(made);

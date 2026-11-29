@@ -63,6 +63,9 @@ import { boardHandlers, resetBoardMocks } from './boards';
  *   09120000006 / elham.nouri@scorize.local    marketing team: the marketing panel (src/mocks/marketing.ts)
  *   09120000007 / fatemeh.sadeghi@scorize.local finance reviewer: the finance panel's receipts and
  *                                               received list (src/mocks/finance.ts)
+ *   09120000008 / maryam.sadeghi@scorize.local seller holding two bank accounts, no finance key: two
+ *                                               withdrawals wait for her answer (the popup,
+ *                                               src/mocks/financeOutgoing.ts)
  */
 
 export const MOCK_OTP = '123456';
@@ -234,6 +237,23 @@ const users: MockUser[] = [
     phone_number: '09121000003',
     password: MOCK_PASSWORD,
     staff: { id: 3, full_name: 'بهار نیکو', team: 4, is_active: true },
+    applicant: null,
+    is_country_supervisor: false,
+    ...workspace(),
+    is_superuser: false,
+    permissions: [],
+    group_permissions: [],
+  },
+  {
+    // A seller who holds the office's bank accounts and has no finance key: the withdrawals the
+    // bank texted about wait for her answer (src/mocks/financeOutgoing.ts, the popup).
+    id: 611,
+    first_name: 'مریم',
+    last_name: 'صادقی',
+    email: 'maryam.sadeghi@scorize.local',
+    phone_number: '09120000008',
+    password: MOCK_PASSWORD,
+    staff: { id: 40, full_name: 'مریم صادقی', team: 0, is_active: true },
     applicant: null,
     is_country_supervisor: false,
     ...workspace(),

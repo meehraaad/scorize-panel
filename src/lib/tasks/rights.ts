@@ -13,6 +13,7 @@ const ADMIN_PERMISSION: Record<Exclude<TasksPanel, 'staff'>, string> = {
   executive: 'can_assign_supervisor',
   marketing: 'can_manage_marketing',
   hr: 'can_manage_support_staff',
+  finance: 'can_manage_all_wallet',
 };
 
 /** Manages every panel's tasks (and the shared page's): superusers and task managers. */
