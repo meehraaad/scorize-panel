@@ -386,7 +386,10 @@ const FITS: [ValueKind, RegExp][] = [
   ['date', /^(?:\d{4}|\d{2})([/.-])\d{1,2}\1\d{1,2}$|^\d{1,2}[/.-]\d{1,2}$/],
   ['time', /^\d{1,2}:\d{2}(?::\d{2})?$/],
   ['datetime', /^\d{2,8}([/.-]\d{1,2}){0,2}[-,/_.]\d{1,2}:?\d{2}$/],
+  ['balance', /^(?:\d{1,3}(?:,\d{3})+|\d{1,16})$/],
+  ['reference', /^\d{4,12}$/],
 ];
+const DIRECTION_KINDS = ['keyword', 'keyword_in', 'keyword_out'];
 
 function tokenise(text: string): SmsToken[] {
   return [...text.replace(/\r\n/g, '\n').matchAll(TOKEN)].flatMap((match): SmsToken[] => {
@@ -407,7 +410,7 @@ function tokenise(text: string): SmsToken[] {
 /** A rough dry run: a sample "reads" when it has every fixed word of the parts and a number for the amount. */
 function readSample(parts: SmsPart[], unit: 'rial' | 'toman', sample: string) {
   const words = parts.flatMap((part) =>
-    part.kind === 'fixed' || part.kind === 'keyword'
+    part.kind === 'fixed' || DIRECTION_KINDS.includes(part.kind)
       ? tokenise(part.text ?? '').map((t) => t.text)
       : [],
   );
@@ -427,6 +430,11 @@ function readSample(parts: SmsPart[], unit: 'rial' | 'toman', sample: string) {
     occurred_at: parts.some((part) => part.kind === 'datetime' || part.kind === 'time')
       ? minutesAgo(10)
       : null,
+    direction: parts.some((part) => part.kind === 'keyword_out')
+      ? ('out' as const)
+      : ('in' as const),
+    balance: parts.some((part) => part.kind === 'balance') ? 2_500_000 : null,
+    reference: '',
   };
 }
 
@@ -605,8 +613,12 @@ export const financeHandlers = [
       samples: string[];
     };
     const count = (kind: string) => body.parts.filter((part) => part.kind === kind).length;
-    if (count('amount') !== 1 || count('card') !== 1 || !count('keyword'))
-      return HttpResponse.json({ error: 'Mark exactly one amount and one card.', results: [] });
+    const directions = count('keyword') + count('keyword_in') + count('keyword_out');
+    if (count('amount') !== 1 || count('card') !== 1 || directions !== 1)
+      return HttpResponse.json({
+        error: 'Mark exactly one amount, one card and one money-in or money-out word.',
+        results: [],
+      });
     return HttpResponse.json({
       error: null,
       results: body.samples.map((sample) => ({

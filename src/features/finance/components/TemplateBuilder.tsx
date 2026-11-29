@@ -34,12 +34,15 @@ const MAX_SAMPLES = 10;
 // How each role looks on its token (tokens only, both themes).
 const ROLE_CLASS: Record<Role, string> = {
   fixed: 'bg-surface shadow-[inset_0_0_0_1px_var(--line-2)]',
-  keyword: 'bg-warn-tint text-warn shadow-[inset_0_0_0_1px_var(--warn)]',
+  keyword_in: 'bg-good-tint text-good shadow-[inset_0_0_0_1px_var(--good)] font-semibold',
+  keyword_out: 'bg-warn-tint text-warn shadow-[inset_0_0_0_1px_var(--warn)] font-semibold',
   amount: 'bg-tint text-primary-text shadow-[inset_0_0_0_1px_var(--primary)]',
   card: 'bg-info-tint text-info shadow-[inset_0_0_0_1px_var(--info)]',
   date: 'bg-good-tint text-good shadow-[inset_0_0_0_1px_var(--good)]',
   time: 'bg-good-tint text-good shadow-[inset_0_0_0_1px_var(--good)]',
   datetime: 'bg-good-tint text-good shadow-[inset_0_0_0_1px_var(--good)]',
+  balance: 'bg-info-tint text-info shadow-[inset_0_0_0_1px_var(--line-2)]',
+  reference: 'bg-tint text-primary-text shadow-[inset_0_0_0_1px_var(--line-2)]',
   ignore: 'bg-neutral-tint text-neutral shadow-[inset_0_0_0_1px_var(--line-2)] line-through',
   rest: 'bg-neutral-tint text-neutral shadow-[inset_0_0_0_1px_var(--line-2)] line-through',
 };
@@ -334,6 +337,22 @@ export function TemplateBuilder({
                       ? f.dateTime(first.reading.occurred_at)
                       : t('templates.noTime')}
                   </dd>
+                  <dt className="text-text-2">{t('templates.direction')}</dt>
+                  <dd className="m-0">
+                    {t(first.reading.direction === 'out' ? 'templates.out' : 'templates.in')}
+                  </dd>
+                  {first.reading.balance != null && (
+                    <>
+                      <dt className="text-text-2">{t('templates.roles.balance')}</dt>
+                      <dd className="m-0 tabular-nums">{m.toman(first.reading.balance)}</dd>
+                    </>
+                  )}
+                  {first.reading.reference && (
+                    <>
+                      <dt className="text-text-2">{t('templates.roles.reference')}</dt>
+                      <dd className="m-0 tabular-nums">{f.digits(first.reading.reference)}</dd>
+                    </>
+                  )}
                 </dl>
               )}
             </div>

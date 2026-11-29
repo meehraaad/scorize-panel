@@ -7,9 +7,20 @@ import type { PartShape, SmsPart, SmsToken, ValueKind } from './api';
  * `rest` is «the rest of the line» (an ignored part of shape `line`): it covers the line's
  * following tokens. A line break is always fixed text.
  */
-export type Role = 'fixed' | 'keyword' | ValueKind | 'ignore' | 'rest';
+export type Role = 'fixed' | 'keyword_in' | 'keyword_out' | ValueKind | 'ignore' | 'rest';
 
-export const VALUE_ROLES: readonly ValueKind[] = ['amount', 'card', 'date', 'time', 'datetime'];
+/** The words that say which way the money went: a template marks exactly one. */
+export const DIRECTION_ROLES = ['keyword_in', 'keyword_out'] as const;
+
+export const VALUE_ROLES: readonly ValueKind[] = [
+  'amount',
+  'card',
+  'date',
+  'time',
+  'datetime',
+  'balance',
+  'reference',
+];
 
 /** The roles a token may take: numbers what they can be read as, words and signs the rest. */
 export function rolesFor(token: SmsToken): Role[] {
@@ -17,7 +28,7 @@ export function rolesFor(token: SmsToken): Role[] {
   const values = VALUE_ROLES.filter((kind) => token.fits.includes(kind));
   return token.kind === 'num'
     ? [...values, 'fixed', 'ignore', 'rest']
-    : ['fixed', 'keyword', 'ignore', 'rest'];
+    : ['fixed', ...DIRECTION_ROLES, 'ignore', 'rest'];
 }
 
 /**
@@ -62,7 +73,8 @@ export function buildParts(tokens: readonly SmsToken[], roles: readonly Role[]):
       return;
     }
     flush();
-    if (role === 'keyword') parts.push({ kind: 'keyword', text: token.text });
+    if (role === 'keyword_in' || role === 'keyword_out')
+      parts.push({ kind: role, text: token.text });
     else if (role === 'ignore') parts.push({ kind: 'ignore', shape: 'token' });
     else if (role === 'rest') parts.push({ kind: 'ignore', shape: 'line' });
     else if (role === 'date' || role === 'datetime')
@@ -73,9 +85,16 @@ export function buildParts(tokens: readonly SmsToken[], roles: readonly Role[]):
   return parts;
 }
 
-/** What a template still lacks before it can read anything: Django needs these three. */
-export function missingRoles(roles: readonly Role[]): ('amount' | 'card' | 'keyword')[] {
-  return (['amount', 'card', 'keyword'] as const).filter((role) => !roles.includes(role));
+/**
+ * What a template still lacks before it can read anything: Django needs an amount, a card and one
+ * direction word (two is also wrong: `direction`).
+ */
+export function missingRoles(roles: readonly Role[]): ('amount' | 'card' | 'direction')[] {
+  const directions = roles.filter((role) => role === 'keyword_in' || role === 'keyword_out');
+  return [
+    ...(['amount', 'card'] as const).filter((role) => !roles.includes(role)),
+    ...(directions.length === 1 ? [] : (['direction'] as const)),
+  ];
 }
 
 // Django's tokeniser (`TOKEN`), to count the tokens of a saved part's text: numbers (with their
@@ -102,11 +121,12 @@ export function rolesFromParts(
   let index = 0;
   const same = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
   for (const part of parts) {
-    if (part.kind === 'fixed' || part.kind === 'keyword') {
+    const direction = part.kind === 'keyword' ? 'keyword_in' : part.kind;
+    if (direction === 'fixed' || direction === 'keyword_in' || direction === 'keyword_out') {
       for (const text of tokenTexts(part.text ?? '')) {
         const token = tokens[index];
         if (!token || !same(token.text, text)) return null;
-        roles[index] = part.kind === 'keyword' && token.kind !== 'nl' ? 'keyword' : 'fixed';
+        roles[index] = direction !== 'fixed' && token.kind !== 'nl' ? direction : 'fixed';
         index += 1;
       }
     } else if (part.kind === 'ignore' && part.shape === 'line') {
@@ -116,8 +136,9 @@ export function rolesFromParts(
     } else {
       const token = tokens[index];
       if (!token || token.kind === 'nl') return null;
-      if (part.kind !== 'ignore' && !token.fits.includes(part.kind)) return null;
-      roles[index] = part.kind === 'ignore' ? 'ignore' : part.kind;
+      const kind = part.kind as ValueKind | 'ignore';
+      if (kind !== 'ignore' && !token.fits.includes(kind)) return null;
+      roles[index] = kind;
       index += 1;
     }
   }

@@ -240,11 +240,27 @@ export interface Deposit {
   handled_by: string | null;
   handled_at: string | null;
   dismiss_reason: string;
+  /** The account's balance after it, as the bank wrote it (tomans); null: none in the message. */
+  balance?: number | null;
+  /** The transfer's reference, when the message had one. */
+  reference?: string;
   suggestions: SuggestedPayment[];
 }
 
+/** `keyword` is the older money-in word (read as `keyword_in`); a template has one direction word. */
 export type PartKind =
-  'fixed' | 'keyword' | 'amount' | 'card' | 'date' | 'time' | 'datetime' | 'ignore';
+  | 'fixed'
+  | 'keyword'
+  | 'keyword_in'
+  | 'keyword_out'
+  | 'amount'
+  | 'card'
+  | 'date'
+  | 'time'
+  | 'datetime'
+  | 'balance'
+  | 'reference'
+  | 'ignore';
 export type PartShape = 'ymd' | 'md' | 'token' | 'line';
 
 export interface SmsPart {
@@ -278,7 +294,7 @@ export interface SmsTemplate {
 }
 
 export type TokenKind = 'num' | 'word' | 'punct' | 'nl';
-export type ValueKind = 'amount' | 'card' | 'date' | 'time' | 'datetime';
+export type ValueKind = 'amount' | 'card' | 'date' | 'time' | 'datetime' | 'balance' | 'reference';
 
 export interface SmsToken {
   kind: TokenKind;
@@ -294,6 +310,11 @@ export interface SmsReading {
   unit: SmsUnit;
   card_tail: string;
   occurred_at: string | null;
+  /** Older answers lack these three (lang finance phase 2, part 4). */
+  direction?: 'in' | 'out';
+  /** Tomans; null: the template reads no balance. */
+  balance?: number | null;
+  reference?: string;
 }
 
 export interface DryRun {

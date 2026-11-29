@@ -49,6 +49,12 @@ export function DepositDetail({
     { key: 'arrived' as const, value: f.dateTime(deposit.received_at) },
     { key: 'device' as const, value: deposit.device },
     ...(deposit.template ? [{ key: 'template' as const, value: deposit.template }] : []),
+    ...(deposit.balance != null
+      ? [{ key: 'balance' as const, value: m.toman(deposit.balance) }]
+      : []),
+    ...(deposit.reference
+      ? [{ key: 'reference' as const, value: f.digits(deposit.reference) }]
+      : []),
   ];
 
   return (

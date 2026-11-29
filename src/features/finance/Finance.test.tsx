@@ -6,7 +6,7 @@ import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
-import { buildParts, rolesFromParts, type Role } from './smsParts';
+import { buildParts, missingRoles, rolesFromParts, type Role } from './smsParts';
 import type { SmsToken } from './api';
 
 const AMIR = 6; // superuser: every finance key (src/mocks/finance.ts)
@@ -255,7 +255,7 @@ describe('bank SMS marks', () => {
     'fixed',
     'fixed',
     'fixed',
-    'keyword',
+    'keyword_in',
     'fixed',
     'amount',
     'fixed',
@@ -272,7 +272,7 @@ describe('bank SMS marks', () => {
   it('joins fixed runs and covers the rest of a line', () => {
     expect(buildParts(tokens, roles)).toEqual([
       { kind: 'fixed', text: 'بانک ملت\n' },
-      { kind: 'keyword', text: 'واریز' },
+      { kind: 'keyword_in', text: 'واریز' },
       { kind: 'fixed', text: ':' },
       { kind: 'amount' },
       { kind: 'fixed', text: 'ریال\nمانده' },
@@ -290,5 +290,21 @@ describe('bank SMS marks', () => {
     // The covered «ریال» after the balance comes back as fixed: only the mark that starts the rest counts.
     expect(back).toEqual(roles);
     expect(rolesFromParts(tokens.slice(0, -1), parts)).toBeNull();
+  });
+
+  it("reads an older template's keyword as money in", () => {
+    const parts = buildParts(tokens, roles).map((part) =>
+      part.kind === 'keyword_in' ? { ...part, kind: 'keyword' as const } : part,
+    );
+    expect(rolesFromParts(tokens, parts)).toEqual(roles);
+  });
+
+  it('asks for exactly one direction word', () => {
+    expect(missingRoles(roles)).toEqual([]);
+    expect(missingRoles(roles.map((role) => (role === 'keyword_in' ? 'fixed' : role)))).toEqual([
+      'direction',
+    ]);
+    const both = roles.map((role, index) => (index === 0 ? 'keyword_out' : role));
+    expect(missingRoles(both)).toEqual(['direction']);
   });
 });
