@@ -15,7 +15,7 @@ import { useDismissDeposit, useLinkDeposit } from '../mutations';
 /**
  * A bank deposit no invoice took by itself: what the bank said, the open card transfers it could
  * prove, and linking it to one (that confirms the payment, so the same rule applies: never one's own
- * sale) or putting it aside with a reason. The message's text is never kept, only what it said.
+ * sale) or putting it aside with a reason. Its text is not shown here, only what it said.
  */
 export function DepositDetail({
   deposit,

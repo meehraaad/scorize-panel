@@ -309,6 +309,19 @@ const templatesSeed = (): SmsTemplate[] => [
   }),
 ];
 
+const UNREAD_TEXT = 'بانک آینده\nواریز پایا 12,000,000 ریال\nبه حساب ***4421\n1405/09/08 10:12';
+const UNREAD_SMS = {
+  id: 77,
+  outcome: 'unread' as const,
+  received_at: minutesAgo(40),
+  device: 'آیفون دفتر',
+  account: null,
+  template: null,
+  deposit: null,
+  has_text: true,
+  text_cleared_at: null,
+};
+
 let accounts = accountsSeed();
 let receipts = receiptsSeed();
 let deposits = depositsSeed();
@@ -615,6 +628,21 @@ export const financeHandlers = [
     return HttpResponse.json(device);
   }),
 
+  // One unread message (a bank wording no template knows yet), its text only on its own address.
+  http.get(`${API}/sms/`, () =>
+    holds(ALL)
+      ? HttpResponse.json({
+          count: 1,
+          page_size: 30,
+          results: [UNREAD_SMS],
+        })
+      : forbidden(),
+  ),
+  http.get<{ id: string }>(`${API}/sms/:id/`, ({ params }) =>
+    holds(ALL) && params.id === String(UNREAD_SMS.id)
+      ? HttpResponse.json({ ...UNREAD_SMS, text: UNREAD_TEXT })
+      : notFound(),
+  ),
   http.get(`${API}/sms-templates/`, () =>
     holds(ALL) ? HttpResponse.json(templates) : forbidden(),
   ),

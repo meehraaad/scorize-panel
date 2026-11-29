@@ -17,6 +17,8 @@ export const ALL_ACCOUNTS_PERMISSION = 'can_manage_all_wallet';
 /** finance.can_manage_wallet: the accounts the person manages (read and edit only). */
 export const OWN_ACCOUNTS_PERMISSION = 'can_manage_wallet';
 export const ACCOUNTS_PERMISSIONS = [ALL_ACCOUNTS_PERMISSION, OWN_ACCOUNTS_PERMISSION] as const;
+/** Reading a bank SMS's text (lang `sms/<id>/`, each read logged). */
+export const BANK_SMS_PERMISSION = 'can_view_bank_sms';
 export const FINANCE_PERMISSIONS = [
   REVIEW_PERMISSION,
   REPORTS_PERMISSION,
@@ -391,6 +393,33 @@ export const accountChangesQuery = (id: number) =>
 export const devicesQuery = queryOptions({
   queryKey: [...FINANCE_KEY, 'devices'],
   queryFn: ({ signal }) => api<Device[]>(`${FINANCE_API}/devices/`, { signal }),
+});
+
+/** One forwarded bank SMS (lang `BankSms`): never its text in a list. */
+export interface BankSms {
+  id: number;
+  outcome: 'read' | 'unread' | 'duplicate';
+  received_at: string;
+  device: string;
+  account: MaskedAccount | null;
+  template: string | null;
+  deposit: number | null;
+  /** False once cleared (after a year) and for a duplicate. */
+  has_text: boolean;
+  text_cleared_at: string | null;
+}
+
+export interface BankSmsText extends BankSms {
+  text: string | null;
+}
+
+export const unreadSmsQuery = queryOptions({
+  queryKey: [...FINANCE_KEY, 'sms', 'unread'],
+  queryFn: ({ signal }) =>
+    api<{ count: number; page_size: number; results: BankSms[] }>(
+      `${FINANCE_API}/sms/?outcome=unread`,
+      { signal },
+    ),
 });
 
 export const templatesQuery = queryOptions({

@@ -195,6 +195,20 @@ describe('finance panel', () => {
     expect(within(again).getByText(/کلید قبلی این گوشی دیگر کار نمی‌کند/)).toBeInTheDocument();
   });
 
+  it('shows an unread SMS’s text on demand and starts a template from it', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/templates');
+    const unread = await screen.findByRole('region', { name: 'پیامک‌های خوانده‌نشده' });
+    expect(within(unread).queryByText(/بانک آینده/)).toBeNull();
+    await user.click(await within(unread).findByRole('button', { name: 'دیدن متن' }));
+    expect(await within(unread).findByText(/بانک آینده/)).toBeInTheDocument();
+    await user.click(within(unread).getByRole('button', { name: 'ساخت قالب از این پیام' }));
+    await waitFor(() => {
+      expect(screen.getByDisplayValue(/واریز پایا/)).toBeInTheDocument();
+    });
+  });
+
   it('opens a bank template with its marks, tries it and activates it', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);

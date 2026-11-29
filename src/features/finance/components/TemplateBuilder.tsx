@@ -55,9 +55,12 @@ const ROLE_CLASS: Record<Role, string> = {
  */
 export function TemplateBuilder({
   template,
+  sample: startSample = '',
   onSaved,
 }: {
   template: SmsTemplate | null;
+  /** A new template's first sample (a real unread message, to sanitise before saving). */
+  sample?: string;
   onSaved: (template: SmsTemplate) => void;
 }) {
   const { t } = useTranslation('finance');
@@ -72,7 +75,7 @@ export function TemplateBuilder({
   const [unit, setUnit] = useState<SmsUnit>(template?.unit ?? 'rial');
   const [senders, setSenders] = useState<string[]>(template?.senders ?? []);
   const [sender, setSender] = useState('');
-  const [sample, setSample] = useState(template?.samples[0] ?? '');
+  const [sample, setSample] = useState(template?.samples[0] ?? startSample);
   const [extras, setExtras] = useState<string[]>(template?.samples.slice(1) ?? []);
   const [extra, setExtra] = useState('');
   const [tokens, setTokens] = useState<SmsToken[] | null>(null);

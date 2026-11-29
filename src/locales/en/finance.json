@@ -417,7 +417,7 @@
     "addSample": "Another sample",
     "addSampleHint": "For example a withdrawal from the same bank.",
     "addSampleAction": "Add sample",
-    "privacy": "A message no template reads is refused and only counted; its text is never stored.",
+    "privacy": "A message no template reads waits in «Unread bank SMS». Texts are kept for a year and only people with the «bank SMS text» key see them; each view is logged.",
     "saveDraft": "Save draft",
     "saveVersion": "Save as a new version",
     "saved": "Template saved.",
@@ -432,5 +432,13 @@
     "direction": "Direction",
     "in": "Money in",
     "out": "Money out"
+  },
+  "unreadSms": {
+    "title": "Unread bank SMS",
+    "empty": "No unread SMS left.",
+    "hint": "Messages no template or account read. Each time you show a text, it is logged in your name.",
+    "show": "Show text",
+    "cleared": "Text cleared",
+    "use": "Make a template from it"
   }
 }
