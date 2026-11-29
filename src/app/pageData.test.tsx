@@ -253,6 +253,8 @@ const PAGES: PageCase[] = [
     '/finance?tab=deposits',
     '/finance/received',
     '/finance/received?period=last&currency=toman',
+    '/finance/outgoing',
+    '/finance/outgoing?tab=all&source=manual&period=month',
     '/finance/accounts',
     '/finance/templates',
   ].map((path) => ({ path, user: AMIR })),

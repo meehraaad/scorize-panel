@@ -62,6 +62,10 @@ const FINANCE_PERMISSIONS = [
   'can_generate_payment_reports',
   'can_manage_all_wallet',
   'can_manage_wallet',
+  // Money out (src/features/finance/api.ts `EXPENSES_PERMISSIONS`).
+  'can_manage_all_expense',
+  'can_manage_expense',
+  'view_expense',
 ] as const;
 
 /** attendance.manage_attendance: the HR panel's attendance section (src/features/attendance/api.ts). */

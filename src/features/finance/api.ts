@@ -19,10 +19,22 @@ export const OWN_ACCOUNTS_PERMISSION = 'can_manage_wallet';
 export const ACCOUNTS_PERMISSIONS = [ALL_ACCOUNTS_PERMISSION, OWN_ACCOUNTS_PERMISSION] as const;
 /** Reading a bank SMS's text (lang `sms/<id>/`, each read logged). */
 export const BANK_SMS_PERMISSION = 'can_view_bank_sms';
+/** finance.can_manage_all_expense: every expense, booked on any account (and withdrawals with no holder). */
+export const ALL_EXPENSES_PERMISSION = 'can_manage_all_expense';
+/** finance.can_manage_expense: expenses on the accounts the person holds. */
+export const OWN_EXPENSES_PERMISSION = 'can_manage_expense';
+/** finance.view_expense: reads every expense. */
+export const VIEW_EXPENSES_PERMISSION = 'view_expense';
+export const EXPENSES_PERMISSIONS = [
+  ALL_EXPENSES_PERMISSION,
+  OWN_EXPENSES_PERMISSION,
+  VIEW_EXPENSES_PERMISSION,
+] as const;
 export const FINANCE_PERMISSIONS = [
   REVIEW_PERMISSION,
   REPORTS_PERMISSION,
   ...ACCOUNTS_PERMISSIONS,
+  ...EXPENSES_PERMISSIONS,
 ] as const;
 
 export const FINANCE_API = '/finance/v1';
@@ -463,3 +475,187 @@ export function periodOf(params: URLSearchParams): ReceivedPeriod {
   const value = params.get('period');
   return RECEIVED_PERIODS.find((period) => period === value) ?? 'month';
 }
+
+// Money out (lang `outgoing.py`, `expenses.py`, finance phase 2 part 5).
+
+/** `Expense.Category` by name (the lists the forms show: `./categories`). */
+export type ExpenseCategory =
+  | 'rent'
+  | 'cash'
+  | 'marketing'
+  | 'other'
+  | 'refund'
+  | 'writing_staff'
+  | 'office'
+  | 'exchange'
+  | 'salary'
+  | 'bank_fee'
+  | 'internal_transfer'
+  | 'insurance_premium'
+  | 'tax'
+  | 'mortgage'
+  | 'technical'
+  | 'shareholder_interest'
+  | 'ceo_salary';
+
+export type MoneyAccount = MaskedAccount & { currency: Currency };
+
+/** The manual expense a withdrawal may be («همین هزینه است؟»). */
+export interface ExpenseMatch {
+  id: number;
+  title: string;
+  category: ExpenseCategory;
+  amount: number;
+  at: string;
+  by: Named | null;
+}
+
+/** A withdrawal waiting for its holder's answer. */
+export interface Explanation {
+  id: number;
+  amount: number;
+  currency: Currency;
+  account: MoneyAccount;
+  occurred_at: string | null;
+  received_at: string;
+  /** Null: no one holds the account, finance answers. */
+  holder: Named | null;
+  match: ExpenseMatch | null;
+}
+
+export interface Expense {
+  id: number;
+  title: string;
+  category: ExpenseCategory;
+  amount: number;
+  currency: Currency;
+  account: MoneyAccount;
+  at: string | null;
+  note: string;
+  by: Named | null;
+  /** The withdrawal SMS it explains; null: booked by hand. */
+  withdrawal: number | null;
+  created_at: string;
+  file: string | null;
+  may_change?: boolean;
+}
+
+export type OutgoingState = 'open' | 'explained' | 'manual';
+
+export interface OutgoingRow {
+  key: string;
+  state: OutgoingState;
+  withdrawal: number | null;
+  at: string;
+  amount: number;
+  currency: Currency;
+  account: MoneyAccount;
+  ask: Explanation | null;
+  expense: (Expense & { may_change: boolean }) | null;
+}
+
+export interface OutgoingData extends Page<OutgoingRow> {
+  open_count: number;
+}
+
+export interface ExpenseAccount extends MoneyAccount {
+  bookable: boolean;
+  active: boolean;
+}
+
+export interface ExpenseChange {
+  id: number;
+  action: 'created' | 'edited' | 'linked' | 'deleted';
+  changes: { field: string; old: unknown; new: unknown }[];
+  by: Named;
+  at: string;
+}
+
+export type OutgoingTab = 'open' | 'all';
+export type OutgoingSource = 'sms' | 'manual';
+
+export interface OutgoingFilter {
+  tab: OutgoingTab;
+  source?: OutgoingSource | undefined;
+  account?: number | undefined;
+  currency?: Currency | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  page?: number | undefined;
+}
+
+/**
+ * «خروجی‌ها»'s filter, read from the page address: the «نیاز به توضیح» tab first, any time unless a
+ * period is picked (the periods of «دریافت‌ها»).
+ */
+export function outgoingFilterOf(params: URLSearchParams, kind: CalendarKind): OutgoingFilter {
+  const source = params.get('source');
+  const currency = params.get('currency');
+  const account = Number(params.get('account'));
+  const page = Number(params.get('page'));
+  const period = params.get('period');
+  const today = toValue(new Date(), false);
+  const days =
+    period === 'today'
+      ? { from: today, to: today }
+      : period === 'month' || period === 'last'
+        ? monthRange(kind, period === 'last' ? -1 : 0)
+        : period === 'range'
+          ? { from: params.get('from') ?? undefined, to: params.get('to') ?? undefined }
+          : { from: undefined, to: undefined };
+  return {
+    tab: params.get('tab') === 'all' ? 'all' : 'open',
+    source: source === 'sms' || source === 'manual' ? source : undefined,
+    currency: currency && currency in CURRENCY_CODE ? (currency as Currency) : undefined,
+    account: Number.isInteger(account) && account > 0 ? account : undefined,
+    from: days.from,
+    to: days.to,
+    page: Number.isInteger(page) && page > 1 ? page : undefined,
+  };
+}
+
+export type OutgoingPeriod = 'any' | 'today' | 'month' | 'last' | 'range';
+export const OUTGOING_PERIODS: readonly OutgoingPeriod[] = [
+  'any',
+  'today',
+  'month',
+  'last',
+  'range',
+];
+
+export function outgoingPeriodOf(params: URLSearchParams): OutgoingPeriod {
+  const value = params.get('period');
+  return OUTGOING_PERIODS.find((period) => period === value) ?? 'any';
+}
+
+export const OUTGOING_KEY = [...FINANCE_KEY, 'outgoing'] as const;
+
+export const outgoingQuery = (filter: OutgoingFilter) =>
+  queryOptions({
+    queryKey: [...OUTGOING_KEY, filter],
+    queryFn: ({ signal }) =>
+      api<OutgoingData>(`${FINANCE_API}/outgoing/${searchOf({ ...filter })}`, { signal }),
+  });
+
+export const expenseAccountsQuery = queryOptions({
+  queryKey: [...FINANCE_KEY, 'expense-accounts'],
+  staleTime: SETTINGS_STALE,
+  queryFn: ({ signal }) =>
+    api<{ results: ExpenseAccount[] }>(`${FINANCE_API}/expenses/accounts/`, { signal }),
+});
+
+export const expenseChangesQuery = (id: number) =>
+  queryOptions({
+    queryKey: [...OUTGOING_KEY, 'changes', id],
+    queryFn: ({ signal }) =>
+      api<{ results: ExpenseChange[] }>(`${FINANCE_API}/expenses/${String(id)}/changes/`, {
+        signal,
+      }),
+  });
+
+/** My withdrawals waiting for an answer (any active staff: a seller may hold an account). */
+export const explanationsQuery = queryOptions({
+  queryKey: [...OUTGOING_KEY, 'mine'],
+  queryFn: ({ signal }) =>
+    api<{ count: number; results: Explanation[] }>(`${FINANCE_API}/me/explanations/`, { signal }),
+});

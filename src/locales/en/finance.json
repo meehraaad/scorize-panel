@@ -43,7 +43,10 @@
     "no_sender": "Add the bank's sender first.",
     "no_sample": "Paste a sample message first.",
     "sample_unread": "The template doesn't read its own first sample.",
-    "ambiguous": "Another active template reads this message too."
+    "ambiguous": "Another active template reads this message too.",
+    "explained": "A colleague has just explained it. Nothing was booked twice.",
+    "not_a_match": "This expense doesn't fit this withdrawal (account or amount), or is linked already.",
+    "linked": "An expense from a bank SMS keeps its account, amount and time."
   },
   "match": {
     "short": {
@@ -440,5 +443,177 @@
     "show": "Show text",
     "cleared": "Text cleared",
     "use": "Make a template from it"
+  },
+  "category": {
+    "rent": "Rent",
+    "cash": "Petty cash",
+    "marketing": "Marketing",
+    "other": "Other",
+    "refund": "Refund",
+    "writing_staff": "Writers",
+    "office": "Office costs",
+    "exchange": "Currency exchange",
+    "salary": "Salaries",
+    "bank_fee": "Bank fee",
+    "internal_transfer": "Between our accounts",
+    "insurance_premium": "Insurance",
+    "tax": "Tax",
+    "mortgage": "Deposit (rent)",
+    "technical": "Technical costs",
+    "shareholder_interest": "Shareholder profit",
+    "ceo_salary": "CEO pay"
+  },
+  "outgoing": {
+    "title": "Money out",
+    "subtitle": "Withdrawals the bank texted about and expenses booked by hand. A withdrawal no one has explained isn't counted as an expense in reports.",
+    "book": "Book an expense",
+    "tabs": {
+      "label": "Money out view",
+      "open": "Needs an explanation",
+      "all": "All"
+    },
+    "period": "Period",
+    "periods": {
+      "any": "Any time",
+      "today": "Today",
+      "month": "This month",
+      "last": "Last month",
+      "range": "Other dates"
+    },
+    "from": "From",
+    "to": "To",
+    "account": "Account",
+    "allAccounts": "All accounts",
+    "currency": "Currency",
+    "allCurrencies": "All currencies",
+    "source": "Source",
+    "sources": {
+      "all": "All",
+      "sms": "Bank SMS",
+      "manual": "Booked by hand"
+    },
+    "list": "Money out list",
+    "column": {
+      "when": "When",
+      "account": "Account",
+      "amount": "Amount",
+      "what": "What for",
+      "state": "State"
+    },
+    "state": {
+      "open": "Needs an explanation",
+      "suggested": "Is it this?",
+      "explained": "Explained",
+      "manual": "By hand"
+    },
+    "fromSms": "Bank SMS",
+    "manualSource": "Booked by hand",
+    "holder": "Holder: {{name}}",
+    "noHolder": "No holder: finance answers",
+    "explainedBy": "Explained by {{name}}",
+    "bookedBy": "Booked by {{name}}",
+    "maybe": "Is it this expense? {{title}}, booked by hand",
+    "explain": "Explain",
+    "review": "Review",
+    "open": "Details",
+    "emptyOpen": {
+      "title": "Every withdrawal is explained",
+      "text": "A new withdrawal shows up here and in the bell."
+    },
+    "empty": "Nothing went out with these filters.",
+    "seeAll": "See all",
+    "note": "Amounts are in each account's own currency. «All» never adds currencies together.",
+    "titleOf": ", {{title}}",
+    "actionFor": "{{action}}, {{amount}}"
+  },
+  "explain": {
+    "title": "What was this money for?",
+    "step": "{{n}} of {{count}} withdrawals waiting for you",
+    "from": "From {{account}}, {{when}}",
+    "category": "Category",
+    "more": "More",
+    "line": "One line on what it was",
+    "lineHint": "For example: office paper and toner",
+    "note": "Note (optional)",
+    "file": "Photo of the invoice (optional)",
+    "fileHint": "PDF or a photo, up to 10 MB",
+    "remove": "Remove the file",
+    "badFile": "Only PDF, JPG or PNG, up to 10 MB.",
+    "save": "Save the explanation",
+    "later": "Later",
+    "saved": "Explained. This withdrawal now counts as an expense in reports.",
+    "next": "Explained. Here is the next withdrawal.",
+    "match": {
+      "title": "Is it this expense?",
+      "booked": "Booked by hand, {{name}}, {{when}}",
+      "yes": "Yes, it is",
+      "no": "No, it's another",
+      "linked": "Linked to the booked expense. It counts once."
+    },
+    "noHolder": "No one holds this account; finance explains it.",
+    "out": "−{{amount}}",
+    "when": "{{day}}, {{time}}"
+  },
+  "expense": {
+    "newTitle": "Book an expense",
+    "editTitle": "Expense",
+    "subtitle": "An expense with no bank SMS, such as office shopping.",
+    "title": "Title",
+    "amount": "Amount",
+    "amountHint": "In {{unit}}, this account's currency",
+    "account": "From account",
+    "pickAccount": "Pick an account",
+    "at": "When",
+    "category": "Category",
+    "save": "Book the expense",
+    "saveEdit": "Save",
+    "delete": "Delete the expense",
+    "confirmDelete": "Delete this expense? Its history stays.",
+    "deleted": "Expense deleted.",
+    "created": "Expense booked.",
+    "saved": "Changes saved.",
+    "later": "If the bank's SMS for this spend comes later, it is linked to this expense and counted once.",
+    "notYours": {
+      "title": "This account isn't yours",
+      "text": "With your access you book expenses only on accounts you hold."
+    },
+    "noAccounts": "There is no account you can book an expense on.",
+    "fromSms": "This expense explains a withdrawal SMS: its account, amount and time are the message's.",
+    "readOnly": "You can only read this expense.",
+    "match": {
+      "title": "Did the SMS for this come already?",
+      "text": "A withdrawal of this amount from {{account}}, {{when}}, has no explanation yet.",
+      "same": "That's it",
+      "separate": "No, it's another"
+    },
+    "file": "Attach the invoice or receipt",
+    "openFile": "Open the attachment",
+    "history": "History",
+    "noHistory": "No changes yet.",
+    "actions": {
+      "created": "booked it",
+      "edited": "edited it",
+      "linked": "linked it to its withdrawal SMS",
+      "deleted": "deleted it"
+    },
+    "fields": {
+      "title": "Title",
+      "category": "Category",
+      "note": "Note",
+      "amount": "Amount",
+      "account": "Account",
+      "at": "Time",
+      "file": "Attachment",
+      "bank_message": "Withdrawal SMS",
+      "payment_date": "Time"
+    },
+    "errors": {
+      "title": "Write a title.",
+      "amount": "The amount must be above zero and within what the account allows.",
+      "account": "You can't book an expense on this account.",
+      "at": "An expense can't be in the future.",
+      "other": "Fix this field."
+    },
+    "changedAt": "{{when}}: {{fields}}"
   }
 }

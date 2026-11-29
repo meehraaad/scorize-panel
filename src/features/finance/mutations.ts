@@ -10,6 +10,8 @@ import {
   type AccountKind,
   type Currency,
   type DryRun,
+  type Expense,
+  type ExpenseCategory,
   type Pairing,
   type SmsPart,
   type SmsTemplate,
@@ -152,3 +154,50 @@ export const useActivateTemplate = () =>
 
 export const useArchiveTemplate = () =>
   useFinanceMutation((id: number) => post<SmsTemplate>(`sms-templates/${String(id)}/archive/`));
+
+// Money out. A file goes as multipart, else JSON. Explaining closes a task (the bell, the tasks).
+export interface ExpenseFields {
+  title: string;
+  category: ExpenseCategory;
+  note?: string;
+  file?: File | null | undefined;
+}
+
+function bodyOf(fields: Record<string, unknown>): FormData | Record<string, unknown> {
+  const plain = Object.fromEntries(Object.entries(fields).filter(([, value]) => value != null));
+  if (!(plain.file instanceof File)) return plain;
+  const form = new FormData();
+  for (const [key, value] of Object.entries(plain))
+    form.append(key, value instanceof File ? value : String(value));
+  return form;
+}
+
+export const useExplain = () =>
+  useDecisionMutation(({ id, ...answer }: { id: number } & (ExpenseFields | { expense: number })) =>
+    post<Expense>(`outgoing/${String(id)}/explain/`, bodyOf(answer)),
+  );
+
+export interface ExpenseWrite extends ExpenseFields {
+  amount: number;
+  account: number;
+  at: string;
+  /** The withdrawal SMS it is («همان برداشت است»). */
+  withdrawal?: number | undefined;
+  /** Not the withdrawal Django offered. */
+  separate?: boolean | undefined;
+}
+
+export const useSaveExpense = () =>
+  useDecisionMutation(({ id, ...body }: Partial<ExpenseWrite> & { id?: number | undefined }) =>
+    id === undefined
+      ? post<Expense>('expenses/', bodyOf({ ...body }))
+      : api<Expense>(`${FINANCE_API}/expenses/${String(id)}/`, {
+          method: 'PATCH',
+          body: bodyOf({ ...body }),
+        }),
+  );
+
+export const useDeleteExpense = () =>
+  useDecisionMutation((id: number) =>
+    api(`${FINANCE_API}/expenses/${String(id)}/`, { method: 'DELETE' }),
+  );

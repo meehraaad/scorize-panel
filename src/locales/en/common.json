@@ -125,13 +125,15 @@
         "label": "Finance menu",
         "receipts": "Review receipts",
         "received": "Received",
+        "outgoing": "Money out",
         "accounts": "Accounts",
         "templates": "Bank SMS templates"
       },
       "tabs": {
         "receipts": "Receipts",
         "received": "Received",
-        "accounts": "Accounts"
+        "accounts": "Accounts",
+        "outgoing": "Money out"
       }
     },
     "marketing": {

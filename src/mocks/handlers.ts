@@ -13,6 +13,7 @@ import { handoffHandlers, resetHandoffMocks } from './handoff';
 import { mailHandlers, resetMailMocks } from './mail';
 import { attendanceHandlers, resetAttendanceMocks } from './attendance';
 import { financeHandlers, resetFinanceMocks } from './finance';
+import { openExplanations, outgoingHandlers, resetOutgoingMocks } from './financeOutgoing';
 import { hrHandlers, openFormStatus, resetHrMocks } from './hr';
 import { marketingHandlers } from './marketing';
 import { leadSourceHandlers, resetLeadSourceMocks } from './leadSources';
@@ -250,10 +251,20 @@ const code = (value: number, status = 200, extra: object = {}) =>
 
 const publicUser = ({ password: _password, ...user }: MockUser): SessionUser => user;
 
-/** whoami's `staff.onboarding`: the user's own open new-hire form, from the HR mocks (OB5). */
+/**
+ * whoami's `staff.onboarding` (the user's own open new-hire form, from the HR mocks, OB5) and
+ * `staff.explanations` (withdrawals of the accounts they hold waiting for an answer, finance).
+ */
 const withForm = (user: SessionUser): SessionUser =>
   user.staff
-    ? { ...user, staff: { ...user.staff, onboarding: openFormStatus(user.staff.id) } }
+    ? {
+        ...user,
+        staff: {
+          ...user.staff,
+          onboarding: openFormStatus(user.staff.id),
+          explanations: openExplanations(user.staff.id),
+        },
+      }
     : user;
 
 const login = (user: MockUser) => {
@@ -469,11 +480,13 @@ export const handlers = [
   ...leadSourceHandlers,
   ...hrPayHandlers,
   ...financeHandlers,
+  ...outgoingHandlers,
 ];
 
 /** Test helper: forget the mock login session and server-side flow. */
 export function resetMockSession() {
   resetFinanceMocks();
+  resetOutgoingMocks();
   resetExecutiveMocks();
   resetAssessmentMocks();
   resetWorkflowMocks();

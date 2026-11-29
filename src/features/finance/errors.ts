@@ -19,6 +19,9 @@ const CODES = [
   'no_sample',
   'sample_unread',
   'ambiguous',
+  'explained',
+  'not_a_match',
+  'linked',
 ] as const;
 type Code = (typeof CODES)[number];
 const KNOWN_CODES: ReadonlySet<string> = new Set(CODES);

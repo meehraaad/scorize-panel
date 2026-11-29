@@ -3,11 +3,15 @@ import {
   ACCOUNTS_PERMISSIONS,
   ALL_ACCOUNTS_PERMISSION,
   BANK_SMS_PERMISSION,
+  EXPENSES_PERMISSIONS,
   REPORTS_PERMISSION,
   REVIEW_PERMISSION,
   accountsQuery,
   depositsQuery,
   devicesQuery,
+  expenseAccountsQuery,
+  outgoingFilterOf,
+  outgoingQuery,
   receiptsQuery,
   receivedFilterOf,
   receivedQuery,
@@ -46,6 +50,14 @@ const NAVIGATION = [
     permission: REPORTS_PERMISSION,
   },
   {
+    id: 'outgoing',
+    to: 'outgoing',
+    label: 'panels.finance.nav.outgoing',
+    tab: 'panels.finance.tabs.outgoing',
+    icon: 'upload',
+    permission: EXPENSES_PERMISSIONS,
+  },
+  {
     id: 'accounts',
     to: 'accounts',
     label: 'panels.finance.nav.accounts',
@@ -79,7 +91,8 @@ const holders = (permission: string | readonly string[]) => async () => {
  * on card-transfer receipts and the bank deposits the office phones forward (never on their own
  * sale or upload); the received list proves each payment; the accounts page keeps where money may
  * be paid to, the auto-settle switch and the phones; the template builder teaches the server a
- * bank's SMS. Django: `api/finance/v1/`. Every page is its own lazy chunk.
+ * bank's SMS; «خروجی‌ها» asks what each withdrawal was for and books expenses with no SMS (phase 2,
+ * part 5). Django: `api/finance/v1/`. Every page is its own lazy chunk.
  */
 export const financePanel: PanelDefinition = {
   id: 'finance',
@@ -109,6 +122,19 @@ export const financePanel: PanelDefinition = {
           holds(ACCOUNTS_PERMISSIONS) && accountsQuery,
           receivedQuery(
             receivedFilterOf(new URL(request.url).searchParams, calendarKind(i18n.language)),
+          ),
+        ],
+        skeleton: 'list',
+      }),
+    },
+    {
+      path: 'outgoing',
+      ...lazyPage(() => import('@/features/finance/OutgoingPage'), ['finance'], {
+        guard: holders(EXPENSES_PERMISSIONS),
+        data: ({ request }) => [
+          expenseAccountsQuery,
+          outgoingQuery(
+            outgoingFilterOf(new URL(request.url).searchParams, calendarKind(i18n.language)),
           ),
         ],
         skeleton: 'list',

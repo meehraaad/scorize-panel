@@ -1,0 +1,390 @@
+import { http, HttpResponse } from 'msw';
+import type {
+  Currency,
+  Expense,
+  ExpenseAccount,
+  ExpenseCategory,
+  ExpenseChange,
+  Explanation,
+  MoneyAccount,
+  OutgoingRow,
+} from '@/features/finance/api';
+import { forbidden, notFound, pageOf, storage } from './session';
+
+/**
+ * Fake money out (lang `api/finance/v1/outgoing.py`, `expenses.py`, finance phase 2 part 5). Amir
+ * (6, a superuser, staff 10) holds the Mellat account and every key; Nima (3, a seller, staff 8)
+ * holds the Saman account with no finance key, so he sees only his own asks (the popup). Two
+ * withdrawals wait: Amir's 250,000 with nothing booked for it, and Nima's 1,800,000 that a manual
+ * expense («خرید پذیرایی») fits. One withdrawal is explained; one office expense has no SMS.
+ */
+const API = '/api/finance/v1';
+const AMIR = 6;
+const NIMA = 3;
+const STAFF: Record<number, number> = { 6: 10, 3: 8, 8: 30 };
+const MAX_AMOUNT = 2_147_483_647;
+
+const ACCOUNTS: Record<number, MoneyAccount> = {
+  1: { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421', currency: 'toman' },
+  2: { id: 2, title: 'سامان، فروش', bank: 'سامان', tail: '9012', currency: 'toman' },
+  3: { id: 3, title: 'صندوق دلار دفتر', bank: '', tail: '', currency: 'usd' },
+};
+const HOLDERS: Record<number, { id: number; name: string }> = {
+  1: { id: 10, name: 'امیر عابدی' },
+  2: { id: 8, name: 'نیما رستمی' },
+};
+
+interface Withdrawal {
+  id: number;
+  account: number;
+  amount: number;
+  occurred_at: string;
+  received_at: string;
+}
+
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+let withdrawals: Withdrawal[] = [];
+let expenses: Expense[] = [];
+let changes: (ExpenseChange & { expense: number })[] = [];
+let nextId = 2000;
+
+const expense = (
+  fields: Partial<Expense> & Pick<Expense, 'id' | 'amount' | 'category'>,
+): Expense => {
+  const account = ACCOUNTS[fields.account?.id ?? 1] as MoneyAccount;
+  return {
+    title: '',
+    currency: account.currency,
+    account,
+    at: minutesAgo(600),
+    note: '',
+    by: { id: 10, name: 'امیر عابدی' },
+    withdrawal: null,
+    created_at: minutesAgo(600),
+    file: null,
+    ...fields,
+  };
+};
+
+export function resetOutgoingMocks() {
+  withdrawals = [
+    {
+      id: 501,
+      account: 1,
+      amount: 250_000,
+      occurred_at: minutesAgo(40),
+      received_at: minutesAgo(39),
+    },
+    {
+      id: 502,
+      account: 2,
+      amount: 1_800_000,
+      occurred_at: minutesAgo(1500),
+      received_at: minutesAgo(1499),
+    },
+    {
+      id: 503,
+      account: 1,
+      amount: 12_000_000,
+      occurred_at: minutesAgo(3000),
+      received_at: minutesAgo(2999),
+    },
+  ];
+  expenses = [
+    expense({
+      id: 701,
+      amount: 12_000_000,
+      category: 'rent',
+      title: 'اجارهٔ آذر دفتر',
+      withdrawal: 503,
+      at: minutesAgo(3000),
+      created_at: minutesAgo(2900),
+    }),
+    expense({
+      id: 702,
+      amount: 1_800_000,
+      category: 'office',
+      title: 'خرید پذیرایی جلسه',
+      account: ACCOUNTS[2] as MoneyAccount,
+      by: { id: 9, name: 'رضا کامرانی' },
+      at: minutesAgo(1600),
+    }),
+    expense({
+      id: 703,
+      amount: 420,
+      category: 'office',
+      title: 'کاغذ و کارتریج',
+      account: ACCOUNTS[3] as MoneyAccount,
+      at: minutesAgo(5000),
+    }),
+  ];
+  changes = [];
+  nextId = 2000;
+}
+resetOutgoingMocks();
+
+const me = () => storage.get();
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const staffOf = (user: number | null) => (user === null ? null : (STAFF[user] ?? null));
+/** Amir is a superuser: every expense key. Nobody else here holds one. */
+const managesAll = () => me() === AMIR;
+const conflict = (code: string, extra: object = {}) =>
+  HttpResponse.json({ detail: 'Conflict.', code, ...extra }, { status: 409 });
+
+const explainedIds = () => new Set(expenses.map((item) => item.withdrawal).filter(Boolean));
+const open = () => withdrawals.filter((item) => !explainedIds().has(item.id));
+
+function matchOf(item: Withdrawal) {
+  const found = expenses.find(
+    (candidate) =>
+      candidate.withdrawal === null &&
+      candidate.account.id === item.account &&
+      candidate.amount === item.amount,
+  );
+  return found
+    ? {
+        id: found.id,
+        title: found.title,
+        category: found.category,
+        amount: found.amount,
+        at: found.at ?? found.created_at,
+        by: found.by,
+      }
+    : null;
+}
+
+const ask = (item: Withdrawal): Explanation => {
+  const account = ACCOUNTS[item.account] as MoneyAccount;
+  return {
+    id: item.id,
+    amount: item.amount,
+    currency: account.currency,
+    account,
+    occurred_at: item.occurred_at,
+    received_at: item.received_at,
+    holder: HOLDERS[item.account] ?? null,
+    match: matchOf(item),
+  };
+};
+
+/** whoami's `staff.explanations`: the withdrawals of the accounts this staff member holds. */
+export function openExplanations(staffId: number) {
+  return open().filter((item) => HOLDERS[item.account]?.id === staffId).length;
+}
+
+const mayExplain = (item: Withdrawal) =>
+  managesAll() || HOLDERS[item.account]?.id === staffOf(me());
+
+async function fieldsOf(request: Request): Promise<Record<string, unknown>> {
+  const type = request.headers.get('Content-Type') ?? '';
+  if (type.includes('application/json')) return (await request.json()) as Record<string, unknown>;
+  const form = await request.formData();
+  return Object.fromEntries(
+    [...form.entries()].map(([key, value]) => [
+      key,
+      typeof value === 'string' && /^\d+$/.test(value) && key !== 'title' ? Number(value) : value,
+    ]),
+  );
+}
+
+const log = (
+  item: Expense,
+  action: ExpenseChange['action'],
+  list: ExpenseChange['changes'] = [],
+) => {
+  changes.unshift({
+    id: nextId++,
+    expense: item.id,
+    action,
+    changes: list,
+    by: { id: me() ?? 0, name: me() === NIMA ? 'نیما رستمی' : 'امیر عابدی' },
+    at: new Date().toISOString(),
+  });
+};
+
+const withChange = (item: Expense) => ({ ...item, may_change: managesAll() });
+
+export const outgoingHandlers = [
+  http.get(`${API}/me/explanations/`, () => {
+    const staff = staffOf(me());
+    if (staff === null) return forbidden();
+    const mine = open().filter(
+      (item) => HOLDERS[item.account]?.id === staff || (managesAll() && !HOLDERS[item.account]),
+    );
+    return HttpResponse.json({ count: mine.length, results: mine.map(ask) });
+  }),
+
+  http.post<{ id: string }>(`${API}/outgoing/:id/explain/`, async ({ params, request }) => {
+    const item = withdrawals.find((candidate) => candidate.id === Number(params.id));
+    if (!item || !mayExplain(item)) return notFound();
+    if (explainedIds().has(item.id)) return conflict('explained');
+    const body = await fieldsOf(request);
+    if (typeof body.expense === 'number') {
+      const booked = expenses.find((candidate) => candidate.id === body.expense);
+      if (
+        !booked ||
+        booked.withdrawal ||
+        booked.amount !== item.amount ||
+        booked.account.id !== item.account
+      )
+        return conflict('not_a_match');
+      booked.withdrawal = item.id;
+      booked.at = item.occurred_at;
+      log(booked, 'linked', [{ field: 'bank_message', old: null, new: item.id }]);
+      return HttpResponse.json(booked, { status: 201 });
+    }
+    if (!body.category || !body.title)
+      return HttpResponse.json({ category: ['Required.'], title: ['Required.'] }, { status: 400 });
+    const made = expense({
+      id: nextId++,
+      amount: item.amount,
+      category: body.category as ExpenseCategory,
+      title: text(body.title),
+      note: typeof body.note === 'string' ? body.note : '',
+      account: ACCOUNTS[item.account] as MoneyAccount,
+      withdrawal: item.id,
+      at: item.occurred_at,
+      created_at: new Date().toISOString(),
+      by: { id: staffOf(me()) ?? 0, name: me() === NIMA ? 'نیما رستمی' : 'امیر عابدی' },
+      file: body.file instanceof File ? '/media/receipt-files/upload.png' : null,
+    });
+    expenses.push(made);
+    log(made, 'created');
+    return HttpResponse.json(made, { status: 201 });
+  }),
+
+  http.get(`${API}/outgoing/`, ({ request }) => {
+    if (!managesAll()) return forbidden();
+    const params = new URL(request.url).searchParams;
+    const tab = params.get('tab') ?? 'all';
+    const source = params.get('source');
+    const account = Number(params.get('account')) || null;
+    const currency = params.get('currency') as Currency | null;
+    const fits = (accountId: number) =>
+      (!account || accountId === account) &&
+      (!currency || (ACCOUNTS[accountId] as MoneyAccount).currency === currency);
+    const sms = open().filter((item) => fits(item.account));
+    const rows: OutgoingRow[] = [
+      ...(source === 'manual' ? [] : sms).map((item) => {
+        const account = ACCOUNTS[item.account] as MoneyAccount;
+        return {
+          key: `w${String(item.id)}`,
+          state: 'open' as const,
+          withdrawal: item.id,
+          at: item.occurred_at,
+          amount: item.amount,
+          currency: account.currency,
+          account,
+          ask: ask(item),
+          expense: null,
+        };
+      }),
+      ...(tab === 'open'
+        ? []
+        : expenses
+            .filter((item) => fits(item.account.id))
+            .filter((item) =>
+              source === 'manual' ? !item.withdrawal : source === 'sms' ? item.withdrawal : true,
+            )
+            .map((item) => ({
+              key: `e${String(item.id)}`,
+              state: item.withdrawal ? ('explained' as const) : ('manual' as const),
+              withdrawal: item.withdrawal,
+              at: item.at ?? item.created_at,
+              amount: item.amount,
+              currency: item.currency,
+              account: item.account,
+              ask: null,
+              expense: withChange(item),
+            }))),
+    ].sort((a, b) => b.at.localeCompare(a.at));
+    return HttpResponse.json({ ...pageOf(request, rows, 30), open_count: sms.length });
+  }),
+
+  http.get(`${API}/expenses/accounts/`, () => {
+    if (!managesAll()) return forbidden();
+    const results: ExpenseAccount[] = Object.values(ACCOUNTS).map((account) => ({
+      ...account,
+      bookable: true,
+      active: true,
+    }));
+    return HttpResponse.json({ results });
+  }),
+
+  http.post(`${API}/expenses/`, async ({ request }) => {
+    if (!managesAll()) return forbidden();
+    const body = await fieldsOf(request);
+    const account = ACCOUNTS[Number(body.account)];
+    const amount = Number(body.amount);
+    if (!account) return HttpResponse.json({ account: ['Not yours.'] }, { status: 400 });
+    if (!Number.isInteger(amount) || amount < 1 || amount > MAX_AMOUNT)
+      return HttpResponse.json({ amount: ['Invalid.'] }, { status: 400 });
+    const waiting = open().find((item) => item.account === account.id && item.amount === amount);
+    if (body.withdrawal && waiting?.id === body.withdrawal) {
+      const made = expense({
+        id: nextId++,
+        amount,
+        category: body.category as ExpenseCategory,
+        title: text(body.title),
+        account,
+        withdrawal: waiting.id,
+        at: waiting.occurred_at,
+        created_at: new Date().toISOString(),
+      });
+      expenses.push(made);
+      log(made, 'created');
+      return HttpResponse.json(made, { status: 201 });
+    }
+    if (waiting && body.separate !== true && body.separate !== 'true')
+      return conflict('withdrawal_match', { withdrawal: ask(waiting) });
+    const made = expense({
+      id: nextId++,
+      amount,
+      category: body.category as ExpenseCategory,
+      title: text(body.title),
+      note: typeof body.note === 'string' ? body.note : '',
+      account,
+      at: text(body.at),
+      created_at: new Date().toISOString(),
+    });
+    expenses.push(made);
+    log(made, 'created');
+    return HttpResponse.json(made, { status: 201 });
+  }),
+
+  http.get<{ id: string }>(`${API}/expenses/:id/changes/`, ({ params }) => {
+    if (!managesAll()) return forbidden();
+    const id = Number(params.id);
+    return HttpResponse.json({ results: changes.filter((item) => item.expense === id) });
+  }),
+
+  http.patch<{ id: string }>(`${API}/expenses/:id/`, async ({ params, request }) => {
+    if (!managesAll()) return forbidden();
+    const item = expenses.find((candidate) => candidate.id === Number(params.id));
+    if (!item) return notFound();
+    const body = await fieldsOf(request);
+    if (item.withdrawal && ('amount' in body || 'account' in body || 'at' in body))
+      return conflict('linked');
+    const list: ExpenseChange['changes'] = [];
+    for (const field of ['title', 'category', 'note'] as const)
+      if (field in body && body[field] !== item[field]) {
+        list.push({ field, old: item[field], new: body[field] });
+        Object.assign(item, { [field]: body[field] });
+      }
+    if ('amount' in body && Number(body.amount) !== item.amount) {
+      list.push({ field: 'amount', old: item.amount, new: Number(body.amount) });
+      item.amount = Number(body.amount);
+    }
+    if (list.length) log(item, 'edited', list);
+    return HttpResponse.json(withChange(item));
+  }),
+
+  http.delete<{ id: string }>(`${API}/expenses/:id/`, ({ params }) => {
+    if (!managesAll()) return forbidden();
+    const index = expenses.findIndex((candidate) => candidate.id === Number(params.id));
+    if (index < 0) return notFound();
+    expenses.splice(index, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+];

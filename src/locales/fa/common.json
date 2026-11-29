@@ -125,13 +125,15 @@
         "label": "منوی مالی",
         "receipts": "بررسی رسیدها",
         "received": "دریافت‌ها",
+        "outgoing": "خروجی‌ها",
         "accounts": "حساب‌ها",
         "templates": "قالب پیام بانک"
       },
       "tabs": {
         "receipts": "رسیدها",
         "received": "دریافت‌ها",
-        "accounts": "حساب‌ها"
+        "accounts": "حساب‌ها",
+        "outgoing": "خروجی‌ها"
       }
     },
     "marketing": {
