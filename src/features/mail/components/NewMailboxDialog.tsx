@@ -1,6 +1,6 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { SelectField } from '@/components/ui/Choices';
 import { Dialog } from '@/components/ui/Dialog';
@@ -176,7 +176,14 @@ export function NewMailboxDialog({ onClose }: { onClose: () => void }) {
       {create.isPending && <Notice tone="info">{t('create.making')}</Notice>}
       {lost && !create.isPending && (
         <Notice tone="warn">
-          <p className="m-0">{t('create.lost', { address: lost })}</p>
+          <p className="m-0">
+            <Trans
+              ns="mail"
+              i18nKey="create.lost"
+              values={{ address: lost }}
+              components={{ address: <bdi dir="ltr" className="font-medium whitespace-nowrap" /> }}
+            />
+          </p>
           <Button
             variant="outline"
             className="mt-2"

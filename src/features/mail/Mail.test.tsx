@@ -136,9 +136,8 @@ describe('mail page', () => {
     await user.click(within(dialog).getByRole('switch', { name: /حساب ربات ایمیل/ }));
     await user.click(within(dialog).getByRole('button', { name: 'ساختن صندوق' }));
 
-    expect(
-      await within(dialog).findByText(/ممکن است timeout\.box@persian-mail\.com ساخته شده باشد/),
-    ).toBeInTheDocument();
+    const notice = await within(dialog).findByText(/جوابی از سرور نرسید/);
+    expect(notice).toHaveTextContent('ممکن است timeout.box@persian-mail.com ساخته شده باشد');
     expect(toasts().queryByText('ذخیره نشد. دوباره امتحان کنید.')).toBeNull();
     // Nothing was made: the refresh says so and the notice goes away.
     await user.click(within(dialog).getByRole('button', { name: 'تازه کردن و نگاه کردن' }));
@@ -147,7 +146,7 @@ describe('mail page', () => {
         'timeout.box@persian-mail.com روی سرور نیست؛ می‌توانید دوباره بسازید.',
       ),
     ).toBeInTheDocument();
-    expect(within(dialog).queryByText(/ممکن است timeout/)).toBeNull();
+    expect(within(dialog).queryByText(/جوابی از سرور نرسید/)).toBeNull();
   });
 
   it('sets a new password and deletes a mailbox, each after a confirm', async () => {
