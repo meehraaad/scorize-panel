@@ -107,6 +107,49 @@ describe('mail page', () => {
     ).toBeInTheDocument();
   });
 
+  it('opens a mailbox the server already had, instead of making it twice', async () => {
+    const user = userEvent.setup();
+    loginAs(MARYAM);
+    renderApp('/executive/manager/mail');
+    await user.click(await screen.findByRole('button', { name: 'صندوق تازه' }));
+    const dialog = await screen.findByRole('dialog', { name: 'صندوق تازه' });
+    await user.type(within(dialog).getByLabelText('نام آدرس'), 'lost.one');
+    await user.click(within(dialog).getByRole('switch', { name: /حساب ربات ایمیل/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'ساختن صندوق' }));
+
+    expect(
+      await toasts().findByText(
+        'lost.one@persian-mail.com روی سرور ساخته شده بود و به فهرست اضافه شد. برای استفاده، رمز تازه بسازید.',
+      ),
+    ).toBeInTheDocument();
+    const opened = await screen.findByRole('dialog', { name: 'lost.one@persian-mail.com' });
+    expect(await within(opened).findByRole('button', { name: 'رمز تازه' })).toBeInTheDocument();
+  });
+
+  it('after a timeout, says it may exist and finds it on a refresh', async () => {
+    const user = userEvent.setup();
+    loginAs(MARYAM);
+    renderApp('/executive/manager/mail');
+    await user.click(await screen.findByRole('button', { name: 'صندوق تازه' }));
+    const dialog = await screen.findByRole('dialog', { name: 'صندوق تازه' });
+    await user.type(within(dialog).getByLabelText('نام آدرس'), 'timeout.box');
+    await user.click(within(dialog).getByRole('switch', { name: /حساب ربات ایمیل/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'ساختن صندوق' }));
+
+    expect(
+      await within(dialog).findByText(/ممکن است timeout\.box@persian-mail\.com ساخته شده باشد/),
+    ).toBeInTheDocument();
+    expect(toasts().queryByText('ذخیره نشد. دوباره امتحان کنید.')).toBeNull();
+    // Nothing was made: the refresh says so and the notice goes away.
+    await user.click(within(dialog).getByRole('button', { name: 'تازه کردن و نگاه کردن' }));
+    expect(
+      await toasts().findByText(
+        'timeout.box@persian-mail.com روی سرور نیست؛ می‌توانید دوباره بسازید.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/ممکن است timeout/)).toBeNull();
+  });
+
   it('sets a new password and deletes a mailbox, each after a confirm', async () => {
     const user = userEvent.setup();
     loginAs(MARYAM);

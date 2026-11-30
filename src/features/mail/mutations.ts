@@ -26,12 +26,19 @@ function useMailMutation<TInput, TResult>(
   });
 }
 
+/**
+ * Django answers these only after the mail server has, over SSH (up to about 30 s), so they wait
+ * longer than the panel's usual 20 s (scorize docs/mail-servers.md).
+ */
+export const MAIL_SERVER_TIMEOUT_MS = 60_000;
+
 /** Answers the password once: it isn't shown again. */
 export const useCreateMailbox = () =>
   useMailMutation((values: NewMailbox) =>
     api<Mailbox & { password: string }>(`${MAIL_API}/mailboxes/`, {
       method: 'POST',
       body: values,
+      timeoutMs: MAIL_SERVER_TIMEOUT_MS,
     }),
   );
 
@@ -44,6 +51,7 @@ export const useNewPassword = (id: number) =>
   useMailMutation(() =>
     api<{ password: string }>(`${MAIL_API}/mailboxes/${String(id)}/password/`, {
       method: 'POST',
+      timeoutMs: MAIL_SERVER_TIMEOUT_MS,
     }),
   );
 
@@ -52,7 +60,10 @@ export const useDeleteMailbox = (id: number) =>
 
 export const useRefreshServer = () =>
   useMailMutation((id: number) =>
-    api<MailServer>(`${MAIL_API}/servers/${String(id)}/refresh/`, { method: 'POST' }),
+    api<MailServer>(`${MAIL_API}/servers/${String(id)}/refresh/`, {
+      method: 'POST',
+      timeoutMs: MAIL_SERVER_TIMEOUT_MS,
+    }),
   );
 
 export const useSaveBotRules = () =>

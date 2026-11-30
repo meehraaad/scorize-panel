@@ -137,7 +137,13 @@
     "submit": "Create mailbox",
     "taken": "This address already exists.",
     "done": "{{address}} created",
-    "address": "Address:"
+    "address": "Address:",
+    "making": "Creating it on the server… this can take up to half a minute.",
+    "lost": "The server didn't answer, and {{address}} may have been created anyway. Refresh the server's list and look before trying again.",
+    "check": "Refresh and look",
+    "checking": "Reading the server's list…",
+    "foundOnServer": "{{address}} had already been created on the server and was added to the list. Make a new password to use it.",
+    "notFound": "{{address}} isn't on the server; you can create it again."
   },
   "password": {
     "title": "Password of {{address}}",
