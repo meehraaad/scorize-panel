@@ -52,6 +52,17 @@ describe('AmountField', () => {
     expect(seen).toBe(1234.56);
   });
 
+  it('never shows more digits than a number keeps exactly', async () => {
+    const user = userEvent.setup();
+    render(<Field />);
+    const input = screen.getByLabelText('amount');
+    await user.type(input, '9007199254740993');
+    // The 16th digit is dropped: what is shown is exactly what is sent.
+    expect(input).toHaveValue('900,719,925,474,099');
+    expect(seen).toBe(900_719_925_474_099);
+    expect(Number.isSafeInteger(seen)).toBe(true);
+  });
+
   it('groups a whole and a fraction', () => {
     expect(groupDigits('1234567')).toBe('1,234,567');
     expect(groupDigits('1234.5')).toBe('1,234.5');

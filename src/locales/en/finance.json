@@ -36,7 +36,7 @@
     "open_payments": "Move this account's open invoices to another account first.",
     "is_default": "The default account can't be turned off. Make another one the default first.",
     "inactive": "This account is off.",
-    "has_payments": "This account has payments, so its currency can't change.",
+    "has_payments": "This account holds money or has a history, so its currency can't change.",
     "revoked": "This phone is already revoked.",
     "archived": "This template is archived and can't change.",
     "not_draft": "Only a draft can be activated.",
@@ -112,7 +112,7 @@
     },
     "pickDeposit": "Which deposit belongs to this invoice",
     "depositFrom": "From {{device}}",
-    "locked": "You sold this or sent its receipt, so a colleague must decide.",
+    "locked": "Only the holder of the account the money went to decides, and never on their own sale.",
     "confirm": {
       "one": "Confirm and activate",
       "several": "Pick the deposit and confirm",
@@ -286,6 +286,8 @@
     "subtitle": "The card number and IBAN are checked when you save.",
     "title": "Account name",
     "titleHint": "For example “Mellat, main account”.",
+    "owner": "Account holder",
+    "ownerHint": "Who holds the money and confirms this account's handovers and receipts. Empty: you.",
     "holder": "Holder",
     "kind": "Kind",
     "kinds": {
