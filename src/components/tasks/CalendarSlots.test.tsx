@@ -71,8 +71,8 @@ describe('CalendarSlots: how far ahead the weeks go', () => {
     const next = await screen.findByRole('button', { name: 'هفته‌ی بعد' });
     // The week of 2 Farvardin 1406 starts Saturday 29 Esfand 1405 (20 Mar 2027).
     expect(asked).toEqual(['2027-03-20']);
-    const title = screen.getByRole('heading', { name: /فروردین ۱۴۰۶$/ });
-    expect(title).toHaveTextContent('اسفند');
+    // Each side of the new year says its own year.
+    expect(screen.getByRole('heading')).toHaveTextContent('۲۹ اسفند ۱۴۰۵ تا ۶ فروردین ۱۴۰۶');
     expect(next).toBeEnabled();
   });
 });
