@@ -43,8 +43,10 @@ versions V6/V7 for the applicant panel.
   must be fixed on the page first or describes the page (docs/architecture.md, "Messages").
 - **Money** (the finance panel, `src/features/finance/`, and the sale's account pick): the panel never
   decides a payment's state or shows a full card number itself. Decisions are Django's (`/api/finance/v1/`,
-  one settle path), and a decision also refreshes tasks, the bell and the sales pages. Gate each page and
-  nav item by its own finance key, like the route guard. A new locale namespace only reaches the tests
+  one settle path), and a payment decision also refreshes tasks, the bell and the sales pages; any other
+  finance write refreshes only its own lists (`features/finance/mutations.ts`), also when Django refuses
+  it because the data moved on. Every amount a person types is an `AmountField` (Persian digits, live
+  separators). Gate each page and nav item by its own finance key, like the route guard. A new locale namespace only reaches the tests
   after `node_modules/.vitest-cache` is cleared.
 - **Links from API data** go through `safeHref()` (`src/lib/url.ts`). The CSP (`security-headers.conf`)
   allows no inline scripts except the hashed boot script in `index.html`.
