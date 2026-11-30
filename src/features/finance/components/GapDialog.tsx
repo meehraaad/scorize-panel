@@ -9,6 +9,7 @@ import type { BalanceGap, FlowAccount } from '../api';
 import { financeError } from '../errors';
 import { useFinanceFormat } from '../format';
 import { useExplainGap } from '../mutations';
+import { AmountHeader } from './AmountHeader';
 
 const MIN_NOTE = 3;
 
@@ -58,6 +59,7 @@ export default function GapDialog({
     <Dialog
       open
       onClose={onClose}
+      guard={note.trim() !== ''}
       title={t('flow.dialog.title')}
       closeLabel={t('close')}
       footer={
@@ -71,23 +73,20 @@ export default function GapDialog({
         </>
       }
     >
-      <div className="flex flex-col gap-1">
-        <p className="m-0 font-display text-[34px] leading-tight font-bold text-danger tabular-nums lg:text-[40px]">
-          {t(gap.difference < 0 ? 'flow.dialog.short' : 'flow.dialog.over', {
-            amount: m.money(Math.abs(gap.difference), account.account.currency),
-          })}
-        </p>
-        <p className="m-0 text-sm leading-6 text-text-2">
-          {t('flow.dialog.where', {
-            account: m.account(account.account),
-            start: t('flow.dayTime', {
-              day: f.dateShort(gap.before.at),
-              time: f.time(gap.before.at),
-            }),
-            end: t('flow.dayTime', { day: f.dateShort(gap.after.at), time: f.time(gap.after.at) }),
-          })}
-        </p>
-      </div>
+      <AmountHeader
+        tone="danger"
+        amount={t(gap.difference < 0 ? 'flow.dialog.short' : 'flow.dialog.over', {
+          amount: m.money(Math.abs(gap.difference), account.account.currency),
+        })}
+        where={t('flow.dialog.where', {
+          account: m.account(account.account),
+          start: t('flow.dayTime', {
+            day: f.dateShort(gap.before.at),
+            time: f.time(gap.before.at),
+          }),
+          end: t('flow.dayTime', { day: f.dateShort(gap.after.at), time: f.time(gap.after.at) }),
+        })}
+      />
       <p className="m-0 text-sm leading-6 text-text-2">{t('flow.dialog.text')}</p>
       <TextAreaField
         label={t('flow.dialog.note')}

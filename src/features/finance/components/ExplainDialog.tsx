@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { toast } from '@/lib/toast';
 import type { Explanation } from '../api';
-import { ExplainSheet } from './ExplainForm';
+import { ExplainSheet } from './ExplainSheet';
 
 /** One withdrawal's explanation from «خروجی‌ها». */
 export default function ExplainDialog({ ask, onClose }: { ask: Explanation; onClose: () => void }) {

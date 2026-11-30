@@ -83,6 +83,7 @@ function handover(
     cancelled_at: null,
     cancel_reason: '',
     may_accept: false,
+    answer_as: 'receiver',
     may_cancel: false,
     ...extra,
   };
@@ -124,7 +125,12 @@ const available = (item: MockBox) => Math.max(item.balance - onTheWay(item.id), 
 const conflict = (code: string) =>
   HttpResponse.json({ detail: 'Conflict.', code }, { status: 409 });
 
-const mayAccept = (item: Handover) => item.state === 'waiting' && holderOf(item.to.id) === staff();
+/** Django's `answerer`: the receiver, or the giver when the receiver recorded it out of their box. */
+const giverAnswers = (item: Handover) =>
+  holderOf(item.to.id) === item.created_by.id && holderOf(item.from.id) !== item.created_by.id;
+const answerer = (item: Handover) =>
+  giverAnswers(item) ? holderOf(item.from.id) : holderOf(item.to.id);
+const mayAccept = (item: Handover) => item.state === 'waiting' && answerer(item) === staff();
 const mayCancel = (item: Handover) =>
   item.state === 'waiting' &&
   (managesAll() ||
@@ -134,13 +140,22 @@ const visible = (item: Handover) =>
 const row = (item: Handover): Handover => ({
   ...item,
   may_accept: mayAccept(item),
+  answer_as: item.state === 'waiting' && giverAnswers(item) ? 'giver' : 'receiver',
   may_cancel: mayCancel(item),
 });
 
+/** Tests: Maryam records $300 taken out of Amir's office box into hers, so Amir confirms it. */
+export function seedTakenFromOffice() {
+  const office = boxes.find((item) => item.id === 901) as MockBox;
+  const maryam = boxes.find((item) => item.id === 903) as MockBox;
+  handovers.push(
+    handover(nextId++, office, maryam, 300, 'waiting', hoursAgo(1), { created_by: person(40) }),
+  );
+}
+
 /** whoami's `staff.handovers`: the cash handed to them that waits for them to accept. */
 export function openHandovers(staffId: number) {
-  return handovers.filter((item) => item.state === 'waiting' && holderOf(item.to.id) === staffId)
-    .length;
+  return handovers.filter((item) => item.state === 'waiting' && answerer(item) === staffId).length;
 }
 
 function cash(): CashData {

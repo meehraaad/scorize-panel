@@ -2,20 +2,19 @@ import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
-import { ChoiceGroup, SelectField, TextAreaField } from '@/components/ui/Choices';
+import { AmountField } from '@/components/ui/AmountField';
+import { SelectField, TextAreaField } from '@/components/ui/Choices';
 import { Dialog } from '@/components/ui/Dialog';
-import { FileDrop, PickedFile } from '@/components/ui/Files';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { LazyDatePicker } from '@/components/ui/LazyDatePicker';
 import { Notice } from '@/components/ui/Notice';
+import { SkeletonRows } from '@/components/ui/Skeleton';
 import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api/client';
 import { fieldErrors } from '@/lib/api/fieldErrors';
 import { parseValue, toValue } from '@/lib/calendar';
-import { checkFile } from '@/lib/files';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
-import { toLatinDigits } from '@/lib/text';
 import { safeHref } from '@/lib/url';
 import {
   expenseAccountsQuery,
@@ -24,17 +23,12 @@ import {
   type Expense,
   type ExpenseCategory,
 } from '../api';
-import {
-  COMMON_CATEGORIES,
-  EXPENSE_FILE_TYPES,
-  MAX_EXPENSE_FILE_BYTES,
-  MORE_CATEGORIES,
-} from '../categories';
 import { financeError } from '../errors';
 import { useFinanceFormat } from '../format';
 import { useDeleteExpense, useSaveExpense, type ExpenseWrite } from '../mutations';
+import { CategoryPicker } from './CategoryPicker';
+import { ExpenseFile } from './ExpenseFile';
 
-const FILE_RULE = { types: EXPENSE_FILE_TYPES, maxBytes: MAX_EXPENSE_FILE_BYTES };
 type Field = 'title' | 'amount' | 'account' | 'at';
 
 /** Django's 409 when a withdrawal SMS of this amount on this account has no explanation yet. */
@@ -72,29 +66,33 @@ export default function ExpenseDialog({
   const fromSms = Boolean(expense?.withdrawal);
   const readOnly = expense !== null && !expense.may_change;
   const [title, setTitle] = useState(expense?.title ?? '');
-  const [amount, setAmount] = useState(expense ? String(expense.amount) : '');
+  const [amount, setAmount] = useState<number | null>(expense?.amount ?? null);
   const [account, setAccount] = useState(expense ? String(expense.account.id) : '');
   const [at, setAt] = useState(toValue(expense?.at ? new Date(expense.at) : new Date(), true));
   const [category, setCategory] = useState<ExpenseCategory | null>(expense?.category ?? null);
-  const [more, setMore] = useState(
-    expense !== null && !(COMMON_CATEGORIES as readonly string[]).includes(expense.category),
-  );
   const [note, setNote] = useState(expense?.note ?? '');
   const [file, setFile] = useState<File | null>(null);
-  const [badFile, setBadFile] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const offered = offeredWithdrawal(save.error);
   const wrong = fieldErrors(save.error);
   const bookable = (accounts.data?.results ?? []).filter(
     (item) => item.bookable || item.id === expense?.account.id,
   );
   const picked = bookable.find((item) => String(item.id) === account);
-  const number = Number(toLatinDigits(amount));
-  const valid =
-    title.trim() && category && picked && Number.isInteger(number) && number > 0 && parseValue(at);
+  /** A field changed: the answer to the last try (an offered withdrawal, a refusal) no longer holds. */
+  const edit =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      if (save.error) save.reset();
+      setDirty(true);
+      set(value);
+    };
 
   const send = (extra: Partial<ExpenseWrite> = {}) => {
-    if (!category || !picked) return;
+    setTried(true);
+    if (!category || !picked || !title.trim() || (!fromSms && !amount)) return;
     const when = parseValue(at) ?? new Date();
     const body: Partial<ExpenseWrite> & { id?: number } = {
       title: title.trim(),
@@ -103,8 +101,7 @@ export default function ExpenseDialog({
       file,
       ...extra,
     };
-    if (!fromSms)
-      Object.assign(body, { amount: number, account: picked.id, at: when.toISOString() });
+    if (!fromSms) Object.assign(body, { amount, account: picked.id, at: when.toISOString() });
     if (expense) body.id = expense.id;
     save.mutate(body, {
       onSuccess: () => {
@@ -127,17 +124,23 @@ export default function ExpenseDialog({
       onError: (error) => toast.error(t(financeError(error))),
     });
 
-  const errorOf = (field: Field) => (wrong[field] ? t(`expense.errors.${field}`) : undefined);
-  const options = [...COMMON_CATEGORIES, ...(more ? MORE_CATEGORIES : [])].map((value) => ({
-    value,
-    label: t(`category.${value}`),
-  }));
+  const missing: Partial<Record<Field | 'category', string>> = tried
+    ? {
+        ...(!title.trim() && { title: t('expense.errors.title') }),
+        ...(!fromSms && !amount && { amount: t('expense.errors.amount') }),
+        ...(!picked && { account: t('expense.errors.accountNeeded') }),
+        ...(!category && { category: t('expense.errors.category') }),
+      }
+    : {};
+  const errorOf = (field: Field) =>
+    wrong[field] ? t(`expense.errors.${field}`) : (missing[field] ?? undefined);
   const noAccounts = accounts.isSuccess && bookable.length === 0;
 
   return (
     <Dialog
       open
       onClose={onClose}
+      guard={dirty || file !== null}
       title={t(expense ? 'expense.editTitle' : 'expense.newTitle')}
       subtitle={expense ? m.money(expense.amount, expense.currency) : t('expense.subtitle')}
       closeLabel={t('close')}
@@ -149,7 +152,7 @@ export default function ExpenseDialog({
         ) : (
           <>
             <Button
-              disabled={save.isPending || !valid || offered !== null || noAccounts}
+              disabled={save.isPending || offered !== null || noAccounts}
               onClick={() => send()}
             >
               {t(expense ? 'expense.saveEdit' : 'expense.save')}
@@ -164,6 +167,18 @@ export default function ExpenseDialog({
       <div className="flex flex-col gap-4">
         {readOnly && <Notice tone="info">{t('expense.readOnly')}</Notice>}
         {fromSms && <Notice tone="info">{t('expense.fromSms')}</Notice>}
+        {accounts.isError && (
+          <Notice tone="error">
+            {t('expense.accountsError')}{' '}
+            <button
+              type="button"
+              onClick={() => void accounts.refetch()}
+              className="font-semibold text-primary-text underline-offset-4 hover:underline"
+            >
+              {t('expense.retry')}
+            </button>
+          </Notice>
+        )}
         {noAccounts && !expense && (
           <Notice tone="warn">
             <strong className="block">{t('expense.notYours.title')}</strong>
@@ -204,12 +219,12 @@ export default function ExpenseDialog({
             maxLength={120}
             value={title}
             error={errorOf('title')}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => edit(setTitle)(event.target.value)}
           />
           <SelectField
             label={t('expense.account')}
             value={account}
-            onChange={setAccount}
+            onChange={edit(setAccount)}
             disabled={fromSms || readOnly}
             error={errorOf('account')}
             options={[
@@ -217,52 +232,43 @@ export default function ExpenseDialog({
               ...bookable.map((item) => ({ value: String(item.id), label: m.account(item) })),
             ]}
           />
-          <TextField
+          <AmountField
             label={t('expense.amount')}
             hint={
               picked
                 ? t('expense.amountHint', { unit: t(`currency.${picked.currency}`) })
                 : undefined
             }
-            inputMode="numeric"
-            dir="ltr"
             value={amount}
             disabled={fromSms || readOnly}
             error={errorOf('amount')}
-            onChange={(event) => setAmount(event.target.value.replace(/[^\d۰-۹٠-٩]/g, ''))}
+            onChange={edit(setAmount)}
           />
-          <LazyDatePicker
-            label={t('expense.at')}
-            value={at}
-            time
-            only="past"
-            onChange={setAt}
-            error={errorOf('at')}
-          />
-          <ChoiceGroup
+          {fromSms && expense?.at ? (
+            // The bank's time: an SMS expense keeps it.
+            <TextField label={t('expense.at')} readOnly value={f.dateTime(expense.at)} />
+          ) : (
+            <LazyDatePicker
+              label={t('expense.at')}
+              value={at}
+              time
+              only="past"
+              onChange={edit(setAt)}
+              error={errorOf('at')}
+            />
+          )}
+          <CategoryPicker
             legend={t('expense.category')}
-            look="pills"
             value={category}
-            onChange={setCategory}
-            options={options}
-            extra={
-              !more && (
-                <button
-                  type="button"
-                  onClick={() => setMore(true)}
-                  className="inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold text-primary-text hover:bg-tint focus-visible:outline-2 focus-visible:outline-focus"
-                >
-                  {t('explain.more')}
-                </button>
-              )
-            }
+            onChange={edit(setCategory)}
+            error={missing.category}
           />
           <TextAreaField
             label={t('explain.note')}
             rows={2}
             maxLength={2000}
             value={note}
-            onChange={(event) => setNote(event.target.value)}
+            onChange={(event) => edit(setNote)(event.target.value)}
           />
         </fieldset>
         {expense?.file && !file && (
@@ -275,37 +281,7 @@ export default function ExpenseDialog({
             {t('expense.openFile')}
           </a>
         )}
-        {!readOnly &&
-          (file ? (
-            <PickedFile
-              ext={file.name.split('.').pop() ?? ''}
-              name={file.name}
-              meta={f.fileSize(file.size)}
-              removeLabel={t('explain.remove')}
-              onRemove={() => setFile(null)}
-            />
-          ) : (
-            <FileDrop
-              id={fileId}
-              compact
-              keepLabel
-              accept={EXPENSE_FILE_TYPES}
-              chooseLabel={t('expense.file')}
-              hint={t('explain.fileHint')}
-              errorId={badFile ? `${fileId}-error` : null}
-              onFile={(next) => {
-                if (!next) return;
-                const problem = checkFile(next, FILE_RULE);
-                setBadFile(problem !== null);
-                if (!problem) setFile(next);
-              }}
-            />
-          ))}
-        {badFile && (
-          <p id={`${fileId}-error`} className="m-0 text-sm text-danger">
-            {t('explain.badFile')}
-          </p>
-        )}
+        {!readOnly && <ExpenseFile label={t('expense.file')} file={file} onChange={setFile} />}
         {!expense && <p className="m-0 text-sm leading-6 text-text-2">{t('expense.later')}</p>}
 
         {expense && (
@@ -313,6 +289,19 @@ export default function ExpenseDialog({
             <h3 id={`${fileId}-history`} className="m-0 text-sm font-semibold text-text-2">
               {t('expense.history')}
             </h3>
+            {changes.isPending && <SkeletonRows rows={2} />}
+            {changes.isError && (
+              <p className="m-0 text-sm text-danger">
+                {t('expense.historyError')}{' '}
+                <button
+                  type="button"
+                  onClick={() => void changes.refetch()}
+                  className="font-semibold text-primary-text underline-offset-4 hover:underline"
+                >
+                  {t('expense.retry')}
+                </button>
+              </p>
+            )}
             {changes.data && changes.data.results.length === 0 && (
               <p className="m-0 text-sm text-text-2">{t('expense.noHistory')}</p>
             )}

@@ -40,8 +40,6 @@
     "progress": "{{percent}}% of the contract paid",
     "prepayment": "Prepayment",
     "number": "Instalment {{n}}",
-    "condition": "Due: {{text}}",
-    "dueDate": "Pay by: {{date}}",
     "paidOn": "Paid {{date}}",
     "status": {
       "paid": "Paid",
@@ -49,16 +47,12 @@
       "review": "Receipt in review",
       "upcoming": "Not paid"
     },
-    "payOnline": "Pay online",
-    "uploadReceipt": "Upload receipt",
     "details": "Payment details",
     "free": "This contract is free for you and has no instalments. The university pays for the services.",
     "empty": "The contract's instalments show here once the finance team adds them.",
     "emptyTitle": "No instalments yet",
     "dueOn": "Due {{date}}",
-    "notYet": "Not yet",
     "pay": "Pay {{name}}",
-    "invoice": "Invoice",
     "invoiceOf": "Invoice of {{name}}",
     "listLabel": "Contract instalments",
     "onInvoice": "This contract's instalments",
@@ -155,7 +149,7 @@
       "copyLabel": "Copy {{name}}",
       "holder": "Account holder:",
       "code": "Transfer code",
-      "codeHint": "Write this code in the transfer's description so your payment is found sooner. The amount stays the same.",
+      "codeHint": "Write this code in the transfer's description so your payment is found sooner. Don't change the amount.",
       "file": "Receipt file",
       "choose": "Choose the receipt file",
       "dropHint": "or drop it here",
@@ -173,7 +167,7 @@
       "bank": "Bank",
       "changed": "This invoice's account changed on {{date}}: this is the new card. Pay into this one.",
       "noAccount": "No account for this currency yet",
-      "noAccountText": "Ask your seller for the account to pay this into, or check back later. The toman card is not for this amount."
+      "noAccountText": "Ask your seller for this instalment's account, or check back a little later."
     },
     "review": {
       "title": "We got your receipt",
@@ -322,7 +316,6 @@
     },
     "public": {
       "title": "Payment invoice",
-      "madeBy": "{{seller}} from the sales team made this invoice for {{customer}}.",
       "status": {
         "unpaid": "Awaiting payment",
         "expired": "Expired",

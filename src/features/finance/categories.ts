@@ -2,13 +2,15 @@ import type { ExpenseCategory } from './api';
 
 /**
  * The expense forms' lists (the explain form, the manual expense): kept out of `./api`, which the
- * panel's first load carries for its page data. `Expense.Category` by name: the first seven are the explain form's chips; the rest sit under «بیشتر». */
+ * panel's first load carries for its page data. `Expense.Category` by name: the first six are
+ * the forms' chips; the rest sit under «بیشتر». «جیب به جیب» is in neither: only a cash
+ * handover's own side has it, and Django refuses it from a person.
+ */
 export const COMMON_CATEGORIES: readonly ExpenseCategory[] = [
   'rent',
   'office',
   'marketing',
   'bank_fee',
-  'internal_transfer',
   'refund',
   'other',
 ];

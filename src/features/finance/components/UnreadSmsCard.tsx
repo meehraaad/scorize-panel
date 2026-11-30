@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { IconButton } from '@/components/ui/IconButton';
 import { api } from '@/lib/api/client';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
@@ -18,7 +19,7 @@ import { financeError } from '../errors';
 export function UnreadSmsCard({ onUse }: { onUse: (text: string) => void }) {
   const { t } = useTranslation('finance');
   const f = useFormat();
-  const { data } = useQuery(unreadSmsQuery);
+  const { data, isError, refetch } = useQuery(unreadSmsQuery);
   const [shown, setShown] = useState<BankSmsText | null>(null);
   const read = useMutation({
     mutationFn: (id: number) => api<BankSmsText>(`${FINANCE_API}/sms/${String(id)}/`),
@@ -26,6 +27,22 @@ export function UnreadSmsCard({ onUse }: { onUse: (text: string) => void }) {
     onSuccess: setShown,
     onError: (error) => toast.error(t(financeError(error))),
   });
+  if (isError)
+    return (
+      <Card className="flex flex-col gap-2 p-5">
+        <h2 className="m-0 text-base font-bold">{t('unreadSms.title')}</h2>
+        <p className="m-0 text-sm text-danger">
+          {t('unreadSms.error')}{' '}
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="font-semibold text-primary-text underline-offset-4 hover:underline"
+          >
+            {t('expense.retry')}
+          </button>
+        </p>
+      </Card>
+    );
   if (!data) return null;
   return (
     <Card aria-labelledby="unread-sms-title" className="flex flex-col gap-3 p-5">
@@ -46,13 +63,13 @@ export function UnreadSmsCard({ onUse }: { onUse: (text: string) => void }) {
                     <span className="text-xs text-text-2">{f.timeAgo(sms.received_at)}</span>
                   </span>
                   {sms.has_text && shown?.id !== sms.id && (
-                    <Button
-                      variant="quiet"
+                    <IconButton
+                      icon="eye"
+                      tone="muted"
+                      aria-label={t('unreadSms.show')}
                       disabled={read.isPending}
                       onClick={() => read.mutate(sms.id)}
-                    >
-                      {t('unreadSms.show')}
-                    </Button>
+                    />
                   )}
                   {!sms.has_text && (
                     <span className="text-xs text-text-2">{t('unreadSms.cleared')}</span>
@@ -78,6 +95,11 @@ export function UnreadSmsCard({ onUse }: { onUse: (text: string) => void }) {
               </li>
             ))}
           </ul>
+          {data.count > data.results.length && (
+            <p className="m-0 text-xs text-text-2">
+              {t('unreadSms.more', { n: f.number(data.count - data.results.length) })}
+            </p>
+          )}
         </>
       )}
     </Card>

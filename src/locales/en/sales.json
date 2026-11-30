@@ -1145,7 +1145,7 @@
       "opened": "Customer opened it",
       "notSent": "SMS not sent",
       "resend": "Send the invoice SMS again",
-      "noSms": "This invoice isn't in toman and the SMS says toman, so it doesn't go by SMS. Copy its link and send it to the customer."
+      "noSms": "Foreign-currency invoices don't go by SMS; copy the link and send it."
     }
   },
   "info": {

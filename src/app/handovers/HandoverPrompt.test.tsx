@@ -4,10 +4,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
 import '@/test/server';
+import { seedTakenFromOffice } from '@/mocks/financeCash';
 import { toasts } from '@/test/toasts';
 
 const MARYAM = 611; // holds a dollar box; Amir handed her $2,000 (src/mocks/financeCash.ts)
 const NIMA = 3; // holds none
+const AMIR = 6; // superuser, holds the office box
 
 const loginAs = (id: number) => {
   localStorage.setItem('scorize.mock.session', String(id));
@@ -43,7 +45,28 @@ describe('the handover popup', () => {
     renderApp('/');
     const popup = await screen.findByRole('dialog', { name: 'پول را گرفتید؟' });
     await user.click(within(popup).getByRole('button', { name: 'نگرفتم' }));
+    const confirm = within(popup).getByRole('group', { name: /پول به دستتان نرسیده/ });
+    await user.click(within(confirm).getByRole('button', { name: 'نگرفتم' }));
     expect(await toasts().findByText('تحویل لغو شد و پولی جابه‌جا نشد.')).toBeInTheDocument();
+  });
+
+  it('asks the giver when the receiver recorded it out of their box', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    sessionStorage.setItem(`scorize.explanations.seen.${String(AMIR)}`, '1');
+    // Maryam records $300 taken out of Amir's office box into hers: Amir confirms it, not she.
+    seedTakenFromOffice();
+    renderApp('/');
+    const popup = await screen.findByRole('dialog', { name: 'این پول را دادید؟' });
+    expect(
+      within(popup).getByText(/مریم صادقی ثبت کرده که .* از صندوق شما گرفته/),
+    ).toBeInTheDocument();
+    expect(within(popup).getByRole('button', { name: 'دادم، تأیید' })).toBeInTheDocument();
+    expect(within(popup).getByRole('button', { name: 'ندادم' })).toBeInTheDocument();
+    await user.click(within(popup).getByRole('button', { name: 'دادم، تأیید' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'این پول را دادید؟' })).toBeNull();
+    });
   });
 
   it('never shows for someone handed nothing', async () => {

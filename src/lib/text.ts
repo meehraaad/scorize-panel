@@ -14,6 +14,19 @@ export function toLatinNumber(value: string) {
   return toLatinDigits(value).replace(/[٫,]/g, '.');
 }
 
+/** A whole number typed with Persian or Latin digits and separators ("۱۲,۵۰۰" → 12500); null if none. */
+export function parseAmount(value: string) {
+  const digits = toLatinDigits(value).replace(/\D/g, '');
+  return digits ? Number(digits) : null;
+}
+
+/** `1234567.5` → `1,234,567.5` (Latin digits, so it reads the same as the bank's SMS). */
+export function groupDigits(text: string) {
+  const [whole = '', fraction] = text.split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return fraction === undefined ? grouped : `${grouped}.${fraction}`;
+}
+
 /** Same pattern as Django's PHONE_NUMBER_PATTERN. */
 const IRAN_MOBILE = /^09\d{9}$/;
 

@@ -114,7 +114,7 @@ describe('payment page', () => {
       'href',
       '/payments/505',
     );
-    expect(within(row(3)).getByText('هنوز نه')).toBeInTheDocument();
+    expect(within(row(3)).queryByRole('link')).toBeNull();
     expect(screen.getByText('۲ از ۴ قسط پرداخت شد.')).toBeInTheDocument();
   });
 

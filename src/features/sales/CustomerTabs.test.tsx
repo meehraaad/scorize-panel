@@ -128,7 +128,7 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
       within(pending).queryByRole('button', { name: 'ارسال فاکتور با پیامک' }),
     ).not.toBeInTheDocument();
     expect(within(pending).getByRole('button', { name: 'کپی لینک پرداخت' })).toBeInTheDocument();
-    expect(within(pending).getByText(/با پیامک نمی‌رود/)).toBeInTheDocument();
+    expect(within(pending).getByText(/با پیامک نمی‌روند/)).toBeInTheDocument();
   });
 
   it('sends one Idempotency-Key per sale', async () => {

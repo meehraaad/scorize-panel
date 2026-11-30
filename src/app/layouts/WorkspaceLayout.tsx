@@ -5,8 +5,7 @@ import { DockTray } from '@/components/ui/DockTray';
 import { sessionQuery, type SessionUser } from '@/lib/auth/session';
 import { getRoles } from '@/lib/auth/roles';
 import { ON_SERVER } from '@/lib/applicant/onServer';
-import { explanationsSeen } from '../explanations/seen';
-import { handoversSeen } from '../handovers/seen';
+import { explanationsFlag, handoversFlag } from '../prompts/sessionFlag';
 
 const SalesWorkspace = lazy(() => import('@/features/sales/SalesWorkspace'));
 const CaseChatDock = lazy(() => import('@/features/supervisor/chat/CaseChatDock'));
@@ -65,17 +64,21 @@ function FinancePrompts({
   owner: number;
   staff: NonNullable<SessionUser['staff']>;
 }) {
-  const [explained, setExplained] = useState(() => explanationsSeen(owner));
+  // Each one unmounts once closed: nothing keeps fetching for the rest of the session.
+  const [explained, setExplained] = useState(() => explanationsFlag.seen(owner));
+  const [handed, setHanded] = useState(() => handoversFlag.seen(owner));
+  const doneExplaining = useCallback(() => setExplained(true), []);
+  const doneHanding = useCallback(() => setHanded(true), []);
   if ((staff.explanations ?? 0) > 0 && !explained)
     return (
       <Suspense fallback={null}>
-        <ExplainPrompt owner={owner} onClosed={() => setExplained(true)} />
+        <ExplainPrompt owner={owner} onClosed={doneExplaining} />
       </Suspense>
     );
-  if ((staff.handovers ?? 0) > 0 && !handoversSeen(owner))
+  if ((staff.handovers ?? 0) > 0 && !handed)
     return (
       <Suspense fallback={null}>
-        <HandoverPrompt owner={owner} />
+        <HandoverPrompt owner={owner} onClosed={doneHanding} />
       </Suspense>
     );
   return null;

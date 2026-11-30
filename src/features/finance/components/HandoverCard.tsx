@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import type { Handover } from '../api';
@@ -8,12 +10,14 @@ import { financeError } from '../errors';
 import { sideName, useFinanceFormat } from '../format';
 import { useAcceptHandover, useCancelHandover } from '../mutations';
 
-export type HandoverOutcome = 'accepted' | 'refused' | 'cancelled' | 'gone';
+export type HandoverOutcome = 'accepted' | 'refused' | 'cancelled' | 'conflict';
 
 /**
  * A handover still waiting (canvas board 7). For its receiver: «گرفتم، قبول» moves the money,
- * «نگرفتم» calls it off. For the giver or finance: who it waits for, and «لغو». A colleague who
- * answered first leaves it «gone» (the list refreshes). `flat`: inside the popup's own frame.
+ * «نگرفتم» calls it off; when the receiver recorded it out of someone's box, that giver confirms
+ * («دادم، تأیید» / «ندادم»). For the others: who it waits for, and «لغو». Calling off asks once
+ * more first. A colleague who answered first leaves it a `conflict` (the list refreshes). `flat`:
+ * inside the popup's own frame.
  */
 export function HandoverCard({
   handover,
@@ -30,14 +34,16 @@ export function HandoverCard({
   const accept = useAcceptHandover();
   const cancel = useCancelHandover();
   const busy = accept.isPending || cancel.isPending;
+  const [confirming, setConfirming] = useState(false);
   const amount = m.money(handover.amount, handover.currency);
   const forMe = handover.may_accept;
+  const giver = forMe && handover.answer_as === 'giver';
 
   const failed = (error: unknown) => {
     const key = financeError(error);
-    if (key === 'errors.not_waiting') {
-      toast.info(t(key));
-      onDone?.('gone');
+    if (key === 'errors.not_waiting' || key === 'errors.missing') {
+      toast.info(t('errors.not_waiting'));
+      onDone?.('conflict');
     } else toast.error(t(key));
   };
   const take = () =>
@@ -50,9 +56,13 @@ export function HandoverCard({
     });
   const callOff = () =>
     cancel.mutate(
-      { id: handover.id, reason: forMe ? t('cash.refusedReason') : undefined },
+      {
+        id: handover.id,
+        reason: forMe ? t(giver ? 'cash.notGivenReason' : 'cash.refusedReason') : undefined,
+      },
       {
         onSuccess: () => {
+          setConfirming(false);
           toast.success(t(forMe ? 'cash.refused' : 'cash.cancelled'));
           onDone?.(forMe ? 'refused' : 'cancelled');
         },
@@ -73,13 +83,21 @@ export function HandoverCard({
           <Chip tone={forMe ? 'warn' : 'neutral'} small>
             {forMe
               ? t('cash.waitingForYou')
-              : t('cash.waitingFor', { name: sideName(handover.to) })}
+              : t('cash.waitingFor', {
+                  name: sideName(handover.answer_as === 'giver' ? handover.from : handover.to),
+                })}
           </Chip>
         </span>
         <p className="m-0 leading-7">
-          {forMe
-            ? t('cash.gaveYou', { name: sideName(handover.from), amount })
-            : t('cash.gave', { from: sideName(handover.from), to: sideName(handover.to), amount })}
+          {giver
+            ? t('cash.tookFromYou', { name: handover.created_by.name, amount })
+            : forMe
+              ? t('cash.gaveYou', { name: sideName(handover.from), amount })
+              : t('cash.gave', {
+                  from: sideName(handover.from),
+                  to: sideName(handover.to),
+                  amount,
+                })}
           <span className="text-text-2">
             {' '}
             {t('cash.when', { when: f.dateTime(handover.created_at) })}
@@ -97,21 +115,38 @@ export function HandoverCard({
           </p>
         )}
       </div>
-      {(forMe || handover.may_cancel) && (
-        <div
-          className={`flex flex-wrap gap-2 ${flat ? '[&>button]:flex-1' : 'max-sm:[&>button]:flex-1'}`}
-        >
-          {forMe && (
-            <Button disabled={busy} onClick={take}>
-              {t('cash.accept')}
-            </Button>
+      {confirming ? (
+        <InlineConfirm
+          message={t(
+            forMe ? (giver ? 'cash.confirmNotGiven' : 'cash.confirmRefuse') : 'cash.confirmCancel',
           )}
-          {handover.may_cancel && (
-            <Button variant={forMe ? 'quiet' : 'outline'} disabled={busy} onClick={callOff}>
-              {t(forMe ? 'cash.refuse' : 'cash.cancel')}
-            </Button>
-          )}
-        </div>
+          confirmLabel={t(forMe ? (giver ? 'cash.notGiven' : 'cash.refuse') : 'cash.cancel')}
+          cancelLabel={t('cash.keep')}
+          pending={cancel.isPending}
+          onConfirm={callOff}
+          onCancel={() => setConfirming(false)}
+        />
+      ) : (
+        (forMe || handover.may_cancel) && (
+          <div
+            className={`flex flex-wrap gap-2 ${flat ? '[&>button]:flex-1' : 'max-sm:[&>button]:flex-1'}`}
+          >
+            {forMe && (
+              <Button disabled={busy} onClick={take}>
+                {t(giver ? 'cash.confirmGiven' : 'cash.accept')}
+              </Button>
+            )}
+            {handover.may_cancel && (
+              <Button
+                variant={forMe ? 'quiet' : 'outline'}
+                disabled={busy}
+                onClick={() => setConfirming(true)}
+              >
+                {t(forMe ? (giver ? 'cash.notGiven' : 'cash.refuse') : 'cash.cancel')}
+              </Button>
+            )}
+          </div>
+        )
       )}
     </article>
   );

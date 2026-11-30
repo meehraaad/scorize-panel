@@ -48,6 +48,7 @@ import { SearchSelect, type SearchOption } from '@/components/ui/SearchSelect';
 import { SuggestField } from '@/components/ui/SuggestField';
 import { TimeSelect } from '@/components/ui/TimeSelect';
 import { TextField } from '@/components/ui/TextField';
+import { AmountField } from '@/components/ui/AmountField';
 import { Toast } from '@/components/ui/Toast';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -65,6 +66,7 @@ export default function ComponentsPage() {
   const f = useFormat();
   const [filter, setFilter] = useState<'all' | 'waiting' | 'done'>('all');
   const [query, setQuery] = useState('');
+  const [amount, setAmount] = useState<number | null>(12_500_000);
   const [fieldText, setFieldText] = useState('');
   const [field, setField] = useState<SearchOption | null>(null);
   const [major, setMajor] = useState('');
@@ -546,6 +548,12 @@ export default function ComponentsPage() {
             <TextField label="نام" placeholder="مثلاً سارا" />
             <TextField label="ایمیل" error="ایمیل درست نیست." defaultValue="sara@" />
             <TextField label="کد پستی (برچسب پنهان: hideLabel)" hideLabel dir="ltr" />
+            <AmountField
+              label="AmountField: مبلغ (رقم فارسی هم، جداکننده‌ی زنده)"
+              hint="به تومان"
+              value={amount}
+              onChange={setAmount}
+            />
             <SearchSelect
               label="SearchSelect: رشته‌ی تحصیلی"
               hint="مثلاً نرم‌افزار یا عمران"

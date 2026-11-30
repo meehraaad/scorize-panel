@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { SALES_API, SALES_KEY } from '@/lib/sales/api';
+import { customerKey } from './customer';
 import { uploadFile, type UploadMessages } from '@/lib/upload';
 import { METHOD_CODE, staffPayment, type PaymentAction } from './payments';
 
@@ -79,7 +80,7 @@ export function useInstalmentReceipt() {
  * Sends an instalment's invoice (lang `instalments/<id>/invoice/`): made now if the hourly task
  * hasn't yet, then texted when it is in toman (`sent`); another currency's link is copied instead.
  */
-export function useInstalmentInvoice() {
+export function useInstalmentInvoice(customer: number) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (instalment: number) =>
@@ -87,7 +88,7 @@ export function useInstalmentInvoice() {
         `${SALES_API}/instalments/${String(instalment)}/invoice/`,
         { method: 'POST' },
       ),
-    // Not awaited: the action is done when Django answers; the sales lists refresh behind it.
-    onSuccess: () => void client.invalidateQueries({ queryKey: SALES_KEY }),
+    // Not awaited: the action is done when Django answers. Only this customer's pages change.
+    onSuccess: () => void client.invalidateQueries({ queryKey: customerKey(customer) }),
   });
 }

@@ -70,7 +70,7 @@ describe('contract page', () => {
       '/payments/501',
     );
     expect(within(installment(2)).getAllByRole('link')).toHaveLength(1);
-    expect(within(installment(3)).getByText('هنوز نه')).toBeInTheDocument();
+    expect(within(installment(3)).queryByText('هنوز نه')).toBeNull();
     // Not payable yet: no buttons.
     expect(within(installment(3)).queryByRole('link')).toBeNull();
     expect(within(installments()).getByText('پرداخت‌شده').nextSibling).toHaveTextContent(

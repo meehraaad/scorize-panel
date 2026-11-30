@@ -8,8 +8,10 @@ import { Chip, type ChipTone } from '@/components/ui/Chip';
 import { SelectField } from '@/components/ui/Choices';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterTabs } from '@/components/ui/Filters';
-import { Icon } from '@/components/ui/Icon';
+import { Icon, type IconName } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { LazyDatePicker } from '@/components/ui/LazyDatePicker';
+import { Notice } from '@/components/ui/Notice';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pager } from '@/components/ui/Pager';
@@ -58,8 +60,12 @@ export default function OutgoingPage() {
   const filter = outgoingFilterOf(params, calendarKind(i18n.language));
   const period = outgoingPeriodOf(params);
   const { data } = useSuspenseQuery(outgoingQuery(filter));
-  const accounts = useQuery(expenseAccountsQuery).data?.results ?? [];
+  const accountsQuery = useQuery(expenseAccountsQuery);
+  const accounts = accountsQuery.data?.results ?? [];
+  // A currency filter only when there is a choice: more than one in use, no account picked.
+  const currencies = CURRENCIES.filter((value) => accounts.some((item) => item.currency === value));
   const [open, setOpen] = useState<Open | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
   const books = hasAnyPermission(user, [ALL_EXPENSES_PERMISSION, OWN_EXPENSES_PERMISSION]);
   const answersAll = hasPermission(user, ALL_EXPENSES_PERMISSION);
   const pages = Math.max(1, Math.ceil(data.count / data.page_size));
@@ -110,70 +116,95 @@ export default function OutgoingPage() {
       />
 
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end gap-3">
-          {accounts.length > 1 && (
-            <div className="min-w-52">
-              <SelectField
-                label={t('outgoing.account')}
-                value={filter.account ? String(filter.account) : ''}
-                onChange={(value) => change({ account: value || null })}
-                options={[
-                  { value: '', label: t('outgoing.allAccounts') },
-                  ...accounts.map((account) => ({
-                    value: String(account.id),
-                    label: account.title,
-                  })),
-                ]}
+        <Button
+          variant="outline"
+          className="self-start lg:hidden"
+          aria-expanded={showFilters || filtered}
+          onClick={() => setShowFilters((shown) => !shown)}
+        >
+          <Icon name="settings" />
+          {t('outgoing.filters')}
+        </Button>
+        {accountsQuery.isError && (
+          <Notice tone="error">
+            {t('outgoing.accountsError')}{' '}
+            <button
+              type="button"
+              onClick={() => void accountsQuery.refetch()}
+              className="font-semibold text-primary-text underline-offset-4 hover:underline"
+            >
+              {t('expense.retry')}
+            </button>
+          </Notice>
+        )}
+        <div className={`flex-col gap-3 lg:flex ${showFilters || filtered ? 'flex' : 'hidden'}`}>
+          <div className="flex flex-wrap items-end gap-3">
+            {accounts.length > 1 && (
+              <div className="min-w-52">
+                <SelectField
+                  label={t('outgoing.account')}
+                  value={filter.account ? String(filter.account) : ''}
+                  onChange={(value) => change({ account: value || null })}
+                  options={[
+                    { value: '', label: t('outgoing.allAccounts') },
+                    ...accounts.map((account) => ({
+                      value: String(account.id),
+                      label: account.title,
+                    })),
+                  ]}
+                />
+              </div>
+            )}
+            {(currencies.length > 1 || filter.currency) && !filter.account && (
+              <div className="min-w-40">
+                <SelectField
+                  label={t('outgoing.currency')}
+                  value={filter.currency ?? ''}
+                  onChange={(value) => change({ currency: value || null })}
+                  options={[
+                    { value: '', label: t('outgoing.allCurrencies') },
+                    ...currencies.map((value) => ({ value, label: t(`currency.${value}`) })),
+                  ]}
+                />
+              </div>
+            )}
+            {filter.tab === 'all' && (
+              <FilterTabs
+                look="pills"
+                label={t('outgoing.source')}
+                value={filter.source ?? 'all'}
+                onChange={(value) => change({ source: value === 'all' ? null : value })}
+                options={SOURCES.map((value) => ({ value, label: t(`outgoing.sources.${value}`) }))}
+              />
+            )}
+          </div>
+          <FilterTabs
+            look="pills"
+            label={t('outgoing.period')}
+            value={period}
+            onChange={(value) => change({ period: value === 'any' ? null : value })}
+            options={OUTGOING_PERIODS.map((value) => ({
+              value,
+              label: t(`outgoing.periods.${value}`),
+            }))}
+          />
+          {period === 'range' && (
+            <div className="grid gap-3 sm:grid-cols-2 lg:max-w-xl">
+              <LazyDatePicker
+                label={t('outgoing.from')}
+                value={params.get('from') ?? ''}
+                onChange={(value) => change({ from: value || null })}
+                clearable
+              />
+              <LazyDatePicker
+                label={t('outgoing.to')}
+                value={params.get('to') ?? ''}
+                onChange={(value) => change({ to: value || null })}
+                clearable
               />
             </div>
           )}
-          <div className="min-w-40">
-            <SelectField
-              label={t('outgoing.currency')}
-              value={filter.currency ?? ''}
-              onChange={(value) => change({ currency: value || null })}
-              options={[
-                { value: '', label: t('outgoing.allCurrencies') },
-                ...CURRENCIES.map((value) => ({ value, label: t(`currency.${value}`) })),
-              ]}
-            />
-          </div>
-          {filter.tab === 'all' && (
-            <FilterTabs
-              look="pills"
-              label={t('outgoing.source')}
-              value={filter.source ?? 'all'}
-              onChange={(value) => change({ source: value === 'all' ? null : value })}
-              options={SOURCES.map((value) => ({ value, label: t(`outgoing.sources.${value}`) }))}
-            />
-          )}
         </div>
-        <FilterTabs
-          look="pills"
-          label={t('outgoing.period')}
-          value={period}
-          onChange={(value) => change({ period: value === 'any' ? null : value })}
-          options={OUTGOING_PERIODS.map((value) => ({
-            value,
-            label: t(`outgoing.periods.${value}`),
-          }))}
-        />
-        {period === 'range' && (
-          <div className="grid gap-3 sm:grid-cols-2 lg:max-w-xl">
-            <LazyDatePicker
-              label={t('outgoing.from')}
-              value={params.get('from') ?? ''}
-              onChange={(value) => change({ from: value || null })}
-              clearable
-            />
-            <LazyDatePicker
-              label={t('outgoing.to')}
-              value={params.get('to') ?? ''}
-              onChange={(value) => change({ to: value || null })}
-              clearable
-            />
-          </div>
-        )}
       </div>
 
       {data.results.length === 0 ? (
@@ -271,11 +302,15 @@ function OutgoingLine({
         ? t('outgoing.holder', { name: row.ask.holder.name })
         : t('outgoing.noHolder')
     : null;
-  const action = row.ask
+  // Known actions as icons, named by their tip and label: explain (a pen), check a suggested
+  // match, or see an expense's details.
+  const action: { icon: IconName; label: string } | null = row.ask
     ? mayExplain
-      ? t(row.ask.match ? 'outgoing.review' : 'outgoing.explain')
+      ? row.ask.match
+        ? { icon: 'fileCheck', label: t('outgoing.review') }
+        : { icon: 'pen', label: t('outgoing.explain') }
       : null
-    : t('outgoing.open');
+    : { icon: 'eye', label: t('outgoing.open') };
 
   return (
     <li
@@ -294,7 +329,7 @@ function OutgoingLine({
         </span>
       </span>
       <span className="order-1 flex items-center justify-between gap-3 lg:order-none">
-        <span className="text-lg font-bold tabular-nums lg:text-[15px]">
+        <span className="text-lead font-bold tabular-nums lg:text-body">
           {t('explain.out', { amount: m.money(row.amount, row.currency) })}
         </span>
         <span className="lg:hidden">
@@ -329,17 +364,17 @@ function OutgoingLine({
           </Chip>
         </span>
         {action && (
-          <Button
-            variant={row.ask ? 'primary' : 'quiet'}
+          <IconButton
+            icon={action.icon}
+            tone={row.ask ? 'primary' : 'muted'}
             className={row.ask ? '' : 'lg:ms-auto'}
             onClick={onOpen}
+            tip={action.label}
             aria-label={t('outgoing.actionFor', {
-              action,
+              action: action.label,
               amount: t('explain.out', { amount: m.money(row.amount, row.currency) }),
             })}
-          >
-            {action}
-          </Button>
+          />
         )}
       </span>
     </li>

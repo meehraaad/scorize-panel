@@ -1,10 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { explanationsQuery } from '@/features/finance/api';
-import { ExplainSheet } from '@/features/finance/components/ExplainForm';
+import { ExplainSheet } from '@/features/finance/components/ExplainSheet';
 import { toast } from '@/lib/toast';
-import { rememberExplanationsSeen } from './seen';
+import { explanationsFlag } from '../prompts/sessionFlag';
+import { usePromptQueue } from '../prompts/usePromptQueue';
 
 /**
  * «این پول برای چه بود؟» once a session, in whatever panel the account's holder opens (canvas board
@@ -18,37 +17,24 @@ export default function ExplainPrompt({
 }: {
   owner: number;
   /** It closed for this session (the next popup may open). */
-  onClosed?: () => void;
+  onClosed: () => void;
 }) {
   const { t } = useTranslation('finance');
-  const { data } = useQuery(explanationsQuery);
-  const [closed, setClosed] = useState(false);
-  const [answered, setAnswered] = useState(0);
-  const [total, setTotal] = useState<number | null>(null);
-  const ask = data?.results[0];
-  if (data && total === null && data.count > 0) setTotal(data.count);
-
-  const close = () => {
-    rememberExplanationsSeen(owner);
-    setClosed(true);
-    onClosed?.();
-  };
-
-  if (closed || !ask) return null;
+  const queue = usePromptQueue(explanationsQuery, explanationsFlag, owner, onClosed);
+  const ask = queue.item;
+  if (!ask) return null;
   return (
     <ExplainSheet
       key={ask.id}
       ask={ask}
-      step={{ n: answered + 1, count: Math.max(total ?? data.count, answered + 1) }}
+      step={queue.step}
       laterLabel={t('explain.later')}
-      onLater={close}
+      onLater={queue.close}
       onDone={(outcome) => {
-        const last = data.count <= 1;
         if (outcome === 'conflict') toast.info(t('errors.explained'));
         else if (outcome === 'linked') toast.success(t('explain.match.linked'));
-        else toast.success(t(last ? 'explain.saved' : 'explain.next'));
-        setAnswered((n) => n + 1);
-        if (last) close();
+        else toast.success(t(queue.last ? 'explain.saved' : 'explain.next'));
+        queue.answer(ask.id, outcome === 'conflict');
       }}
     />
   );

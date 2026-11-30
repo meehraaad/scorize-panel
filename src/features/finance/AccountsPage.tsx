@@ -2,6 +2,7 @@ import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Suspense, lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
+import { AmountField } from '@/components/ui/AmountField';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
@@ -150,7 +151,7 @@ function AccountSettings({
   const edit = useEditAccount();
   const deactivate = useDeactivateAccount();
   const [editing, setEditing] = useState(false);
-  const [cap, setCap] = useState(String(account.auto_settle_max || ''));
+  const [cap, setCap] = useState<number | null>(account.auto_settle_max || null);
   const [sender, setSender] = useState('');
   const [closing, setClosing] = useState<null | 'ask' | { open: number }>(null);
   const [moveTo, setMoveTo] = useState('');
@@ -186,7 +187,7 @@ function AccountSettings({
         },
       },
     );
-  const capValue = Number(cap.replace(/[^\d]/g, ''));
+  const capValue = cap ?? 0;
 
   return (
     <Card
@@ -241,13 +242,12 @@ function AccountSettings({
             {account.auto_settle && (
               <div className="flex flex-wrap items-end gap-3 rounded-2xl bg-canvas p-4">
                 <div className="min-w-52 flex-1">
-                  <TextField
+                  <AmountField
                     label={t('accounts.cap')}
                     hint={account.auto_settle_max ? undefined : t('accounts.capZero')}
-                    inputMode="numeric"
                     value={cap}
                     disabled={!managesAll}
-                    onChange={(event) => setCap(event.target.value)}
+                    onChange={setCap}
                   />
                 </div>
                 {managesAll && (

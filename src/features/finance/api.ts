@@ -39,6 +39,9 @@ export const FINANCE_PERMISSIONS = [
 
 export const FINANCE_API = '/finance/v1';
 export const FINANCE_KEY = ['finance'] as const;
+export const ACCOUNTS_KEY = [...FINANCE_KEY, 'accounts'] as const;
+export const DEVICES_KEY = [...FINANCE_KEY, 'devices'] as const;
+export const TEMPLATES_KEY = [...FINANCE_KEY, 'templates'] as const;
 
 export type Currency = 'eur' | 'usd' | 'cad' | 'pound' | 'toman';
 /** Django's currency codes for `useFormat().price` (the toman is `IRT`). */
@@ -390,7 +393,7 @@ export const receivedQuery = (filter: ReceivedFilter) =>
 const SETTINGS_STALE = 5 * 60_000;
 
 export const accountsQuery = queryOptions({
-  queryKey: [...FINANCE_KEY, 'accounts'],
+  queryKey: ACCOUNTS_KEY,
   staleTime: SETTINGS_STALE,
   queryFn: ({ signal }) => api<AccountsData>(`${FINANCE_API}/accounts/`, { signal }),
 });
@@ -403,7 +406,7 @@ export const accountChangesQuery = (id: number) =>
   });
 
 export const devicesQuery = queryOptions({
-  queryKey: [...FINANCE_KEY, 'devices'],
+  queryKey: DEVICES_KEY,
   queryFn: ({ signal }) => api<Device[]>(`${FINANCE_API}/devices/`, { signal }),
 });
 
@@ -435,7 +438,7 @@ export const unreadSmsQuery = queryOptions({
 });
 
 export const templatesQuery = queryOptions({
-  queryKey: [...FINANCE_KEY, 'templates'],
+  queryKey: TEMPLATES_KEY,
   staleTime: SETTINGS_STALE,
   queryFn: ({ signal }) => api<SmsTemplate[]>(`${FINANCE_API}/sms-templates/`, { signal }),
 });
@@ -767,9 +770,11 @@ export function flowFilterOf(params: URLSearchParams, kind: CalendarKind): FlowF
   return { from: days.from, to: days.to };
 }
 
+export const FLOW_KEY = [...FINANCE_KEY, 'flow'] as const;
+
 export const flowQuery = (filter: FlowFilter) =>
   queryOptions({
-    queryKey: [...FINANCE_KEY, 'flow', filter],
+    queryKey: [...FLOW_KEY, filter],
     queryFn: ({ signal }) =>
       api<FlowData>(`${FINANCE_API}/flow/${searchOf({ ...filter })}`, { signal }),
   });
@@ -810,6 +815,8 @@ export interface Handover {
   cancelled_at: string | null;
   cancel_reason: string;
   may_accept: boolean;
+  /** Who is asked: the receiver, or the giver when the receiver recorded it out of their box. */
+  answer_as: 'receiver' | 'giver';
   may_cancel: boolean;
 }
 

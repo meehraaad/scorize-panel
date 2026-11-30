@@ -213,7 +213,8 @@ export interface PaymentData {
 export interface InvoiceContract {
   number: number | null;
   currency: string | null;
-  total: number;
+  /** Null when the instalments are in more than one currency (never added together). */
+  total: number | null;
   paid_count: number;
   count: number;
   instalments: Installment[];

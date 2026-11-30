@@ -95,7 +95,13 @@ function useSecondsLeft(until: string) {
   const left = () => Math.max(0, Math.round((new Date(until).getTime() - Date.now()) / 1000));
   const [seconds, setSeconds] = useState(left);
   useEffect(() => {
-    const timer = window.setInterval(() => setSeconds(left()), 1000);
+    // It stops ticking once the code expired: nothing left to count.
+    if (left() === 0) return;
+    const timer = window.setInterval(() => {
+      const next = left();
+      setSeconds(next);
+      if (next === 0) window.clearInterval(timer);
+    }, 1000);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `left` reads only `until`
   }, [until]);

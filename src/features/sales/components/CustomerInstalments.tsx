@@ -1,8 +1,8 @@
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SellerBar } from '@/components/invoice/SellerBar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { CopyButton } from '@/components/ui/CopyButton';
 import { Chip, type ChipTone } from '@/components/ui/Chip';
 import { SelectField } from '@/components/ui/Choices';
 import { FileDrop, PickedFile } from '@/components/ui/Files';
@@ -18,6 +18,7 @@ import {
 } from '../api';
 import { useInstalmentInvoice, useInstalmentReceipt } from '../api/paymentsMutations';
 import { useSalesFormat } from '../format';
+import { useCustomerId } from '../useCustomerId';
 
 const RULE = { types: RECEIPT_TYPES, maxBytes: MAX_RECEIPT_BYTES };
 const DEFAULT_WALLET = 'default';
@@ -122,7 +123,7 @@ export function CustomerInstalments({ data }: { data: PaymentsData }) {
 function InvoiceLink({ item }: { item: CustomerInstalment }) {
   const { t } = useTranslation('sales');
   const f = useFormat();
-  const send = useInstalmentInvoice();
+  const send = useInstalmentInvoice(useCustomerId());
   const { payment } = item;
   const sms = payment ? payment.sms : item.currency === TOMAN;
   const go = () =>
@@ -133,26 +134,41 @@ function InvoiceLink({ item }: { item: CustomerInstalment }) {
     });
 
   return (
-    <div className="flex flex-wrap items-center gap-2.5 rounded-2xl bg-row-highlight px-4 py-3">
+    <div className="flex flex-col gap-2 rounded-2xl bg-row-highlight px-4 py-3">
       <span className="text-small">
         {payment ? t('payments.instalments.made') : t('payments.instalments.notMade')}
       </span>
-      {payment &&
-        (payment.factor ? (
-          <Chip tone={payment.factor.opened ? 'good' : 'info'} small>
-            {payment.factor.opened
-              ? t('payments.invoice.opened')
-              : t('payments.invoice.sent', { when: f.timeAgo(payment.factor.sent_at) })}
-          </Chip>
-        ) : (
-          <Chip tone="neutral" small>
-            {t('payments.invoice.notSent')}
-          </Chip>
-        ))}
-      <span className="flex-1" />
-      {(sms || !payment) && (
+      {payment ? (
+        <SellerBar
+          sent={
+            payment.factor
+              ? t('payments.invoice.sent', { when: f.timeAgo(payment.factor.sent_at) })
+              : null
+          }
+          opened={payment.factor?.opened ? t('payments.invoice.opened') : null}
+          notSent={t('payments.invoice.notSent')}
+          send={
+            sms
+              ? {
+                  label: t('payments.instalments.sendFor', { title: item.title }),
+                  pending: send.isPending,
+                  onSend: go,
+                }
+              : undefined
+          }
+          link={
+            payment.link
+              ? {
+                  url: payment.link,
+                  label: t('payments.instalments.copyFor', { title: item.title }),
+                }
+              : undefined
+          }
+        />
+      ) : (
         <Button
           variant="outline"
+          className="self-start"
           disabled={send.isPending}
           aria-label={t(sms ? 'payments.instalments.sendFor' : 'payments.instalments.makeFor', {
             title: item.title,
@@ -161,12 +177,6 @@ function InvoiceLink({ item }: { item: CustomerInstalment }) {
         >
           {t(sms ? 'payments.instalments.send' : 'payments.instalments.make')}
         </Button>
-      )}
-      {payment?.link && (
-        <CopyButton
-          text={payment.link}
-          label={t('payments.instalments.copyFor', { title: item.title })}
-        />
       )}
     </div>
   );

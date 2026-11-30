@@ -9,6 +9,7 @@ import { toasts } from '@/test/toasts';
 
 const AMIR = 6; // superuser: every expense key (src/mocks/financeOutgoing.ts)
 const FATEMEH = 8; // finance reviewer, no expense key
+const SINA = 612; // a seller with the own-expense key, holding the petty-cash account
 
 const loginAs = (id: number) => {
   localStorage.setItem('scorize.mock.session', String(id));
@@ -26,8 +27,8 @@ describe('money out («خروجی‌ها»)', () => {
     expect(await screen.findByRole('heading', { name: 'خروجی‌ها', level: 1 })).toBeInTheDocument();
     const list = screen.getByRole('list');
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(list).getByText(/صاحب حساب: مریم صادقی/)).toBeInTheDocument();
-    expect(within(list).getByText(/همین هزینه است؟ خرید پذیرایی جلسه/)).toBeInTheDocument();
+    expect(within(list).getByText(/منتظر توضیح مریم صادقی/)).toBeInTheDocument();
+    expect(within(list).getByText(/شاید همان «خرید پذیرایی جلسه» باشد/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^نیاز به توضیح\s*۲/ })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -44,14 +45,17 @@ describe('money out («خروجی‌ها»)', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/outgoing');
-    await user.click(await screen.findByRole('button', { name: /^توضیح، −۲۵۰٬۰۰۰/ }));
+    await user.click(await screen.findByRole('button', { name: /^توضیح این برداشت، −۲۵۰٬۰۰۰/ }));
     const dialog = await screen.findByRole('dialog', { name: 'این پول برای چه بود؟' });
     const save = within(dialog).getByRole('button', { name: 'ثبت توضیح' });
-    expect(save).toBeDisabled();
+    // Save says what is missing instead of greying out.
+    await user.click(save);
+    expect(within(dialog).getByText('یک دسته انتخاب کنید.')).toBeInTheDocument();
+    expect(within(dialog).getByText('یک خط بنویسید که برای چه بود.')).toBeInTheDocument();
     await user.click(within(dialog).getByText('هزینه‌های دفتری'));
     await user.type(within(dialog).getByLabelText('یک خط توضیح'), 'کاغذ و کارتریج');
     await user.click(save);
-    expect(await toasts().findByText(/توضیح ثبت شد/)).toBeInTheDocument();
+    expect(await toasts().findByText(/ممنون، ثبت شد/)).toBeInTheDocument();
     await waitFor(() => {
       expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(1);
     });
@@ -61,7 +65,7 @@ describe('money out («خروجی‌ها»)', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/outgoing');
-    await user.click(await screen.findByRole('button', { name: /^بررسی، / }));
+    await user.click(await screen.findByRole('button', { name: /^بررسی هزینهٔ پیشنهادی، / }));
     const dialog = await screen.findByRole('dialog', { name: 'این پول برای چه بود؟' });
     expect(within(dialog).getByText('خرید پذیرایی جلسه')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'بله، همین است' }));
@@ -77,12 +81,12 @@ describe('money out («خروجی‌ها»)', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/outgoing');
-    await user.click(await screen.findByRole('button', { name: /^توضیح، / }));
+    await user.click(await screen.findByRole('button', { name: /^توضیح این برداشت، / }));
     const dialog = await screen.findByRole('dialog', { name: 'این پول برای چه بود؟' });
     await user.click(within(dialog).getByText('اجاره'));
     await user.type(within(dialog).getByLabelText('یک خط توضیح'), 'اجاره');
     await user.click(within(dialog).getByRole('button', { name: 'ثبت توضیح' }));
-    expect(await toasts().findByText(/همکارتان همین حالا توضیحش را داد/)).toBeInTheDocument();
+    expect(await toasts().findByText(/همین حالا توضیح داده شد/)).toBeInTheDocument();
   });
 
   it('offers the waiting withdrawal when a manual expense has its amount', async () => {
@@ -106,12 +110,35 @@ describe('money out («خروجی‌ها»)', () => {
     loginAs(AMIR);
     renderApp('/finance/outgoing?tab=all&source=manual');
     const row = (await screen.findByText(/کاغذ و کارتریج/)).closest('li') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: /^جزئیات/ }));
+    await user.click(within(row).getByRole('button', { name: /^دیدن جزئیات/ }));
     const dialog = await screen.findByRole('dialog', { name: 'هزینه' });
     await user.clear(within(dialog).getByLabelText('عنوان'));
     await user.type(within(dialog).getByLabelText('عنوان'), 'کارتریج');
     await user.click(within(dialog).getByRole('button', { name: 'ذخیره' }));
     expect(await toasts().findByText('تغییرها ذخیره شد.')).toBeInTheDocument();
+  });
+
+  it('lets a holder with the own-expense key book on their account only', async () => {
+    const user = userEvent.setup();
+    loginAs(SINA);
+    renderApp('/finance/outgoing?tab=all');
+    await user.click(await screen.findByRole('button', { name: 'ثبت هزینه' }));
+    const dialog = await screen.findByRole('dialog', { name: 'ثبت هزینه' });
+    const accounts = within(within(dialog).getByLabelText('از حساب')).getAllByRole('option');
+    expect(accounts.map((option) => option.textContent)).toEqual([
+      'یک حساب انتخاب کنید',
+      expect.stringContaining('تجارت'),
+    ]);
+    await user.type(within(dialog).getByLabelText('عنوان'), 'آب معدنی');
+    await user.selectOptions(within(dialog).getByLabelText('از حساب'), '4');
+    // Persian digits, grouped as they are typed.
+    await user.type(within(dialog).getByLabelText('مبلغ'), '۱۲۰۰۰۰');
+    expect(within(dialog).getByLabelText('مبلغ')).toHaveValue('120,000');
+    await user.click(within(dialog).getByText('هزینه‌های دفتری'));
+    await user.click(within(dialog).getByRole('button', { name: 'ثبت هزینه' }));
+    expect(await toasts().findByText('هزینه ثبت شد.')).toBeInTheDocument();
+    expect(await screen.findByText('آب معدنی', { exact: false })).toBeInTheDocument();
+    expect(screen.queryByText('اجارهٔ آذر دفتر', { exact: false })).toBeNull();
   });
 
   it('keeps people without an expense key out', async () => {

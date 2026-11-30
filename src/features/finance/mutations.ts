@@ -1,11 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ACCOUNT_KEY } from '@/lib/account/api';
-import { api } from '@/lib/api/client';
+import { ApiError, api } from '@/lib/api/client';
 import { SALES_KEY } from '@/lib/sales/api';
 import { TASKS_KEY } from '@/lib/tasks/api';
 import {
+  ACCOUNTS_KEY,
+  CASH_KEY,
+  DEVICES_KEY,
   FINANCE_API,
   FINANCE_KEY,
+  FLOW_KEY,
+  OUTGOING_KEY,
+  TEMPLATES_KEY,
   type Account,
   type BalanceGap,
   type AccountKind,
@@ -23,30 +29,39 @@ import {
 
 /**
  * The writes of `./api`, apart from its queries: the routes' page data imports those, so this code
- * comes with the pages that change something. Every write refreshes the finance lists.
+ * comes with the pages that change something. Each write refreshes the lists it changes, without
+ * waiting for them (the dialog closes at once); a refusal because the data moved on meanwhile
+ * (gone, decided by someone else, not enough left) refreshes them too, so what the page says next
+ * is true.
  */
-function useFinanceMutation<V, T>(send: (value: V) => Promise<T>) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: send,
-    onSuccess: () => client.invalidateQueries({ queryKey: FINANCE_KEY }),
-  });
+type Keys = readonly (readonly unknown[])[];
+
+const BELL: Keys = [TASKS_KEY, [...ACCOUNT_KEY, 'notifications']];
+/** A payment decided: the finance lists, the bell, and the payment's state on the sales pages. */
+const DECISION: Keys = [FINANCE_KEY, ...BELL, SALES_KEY];
+/** Money out or moved: where it shows, the balances, and the asks it closes. */
+const MONEY: Keys = [OUTGOING_KEY, FLOW_KEY, CASH_KEY, ACCOUNTS_KEY, ...BELL];
+
+function stale(error: unknown) {
+  if (!(error instanceof ApiError)) return false;
+  return (
+    error.status === 404 ||
+    error.status === 409 ||
+    (error.body as { code?: unknown } | null)?.code === 'not_enough'
+  );
 }
 
-/**
- * A decision on a payment: it also closes the reviewers' task (the bell and task counts) and changes
- * the payment's state on the sales pages.
- */
-function useDecisionMutation<V, T>(send: (value: V) => Promise<T>) {
+function useWrite<V, T>(send: (value: V) => Promise<T>, keys: Keys = [FINANCE_KEY]) {
   const client = useQueryClient();
+  const refresh = () => {
+    for (const queryKey of keys) void client.invalidateQueries({ queryKey });
+  };
   return useMutation({
     mutationFn: send,
-    onSuccess: () =>
-      Promise.all(
-        [FINANCE_KEY, TASKS_KEY, [...ACCOUNT_KEY, 'notifications'], SALES_KEY].map((queryKey) =>
-          client.invalidateQueries({ queryKey }),
-        ),
-      ),
+    onSuccess: refresh,
+    onError: (error) => {
+      if (stale(error)) refresh();
+    },
   });
 }
 
@@ -55,22 +70,28 @@ const post = <T>(path: string, body: unknown = {}) =>
 
 // Receipts and deposits: confirm and decline go through Django's one settle path (`decide`).
 export const useConfirmReceipt = () =>
-  useDecisionMutation(({ id, deposit }: { id: number; deposit?: number | undefined }) =>
-    post(`receipts/${String(id)}/confirm/`, deposit === undefined ? {} : { deposit }),
+  useWrite(
+    ({ id, deposit }: { id: number; deposit?: number | undefined }) =>
+      post(`receipts/${String(id)}/confirm/`, deposit === undefined ? {} : { deposit }),
+    DECISION,
   );
 
 export const useDeclineReceipt = () =>
-  useDecisionMutation(({ id, reason }: { id: number; reason: string }) =>
-    post(`receipts/${String(id)}/decline/`, { reason }),
+  useWrite(
+    ({ id, reason }: { id: number; reason: string }) =>
+      post(`receipts/${String(id)}/decline/`, { reason }),
+    DECISION,
   );
 
 export const useLinkDeposit = () =>
-  useDecisionMutation(({ id, payment }: { id: number; payment: number }) =>
-    post(`deposits/${String(id)}/link/`, { payment }),
+  useWrite(
+    ({ id, payment }: { id: number; payment: number }) =>
+      post(`deposits/${String(id)}/link/`, { payment }),
+    DECISION,
   );
 
 export const useDismissDeposit = () =>
-  useFinanceMutation(({ id, reason }: { id: number; reason: string }) =>
+  useWrite(({ id, reason }: { id: number; reason: string }) =>
     post(`deposits/${String(id)}/dismiss/`, { reason }),
   );
 
@@ -92,15 +113,15 @@ export interface AccountWrite {
 }
 
 export const useNewAccount = () =>
-  useFinanceMutation((body: AccountWrite) => post<Account>('accounts/', body));
+  useWrite((body: AccountWrite) => post<Account>('accounts/', body));
 
 export const useEditAccount = () =>
-  useFinanceMutation(({ id, ...body }: AccountWrite & { id: number }) =>
+  useWrite(({ id, ...body }: AccountWrite & { id: number }) =>
     api<Account>(`${FINANCE_API}/accounts/${String(id)}/`, { method: 'PATCH', body }),
   );
 
 export const useDeactivateAccount = () =>
-  useFinanceMutation(({ id, move_to }: { id: number; move_to?: number | undefined }) =>
+  useWrite(({ id, move_to }: { id: number; move_to?: number | undefined }) =>
     post<{ moved: number; kept: number; move_to: number | null }>(
       `accounts/${String(id)}/deactivate/`,
       move_to === undefined ? {} : { move_to },
@@ -114,12 +135,12 @@ export const usePairing = () => {
     mutationFn: (body: { wallets: number[] } | { device: number }) =>
       post<Pairing>('devices/pairings/', body),
     gcTime: 0,
-    onSuccess: () => client.invalidateQueries({ queryKey: FINANCE_KEY }),
+    onSuccess: () => client.invalidateQueries({ queryKey: DEVICES_KEY }),
   });
 };
 
 export const useRevokeDevice = () =>
-  useFinanceMutation((id: number) => post(`devices/${String(id)}/revoke/`));
+  useWrite((id: number) => post(`devices/${String(id)}/revoke/`), [DEVICES_KEY]);
 
 // Bank-SMS templates. Tokenise and the dry run store nothing, so they refresh no list.
 export interface TemplateWrite {
@@ -142,20 +163,28 @@ export const useDryRun = () =>
   });
 
 export const useSaveTemplate = () =>
-  useFinanceMutation(({ id, ...body }: TemplateWrite & { id?: number | undefined }) =>
-    id === undefined
-      ? post<SmsTemplate>('sms-templates/', body)
-      : api<SmsTemplate>(`${FINANCE_API}/sms-templates/${String(id)}/`, {
-          method: 'PATCH',
-          body,
-        }),
+  useWrite(
+    ({ id, ...body }: TemplateWrite & { id?: number | undefined }) =>
+      id === undefined
+        ? post<SmsTemplate>('sms-templates/', body)
+        : api<SmsTemplate>(`${FINANCE_API}/sms-templates/${String(id)}/`, {
+            method: 'PATCH',
+            body,
+          }),
+    [TEMPLATES_KEY],
   );
 
 export const useActivateTemplate = () =>
-  useFinanceMutation((id: number) => post<SmsTemplate>(`sms-templates/${String(id)}/activate/`));
+  useWrite(
+    (id: number) => post<SmsTemplate>(`sms-templates/${String(id)}/activate/`),
+    [TEMPLATES_KEY],
+  );
 
 export const useArchiveTemplate = () =>
-  useFinanceMutation((id: number) => post<SmsTemplate>(`sms-templates/${String(id)}/archive/`));
+  useWrite(
+    (id: number) => post<SmsTemplate>(`sms-templates/${String(id)}/archive/`),
+    [TEMPLATES_KEY],
+  );
 
 // Money out. A file goes as multipart, else JSON. Explaining closes a task (the bell, the tasks).
 export interface ExpenseFields {
@@ -175,8 +204,10 @@ function bodyOf(fields: Record<string, unknown>): FormData | Record<string, unkn
 }
 
 export const useExplain = () =>
-  useDecisionMutation(({ id, ...answer }: { id: number } & (ExpenseFields | { expense: number })) =>
-    post<Expense>(`outgoing/${String(id)}/explain/`, bodyOf(answer)),
+  useWrite(
+    ({ id, ...answer }: { id: number } & (ExpenseFields | { expense: number })) =>
+      post<Expense>(`outgoing/${String(id)}/explain/`, bodyOf(answer)),
+    MONEY,
   );
 
 export interface ExpenseWrite extends ExpenseFields {
@@ -190,24 +221,29 @@ export interface ExpenseWrite extends ExpenseFields {
 }
 
 export const useSaveExpense = () =>
-  useDecisionMutation(({ id, ...body }: Partial<ExpenseWrite> & { id?: number | undefined }) =>
-    id === undefined
-      ? post<Expense>('expenses/', bodyOf({ ...body }))
-      : api<Expense>(`${FINANCE_API}/expenses/${String(id)}/`, {
-          method: 'PATCH',
-          body: bodyOf({ ...body }),
-        }),
+  useWrite(
+    ({ id, ...body }: Partial<ExpenseWrite> & { id?: number | undefined }) =>
+      id === undefined
+        ? post<Expense>('expenses/', bodyOf({ ...body }))
+        : api<Expense>(`${FINANCE_API}/expenses/${String(id)}/`, {
+            method: 'PATCH',
+            body: bodyOf({ ...body }),
+          }),
+    MONEY,
   );
 
 export const useDeleteExpense = () =>
-  useDecisionMutation((id: number) =>
-    api(`${FINANCE_API}/expenses/${String(id)}/`, { method: 'DELETE' }),
+  useWrite(
+    (id: number) => api(`${FINANCE_API}/expenses/${String(id)}/`, { method: 'DELETE' }),
+    MONEY,
   );
 
 /** A balance gap's reason: it closes the gap and its task (the bell). */
 export const useExplainGap = () =>
-  useDecisionMutation(({ id, note }: { id: number; note: string }) =>
-    post<BalanceGap>(`gaps/${String(id)}/explain/`, { note }),
+  useWrite(
+    ({ id, note }: { id: number; note: string }) =>
+      post<BalanceGap>(`gaps/${String(id)}/explain/`, { note }),
+    [FLOW_KEY, ...BELL],
   );
 
 export interface HandoverWrite {
@@ -220,14 +256,16 @@ export interface HandoverWrite {
 
 /** A handover, waiting for its receiver: nothing moves until they accept (it opens their task). */
 export const useGiveCash = () =>
-  useDecisionMutation((body: HandoverWrite) => post<Handover>('handovers/', bodyOf({ ...body })));
+  useWrite((body: HandoverWrite) => post<Handover>('handovers/', bodyOf({ ...body })), MONEY);
 
 /** The receiver got the money: both boxes move, and the task closes. */
 export const useAcceptHandover = () =>
-  useDecisionMutation((id: number) => post<Handover>(`handovers/${String(id)}/accept/`));
+  useWrite((id: number) => post<Handover>(`handovers/${String(id)}/accept/`), MONEY);
 
 /** Called off while it waits («نگرفتم», or recorded wrong). */
 export const useCancelHandover = () =>
-  useDecisionMutation(({ id, reason }: { id: number; reason?: string | undefined }) =>
-    post<Handover>(`handovers/${String(id)}/cancel/`, reason ? { reason } : {}),
+  useWrite(
+    ({ id, reason }: { id: number; reason?: string | undefined }) =>
+      post<Handover>(`handovers/${String(id)}/cancel/`, reason ? { reason } : {}),
+    MONEY,
   );

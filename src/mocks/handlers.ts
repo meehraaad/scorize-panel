@@ -264,6 +264,23 @@ const users: MockUser[] = [
     permissions: [],
     group_permissions: [],
   },
+  {
+    // A seller with the own-expense key who holds the petty-cash account: he books and sees
+    // expenses only on it (src/mocks/financeOutgoing.ts).
+    id: 612,
+    first_name: 'سینا',
+    last_name: 'کاظمی',
+    email: 'sina.kazemi@scorize.local',
+    phone_number: '09120000009',
+    password: MOCK_PASSWORD,
+    staff: { id: 41, full_name: 'سینا کاظمی', team: 0, is_active: true },
+    applicant: null,
+    is_country_supervisor: false,
+    ...workspace(),
+    is_superuser: false,
+    permissions: [{ codename: 'can_manage_expense' }],
+    group_permissions: [],
+  },
 ];
 
 // Server-side login state (Django keeps this in the session).

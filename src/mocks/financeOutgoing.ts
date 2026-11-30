@@ -17,21 +17,26 @@ import { forbidden, notFound, pageOf, storage } from './session';
  * sees only her own asks (the popup). Amir (6, a superuser) holds every expense key and answers for
  * anyone. Two withdrawals wait: 250,000 with nothing booked for it, and 1,800,000 that a manual
  * expense («خرید پذیرایی جلسه») fits. One withdrawal is explained; one office expense has no SMS.
+ * Sina (612, a seller, staff 41) has only the own-expense key and holds the petty-cash account: like
+ * Django, he sees and books on it alone (another account's expense is a 404 to him).
  */
 const API = '/api/finance/v1';
 const AMIR = 6;
 const MARYAM = 611;
-const STAFF: Record<number, number> = { 6: 10, 3: 8, 8: 30, 611: 40 };
-const MAX_AMOUNT = 2_147_483_647;
+const SINA = 612;
+const STAFF: Record<number, number> = { 6: 10, 3: 8, 8: 30, 611: 40, 612: 41 };
+const MAX_AMOUNT = Number.MAX_SAFE_INTEGER;
 
 const ACCOUNTS: Record<number, MoneyAccount> = {
   1: { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421', currency: 'toman' },
   2: { id: 2, title: 'سامان، فروش', bank: 'سامان', tail: '9012', currency: 'toman' },
   3: { id: 3, title: 'صندوق دلار دفتر', bank: '', tail: '', currency: 'usd' },
+  4: { id: 4, title: 'تجارت، تنخواه', bank: 'تجارت', tail: '7310', currency: 'toman' },
 };
 const HOLDERS: Record<number, { id: number; name: string }> = {
   1: { id: 40, name: 'مریم صادقی' },
   2: { id: 40, name: 'مریم صادقی' },
+  4: { id: 41, name: 'سینا کاظمی' },
 };
 
 interface Withdrawal {
@@ -127,8 +132,13 @@ resetOutgoingMocks();
 const me = () => storage.get();
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 const staffOf = (user: number | null) => (user === null ? null : (STAFF[user] ?? null));
-/** Amir is a superuser: every expense key. Nobody else here holds one. */
+/** Amir is a superuser: every expense key. Sina has the own-expense key (his account only). */
 const managesAll = () => me() === AMIR;
+const ownKey = () => me() === SINA;
+const seesExpenses = () => managesAll() || ownKey();
+/** An account this person books and sees on: any for Amir, the ones they hold for Sina. */
+const mine = (accountId: number) =>
+  managesAll() || (ownKey() && HOLDERS[accountId]?.id === staffOf(me()));
 const conflict = (code: string, extra: object = {}) =>
   HttpResponse.json({ detail: 'Conflict.', code, ...extra }, { status: 409 });
 
@@ -203,7 +213,7 @@ const log = (
   });
 };
 
-const withChange = (item: Expense) => ({ ...item, may_change: managesAll() });
+const withChange = (item: Expense) => ({ ...item, may_change: mine(item.account.id) });
 
 export const outgoingHandlers = [
   http.get(`${API}/me/explanations/`, () => {
@@ -255,13 +265,14 @@ export const outgoingHandlers = [
   }),
 
   http.get(`${API}/outgoing/`, ({ request }) => {
-    if (!managesAll()) return forbidden();
+    if (!seesExpenses()) return forbidden();
     const params = new URL(request.url).searchParams;
     const tab = params.get('tab') ?? 'all';
     const source = params.get('source');
     const account = Number(params.get('account')) || null;
     const currency = params.get('currency') as Currency | null;
     const fits = (accountId: number) =>
+      mine(accountId) &&
       (!account || accountId === account) &&
       (!currency || (ACCOUNTS[accountId] as MoneyAccount).currency === currency);
     const sms = open().filter((item) => fits(item.account));
@@ -303,21 +314,20 @@ export const outgoingHandlers = [
   }),
 
   http.get(`${API}/expenses/accounts/`, () => {
-    if (!managesAll()) return forbidden();
-    const results: ExpenseAccount[] = Object.values(ACCOUNTS).map((account) => ({
-      ...account,
-      bookable: true,
-      active: true,
-    }));
+    if (!seesExpenses()) return forbidden();
+    const results: ExpenseAccount[] = Object.values(ACCOUNTS)
+      .filter((account) => mine(account.id))
+      .map((account) => ({ ...account, bookable: true, active: true }));
     return HttpResponse.json({ results });
   }),
 
   http.post(`${API}/expenses/`, async ({ request }) => {
-    if (!managesAll()) return forbidden();
+    if (!seesExpenses()) return forbidden();
     const body = await fieldsOf(request);
     const account = ACCOUNTS[Number(body.account)];
     const amount = Number(body.amount);
-    if (!account) return HttpResponse.json({ account: ['Not yours.'] }, { status: 400 });
+    if (!account || !mine(account.id))
+      return HttpResponse.json({ account: ['Not yours.'] }, { status: 400 });
     if (!Number.isInteger(amount) || amount < 1 || amount > MAX_AMOUNT)
       return HttpResponse.json({ amount: ['Invalid.'] }, { status: 400 });
     const waiting = open().find((item) => item.account === account.id && item.amount === amount);
@@ -354,15 +364,17 @@ export const outgoingHandlers = [
   }),
 
   http.get<{ id: string }>(`${API}/expenses/:id/changes/`, ({ params }) => {
-    if (!managesAll()) return forbidden();
+    if (!seesExpenses()) return forbidden();
     const id = Number(params.id);
+    const item = expenses.find((candidate) => candidate.id === id);
+    if (item && !mine(item.account.id)) return notFound();
     return HttpResponse.json({ results: changes.filter((item) => item.expense === id) });
   }),
 
   http.patch<{ id: string }>(`${API}/expenses/:id/`, async ({ params, request }) => {
-    if (!managesAll()) return forbidden();
+    if (!seesExpenses()) return forbidden();
     const item = expenses.find((candidate) => candidate.id === Number(params.id));
-    if (!item) return notFound();
+    if (!item || !mine(item.account.id)) return notFound();
     const body = await fieldsOf(request);
     if (item.withdrawal && ('amount' in body || 'account' in body || 'at' in body))
       return conflict('linked');
@@ -381,9 +393,10 @@ export const outgoingHandlers = [
   }),
 
   http.delete<{ id: string }>(`${API}/expenses/:id/`, ({ params }) => {
-    if (!managesAll()) return forbidden();
+    if (!seesExpenses()) return forbidden();
     const index = expenses.findIndex((candidate) => candidate.id === Number(params.id));
-    if (index < 0) return notFound();
+    const item = expenses[index];
+    if (!item || !mine(item.account.id)) return notFound();
     expenses.splice(index, 1);
     return new HttpResponse(null, { status: 204 });
   }),

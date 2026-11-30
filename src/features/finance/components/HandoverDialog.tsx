@@ -3,16 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { ChoiceGroup, SelectField, TextAreaField } from '@/components/ui/Choices';
 import { Dialog } from '@/components/ui/Dialog';
-import { TextField } from '@/components/ui/TextField';
+import { AmountField } from '@/components/ui/AmountField';
 import { fieldErrors } from '@/lib/api/fieldErrors';
 import { toast } from '@/lib/toast';
-import { toLatinDigits } from '@/lib/text';
 import type { CashData, Currency, HandoverOption } from '../api';
 import { financeError } from '../errors';
 import { useFinanceFormat } from '../format';
 import { useGiveCash } from '../mutations';
-
-const digitsOnly = (value: string) => value.replace(/[^\d۰-۹٠-٩]/g, '');
 
 /** «صندوق دفتر · سارا رضایی»: a box by its title and holder. */
 function useSideLabel() {
@@ -36,12 +33,20 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
   const currencies = [...new Set(data.give_from.map((side) => side.currency))].filter((value) =>
     data.give_to.some((side) => side.currency === value && side.kind === 'cash'),
   );
+  // The currency of a box the person can give from (theirs), else the first foreign one.
   const [currency, setCurrency] = useState<Currency | null>(
-    currencies.find((value) => value !== 'toman') ?? currencies[0] ?? null,
+    data.give_from.find((side) => side.kind === 'cash' && currencies.includes(side.currency))
+      ?.currency ??
+      currencies.find((value) => value !== 'toman') ??
+      currencies[0] ??
+      null,
   );
   const sources = data.give_from.filter((side) => side.currency === currency);
-  const [from, setFrom] = useState(sources.length === 1 ? String(sources[0]?.id) : '');
-  const giver = sources.find((side) => String(side.id) === from);
+  const [from, setFrom] = useState('');
+  // One choice is no choice: a lone box or receiver is picked already.
+  const giver =
+    sources.find((side) => String(side.id) === from) ??
+    (sources.length === 1 ? sources[0] : undefined);
   const receivers = data.give_to.filter(
     (side) =>
       side.currency === currency &&
@@ -49,33 +54,33 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
       (giver?.kind === 'cash' || side.kind === 'cash'),
   );
   const [to, setTo] = useState('');
-  const receiver = receivers.find((side) => String(side.id) === to);
-  const [amount, setAmount] = useState('');
-  const [rate, setRate] = useState('');
+  const receiver =
+    receivers.find((side) => String(side.id) === to) ??
+    (receivers.length === 1 ? receivers[0] : undefined);
+  const [amount, setAmount] = useState<number | null>(null);
+  const [rate, setRate] = useState<number | null>(null);
   const [note, setNote] = useState('');
-  const number = Number(toLatinDigits(amount));
+  const [tried, setTried] = useState(false);
   const box = data.holders.flatMap((holder) => holder.boxes).find((item) => item.id === giver?.id);
-  const available = giver?.available ?? null;
-  const tooMuch = available !== null && number > available;
+  const tooMuch = giver !== undefined && amount !== null && amount > giver.available;
   const wrong = fieldErrors(give.error);
-  const valid = giver && receiver && Number.isInteger(number) && number > 0 && !tooMuch;
+  const dirty = amount !== null || rate !== null || note.trim() !== '';
 
   const pickCurrency = (value: Currency) => {
     setCurrency(value);
-    const mine = data.give_from.filter((side) => side.currency === value);
-    setFrom(mine.length === 1 ? String(mine[0]?.id) : '');
+    setFrom('');
     setTo('');
   };
 
   const send = () => {
-    if (!giver || !receiver) return;
-    const perUnit = Number(toLatinDigits(rate));
+    setTried(true);
+    if (!giver || !receiver || !amount || tooMuch) return;
     give.mutate(
       {
         from: giver.id,
         to: receiver.id,
-        amount: number,
-        rate: currency !== 'toman' && perUnit > 0 ? perUnit : undefined,
+        amount,
+        rate: currency !== 'toman' && rate ? rate : undefined,
         note: note.trim() || undefined,
       },
       {
@@ -92,21 +97,24 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
   };
 
   const amountError = tooMuch
-    ? t('cash.give.tooMuch', { amount: m.money(available, giver?.currency ?? 'usd') })
+    ? t('cash.give.tooMuch', { amount: m.money(giver.available, giver.currency) })
     : wrong.amount
       ? t('cash.give.amountRefused')
-      : undefined;
+      : tried && !amount
+        ? t('cash.give.amountNeeded')
+        : undefined;
 
   return (
     <Dialog
       open
       onClose={onClose}
+      guard={dirty}
       title={t('cash.give.title')}
       subtitle={t('cash.give.subtitle')}
       closeLabel={t('close')}
       footer={
         <>
-          <Button disabled={give.isPending || !valid} onClick={send}>
+          <Button disabled={give.isPending} onClick={send}>
             {t('cash.give.save')}
           </Button>
           <Button variant="outline" onClick={onClose}>
@@ -128,7 +136,8 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
         )}
         <SelectField
           label={t('cash.give.from')}
-          value={from}
+          value={giver ? String(giver.id) : ''}
+          error={tried && !giver ? t('cash.give.pickFrom') : undefined}
           onChange={(value) => {
             setFrom(value);
             setTo('');
@@ -140,21 +149,25 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
         />
         <SelectField
           label={t('cash.give.to')}
-          value={to}
+          value={receiver ? String(receiver.id) : ''}
           onChange={setTo}
           disabled={!giver}
-          error={wrong.to ? t('cash.give.toRefused') : undefined}
+          error={
+            wrong.to
+              ? t('cash.give.toRefused')
+              : tried && giver && !receiver
+                ? t('cash.give.pickTo')
+                : undefined
+          }
           options={[
             { value: '', label: t('cash.give.pickTo') },
             ...receivers.map((side) => ({ value: String(side.id), label: label(side) })),
           ]}
         />
-        <TextField
+        <AmountField
           label={t('cash.give.amount')}
-          inputMode="numeric"
-          dir="ltr"
           value={amount}
-          onChange={(event) => setAmount(digitsOnly(event.target.value))}
+          onChange={setAmount}
           error={amountError}
           hint={
             giver && !amountError
@@ -168,19 +181,15 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
           }
         />
         {currency && currency !== 'toman' && (
-          <TextField
+          <AmountField
             label={t('cash.give.rate', { unit: t(`currency.${currency}`) })}
             hint={
-              Number(toLatinDigits(rate)) > 0 && number > 0
-                ? t('cash.give.rateValue', {
-                    amount: m.toman(Number(toLatinDigits(rate)) * number),
-                  })
+              rate && amount
+                ? t('cash.give.rateValue', { amount: m.toman(rate * amount) })
                 : t('cash.give.rateHint')
             }
-            inputMode="numeric"
-            dir="ltr"
             value={rate}
-            onChange={(event) => setRate(digitsOnly(event.target.value))}
+            onChange={setRate}
           />
         )}
         <TextAreaField

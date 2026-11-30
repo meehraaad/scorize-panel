@@ -6,6 +6,8 @@ import { Icon } from './Icon';
  * phones, a panel at the end side of the screen from lg up (log a call, sell a product). `wide`: a
  * large centred window from lg up and the whole screen on phones, for a workspace (booking on a
  * week calendar). The parent decides when it is open; the content renders only while open.
+ * `guard`: a form with typed changes; a stray tap outside or Esc doesn't close it (and lose them),
+ * only its close button or the form's own Cancel does.
  */
 export function Dialog({
   open,
@@ -15,6 +17,7 @@ export function Dialog({
   closeLabel,
   footer,
   size = 'panel',
+  guard = false,
   className = '',
   children,
 }: {
@@ -26,6 +29,7 @@ export function Dialog({
   /** Pinned under the scrolling body: the form's buttons. */
   footer?: ReactNode;
   size?: 'panel' | 'wide';
+  guard?: boolean;
   className?: string | undefined;
   children: ReactNode;
 }) {
@@ -46,7 +50,12 @@ export function Dialog({
       // A window opened from this one (a picker) closes on its own: React hands its close event
       // on to this one, which must stay open.
       onClose={(event) => event.target === event.currentTarget && onClose()}
-      onClick={(event) => event.target === event.currentTarget && ref.current?.close()}
+      onCancel={(event) => {
+        if (guard) event.preventDefault();
+      }}
+      onClick={(event) => {
+        if (!guard && event.target === event.currentTarget) ref.current?.close();
+      }}
       className={`p-0 text-text backdrop:bg-black/40 ${
         size === 'wide'
           ? 'm-0 h-dvh max-h-dvh w-full max-w-none bg-canvas lg:m-auto lg:h-[min(940px,94dvh)] lg:max-h-[94dvh] lg:w-[min(1280px,95vw)] lg:rounded-card'

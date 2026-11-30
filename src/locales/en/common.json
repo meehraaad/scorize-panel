@@ -126,7 +126,7 @@
         "receipts": "Review receipts",
         "received": "Received",
         "outgoing": "Money out",
-        "flow": "Balance check",
+        "flow": "Account flow",
         "cash": "Cash",
         "accounts": "Accounts",
         "templates": "Bank SMS templates"
@@ -136,7 +136,7 @@
         "received": "Received",
         "accounts": "Accounts",
         "outgoing": "Money out",
-        "flow": "Balance check",
+        "flow": "Account flow",
         "cash": "Cash"
       }
     },

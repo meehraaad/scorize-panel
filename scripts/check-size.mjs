@@ -75,7 +75,10 @@ import { gzipSync } from 'node:zlib';
 // JS 204.0 / CSS 23.8: «صندوق‌ها» in the finance nav (its icon and route's page data) and the
 // handover popup's once-a-session check; the page, its dialog and the popup stay lazy. 203.91 /
 // 23.72 KB locally, plus CI's Node 24 margin (2026-11-30).
-const BUDGET_KB = { js: 204.0, css: 23.8 };
+// JS 204.2: finance phase 8 (audit): the popups' one session flag the layout reads, and the finance
+// lists' own query keys (each write refreshes only its lists); the popups' queue, the amount field
+// and the dialogs stay lazy. +0.1 KB locally, plus CI's Node 24 margin (2026-11-30).
+const BUDGET_KB = { js: 204.2, css: 23.8 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

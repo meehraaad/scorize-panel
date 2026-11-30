@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { InstalmentView } from '@/components/invoice/InstalmentList';
 import { buttonClass } from '@/components/ui/buttonStyles';
-import { Chip } from '@/components/ui/Chip';
+import { Icon } from '@/components/ui/Icon';
 import { useFormat } from '@/lib/i18n/useFormat';
 import type { Installment } from '../api';
 
@@ -30,24 +30,30 @@ export function useInstalmentViews(items: Installment[], current?: number) {
             : [item.condition, item.note].filter(Boolean).join('، ');
     const invoice = item.payment_id === null ? null : `/payments/${String(item.payment_id)}`;
     const here = item.payment_id !== null && item.payment_id === current;
+    // Nothing to do yet on an upcoming one: its date line already says when.
     let action;
-    if (item.status === 'upcoming') action = <Chip tone="neutral">{t('installments.notYet')}</Chip>;
-    else if (invoice && !here && item.status === 'due')
+    if (invoice && !here && item.status === 'due')
       action = (
         <Link to={invoice} className={buttonClass('primary')}>
           {t('installments.pay', { name })}
         </Link>
       );
-    else if (invoice && !here)
+    else if (invoice && !here && item.status !== 'upcoming') {
+      const label =
+        item.status === 'review'
+          ? t('installments.details')
+          : t('installments.invoiceOf', { name });
       action = (
         <Link
           to={invoice}
-          className={buttonClass('quiet')}
-          aria-label={t('installments.invoiceOf', { name })}
+          aria-label={label}
+          data-tip={label}
+          className="tip flex size-11 flex-none items-center justify-center rounded-full text-text-2 transition-colors hover:bg-canvas"
         >
-          {item.status === 'review' ? t('installments.details') : t('installments.invoice')}
+          <Icon name={item.status === 'review' ? 'eye' : 'document'} />
         </Link>
       );
+    }
     return {
       id: item.id,
       number: f.number(item.number),

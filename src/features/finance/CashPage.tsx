@@ -119,11 +119,13 @@ function Totals({ data }: { data: CashData }) {
           </span>
           <span
             dir="ltr"
-            className="truncate text-end font-display text-[22px] font-extrabold tabular-nums lg:text-[34px]"
+            // A long amount may be cut on a phone: the whole of it is in the tip.
+            title={m.money(row.total, row.currency)}
+            className="truncate text-end font-display text-title font-extrabold tabular-nums"
           >
             {m.money(row.total, row.currency)}
           </span>
-          <span className="text-xs text-on-luxe-2 max-lg:hidden lg:text-[13px]">
+          <span className="text-xs text-on-luxe-2 max-lg:hidden lg:text-label">
             {row.on_the_way > 0
               ? t('cash.onTheWay', { amount: m.money(row.on_the_way, row.currency) })
               : t('cash.nothingOnTheWay')}
@@ -197,7 +199,16 @@ function History() {
           <Bone className="h-5 w-3/5" />
         </div>
       ) : history.isError ? (
-        <p className="m-0 px-5 pb-5 text-sm text-danger lg:px-8">{t('cash.historyError')}</p>
+        <p className="m-0 px-5 pb-5 text-sm text-danger lg:px-8">
+          {t('cash.historyError')}{' '}
+          <button
+            type="button"
+            onClick={() => void history.refetch()}
+            className="font-semibold text-primary-text underline-offset-4 hover:underline"
+          >
+            {t('cash.retry')}
+          </button>
+        </p>
       ) : rows.length === 0 ? (
         <p className="m-0 px-5 pb-5 text-sm text-text-2 lg:px-8">{t('cash.historyEmpty')}</p>
       ) : (

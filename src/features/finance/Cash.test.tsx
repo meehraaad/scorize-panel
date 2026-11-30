@@ -34,7 +34,7 @@ describe('cash boxes («صندوق‌ها»)', () => {
     expect(within(holders).getByText('مریم صادقی')).toBeInTheDocument();
     // Amir handed it, Maryam receives it: he may cancel, not accept.
     const waiting = screen.getByRole('region', { name: 'در راه' });
-    expect(within(waiting).getByText('منتظر قبول مریم صادقی')).toBeInTheDocument();
+    expect(within(waiting).getByText('منتظر جواب مریم صادقی')).toBeInTheDocument();
     expect(within(waiting).getByText(/نرخ ثبت‌شده/)).toBeInTheDocument();
     expect(within(waiting).queryByRole('button', { name: 'گرفتم، قبول' })).toBeNull();
     expect(within(waiting).getByRole('button', { name: 'لغو تحویل' })).toBeInTheDocument();
@@ -55,13 +55,14 @@ describe('cash boxes («صندوق‌ها»)', () => {
     await user.selectOptions(within(dialog).getByLabelText('به'), 'صندوق مریم، مریم صادقی');
     await user.type(within(dialog).getByLabelText('مبلغ'), '3500');
     expect(within(dialog).getByText(/بیشتر از موجودی صندوق است/)).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'ثبت تحویل' })).toBeDisabled();
+    // Grouped as typed.
+    expect(within(dialog).getByLabelText('مبلغ')).toHaveValue('3,500');
     await user.clear(within(dialog).getByLabelText('مبلغ'));
     await user.type(within(dialog).getByLabelText('مبلغ'), '1000');
     await user.click(within(dialog).getByRole('button', { name: 'ثبت تحویل' }));
     expect(await toasts().findByText('ثبت شد. منتظر قبول مریم صادقی است.')).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getAllByText('منتظر قبول مریم صادقی')).toHaveLength(2);
+      expect(screen.getAllByText('منتظر جواب مریم صادقی')).toHaveLength(2);
     });
   });
 
@@ -70,6 +71,9 @@ describe('cash boxes («صندوق‌ها»)', () => {
     loginAs(AMIR);
     renderApp('/finance/cash');
     await user.click(await screen.findByRole('button', { name: 'لغو تحویل' }));
+    // It asks once more first.
+    const confirm = screen.getByRole('group', { name: 'این تحویل لغو شود؟' });
+    await user.click(within(confirm).getByRole('button', { name: 'لغو تحویل' }));
     expect(await toasts().findByText('تحویل لغو شد.')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.queryByRole('region', { name: 'در راه' })).toBeNull();

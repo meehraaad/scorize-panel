@@ -28,9 +28,9 @@
   },
   "errors": {
     "generic": "That didn't work. Try again.",
-    "forbidden": "Your access doesn't allow this, or a colleague must decide.",
-    "missing": "This item is no longer in the queue. The page was refreshed.",
-    "changed": "This item just changed. The page was refreshed; look again.",
+    "forbidden": "This isn't part of your access. If you think it should be, ask the finance manager.",
+    "missing": "This isn't here any more; we refreshed the list.",
+    "changed": "This just changed; we refreshed the list, take another look.",
     "deposit_mismatch": "This deposit doesn't match the invoice (amount or account).",
     "closed": "This deposit is already used or put aside.",
     "open_payments": "Move this account's open invoices to another account first.",
@@ -44,13 +44,13 @@
     "no_sample": "Paste a sample message first.",
     "sample_unread": "The template doesn't read its own first sample.",
     "ambiguous": "Another active template reads this message too.",
-    "explained": "A colleague has just explained it. Nothing was booked twice.",
+    "explained": "This withdrawal has just been explained; there's no need to do it again.",
     "not_a_match": "This expense doesn't fit this withdrawal (account or amount), or is linked already.",
-    "linked": "An expense from a bank SMS keeps its account, amount and time.",
-    "not_open": "This gap was just closed or explained.",
-    "not_waiting": "This handover was just accepted or cancelled. The page was refreshed.",
-    "not_enough": "The giver's box no longer holds this much. The handover is still waiting.",
-    "handover": "This expense is one side of a cash handover; it doesn't change on its own."
+    "linked": "This expense comes from a bank SMS; only its title, category and note change.",
+    "not_open": "This difference has just been closed or explained.",
+    "not_waiting": "This handover has just been accepted or cancelled; we refreshed the list.",
+    "not_enough": "The giver's box doesn't hold this much right now, so it isn't accepted yet. Check with whoever gave it.",
+    "handover": "This is one side of a cash handover and doesn't change on its own; if it was recorded wrong, record a handover the other way."
   },
   "match": {
     "short": {
@@ -443,10 +443,12 @@
   "unreadSms": {
     "title": "Unread bank SMS",
     "empty": "No unread SMS left.",
-    "hint": "Messages no template or account read. Each time you show a text, it is logged in your name.",
+    "hint": "Messages no template or account read. For safety, each view of a text is logged.",
     "show": "Show text",
     "cleared": "Text cleared",
-    "use": "Make a template from it"
+    "use": "Make a template from it",
+    "more": "and {{n}} more",
+    "error": "The messages didn't load."
   },
   "category": {
     "rent": "Rent",
@@ -459,7 +461,7 @@
     "exchange": "Currency exchange",
     "salary": "Salaries",
     "bank_fee": "Bank fee",
-    "internal_transfer": "Between our accounts",
+    "internal_transfer": "Between our own accounts",
     "insurance_premium": "Insurance",
     "tax": "Tax",
     "mortgage": "Deposit (rent)",
@@ -469,7 +471,7 @@
   },
   "outgoing": {
     "title": "Money out",
-    "subtitle": "Withdrawals the bank texted about and expenses booked by hand. A withdrawal no one has explained isn't counted as an expense in reports.",
+    "subtitle": "Money that left the accounts. Say what each withdrawal was for, so the reports are right.",
     "book": "Book an expense",
     "tabs": {
       "label": "Money out view",
@@ -506,33 +508,35 @@
     },
     "state": {
       "open": "Needs an explanation",
-      "suggested": "Is it this?",
+      "suggested": "Maybe a match",
       "explained": "Explained",
       "manual": "By hand"
     },
     "fromSms": "Bank SMS",
     "manualSource": "Booked by hand",
-    "holder": "Holder: {{name}}",
-    "noHolder": "No holder: finance answers",
+    "holder": "Waiting for {{name}}",
+    "noHolder": "No one holds it; the finance team explains it",
     "explainedBy": "Explained by {{name}}",
     "bookedBy": "Booked by {{name}}",
-    "maybe": "Is it this expense? {{title}}, booked by hand",
-    "explain": "Explain",
-    "review": "Review",
-    "open": "Details",
+    "maybe": "Maybe the “{{title}}” booked by hand",
+    "explain": "Explain this withdrawal",
+    "review": "Check the suggested expense",
+    "open": "See details",
     "emptyOpen": {
       "title": "Every withdrawal is explained",
       "text": "A new withdrawal shows up here and in the bell."
     },
     "empty": "Nothing went out with these filters.",
     "seeAll": "See all",
-    "note": "Amounts are in each account's own currency. «All» never adds currencies together.",
+    "note": "Each amount is in its own account's currency.",
     "titleOf": ", {{title}}",
-    "actionFor": "{{action}}, {{amount}}"
+    "actionFor": "{{action}}, {{amount}}",
+    "filters": "Filters",
+    "accountsError": "The accounts didn't load."
   },
   "explain": {
     "title": "What was this money for?",
-    "step": "{{n}} of {{count}} withdrawals waiting for you",
+    "step": "Withdrawal {{n}} of {{count}}",
     "from": "From {{account}}, {{when}}",
     "category": "Category",
     "more": "More",
@@ -545,8 +549,8 @@
     "badFile": "Only PDF, JPG or PNG, up to 10 MB.",
     "save": "Save the explanation",
     "later": "Later",
-    "saved": "Explained. This withdrawal now counts as an expense in reports.",
-    "next": "Explained. Here is the next withdrawal.",
+    "saved": "Thanks, saved.",
+    "next": "Thanks, saved. On to the next one.",
     "match": {
       "title": "Is it this expense?",
       "booked": "Booked by hand, {{name}}, {{when}}",
@@ -554,9 +558,11 @@
       "no": "No, it's another",
       "linked": "Linked to the booked expense. It counts once."
     },
-    "noHolder": "No one holds this account; finance explains it.",
+    "noHolder": "No one holds this account now; the finance team explains it.",
     "out": "−{{amount}}",
-    "when": "{{day}}, {{time}}"
+    "when": "{{day}}, {{time}}",
+    "titleNeeded": "Write a line on what it was for.",
+    "categoryNeeded": "Pick a category."
   },
   "expense": {
     "newTitle": "Book an expense",
@@ -567,7 +573,7 @@
     "amountHint": "In {{unit}}, this account's currency",
     "account": "From account",
     "pickAccount": "Pick an account",
-    "at": "When",
+    "at": "Date and time",
     "category": "Category",
     "save": "Book the expense",
     "saveEdit": "Save",
@@ -578,12 +584,11 @@
     "saved": "Changes saved.",
     "later": "If the bank's SMS for this spend comes later, it is linked to this expense and counted once.",
     "notYours": {
-      "title": "This account isn't yours",
-      "text": "With your access you book expenses only on accounts you hold."
+      "title": "No account to book on",
+      "text": "You can book expenses only on the accounts you hold. If you need one, ask the finance manager."
     },
-    "noAccounts": "There is no account you can book an expense on.",
     "fromSms": "This expense explains a withdrawal SMS: its account, amount and time are the message's.",
-    "readOnly": "You can only read this expense.",
+    "readOnly": "You can only view this expense; ask the finance team to change it.",
     "match": {
       "title": "Did the SMS for this come already?",
       "text": "A withdrawal of this amount from {{account}}, {{when}}, has no explanation yet.",
@@ -613,16 +618,20 @@
     },
     "errors": {
       "title": "Write a title.",
-      "amount": "The amount must be above zero and within what the account allows.",
+      "amount": "Enter the amount: above zero and within the account's balance.",
       "account": "You can't book an expense on this account.",
       "at": "An expense can't be in the future.",
-      "other": "Fix this field."
+      "accountNeeded": "Pick an account.",
+      "category": "Pick a category."
     },
-    "changedAt": "{{when}}: {{fields}}"
+    "changedAt": "{{when}}: {{fields}}",
+    "historyError": "The history didn't load.",
+    "accountsError": "The accounts didn't load.",
+    "retry": "Try again"
   },
   "flow": {
-    "title": "Balance check",
-    "subtitle": "Every bank SMS with a balance checks the one before it. When the money in and out between two of them doesn't add up to the bank's balance, a message probably never arrived, and the account's holder is told. Each currency is counted on its own.",
+    "title": "Account flow",
+    "subtitle": "What came in and went out, and whether the bank's balance matches ours. If not, an SMS probably didn't reach the phone, and the account's holder is told. Each currency is counted apart.",
     "period": "Period",
     "periods": {
       "month": "This month",
@@ -641,37 +650,37 @@
       "in": "Money in",
       "out": "Explained money out",
       "unexplained": "Unexplained withdrawals",
-      "gaps": "Open gaps",
+      "gaps": "Differences with the bank",
       "gapsUnit": "open"
     },
     "moved": "Moved between our own accounts: {{amount}}. Not counted in the totals above.",
     "allFit": "Every account with a balance agrees with its bank.",
-    "gapsHeading": "Accounts with a gap",
+    "gapsHeading": "Accounts that differ from the bank",
     "accountsHeading": "Accounts",
     "note": "Amounts are in each account's own currency, and currencies are never added together. “Our balance” is our ledger's balance at the moment of the bank's message.",
     "inactive": "Inactive",
     "check": {
       "ok": "Agrees with the bank",
-      "no_balance": "No balance: can't be checked",
+      "no_balance": "The bank sends no balance; can't compare",
       "no_sms": "No bank SMS; our ledger only"
     },
     "in": "In",
     "out": "Out",
-    "transfers": "Between our accounts",
+    "transfers": "Between our own accounts",
     "transfersValue": "{{into}} in, {{out}} out",
     "bankBalance": "Bank balance",
     "ourBalance": "Our balance",
-    "ledgerDifference": "On {{when}} the bank's balance differs from our ledger by {{amount}}: deposits not tied to an invoice, unexplained withdrawals, or money that was there before the system.",
+    "ledgerDifference": "At {{when}} the bank's balance differs from ours by {{amount}}. Usually a deposit isn't linked to an invoice yet, or a withdrawal isn't explained.",
     "asks": "{{n}} withdrawals waiting for an explanation",
-    "resolved": "Gap resolved by a late SMS ({{when}}).",
-    "explained": "Gap explained: “{{note}}”, {{name}}",
-    "openCount": "{{n}} open",
+    "resolved": "A late SMS settled the difference ({{when}}).",
+    "explained": "Explained: “{{note}}”, {{name}}",
+    "openCount": "{{n}} open differences",
     "dayTime": "{{day}} {{time}}",
     "gap": {
       "short": "Between {{start}} and {{end}}, {{amount}} left with no SMS",
       "over": "Between {{start}} and {{end}}, {{amount}} came in with no SMS",
-      "explain": "Explain the gap",
-      "late": "If the SMS arrives late, this gap closes by itself.",
+      "explain": "Explain the difference",
+      "late": "If its SMS arrives late, this closes by itself.",
       "holderKnows": "The account's holder, {{name}}, has been told.",
       "financeKnows": "The account has no active holder; the account managers have been told.",
       "expected": "Should have been",
@@ -687,16 +696,16 @@
       "bankBalance": "Bank balance"
     },
     "dialog": {
-      "title": "Explain the gap",
+      "title": "Explain the difference",
       "short": "{{amount}} short",
       "over": "{{amount}} over",
       "where": "{{account}}, between {{start}} and {{end}}",
-      "text": "If you know why the balance doesn't add up, write the reason. The gap closes and no money moves. If you think an SMS never arrived, check the phone's messages first.",
+      "text": "If you know why the balance doesn't match, write the reason. The difference closes and no money moves. If you think an SMS didn't arrive, check the phone's messages first.",
       "note": "Reason",
       "hint": "For example a bank fee with no SMS, or a message deleted on the phone.",
-      "needed": "Write the reason.",
+      "needed": "Write a few words on why.",
       "save": "Save explanation",
-      "saved": "Gap explained"
+      "saved": "Saved."
     }
   },
   "cash": {
@@ -712,7 +721,7 @@
     "waitingHeading": "On its way",
     "historyHeading": "Handovers",
     "historyEmpty": "No handovers yet.",
-    "historyError": "The history didn't load. Refresh the page.",
+    "historyError": "The history didn't load.",
     "historyCount": "{{n}} handovers",
     "col": {
       "when": "When",
@@ -745,7 +754,7 @@
     "accepted": "{{amount}} is in your box.",
     "refused": "The handover was cancelled; nothing moved.",
     "cancelled": "The handover was cancelled.",
-    "note": "Amounts are in each box's own currency, and currencies are never added together. A handover is an internal transfer in the reports: no currency's total changes.",
+    "note": "Amounts are in each box's own currency and currencies are never added together. A handover is “between our own accounts” in the reports, so no currency's total changes.",
     "empty": {
       "title": "No cash boxes yet",
       "text": "On the accounts page, make one cash box per person and currency; its holder is whoever has the money.",
@@ -765,7 +774,7 @@
       "available": "Can hand over: {{amount}}",
       "availableWaiting": "Can hand over: {{amount}} ({{waiting}} is on its way)",
       "tooMuch": "More than the box holds; at most {{amount}} can be handed over.",
-      "amountRefused": "More than the box holds. The page was refreshed; look again.",
+      "amountRefused": "The box's balance just changed; the new figure is under this field.",
       "rate": "Toman per {{unit}} (optional)",
       "rateHint": "For the record only; a later day's rate never changes it.",
       "rateValue": "Worth {{amount}}, for the record only",
@@ -773,14 +782,26 @@
       "explain": "The money moves when {{name}} accepts. Until then {{giver}} and {{name}} can both cancel it.",
       "explainPlain": "The money moves when the receiver accepts. Until then either side can cancel it.",
       "save": "Record handover",
-      "saved": "Recorded. Waiting for {{name}} to accept."
+      "saved": "Recorded. Waiting for {{name}} to accept.",
+      "amountNeeded": "Enter the amount."
     },
     "prompt": {
       "title": "Did you get the money?",
-      "subtitle": "Nothing comes into your box until you accept.",
+      "subtitle": "If the money reached you, accept it so it shows in your box.",
       "step": "{{n}} of {{count}}",
-      "later": "Later"
+      "later": "Later",
+      "giverTitle": "Did you give this?",
+      "giverSubtitle": "A colleague recorded taking this from your box. Nothing moves until you confirm."
     },
-    "whenBy": "{{when}}, {{by}}"
+    "whenBy": "{{when}}, {{by}}",
+    "retry": "Try again",
+    "tookFromYou": "{{name}} recorded taking {{amount}} from your box,",
+    "confirmGiven": "I gave it",
+    "notGiven": "I didn't",
+    "notGivenReason": "The giver said they didn't give it",
+    "confirmNotGiven": "So you didn't give it? The handover is cancelled and nothing moves.",
+    "confirmRefuse": "So it didn't reach you? The handover is cancelled and nothing moves.",
+    "confirmCancel": "Cancel this handover?",
+    "keep": "No, keep it"
   }
 }

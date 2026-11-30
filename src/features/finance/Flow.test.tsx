@@ -23,7 +23,7 @@ describe('balance check («گردش و مغایرت»)', () => {
     loginAs(FATEMEH);
     renderApp('/finance/flow');
     expect(
-      await screen.findByRole('heading', { name: 'گردش و مغایرت', level: 1 }),
+      await screen.findByRole('heading', { name: 'گردش حساب‌ها', level: 1 }),
     ).toBeInTheDocument();
     const gap = screen.getByRole('region', { name: /۱٬۲۰۰٬۰۰۰ تومان رفته که پیامکش نیامده/ });
     const chain = within(gap).getByRole('list', { name: 'پیامک‌های بانک، به ترتیب' });
@@ -32,9 +32,9 @@ describe('balance check («گردش و مغایرت»)', () => {
     expect(within(chain).getByText('باید می‌شد')).toBeInTheDocument();
     expect(within(gap).getByText(/صاحب حساب، مریم صادقی، خبر دارد/)).toBeInTheDocument();
     // Fatemeh reads; only the holder or an account manager explains.
-    expect(within(gap).queryByRole('button', { name: 'توضیح مغایرت' })).not.toBeInTheDocument();
+    expect(within(gap).queryByRole('button', { name: 'توضیح اختلاف' })).not.toBeInTheDocument();
     expect(screen.getByText('با بانک می‌خواند')).toBeInTheDocument();
-    expect(screen.getByText('بدون مانده: بررسی ممکن نیست')).toBeInTheDocument();
+    expect(screen.getByText('بانک مانده نمی‌فرستد؛ مقایسه ممکن نیست')).toBeInTheDocument();
     expect(screen.getByText(/جابه‌جایی بین حساب‌های خودمان/)).toBeInTheDocument();
   });
 
@@ -53,19 +53,19 @@ describe('balance check («گردش و مغایرت»)', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/flow');
-    await user.click(await screen.findByRole('button', { name: 'توضیح مغایرت' }));
-    const dialog = await screen.findByRole('dialog', { name: 'توضیح مغایرت' });
+    await user.click(await screen.findByRole('button', { name: 'توضیح اختلاف' }));
+    const dialog = await screen.findByRole('dialog', { name: 'توضیح اختلاف' });
     expect(within(dialog).getByText(/۱٬۲۰۰٬۰۰۰ تومان کم/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'ثبت توضیح' }));
-    expect(within(dialog).getByText('دلیل را بنویسید.')).toBeInTheDocument();
+    expect(within(dialog).getByText('چند کلمه دلیل بنویسید.')).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('دلیل'), 'کارمزد ساتنا که پیامک ندارد');
     await user.click(within(dialog).getByRole('button', { name: 'ثبت توضیح' }));
-    expect(await toasts().findByText('توضیح مغایرت ثبت شد')).toBeInTheDocument();
+    expect(await toasts().findByText('توضیح ثبت شد.')).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'توضیح مغایرت' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'توضیح اختلاف' })).not.toBeInTheDocument();
     });
     expect(
-      screen.getByText(/مغایرت توضیح داده شد: «کارمزد ساتنا که پیامک ندارد»، امیر عابدی/),
+      screen.getByText(/اختلاف توضیح داده شد: «کارمزد ساتنا که پیامک ندارد»، امیر عابدی/),
     ).toBeInTheDocument();
   });
 });
