@@ -127,6 +127,7 @@
         "received": "Received",
         "outgoing": "Money out",
         "flow": "Balance check",
+        "cash": "Cash",
         "accounts": "Accounts",
         "templates": "Bank SMS templates"
       },
@@ -135,7 +136,8 @@
         "received": "Received",
         "accounts": "Accounts",
         "outgoing": "Money out",
-        "flow": "Balance check"
+        "flow": "Balance check",
+        "cash": "Cash"
       }
     },
     "marketing": {

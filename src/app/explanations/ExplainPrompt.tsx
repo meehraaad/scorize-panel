@@ -12,7 +12,14 @@ import { rememberExplanationsSeen } from './seen';
  * session (the bell keeps the asks); answering one shows the next, the last one closes it. Mounted by
  * `WorkspaceLayout` only when whoami counts open asks. Django: `finance/v1/me/explanations/`.
  */
-export default function ExplainPrompt({ owner }: { owner: number }) {
+export default function ExplainPrompt({
+  owner,
+  onClosed,
+}: {
+  owner: number;
+  /** It closed for this session (the next popup may open). */
+  onClosed?: () => void;
+}) {
   const { t } = useTranslation('finance');
   const { data } = useQuery(explanationsQuery);
   const [closed, setClosed] = useState(false);
@@ -24,6 +31,7 @@ export default function ExplainPrompt({ owner }: { owner: number }) {
   const close = () => {
     rememberExplanationsSeen(owner);
     setClosed(true);
+    onClosed?.();
   };
 
   if (closed || !ask) return null;

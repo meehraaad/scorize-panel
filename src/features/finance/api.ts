@@ -773,3 +773,90 @@ export const flowQuery = (filter: FlowFilter) =>
     queryFn: ({ signal }) =>
       api<FlowData>(`${FINANCE_API}/flow/${searchOf({ ...filter })}`, { signal }),
   });
+
+// «صندوق‌ها» (lang `cash.py`, `finance/handovers.py`, finance phase 2 part 7).
+
+export type HandoverState = 'waiting' | 'accepted' | 'cancelled';
+
+/** One side of a handover: a cash box or a bank account, and the person who holds it. */
+export interface HandoverSide extends MaskedAccount {
+  kind: AccountKind;
+  holder: Named | null;
+}
+
+export interface HandoverOption extends HandoverSide {
+  currency: Currency;
+}
+
+/**
+ * Cash given from one box to another of the same currency. It waits until the receiver says they
+ * got it; only then does the money move. `rate` (tomans per unit that day) is only for the record.
+ */
+export interface Handover {
+  id: number;
+  state: HandoverState;
+  amount: number;
+  currency: Currency;
+  from: HandoverSide;
+  to: HandoverSide;
+  rate: number | null;
+  toman: number | null;
+  note: string;
+  created_by: Named;
+  created_at: string;
+  accepted_by: Named | null;
+  accepted_at: string | null;
+  cancelled_by: Named | null;
+  cancelled_at: string | null;
+  cancel_reason: string;
+  may_accept: boolean;
+  may_cancel: boolean;
+}
+
+/** A wallet a handover may come from, with what it can still hand over. */
+export interface HandoverSource extends HandoverOption {
+  available: number;
+}
+
+export interface CashBox extends HandoverOption {
+  balance: number;
+  /** Handed over, waiting for its receiver. */
+  on_the_way: number;
+  /** What it can still hand over. */
+  available: number;
+  is_active: boolean;
+}
+
+export interface CashData {
+  currencies: { currency: Currency; total: number; on_the_way: number; boxes: number }[];
+  holders: { holder: Named | null; boxes: CashBox[] }[];
+  waiting: Handover[];
+  give_from: HandoverSource[];
+  give_to: HandoverOption[];
+}
+
+export const CASH_KEY = [...FINANCE_KEY, 'cash'] as const;
+
+export const cashQuery = queryOptions({
+  queryKey: CASH_KEY,
+  queryFn: ({ signal }) => api<CashData>(`${FINANCE_API}/cash/`, { signal }),
+});
+
+export interface HandoverFilter {
+  page?: number | undefined;
+  currency?: Currency | undefined;
+}
+
+export const handoversQuery = (filter: HandoverFilter = {}) =>
+  queryOptions({
+    queryKey: [...CASH_KEY, 'history', filter],
+    queryFn: ({ signal }) =>
+      api<Page<Handover>>(`${FINANCE_API}/handovers/${searchOf({ ...filter })}`, { signal }),
+  });
+
+/** The handovers waiting for me to accept (any active staff: a seller may hold a box). */
+export const myHandoversQuery = queryOptions({
+  queryKey: [...CASH_KEY, 'mine'],
+  queryFn: ({ signal }) =>
+    api<{ count: number; results: Handover[] }>(`${FINANCE_API}/me/handovers/`, { signal }),
+});

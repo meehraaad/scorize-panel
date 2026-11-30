@@ -47,7 +47,10 @@
     "explained": "A colleague has just explained it. Nothing was booked twice.",
     "not_a_match": "This expense doesn't fit this withdrawal (account or amount), or is linked already.",
     "linked": "An expense from a bank SMS keeps its account, amount and time.",
-    "not_open": "This gap was just closed or explained."
+    "not_open": "This gap was just closed or explained.",
+    "not_waiting": "This handover was just accepted or cancelled. The page was refreshed.",
+    "not_enough": "The giver's box no longer holds this much. The handover is still waiting.",
+    "handover": "This expense is one side of a cash handover; it doesn't change on its own."
   },
   "match": {
     "short": {
@@ -695,5 +698,89 @@
       "save": "Save explanation",
       "saved": "Gap explained"
     }
+  },
+  "cash": {
+    "title": "Cash",
+    "subtitle": "Who holds the dollar and euro cash. A handover waits until its receiver accepts it; nothing moves before.",
+    "totalsHeading": "Cash in each currency",
+    "total": "{{currency}} cash, all boxes",
+    "onTheWay": "{{amount}} on its way, waiting",
+    "nothingOnTheWay": "Nothing on its way",
+    "mineHeading": "Waiting for you",
+    "holdersHeading": "Who holds what",
+    "noHolder": "No holder",
+    "waitingHeading": "On its way",
+    "historyHeading": "Handovers",
+    "historyEmpty": "No handovers yet.",
+    "historyError": "The history didn't load. Refresh the page.",
+    "historyCount": "{{n}} handovers",
+    "col": {
+      "when": "When",
+      "who": "From, to",
+      "amount": "Amount",
+      "by": "Recorded and accepted",
+      "state": "State"
+    },
+    "state": {
+      "waiting": "Waiting",
+      "accepted": "Handed over",
+      "cancelled": "Cancelled"
+    },
+    "fromTo": "{{from}} to {{to}}",
+    "recorded": "Recorded: {{name}}",
+    "acceptedBy": "accepted: {{name}}",
+    "cancelledBy": "cancelled: {{name}}",
+    "side": "{{title}}, {{name}}",
+    "waitingForYou": "Waiting for you",
+    "waitingFor": "Waiting for {{name}}",
+    "gaveYou": "{{name}} handed you {{amount}},",
+    "gave": "{{from}} handed {{amount}} to {{to}},",
+    "when": "{{when}}",
+    "rateLine": "Rate recorded: {{rate}} per {{unit}}, for the record only.",
+    "noteLine": "Note: {{note}}",
+    "accept": "I got it, accept",
+    "refuse": "I didn't get it",
+    "cancel": "Cancel handover",
+    "refusedReason": "The receiver said they didn't get it",
+    "accepted": "{{amount}} is in your box.",
+    "refused": "The handover was cancelled; nothing moved.",
+    "cancelled": "The handover was cancelled.",
+    "note": "Amounts are in each box's own currency, and currencies are never added together. A handover is an internal transfer in the reports: no currency's total changes.",
+    "empty": {
+      "title": "No cash boxes yet",
+      "text": "On the accounts page, make one cash box per person and currency; its holder is whoever has the money.",
+      "action": "Make a box"
+    },
+    "give": {
+      "open": "Record a handover",
+      "title": "Record a handover",
+      "subtitle": "The money moves when the receiver accepts.",
+      "currency": "Currency",
+      "from": "From box",
+      "pickFrom": "Choose the box",
+      "to": "To",
+      "pickTo": "Choose the receiver",
+      "toRefused": "These two can't hand over to each other (another currency, or one is turned off).",
+      "amount": "Amount",
+      "available": "Can hand over: {{amount}}",
+      "availableWaiting": "Can hand over: {{amount}} ({{waiting}} is on its way)",
+      "tooMuch": "More than the box holds; at most {{amount}} can be handed over.",
+      "amountRefused": "More than the box holds. The page was refreshed; look again.",
+      "rate": "Toman per {{unit}} (optional)",
+      "rateHint": "For the record only; a later day's rate never changes it.",
+      "rateValue": "Worth {{amount}}, for the record only",
+      "note": "Note (optional)",
+      "explain": "The money moves when {{name}} accepts. Until then {{giver}} and {{name}} can both cancel it.",
+      "explainPlain": "The money moves when the receiver accepts. Until then either side can cancel it.",
+      "save": "Record handover",
+      "saved": "Recorded. Waiting for {{name}} to accept."
+    },
+    "prompt": {
+      "title": "Did you get the money?",
+      "subtitle": "Nothing comes into your box until you accept.",
+      "step": "{{n}} of {{count}}",
+      "later": "Later"
+    },
+    "whenBy": "{{when}}, {{by}}"
   }
 }

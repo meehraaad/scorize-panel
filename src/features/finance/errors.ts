@@ -23,6 +23,9 @@ const CODES = [
   'not_a_match',
   'linked',
   'not_open',
+  'not_waiting',
+  'not_enough',
+  'handover',
 ] as const;
 type Code = (typeof CODES)[number];
 const KNOWN_CODES: ReadonlySet<string> = new Set(CODES);

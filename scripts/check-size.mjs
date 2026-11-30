@@ -72,7 +72,10 @@ import { gzipSync } from 'node:zlib';
 // panels (bell, dock); the popup and its form stay lazy, +0.2 KB locally (2026-11-29).
 // JS 203.8: «گردش و مغایرت» in the finance nav and its route's page data (the period filter); the
 // page, its gap card and dialog stay lazy, +0.1 KB locally (2026-11-30).
-const BUDGET_KB = { js: 203.8, css: 23.6 };
+// JS 204.0 / CSS 23.8: «صندوق‌ها» in the finance nav (its icon and route's page data) and the
+// handover popup's once-a-session check; the page, its dialog and the popup stay lazy. 203.91 /
+// 23.72 KB locally, plus CI's Node 24 margin (2026-11-30).
+const BUDGET_KB = { js: 204.0, css: 23.8 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

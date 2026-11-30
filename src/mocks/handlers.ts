@@ -13,6 +13,7 @@ import { handoffHandlers, resetHandoffMocks } from './handoff';
 import { mailHandlers, resetMailMocks } from './mail';
 import { attendanceHandlers, resetAttendanceMocks } from './attendance';
 import { financeHandlers, resetFinanceMocks } from './finance';
+import { cashHandlers, openHandovers, resetCashMocks } from './financeCash';
 import { flowHandlers, resetFlowMocks } from './financeFlow';
 import { openExplanations, outgoingHandlers, resetOutgoingMocks } from './financeOutgoing';
 import { hrHandlers, openFormStatus, resetHrMocks } from './hr';
@@ -66,7 +67,8 @@ import { boardHandlers, resetBoardMocks } from './boards';
  *                                               received list (src/mocks/finance.ts)
  *   09120000008 / maryam.sadeghi@scorize.local seller holding two bank accounts, no finance key: two
  *                                               withdrawals wait for her answer (the popup,
- *                                               src/mocks/financeOutgoing.ts)
+ *                                               src/mocks/financeOutgoing.ts), and $2,000 handed
+ *                                               to her waits for her to accept (src/mocks/financeCash.ts)
  */
 
 export const MOCK_OTP = '123456';
@@ -274,7 +276,8 @@ const publicUser = ({ password: _password, ...user }: MockUser): SessionUser => 
 
 /**
  * whoami's `staff.onboarding` (the user's own open new-hire form, from the HR mocks, OB5) and
- * `staff.explanations` (withdrawals of the accounts they hold waiting for an answer, finance).
+ * `staff.explanations` (withdrawals of the accounts they hold waiting for an answer, finance) and
+ * `staff.handovers` (cash handed to them waiting for them to accept, finance).
  */
 const withForm = (user: SessionUser): SessionUser =>
   user.staff
@@ -284,6 +287,7 @@ const withForm = (user: SessionUser): SessionUser =>
           ...user.staff,
           onboarding: openFormStatus(user.staff.id),
           explanations: openExplanations(user.staff.id),
+          handovers: openHandovers(user.staff.id),
         },
       }
     : user;
@@ -503,6 +507,7 @@ export const handlers = [
   ...financeHandlers,
   ...outgoingHandlers,
   ...flowHandlers,
+  ...cashHandlers,
 ];
 
 /** Test helper: forget the mock login session and server-side flow. */
@@ -510,6 +515,7 @@ export function resetMockSession() {
   resetFinanceMocks();
   resetOutgoingMocks();
   resetFlowMocks();
+  resetCashMocks();
   resetExecutiveMocks();
   resetAssessmentMocks();
   resetWorkflowMocks();

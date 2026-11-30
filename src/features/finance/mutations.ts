@@ -13,6 +13,7 @@ import {
   type DryRun,
   type Expense,
   type ExpenseCategory,
+  type Handover,
   type Pairing,
   type SmsPart,
   type SmsTemplate,
@@ -207,4 +208,26 @@ export const useDeleteExpense = () =>
 export const useExplainGap = () =>
   useDecisionMutation(({ id, note }: { id: number; note: string }) =>
     post<BalanceGap>(`gaps/${String(id)}/explain/`, { note }),
+  );
+
+export interface HandoverWrite {
+  from: number;
+  to: number;
+  amount: number;
+  rate?: number | undefined;
+  note?: string | undefined;
+}
+
+/** A handover, waiting for its receiver: nothing moves until they accept (it opens their task). */
+export const useGiveCash = () =>
+  useDecisionMutation((body: HandoverWrite) => post<Handover>('handovers/', bodyOf({ ...body })));
+
+/** The receiver got the money: both boxes move, and the task closes. */
+export const useAcceptHandover = () =>
+  useDecisionMutation((id: number) => post<Handover>(`handovers/${String(id)}/accept/`));
+
+/** Called off while it waits («نگرفتم», or recorded wrong). */
+export const useCancelHandover = () =>
+  useDecisionMutation(({ id, reason }: { id: number; reason?: string | undefined }) =>
+    post<Handover>(`handovers/${String(id)}/cancel/`, reason ? { reason } : {}),
   );

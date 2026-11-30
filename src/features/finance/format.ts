@@ -5,6 +5,7 @@ import {
   CURRENCY_CODE,
   type Currency,
   type Deposit,
+  type HandoverSide,
   type MaskedAccount,
   type MatchState,
 } from './api';
@@ -22,6 +23,10 @@ export const DEPOSIT_TONE: Record<Deposit['state'], ChipTone> = {
   dismissed: 'neutral',
   used: 'neutral',
 };
+
+/** A handover's side: a cash box by its holder's name, a bank account (or a box with no holder) by its title. */
+export const sideName = (side: HandoverSide) =>
+  side.kind === 'cash' && side.holder ? side.holder.name : side.title;
 
 /** The finance pages' own formats on top of `useFormat`: tomans, an amount in its currency, an account. */
 export function useFinanceFormat() {
