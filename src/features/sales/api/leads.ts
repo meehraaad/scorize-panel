@@ -69,7 +69,8 @@ export const leadFilterOf = (value: string | null): LeadFilter =>
   LEAD_FILTERS.find((filter) => filter === value) ?? 'all';
 
 /** The list as the page first shows it: the URL's stage tab, no other filter, page 1. */
-export const firstLeadQuery = (stage: LeadFilter): LeadQuery => ({
+/** The first page as the Customers page opens (stage and «تماس نگرفته» come from its address). */
+export const firstLeadQuery = (stage: LeadFilter, uncalled = false): LeadQuery => ({
   stage,
   source: 'all',
   band: 'all',
@@ -77,6 +78,7 @@ export const firstLeadQuery = (stage: LeadFilter): LeadQuery => ({
   tag: null,
   search: '',
   page: 1,
+  ...(uncalled ? { uncalled } : {}),
 });
 
 export interface LeadQuery {
@@ -86,6 +88,8 @@ export interface LeadQuery {
   overdue: boolean;
   /** Open leads with no next step (no follow-up, no session ahead); absent: no filter. */
   noFollowUp?: boolean;
+  /** Open leads nobody has phoned (answered or not) since they came in; absent: no filter. */
+  uncalled?: boolean;
   /** Customers with this tag (S49). */
   tag: number | null;
   search: string;
@@ -113,6 +117,8 @@ export interface LeadsData {
     consultations?: boolean;
     /** The «بدون قدم بعدی» filter and its count. */
     no_follow_up?: boolean;
+    /** The «تماس نگرفته» filter and its count; absent on an older server. */
+    uncalled?: boolean;
   };
   stats: {
     new_waiting: number;
@@ -124,6 +130,8 @@ export interface LeadsData {
     max_overdue_days: number;
     /** Open leads with no next step; absent on an older server. */
     no_follow_up?: number;
+    /** Open leads nobody has phoned since they came in (a no-answer counts as a call); absent on an older server. */
+    uncalled?: number;
     /** Null until the first answered call is recorded (S6). */
     first_call_minutes: number | null;
   };
@@ -144,6 +152,7 @@ function fetchLeads(query: LeadQuery, signal?: AbortSignal) {
   if (query.band !== 'all') params.set('band', query.band);
   if (query.overdue) params.set('overdue', '1');
   if (query.noFollowUp) params.set('no_follow_up', '1');
+  if (query.uncalled) params.set('uncalled', '1');
   if (query.tag !== null) params.set('tag', String(query.tag));
   if (query.search.trim()) params.set('search', query.search.trim());
   if (query.seller !== undefined && query.seller !== null)

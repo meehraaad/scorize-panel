@@ -251,6 +251,7 @@
       "newWaiting": "New, not called",
       "oldest": "Oldest: {{age}}",
       "noneWaiting": "Everyone has been called",
+      "showUncalled": "See who was not called",
       "today": "Follow up today",
       "beforeNoon": "{{n}} before noon",
       "overdue": "Overdue follow-ups",
@@ -275,6 +276,8 @@
     "overdueOnly": "Overdue only",
     "noFollowUpOnly": "No next step",
     "noFollowUpCount": "No next step ({{n}})",
+    "uncalledOnly": "Not called",
+    "uncalledCount": "Not called ({{n}})",
     "consultationMode": "In person or not",
     "modeOption": {
       "all": "In person and not",

@@ -174,7 +174,10 @@ export const salesPanel: PanelDefinition = {
           ...lazyPage(() => import('@/features/sales/LeadsPage'), [], {
             data: ({ request }) => [
               leadsQuery(
-                firstLeadQuery(leadFilterOf(new URL(request.url).searchParams.get('stage'))),
+                firstLeadQuery(
+                  leadFilterOf(new URL(request.url).searchParams.get('stage')),
+                  new URL(request.url).searchParams.get('uncalled') === '1',
+                ),
               ),
               ON_SERVER.customerTags && tagsQuery,
               salesSourcesQuery,

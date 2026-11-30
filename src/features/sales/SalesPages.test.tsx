@@ -186,6 +186,25 @@ describe('sales panel, seller pages', () => {
     server.events.removeAllListeners('request:start');
   });
 
+  it('leads: «تماس نگرفته» lives in the address, and the waiting tile turns it on', async () => {
+    const asked: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.includes('/api/sales/v1/leads/?')) asked.push(request.url);
+    });
+    const user = userEvent.setup();
+    const router = renderApp('/sales/leads');
+    await user.click(await screen.findByRole('button', { name: 'دیدن تماس‌نگرفته‌ها' }));
+    await waitFor(() => expect(asked.some((url) => url.includes('uncalled=1'))).toBe(true));
+    expect(router.state.location.search).toContain('uncalled=1');
+    const pill = screen.getByRole('checkbox', { name: /^تماس نگرفته/ });
+    expect(pill).toBeChecked();
+    // Already on: the tile no longer offers it.
+    expect(screen.queryByRole('button', { name: 'دیدن تماس‌نگرفته‌ها' })).not.toBeInTheDocument();
+    await user.click(pill);
+    await waitFor(() => expect(router.state.location.search).not.toContain('uncalled'));
+    server.events.removeAllListeners('request:start');
+  });
+
   it("leads: a sales manager's rows name their seller, with a seller filter", async () => {
     loginAs(4);
     onDesktop();
