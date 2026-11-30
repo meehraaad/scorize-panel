@@ -62,6 +62,20 @@ export interface Device {
   last_seen_at: string | null;
   last_ip: string | null;
   is_active: boolean;
+  /** Not heard from for 30 minutes in office hours: HR also got a task about it (lang `attendance/alerts.py`). */
+  silent: boolean;
+  /** The latest «دریافت دوباره‌ی ثبت‌ها»: waiting for the device, done or failed; null: never asked. */
+  history: HistoryPull | null;
+}
+
+export interface HistoryPull {
+  id: number;
+  status: 'pending' | 'done' | 'failed';
+  requested_at: string;
+  finished_at: string | null;
+  result: string;
+  /** Punches a finished pull added; null while waiting or on a failure. */
+  new: number | null;
 }
 
 export interface Employee {

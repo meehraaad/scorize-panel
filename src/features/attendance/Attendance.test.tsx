@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { attendanceSyncCount } from '@/mocks/attendance';
+import { http, HttpResponse } from 'msw';
+import { attendanceSyncCount, setAttendanceSilent } from '@/mocks/attendance';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
-import '@/test/server';
+import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 
 const AMIR = 6; // superuser: holds the attendance key (src/mocks/attendance.ts)
@@ -82,6 +83,32 @@ describe('attendance section', () => {
     await user.click(screen.getByRole('button', { name: 'خواندن نام‌ها از دستگاه' }));
     expect(await toasts().findByText(/درخواست ثبت شد/)).toBeInTheDocument();
     expect(attendanceSyncCount()).toBe(1);
+  });
+
+  it('fetches the terminal’s punches again and shows the request waiting', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/hr/attendance/settings');
+    const fetchAgain = await screen.findByRole('button', { name: 'دریافت دوباره‌ی ثبت‌ها' });
+    expect(screen.queryByText('ارتباط قطع است')).toBeNull();
+    await user.click(fetchAgain);
+    expect(await toasts().findByText(/با اتصال بعدی دستگاه، همه‌ی ثبت‌هایش/)).toBeInTheDocument();
+    expect(
+      await screen.findByText('در صف: با اتصال بعدی دستگاه خوانده می‌شود'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'دریافت دوباره‌ی ثبت‌ها' })).toBeDisabled();
+    expect(attendanceSyncCount()).toBe(0); // Not the names request
+  });
+
+  it('flags a terminal that went quiet and says when fetching fails', async () => {
+    const user = userEvent.setup();
+    setAttendanceSilent(true);
+    server.use(http.post('/api/attendance/v1/sync/', () => HttpResponse.json({}, { status: 500 })));
+    loginAs(AMIR);
+    renderApp('/hr/attendance/settings');
+    expect(await screen.findByText('ارتباط قطع است')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'دریافت دوباره‌ی ثبت‌ها' }));
+    expect(await toasts().findByText('انجام نشد. دوباره امتحان کنید.')).toBeInTheDocument();
   });
 
   it('is only for key holders: no menu entry, no page', async () => {
