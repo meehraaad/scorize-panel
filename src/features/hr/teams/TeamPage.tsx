@@ -17,7 +17,8 @@ import { Trend } from '../components/TaskStatus';
 import { shareTone, useShare } from '../components/share';
 import { dayOf } from '../format';
 import { teamsPath } from '../paths';
-import { STATE_TONE, teamQuery, type TeamMember } from './api';
+import { PersonTasks } from './PersonTasks';
+import { STATE_TONE, teamQuery, type PersonTaskFilter, type TeamMember } from './api';
 
 type Filter = 'all' | 'attention';
 
@@ -204,6 +205,7 @@ function MemberRow({ member }: { member: TeamMember }) {
   const share = useShare();
   const { tasks } = member;
   const n = (value: number) => f.number(value);
+  const [showing, setShowing] = useState<PersonTaskFilter | null>(null);
   const chip =
     tasks.overdue > 2
       ? { tone: 'danger' as const, text: t('teams.chip.overdue', { n: n(tasks.overdue) }) }
@@ -245,12 +247,31 @@ function MemberRow({ member }: { member: TeamMember }) {
         />
       </div>
       <dl className="m-0 flex flex-[2_1_360px] flex-wrap items-center gap-x-5 gap-y-1">
-        {figures.map((figure) => (
-          <div key={figure.key} className="flex min-w-14 flex-col">
-            <dt className="text-xs text-text-2">{t(`teams.member.${figure.key}`)}</dt>
-            <dd className={`m-0 text-sm font-bold tabular-nums ${figure.tone}`}>{figure.value}</dd>
-          </div>
-        ))}
+        {figures.map((figure) => {
+          const list = figure.key === 'open' || figure.key === 'overdue' ? figure.key : null;
+          return (
+            <div key={figure.key} className="flex min-w-14 flex-col">
+              <dt className="text-xs text-text-2">{t(`teams.member.${figure.key}`)}</dt>
+              <dd className={`m-0 text-sm font-bold tabular-nums ${figure.tone}`}>
+                {list && tasks[list] > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowing(list)}
+                    aria-label={t(`personTasks.show.${list}`, {
+                      name: member.name,
+                      n: figure.value,
+                    })}
+                    className="-ms-1.5 inline-flex min-h-8 min-w-8 items-center rounded-lg px-1.5 underline decoration-line-2 underline-offset-4 hover:bg-canvas hover:decoration-current"
+                  >
+                    {figure.value}
+                  </button>
+                ) : (
+                  figure.value
+                )}
+              </dd>
+            </div>
+          );
+        })}
         <div className="flex min-w-24 flex-col">
           <dt className="text-xs text-text-2">{t('teams.member.onTime')}</dt>
           <dd className="m-0 flex items-baseline gap-1.5">
@@ -266,6 +287,12 @@ function MemberRow({ member }: { member: TeamMember }) {
           {chip.text}
         </Chip>
       )}
+      <PersonTasks
+        member={member}
+        filter={showing}
+        onFilter={setShowing}
+        onClose={() => setShowing(null)}
+      />
     </li>
   );
 }

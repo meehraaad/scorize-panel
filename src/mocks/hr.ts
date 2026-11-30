@@ -15,7 +15,13 @@ import type {
   TaskNumbers,
   Team,
 } from '@/features/hr/api';
-import type { TeamCard, TeamDetail, TeamsData, TeamState } from '@/features/hr/teams/api';
+import type {
+  PersonTask,
+  TeamCard,
+  TeamDetail,
+  TeamsData,
+  TeamState,
+} from '@/features/hr/teams/api';
 import type {
   OnboardingAnswers,
   OnboardingFileKind,
@@ -474,6 +480,41 @@ const NO_TASKS: TaskNumbers = {
 };
 const tasksOf = (id: number) => TASKS[id] ?? NO_TASKS;
 
+const TASK_TITLES = [
+  'فرستادن گزارش هفتگی تماس‌ها به مدیر فروش',
+  'به‌روز کردن فهرست قیمت بسته‌های آلمان در سایت',
+  'جلسه با مارکتینگ درباره‌ی کمپین دی‌ماه',
+  'آماده کردن فایل معرفی بسته‌ی هلند',
+  'جواب دادن به تیکت‌های بی‌پاسخ هفته',
+];
+
+/** A person's open tasks to match their numbers: the overdue ones first, every third about a customer. */
+function personTasks(id: number): PersonTask[] {
+  const numbers = tasksOf(id);
+  return Array.from({ length: numbers.open }, (_, index) => {
+    const late = index < numbers.overdue ? (numbers.oldest_days ?? 1) - index : 0;
+    const customer = index % 3 === 0;
+    return {
+      id: id * 100 + index,
+      title: customer
+        ? index % 2
+          ? 'کار درباره‌ی یک مشتری'
+          : 'پیگیری لید'
+        : (TASK_TITLES[index % TASK_TITLES.length] ?? ''),
+      about_customer: customer,
+      kind: index % 4 === 1 ? 'request' : 'mine',
+      status: index % 4 === 1 ? 'in_progress' : index % 2 ? 'seen' : 'sent',
+      due_at: new Date(
+        Date.now() + (late ? -late : index - numbers.overdue + 1) * DAY,
+      ).toISOString(),
+      timed: index % 2 === 0,
+      panel: index % 5 === 4 ? null : index % 5 === 3 ? 'marketing' : 'sales',
+      automatic: customer,
+      days_late: Math.max(late, 0),
+    };
+  });
+}
+
 function summed(rows: TaskNumbers[]): TaskNumbers {
   const add = (key: 'open' | 'overdue' | 'today' | 'done' | 'done_on_time') =>
     rows.reduce((total, row) => total + row[key], 0);
@@ -688,6 +729,21 @@ export const hrHandlers = [
     if (!allowed()) return forbidden();
     const detail = team(String(params.team));
     return detail ? HttpResponse.json(detail) : notFound();
+  }),
+  http.get(`${API}/staff/:id/tasks/`, ({ params, request }) => {
+    if (!allowed()) return forbidden();
+    const id = Number(params.id);
+    if (!staff.some((row) => row.id === id && row.is_active)) return notFound();
+    const url = new URL(request.url);
+    const overdue = url.searchParams.get('filter') === 'overdue';
+    const page = Number(url.searchParams.get('page') ?? 1);
+    const rows = personTasks(id).filter((row) => !overdue || row.days_late > 0);
+    const size = 15;
+    return HttpResponse.json({
+      count: rows.length,
+      page_size: size,
+      results: rows.slice((page - 1) * size, page * size),
+    });
   }),
   http.get(`${API}/calendar/`, ({ request }) => {
     if (!allowed()) return forbidden();
