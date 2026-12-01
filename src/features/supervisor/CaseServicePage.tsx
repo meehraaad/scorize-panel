@@ -136,7 +136,7 @@ function Stages({ detail }: { detail: ServiceDetail }) {
             {index < last && (
               <span
                 aria-hidden="true"
-                className={`absolute top-[15px] start-1/2 h-[3px] w-full rounded-full ${
+                className={`absolute start-1/2 top-[15px] h-[3px] w-full rounded-full ${
                   state === 'done' ? 'bg-primary' : 'bg-line-2'
                 }`}
               />
@@ -155,7 +155,11 @@ function Stages({ detail }: { detail: ServiceDetail }) {
             </span>
             <span
               className={`text-label ${
-                state === 'now' ? 'font-extrabold text-primary-text' : state === 'done' ? 'text-text' : 'text-text-2'
+                state === 'now'
+                  ? 'font-extrabold text-primary-text'
+                  : state === 'done'
+                    ? 'text-text'
+                    : 'text-text-2'
               }`}
             >
               {stage.name}

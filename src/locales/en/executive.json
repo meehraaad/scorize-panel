@@ -31,6 +31,8 @@
     "order": "Sort customers",
     "you": "You",
     "unassigned": "Unassigned",
+    "countryJoin": ", ",
+    "ownerGroup": "{{owner}} · {{n}} services: {{kinds}}",
     "emailing": "Emailing professors",
     "empty": "No customers match these filters.",
     "fileNumber": "#{{n}}",

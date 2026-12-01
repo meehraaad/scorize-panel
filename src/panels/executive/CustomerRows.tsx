@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Icon } from '@/components/ui/Icon';
 import { Chip, StatusText, type ChipTone } from '@/components/ui/Chip';
 import { StageChip } from '@/features/supervisor/components/Chips';
 import { useFormat } from '@/lib/i18n/useFormat';
@@ -11,26 +12,130 @@ const DUE_TONE = { today: 'text-warn', late: 'text-danger' };
 
 const CELL = 'px-3 py-3 align-middle first:ps-5 last:pe-5';
 
-function ServicePill({
-  name,
-  owner,
-}: {
-  name: string;
-  owner: CustomerCase['services'][number]['owner'];
-}) {
-  const { t } = useTranslation('executive');
-  const tone = owner?.mine
+type Service = CustomerCase['services'][number];
+type Owner = Service['owner'];
+
+function ownerTone(owner: Owner) {
+  return owner?.mine
     ? 'bg-hero text-on-hero'
     : owner
       ? 'bg-neutral-tint text-neutral'
       : 'bg-warn-tint text-warn';
+}
+
+function useOwnerLabel() {
+  const { t } = useTranslation('executive');
+  return (owner: Owner) =>
+    owner?.mine ? t('customers.you') : (owner?.name ?? t('customers.unassigned'));
+}
+
+const PILL = 'inline-flex items-baseline gap-1.5 rounded-full px-2.5 py-1 text-caption';
+
+function ServicePill({ name, owner }: { name: string; owner: Owner }) {
+  const ownerLabel = useOwnerLabel();
   return (
-    <span
-      className={`inline-flex items-baseline gap-1.5 rounded-full px-2.5 py-1 text-caption ${tone}`}
-    >
+    <span className={`${PILL} ${ownerTone(owner)}`}>
       <span className="font-semibold">{name}</span>
-      <span>{owner?.mine ? t('customers.you') : (owner?.name ?? t('customers.unassigned'))}</span>
+      <span>{ownerLabel(owner)}</span>
     </span>
+  );
+}
+
+/** «پذیرش · کانادا» → kind «پذیرش», country «کانادا» (Django joins them with « · »). */
+function splitName(name: string) {
+  const at = name.lastIndexOf(' · ');
+  return at < 0
+    ? { kind: name, country: '' }
+    : { kind: name.slice(0, at), country: name.slice(at + 3) };
+}
+
+/** One line per kind: «پذیرش · کانادا، آلمان، ایتالیا». */
+function kindLines(services: Service[], join: string) {
+  const kinds = new Map<string, string[]>();
+  for (const service of services) {
+    const { kind, country } = splitName(service.name);
+    const countries = kinds.get(kind) ?? [];
+    if (country) countries.push(country);
+    kinds.set(kind, countries);
+  }
+  return [...kinds].map(([kind, countries]) => ({ kind, countries: countries.join(join) }));
+}
+
+function ownerKey(owner: Owner) {
+  return owner?.mine ? 'mine' : owner ? `staff:${owner.name}` : 'none';
+}
+
+/** Services grouped by owner: mine first, then colleagues, then the ones nobody owns. */
+function byOwner(services: Service[]) {
+  const groups = new Map<string, Service[]>();
+  for (const service of services) {
+    const key = ownerKey(service.owner);
+    groups.set(key, [...(groups.get(key) ?? []), service]);
+  }
+  const rank = (key: string) => (key === 'mine' ? 0 : key === 'none' ? 2 : 1);
+  return [...groups].sort(([a], [b]) => rank(a) - rank(b));
+}
+
+/** Several services of one owner in one pill; opens to show each kind with its countries. */
+function OwnerPill({ services }: { services: Service[] }) {
+  const { t } = useTranslation('executive');
+  const f = useFormat();
+  const ownerLabel = useOwnerLabel();
+  const [open, setOpen] = useState(false);
+  const owner = services[0]?.owner ?? null;
+  const lines = kindLines(services, t('customers.countryJoin'));
+  const tone = ownerTone(owner);
+  return (
+    <div className={open ? 'w-full' : 'contents'}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={t('customers.ownerGroup', {
+          owner: ownerLabel(owner),
+          n: f.number(services.length),
+          kinds: lines.map((line) => line.kind).join(t('customers.countryJoin')),
+        })}
+        onClick={() => setOpen((value) => !value)}
+        className={`${PILL} relative cursor-pointer text-start after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] ${tone}`}
+      >
+        <span className="font-semibold">{ownerLabel(owner)}</span>
+        <span>{lines.map((line) => line.kind).join(t('customers.countryJoin'))}</span>
+        <span className="rounded-full bg-surface/20 px-1.5 font-semibold tabular-nums">
+          {f.number(services.length)}
+        </span>
+        <Icon
+          name="chevronDown"
+          size={14}
+          className={`self-center transition-transform ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+      {open && (
+        <ul className="m-0 mt-1.5 flex list-none flex-col gap-1 rounded-xl bg-canvas p-2.5 text-caption">
+          {lines.map((line) => (
+            <li key={line.kind} className="flex flex-wrap gap-x-1.5">
+              <span className="font-semibold">{line.kind}</span>
+              {line.countries && <span className="text-text-2">{line.countries}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ServicePills({ services }: { services: Service[] }) {
+  return (
+    <div className="flex flex-wrap items-start gap-1">
+      {byOwner(services).map(([key, group]) => {
+        const [first] = group;
+        if (!first) return null;
+        return group.length === 1 ? (
+          <ServicePill key={first.id} name={first.name} owner={first.owner} />
+        ) : (
+          <OwnerPill key={key} services={group} />
+        );
+      })}
+    </div>
   );
 }
 
@@ -69,15 +174,7 @@ export function CustomerRows({ rows }: { rows: CustomerCase[] }) {
             id={row.id}
           />
         ),
-        services: (
-          <div className="flex flex-wrap gap-1">
-            {row.services.length
-              ? row.services.map((service) => (
-                  <ServicePill key={service.id} name={service.name} owner={service.owner} />
-                ))
-              : dash}
-          </div>
-        ),
+        services: row.services.length ? <ServicePills services={row.services} /> : dash,
         status:
           row.stage === 'emailing' ? (
             <Chip tone="info" small>
