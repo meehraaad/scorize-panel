@@ -38,13 +38,16 @@ export const customerWorkspaceRoute: RouteObject = {
     },
     {
       path: 'tasks',
-      ...lazyPage(() => import('./CustomerTasksPage')),
+      ...lazyPage(() => import('./CustomerTasksPage'), ['sales']),
       loader: load('tasks'),
     },
     {
+      // The summary tab is gone; old links open the work desk.
       path: 'summary',
-      ...lazyPage(() => import('./CustomerSummaryPage'), ['notes']),
-      loader: load('summary'),
+      loader: ({ params }) => {
+        const id = idParam(params.id);
+        return id === null ? null : redirect(customerWorkspacePath(id, 'desk'));
+      },
     },
     {
       path: 'contract',

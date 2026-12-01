@@ -1,11 +1,12 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { TextAreaField } from '@/components/ui/Choices';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { Dialog } from '@/components/ui/Dialog';
-import { TextField } from '@/components/ui/TextField';
-import { useRequestDocument } from '../api';
+import { SuggestField } from '@/components/ui/SuggestField';
+import { documentsQuery, useRequestDocument } from '../api';
 import { toast } from '@/lib/toast';
 
 /** Asks the applicant for one more document (UploadRequiredDocument); they get an SMS. */
@@ -20,6 +21,7 @@ export function RequestDocumentDialog({
 }) {
   const { t } = useTranslation('supervisor');
   const request = useRequestDocument(caseId);
+  const known = useQuery(documentsQuery(caseId)).data?.types ?? [];
   const [name, setName] = useState('');
   const [deadline, setDeadline] = useState('');
   const [note, setNote] = useState('');
@@ -50,11 +52,13 @@ export function RequestDocumentDialog({
         </>
       }
     >
-      <TextField
+      <SuggestField
         label={t('requestDialog.name')}
         placeholder={t('requestDialog.namePlaceholder')}
+        listLabel={t('requestDialog.known')}
+        suggestions={known.filter((one) => one.toLowerCase().includes(name.trim().toLowerCase()))}
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        onValue={setName}
       />
       <DatePicker
         label={t('requestDialog.deadline')}

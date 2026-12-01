@@ -1798,6 +1798,7 @@ export const supervisorHandlers = [
       documents: item.documents,
       writing: item.writing,
       interests: item.interests,
+      types: ['Passport', 'Language certificate', 'Recommendation letter'],
     });
   }),
 

@@ -344,6 +344,13 @@
 }
 
 @layer base {
+  /* Scrollbars never show on sideways scrolling rows (tabs, tables, boards): they still scroll. */
+  * {
+    scrollbar-width: none;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+  }
   /* Anything clickable shows the hand (Tailwind v4 leaves buttons at the default arrow). */
   button:not(:disabled),
   [role='button'],

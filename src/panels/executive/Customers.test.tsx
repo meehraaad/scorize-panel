@@ -122,3 +122,19 @@ it('narrows writing to one kind and drops that choice when the service changes',
   await waitFor(() => expect(router.state.location.search).toBe('?service=admission'));
   expect(screen.queryByRole('button', { name: 'All writing' })).not.toBeInTheDocument();
 });
+
+it("puts one owner's services in a single pill that opens to each kind and country", async () => {
+  const user = userEvent.setup();
+  renderApp('/executive/customers');
+  const pill = (
+    await screen.findAllByRole('button', {
+      name: 'You · 3 services: پذیرش, مکاتبه با استاد',
+    })
+  )[0];
+  if (!pill) throw new Error('no pill');
+  expect(pill).toHaveAttribute('aria-expanded', 'false');
+  await user.click(pill);
+  expect(pill).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getAllByText('کانادا, آلمان').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('Unassigned').length).toBeGreaterThan(0);
+});

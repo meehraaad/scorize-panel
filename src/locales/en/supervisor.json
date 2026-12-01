@@ -187,6 +187,8 @@
     }
   },
   "case": {
+    "contractEnds": "Contract ends {{date}} · {{n}} days left",
+    "contractEnded": "Contract ended {{date}}",
     "back": "All files",
     "summary": "File summary",
     "supervisors": "Supervisor: {{names}}",
@@ -306,6 +308,7 @@
     "uploadNamed": "Upload {{name}} for the customer"
   },
   "requestDialog": {
+    "known": "Documents asked for before",
     "title": "Request a document",
     "subtitle": "The applicant gets an SMS and uploads it in their panel.",
     "name": "Document name",
@@ -762,6 +765,7 @@
     "conversation": "This service's conversation",
     "stages": "Stages",
     "state": {
+      "now": "now",
       "done": "done",
       "ahead": "ahead"
     },

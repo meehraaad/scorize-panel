@@ -6,6 +6,7 @@ import { Team } from '@/lib/auth/roles';
 import type { SessionUser } from '@/lib/auth/session';
 import i18n from '@/lib/i18n';
 import { clearCaseChats } from '@/lib/supervisor/caseChats';
+import { mockCase } from '@/mocks/supervisor';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import type { CustomerWorkspace } from './api';
@@ -51,15 +52,7 @@ it('uses the shared header and keeps empty case tabs in place for managers', asy
     within(navigation)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual([
-    'Work Desk',
-    'Tasks',
-    'Summary',
-    'Contract & Payments',
-    'Information',
-    'Documents',
-    'Reports',
-  ]);
+  ).toEqual(['Work Desk', 'Tasks', 'Contract & Payments', 'Information', 'Documents', 'Reports']);
 
   await user.click(within(navigation).getByRole('link', { name: 'Contract & Payments' }));
   expect(
@@ -146,4 +139,53 @@ it('requires a termination reason before changing the contract status in Reports
   await user.type(screen.getByLabelText('Termination reason'), 'The customer cancelled.');
   await user.click(submit);
   expect(await screen.findByText('Contract status updated.')).toBeVisible();
+});
+
+it('puts a kind with one owner in one tab and switches its countries under it', async () => {
+  const me = { id: 1, name: 'Maryam Kazemi' };
+  const other = { id: 9, name: 'Ali Nouri' };
+  const service = (id: number, kind: string, name: string, country: string, owner: typeof me) => ({
+    id,
+    kind,
+    name,
+    country,
+    status: 'open' as const,
+    owner,
+  });
+  const services = [
+    service(124000, 'admission', 'پذیرش', 'کانادا', me),
+    service(124010, 'admission', 'پذیرش', 'آلمان', me),
+    service(124020, 'visa', 'ویزا', 'کانادا', me),
+    service(124030, 'visa', 'ویزا', 'آلمان', other),
+  ];
+  server.use(
+    http.get('/api/executive/v1/customers/1240/workspace/', () =>
+      HttpResponse.json({
+        ...writingOnly,
+        case: mockCase(1240),
+        services,
+        service_tabs: services.map((entry) => entry.id),
+      }),
+    ),
+  );
+  renderApp('/executive/customers/1240/desk/124000');
+  const tabs = await screen.findByRole('navigation', { name: 'Customer services' });
+  expect(
+    within(tabs)
+      .getAllByRole('link')
+      .map((link) => link.firstChild?.textContent),
+  ).toEqual(['پذیرش', 'ویزا · کانادا', 'ویزا · آلمان', 'Writing']);
+  const countries = screen.getByRole('navigation', { name: "This service's countries" });
+  expect(within(countries).getByRole('link', { name: 'کانادا' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  expect(within(countries).getByRole('link', { name: 'آلمان' })).toHaveAttribute(
+    'href',
+    '/executive/customers/1240/desk/124010',
+  );
+  expect(within(tabs).getByRole('link', { name: /^پذیرش/ })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
 });

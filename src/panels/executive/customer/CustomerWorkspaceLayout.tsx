@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useMatch, useParams } from 'react-router';
@@ -14,7 +14,7 @@ import { useUser } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { idParam } from '@/lib/router/lazyPage';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
-import { workspaceQuery, type CustomerWorkspace } from './api';
+import { workspaceKey, workspaceQuery, type CustomerWorkspace } from './api';
 import { CASE_TABS, canOpenCaseTabs } from './caseTabs';
 import { customerWorkspacePath } from './paths';
 import { TaskCompleteButton } from './TaskCompleteButton';
@@ -53,6 +53,7 @@ function WorkspaceFrame({ workspace }: { workspace: CustomerWorkspace }) {
   const { t } = useTranslation('executive');
   const f = useFormat();
   const user = useUser();
+  const queryClient = useQueryClient();
   const { id, name, case: file, next_task: next } = workspace;
   const tab = useMatch(customerWorkspacePath(id, ':tab'))?.params.tab;
   const caseTab = CASE_TABS.find((item) => item === tab);
@@ -63,7 +64,17 @@ function WorkspaceFrame({ workspace }: { workspace: CustomerWorkspace }) {
     <CaseIdContext value={file?.id ?? null}>
       <PageStack>
         <BackLink to="/executive/customers">{t('customers.list')}</BackLink>
-        <CaseHero data={file} name={name} appearance="executive" callLabel={t('workspace.call')}>
+        <CaseHero
+          data={file}
+          name={name}
+          appearance="executive"
+          callLabel={t('workspace.call')}
+          onFace={(face) =>
+            queryClient.setQueryData<CustomerWorkspace | null>(workspaceKey(id), (data) =>
+              data?.case ? { ...data, case: { ...data.case, face } } : data,
+            )
+          }
+        >
           {next && (
             <div className="flex flex-wrap items-center gap-3 rounded-2xl p-3 text-on-hero bg-luxe">
               <span className="text-on-luxe-gold flex size-11 items-center justify-center rounded-xl bg-luxe-gold">
