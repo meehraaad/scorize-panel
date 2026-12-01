@@ -117,30 +117,56 @@ export function CaseService({
 
 const STEP_STATES = ['done', 'now', 'ahead'] as const;
 
-/** The kind's stages in order: done, where it is now, still ahead. */
+/** The kind's stages as a stepper: a filled circle when done, a ringed dot where it is now, hollow ahead. */
 function Stages({ detail }: { detail: ServiceDetail }) {
   const { t } = useTranslation('supervisor');
   if (detail.stages.length === 0) return null;
   const now = detail.stages.findIndex((stage) => stage.key === detail.service.stage?.key);
+  const last = detail.stages.length - 1;
   return (
-    <ol aria-label={t('serviceTab.stages')} className="m-0 flex list-none flex-wrap gap-2 p-0">
+    <ol aria-label={t('serviceTab.stages')} className="m-0 flex list-none p-0 pt-2">
       {detail.stages.map((stage, index) => {
         const state = STEP_STATES[Math.sign(index - now) + 1] ?? STEP_STATES[2];
         return (
           <li
             key={stage.key}
             aria-current={state === 'now' ? 'step' : undefined}
-            className={`flex min-h-11 items-center gap-2 rounded-full px-4 text-sm ${
-              state === 'now'
-                ? 'bg-primary font-semibold text-on-primary'
-                : state === 'done'
-                  ? 'bg-tint text-primary-text'
-                  : 'text-text-2 shadow-[inset_0_0_0_1px_var(--line-2)]'
-            }`}
+            className="relative flex min-w-0 flex-1 flex-col items-center gap-2 text-center"
           >
-            {state === 'done' && <Icon name="check" size={16} />}
-            {stage.name}
-            {state !== 'now' && <span className="sr-only">{t(`serviceTab.state.${state}`)}</span>}
+            {index < last && (
+              <span
+                aria-hidden="true"
+                className={`absolute top-[15px] start-1/2 h-[3px] w-full rounded-full ${
+                  state === 'done' ? 'bg-primary' : 'bg-line-2'
+                }`}
+              />
+            )}
+            <span
+              className={`relative z-10 flex size-8 items-center justify-center rounded-full ${
+                state === 'done'
+                  ? 'bg-primary text-on-primary'
+                  : state === 'now'
+                    ? 'bg-surface shadow-[inset_0_0_0_3px_var(--primary),0_0_0_6px_var(--tint)]'
+                    : 'bg-surface shadow-[inset_0_0_0_2px_var(--line-2)]'
+              }`}
+            >
+              {state === 'done' && <Icon name="check" size={16} />}
+              {state === 'now' && <span className="size-2.5 rounded-full bg-primary" />}
+            </span>
+            <span
+              className={`text-label ${
+                state === 'now' ? 'font-extrabold text-primary-text' : state === 'done' ? 'text-text' : 'text-text-2'
+              }`}
+            >
+              {stage.name}
+            </span>
+            <span className={`text-label ${state === 'now' ? 'text-primary-text' : 'text-text-2'}`}>
+              {state === 'ahead' ? (
+                <span className="invisible">.</span>
+              ) : (
+                t(`serviceTab.state.${state}`)
+              )}
+            </span>
           </li>
         );
       })}
