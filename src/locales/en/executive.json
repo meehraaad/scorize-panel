@@ -112,6 +112,7 @@
     "missing": "Customer unavailable",
     "unavailable": "This customer could not be opened with your access.",
     "serviceTabs": "Customer services",
+    "countries": "This service's countries",
     "serviceUnavailable": "This service is unavailable to your account.",
     "openService": "Open service",
     "openTasks": "Open",

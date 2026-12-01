@@ -96,13 +96,11 @@ function OwnerPill({ services }: { services: Service[] }) {
           kinds: lines.map((line) => line.kind).join(t('customers.countryJoin')),
         })}
         onClick={() => setOpen((value) => !value)}
-        className={`${PILL} relative cursor-pointer text-start after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] ${tone}`}
+        className={`${PILL} relative cursor-pointer text-start after:absolute after:inset-x-0 after:-inset-y-1.5 ${tone}`}
       >
         <span className="font-semibold">{ownerLabel(owner)}</span>
         <span>{lines.map((line) => line.kind).join(t('customers.countryJoin'))}</span>
-        <span className="rounded-full bg-surface/20 px-1.5 font-semibold tabular-nums">
-          {f.number(services.length)}
-        </span>
+        <span className="font-semibold tabular-nums opacity-80">{f.number(services.length)}</span>
         <Icon
           name="chevronDown"
           size={14}
