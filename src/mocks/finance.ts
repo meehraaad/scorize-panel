@@ -525,7 +525,10 @@ export const financeHandlers = [
   ),
   http.post(`${API}/accounts/`, async ({ request }) => {
     if (!holds(ALL)) return forbidden();
-    const body = (await request.json()) as Partial<Account>;
+    // `manager` is the holder's staff id on the way in, `{id, name}` on the way out (Django's account row).
+    const { manager, ...body } = (await request.json()) as Partial<Omit<Account, 'manager'>> & {
+      manager?: number;
+    };
     if (body.card_number && !/^\d{16}$/.test(body.card_number.replace(/\D/g, '')))
       return HttpResponse.json(
         { card_number: ['Enter a valid 16-digit card number.'] },
@@ -536,6 +539,7 @@ export const financeHandlers = [
       ...(accountsSeed()[1] as Account),
       ...body,
       id: ++nextId,
+      ...(manager ? { manager: { id: manager, name: body.holder_name ?? '' } } : {}),
       card_number: card,
       tail: card?.slice(-4) ?? '',
       bank: '',

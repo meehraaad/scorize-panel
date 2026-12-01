@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ColleagueSearch } from '@/components/tasks/ColleagueSearch';
 import { Button } from '@/components/ui/Button';
 import { ChoiceGroup, SelectField, TextAreaField } from '@/components/ui/Choices';
 import { Dialog } from '@/components/ui/Dialog';
 import { TextField } from '@/components/ui/TextField';
 import { fieldErrors } from '@/lib/api/fieldErrors';
+import type { Colleague } from '@/lib/tasks/api';
 import { toast } from '@/lib/toast';
 import { CURRENCY_CODE, type Account, type AccountKind, type Currency } from '../api';
 import { financeError } from '../errors';
@@ -15,8 +17,10 @@ const CURRENCIES = Object.keys(CURRENCY_CODE) as Currency[];
 
 /**
  * A new receiving account, or an account's details. Django checks the card (Luhn) and the IBAN
- * (IR, mod 97) and says which field is wrong. Kind and currency are for managers of every account
- * only (`manager`); a full card number is sent only when it changed, since others see it masked.
+ * (IR, mod 97) and says which field is wrong. Kind, currency and the holder are for managers of
+ * every account only (`manager`); a full card number is sent only when it changed, since others see
+ * it masked. The holder is who owns the money and decides on it (handovers, receipts): a box made
+ * for a colleague names them, else it would be the maker's.
  */
 export default function AccountDialog({
   account,
@@ -39,6 +43,9 @@ export default function AccountDialog({
   const [kind, setKind] = useState<AccountKind>(account?.kind ?? 'account');
   const [currency, setCurrency] = useState<Currency>(account?.currency ?? 'toman');
   const [description, setDescription] = useState(account?.description ?? '');
+  const [owner, setOwner] = useState<Colleague[]>(
+    account ? [{ id: account.manager.id, name: account.manager.name, role: '' }] : [],
+  );
   // Django's field messages aren't translated: each wrong field gets the panel's own words.
   const wrong = fieldErrors(save.error);
   const errors = Object.fromEntries(
@@ -55,6 +62,8 @@ export default function AccountDialog({
     if (manager) {
       body.kind = kind;
       body.currency = currency;
+      const picked = owner[0];
+      if (picked && picked.id !== account?.manager.id) body.manager = picked.id;
     }
     const done = {
       onSuccess: () => {
@@ -96,6 +105,20 @@ export default function AccountDialog({
           error={errors.title}
           onChange={(event) => setTitle(event.target.value)}
         />
+        {manager && (
+          <ColleagueSearch
+            label={t('accountDialog.owner')}
+            hint={t('accountDialog.ownerHint')}
+            picked={owner}
+            error={errors.manager}
+            onChange={(picked) => {
+              setOwner(picked);
+              // A new box for a colleague usually carries their name.
+              const name = picked[0]?.name;
+              if (name && !holder.trim()) setHolder(name);
+            }}
+          />
+        )}
         <TextField
           label={t('accountDialog.holder')}
           maxLength={64}

@@ -110,6 +110,8 @@ export interface AccountWrite {
   auto_settle_max?: number;
   sms_senders?: string[];
   description?: string;
+  /** The holder's staff id (managers of every account only); left out on a new one: whoever adds it. */
+  manager?: number;
 }
 
 export const useNewAccount = () =>
