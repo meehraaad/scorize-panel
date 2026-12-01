@@ -63,7 +63,8 @@ export function CaseHero(props: CaseHeroProps) {
   return (
     <section
       aria-label={t('case.summary')}
-      className={`flex flex-col gap-6 rounded-card-sm p-5 lg:rounded-card lg:px-9 lg:py-8 ${executive ? 'text-text shadow-panel bg-aurora' : 'bg-hero text-on-hero shadow-hero'}`}
+      data-hue={executive ? data?.face?.color || undefined : undefined}
+      className={`flex flex-col gap-6 rounded-card-sm p-5 lg:rounded-card lg:px-9 lg:py-8 ${executive ? 'text-text shadow-aurora bg-aurora' : 'bg-hero text-on-hero shadow-hero'}`}
     >
       <div className="flex min-w-0 items-start gap-4">
         {data ? (
