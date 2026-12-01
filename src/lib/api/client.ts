@@ -30,6 +30,21 @@ function timeoutFor(body: unknown, base = REQUEST_TIMEOUT_MS) {
   return base + Math.ceil(bytes / SLOW_UPLOAD_BYTES_PER_MS);
 }
 
+/** Photos from this size up are made lighter before they are sent (`shrinkImages.ts`). */
+export const SHRINK_FROM_BYTES = 300 * 1024;
+
+const worthShrinking = (value: FormDataEntryValue): value is File =>
+  value instanceof File &&
+  (value.type === 'image/jpeg' || value.type === 'image/png') &&
+  value.size >= SHRINK_FROM_BYTES;
+
+/** The form with its big photos made lighter. The code that does it loads only when one is there. */
+async function lighter(body: FormData): Promise<FormData> {
+  if (!Array.from(body.values()).some(worthShrinking)) return body;
+  const { shrinkImages } = await import('./shrinkImages');
+  return shrinkImages(body, worthShrinking);
+}
+
 /** Django answered with an error status. */
 /** The answer's request ID (Django `X-Request-ID`, scorize docs/request-ids.md): the support code on error screens. */
 export const REQUEST_ID_HEADER = 'X-Request-ID';
@@ -82,8 +97,9 @@ export interface RawResponse {
 /** Sends a request and returns status + parsed JSON without throwing on HTTP errors. */
 export async function request(
   url: string,
-  { method = 'GET', body, signal, headers: extra, timeoutMs }: RequestOptions = {},
+  { method = 'GET', body: sent, signal, headers: extra, timeoutMs }: RequestOptions = {},
 ): Promise<RawResponse> {
+  const body = sent instanceof FormData ? await lighter(sent) : sent;
   const headers = new Headers({
     ...extra,
     Accept: 'application/json',
@@ -145,7 +161,7 @@ export interface UploadOptions {
  */
 export async function uploadApi<T>(
   path: string,
-  body: FormData,
+  form: FormData,
   { method = 'POST', onProgress, signal }: UploadOptions = {},
 ): Promise<T> {
   try {
@@ -153,6 +169,7 @@ export async function uploadApi<T>(
   } catch (error) {
     throw new NetworkError(error);
   }
+  const body = await lighter(form);
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     let stall: ReturnType<typeof setTimeout> | undefined;
