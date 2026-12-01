@@ -163,7 +163,13 @@ export function ReceiptDetail({
         />
       )}
 
-      {locked && <Notice tone="info">{t('receipts.locked')}</Notice>}
+      {locked && (
+        <Notice tone="info">
+          {receipt.mine || !receipt.holder
+            ? t('receipts.locked')
+            : t('receipts.lockedHolder', { name: receipt.holder })}
+        </Notice>
+      )}
 
       {declining ? (
         <InlineConfirm

@@ -213,19 +213,78 @@ export interface ReceiptRow {
   customer: Named | null;
   amount: number;
   account: MaskedAccount | null;
+  /** The account's holder: the one who decides. */
+  holder: string | null;
+  /** The money goes to an account I hold. */
+  mine: boolean;
   created_at: string;
   uploaded_at: string | null;
   receipt_url: string | null;
   match: {
     state: MatchState;
+    /** Empty on another holder's receipt unless I see every account: only `state` shows. */
     deposits: number[];
     /** The same deposits, newest first, with what the reviewer compares (not only page 1's). */
     rows: MatchingDeposit[];
   };
   history: Decision[];
-  /** False on your own sale, upload or payment. */
+  /** Only the holder of the account the money went to, never on their own sale or payment. */
   can_decide: boolean;
 }
+
+/** «همه» or «حساب‌های من» on the review page's lists. */
+export type Scope = 'all' | 'mine';
+
+export interface ReviewFilter {
+  page?: number;
+  scope?: 'mine';
+  account?: number;
+}
+
+export interface ReceiptsData extends Page<ReceiptRow> {
+  /** Of these (account filter applied), those to my accounts. */
+  mine_count: number;
+  /** The active bank accounts to filter by, mine first. */
+  accounts: (MaskedAccount & { mine: boolean })[];
+}
+
+export type ReviewTab = 'receipts' | 'deposits' | 'expenses';
+
+/**
+ * What the review page shows for its address (`?tab=&page=&scope=mine&account=`): the open tab
+ * («فاکتورهای هزینه» only with an expense key) and each list's query. The route loads the same.
+ */
+export const reviewQueriesOf = (params: URLSearchParams, seesExpenses: boolean) => {
+  const asked = params.get('tab');
+  const tab: ReviewTab =
+    asked === 'deposits'
+      ? 'deposits'
+      : asked === 'expenses' && seesExpenses
+        ? 'expenses'
+        : 'receipts';
+  const paged = reviewFilterOf(params);
+  const { page = 1, ...filter } = paged;
+  return {
+    tab,
+    page,
+    filter,
+    paged,
+    receipts: receiptsQuery(tab === 'receipts' ? paged : filter),
+    deposits: depositsQuery(tab === 'deposits' ? page : 1),
+    expenses: tab === 'expenses' ? expenseInvoicesQuery(paged) : null,
+  };
+};
+
+/** The review page's filter from its address (`?page=&scope=mine&account=`). */
+export const reviewFilterOf = (params: URLSearchParams): ReviewFilter => {
+  const page = Number(params.get('page')) || 1;
+  const account = Number(params.get('account')) || undefined;
+  return {
+    ...(page > 1 && { page }),
+    ...(params.get('scope') === 'mine' && { scope: 'mine' as const }),
+    ...(account && { account }),
+  };
+};
 
 /** A bank deposit that fits a receipt row, as Django sends it with the row. */
 export interface MatchingDeposit {
@@ -358,15 +417,21 @@ const searchOf = (values: Record<string, string | number | undefined>) => {
   return text ? `?${text}` : '';
 };
 
-export const receiptsQuery = (page = 1) =>
+export const receiptsQuery = (filter: ReviewFilter = {}) =>
   queryOptions({
-    queryKey: [...FINANCE_KEY, 'receipts', page],
+    queryKey: [...FINANCE_KEY, 'receipts', filter],
     queryFn: ({ signal }) =>
-      api<Page<ReceiptRow>>(
-        `${FINANCE_API}/receipts/${searchOf({ page: page > 1 ? page : undefined })}`,
-        {
-          signal,
-        },
+      api<ReceiptsData>(`${FINANCE_API}/receipts/${searchOf({ ...filter })}`, { signal }),
+  });
+
+/** «فاکتورهای هزینه»: the expenses with an invoice file that I may see, newest first. */
+export const expenseInvoicesQuery = (filter: ReviewFilter = {}) =>
+  queryOptions({
+    queryKey: [...FINANCE_KEY, 'expense-invoices', filter],
+    queryFn: ({ signal }) =>
+      api<Page<Expense & { may_change: boolean }> & { mine_count: number }>(
+        `${FINANCE_API}/expenses/${searchOf({ ...filter, file: 1 })}`,
+        { signal },
       ),
   });
 

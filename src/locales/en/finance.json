@@ -95,14 +95,16 @@
   },
   "receipts": {
     "title": "Review receipts",
-    "subtitle": "Card transfers waiting for your decision, oldest first.",
+    "subtitle": "Card transfers to every account waiting for a decision. Oldest first.",
     "tabsLabel": "Kind",
     "tab": "Receipts",
     "list": "Receipts",
     "empty": "No receipt is waiting.",
+    "emptyMine": "No receipt for your accounts is waiting.",
     "noCustomer": "No customer",
     "meta": "{{title}} · invoice {{invoice}}",
     "seller": "Seller: {{name}}",
+    "holderLine": "{{name}}'s account",
     "open": "Open the receipt",
     "noReceipt": "The customer hasn't sent a receipt, but a bank message with this amount came in.",
     "uploadedBy": {
@@ -113,6 +115,7 @@
     "pickDeposit": "Which deposit belongs to this invoice",
     "depositFrom": "From {{device}}",
     "locked": "Only the holder of the account the money went to decides, and never on their own sale.",
+    "lockedHolder": "Only {{name}}, who holds the account the money went to, confirms or declines.",
     "confirm": {
       "one": "Confirm and activate",
       "several": "Pick the deposit and confirm",
@@ -127,6 +130,31 @@
     "reasonHint": "For example “the receipt's amount differs from the invoice”.",
     "reasonNeeded": "Write the reason.",
     "history": "History"
+  },
+  "review": {
+    "account": "Account",
+    "allAccounts": "All accounts",
+    "scope": "Whose accounts",
+    "all": "All",
+    "mine": "My accounts",
+    "mineCount": "My accounts ({{n}})"
+  },
+  "expenseInvoices": {
+    "tab": "Expense invoices",
+    "list": "Expense invoices",
+    "empty": "No expense has an invoice file.",
+    "open": "Open invoice",
+    "toOutgoing": "Edit in money out",
+    "noOne": "Unknown",
+    "fromSms": "From a withdrawal SMS",
+    "manual": "Booked by hand",
+    "fact": {
+      "category": "Category",
+      "account": "Account",
+      "at": "Date",
+      "by": "Booked by",
+      "source": "Source"
+    }
   },
   "deposits": {
     "tab": "Unmatched deposits",
