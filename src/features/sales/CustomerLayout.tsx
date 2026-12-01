@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { Suspense, lazy, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDisplayName } from '@/lib/i18n/useDisplayName';
-import { Outlet, useSearchParams } from 'react-router';
+import { Outlet, useNavigate, useSearchParams } from 'react-router';
 import { BackLink } from '@/components/ui/BackLink';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PageSkeleton } from '@/components/ui/Skeleton';
@@ -16,7 +16,7 @@ import { customerQuery, type ProductCategory } from './api';
 import { CustomerHead } from './components/CustomerHead';
 import { CustomerSide } from './components/CustomerSide';
 import { CustomerTabs } from './components/CustomerTabs';
-import { salesPath, type LogIntent } from './paths';
+import { customerPath, salesPath, type LogIntent } from './paths';
 import { useCustomerId } from './useCustomerId';
 
 const INTENTS: readonly LogIntent[] = ['call', 'message', 'meeting'];
@@ -77,6 +77,9 @@ export default function CustomerLayout() {
   const sell = params.get('sell');
   const category = sell === 'all' ? 'all' : (CATEGORIES.find((value) => value === sell) ?? null);
   const choosing = params.get('contract') === 'new';
+  const soldParam = Number(params.get('sold'));
+  const sold = Number.isInteger(soldParam) && soldParam > 0 ? soldParam : null;
+  const navigate = useNavigate();
 
   const update = (change: (current: URLSearchParams) => void) =>
     setParams(
@@ -122,11 +125,26 @@ export default function CustomerLayout() {
       </div>
       {/* Product sales remain local to the customer page. */}
       <Suspense fallback={null}>
-        {category && (
+        {(category || sold) && (
           <SellDialog
             customer={data}
             category={category}
+            sold={sold}
             onClose={() => update((current) => current.delete('sell'))}
+            // The same dialog turns to the handoff, on the same page (a new path would remount it).
+            onSold={(payment) =>
+              update((current) => {
+                current.delete('sell');
+                current.set('sold', String(payment));
+              })
+            }
+            // Then the money tab, with the new payment selected and brought into view.
+            onDone={() => {
+              if (sold !== null)
+                void navigate(`${customerPath(id)}/money?payment=${String(sold)}&focus=1`, {
+                  replace: true,
+                });
+            }}
           />
         )}
         {choosing && (

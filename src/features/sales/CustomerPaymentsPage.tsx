@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { InvoiceCard } from '@/components/invoice/InvoiceCard';
@@ -52,6 +52,25 @@ export default function CustomerPaymentsPage() {
   const [params, setParams] = useSearchParams();
   const selected =
     data.results.find((row) => String(row.id) === params.get('payment')) ?? data.results[0];
+  // Back from a sale's handoff (`?focus=1`): its row comes into view, marked for a moment.
+  const focus = params.get('focus') === '1';
+  const focusedRow = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (!focus) return;
+    focusedRow.current?.scrollIntoView({ block: 'center' });
+    const timer = setTimeout(
+      () =>
+        setParams(
+          (current) => {
+            current.delete('focus');
+            return current;
+          },
+          { replace: true },
+        ),
+      2400,
+    );
+    return () => clearTimeout(timer);
+  }, [focus, setParams]);
 
   if (!selected) return <EmptyState variant="card">{t('payments.empty')}</EmptyState>;
 
@@ -96,7 +115,9 @@ export default function CustomerPaymentsPage() {
                   return (
                     <tr
                       key={row.id}
-                      className={`shadow-[inset_0_1px_0_var(--hair)] ${current ? 'bg-row-highlight' : 'hover:bg-canvas'}`}
+                      ref={current ? focusedRow : undefined}
+                      data-marked={(current && focus) || undefined}
+                      className={`shadow-[inset_0_1px_0_var(--hair)] transition-shadow duration-500 data-marked:shadow-[inset_0_0_0_2px_var(--primary)] ${current ? 'bg-row-highlight' : 'hover:bg-canvas'}`}
                     >
                       <td className="px-3 py-3 ps-5 lg:ps-8">
                         <button

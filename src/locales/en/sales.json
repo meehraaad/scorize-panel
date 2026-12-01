@@ -1332,7 +1332,31 @@
     "submit": "Make the invoice",
     "submitFree": "Record the purchase without payment",
     "inProgress": "This sale is being made; wait a moment.",
-    "noWallet": "There is no toman account to sell to yet. Tell finance."
+    "noWallet": "There is no toman account to sell to yet. Tell finance.",
+    "done": {
+      "title": "Invoice made",
+      "unpaid": "{{name}}, invoice {{id}}. Not paid yet.",
+      "lead": "{{name}}, invoice {{id}}.",
+      "waiting": "Waiting for the customer",
+      "link": "Customer's invoice link",
+      "copy": "Copy invoice link",
+      "open": "Open the invoice",
+      "share": "Send the link on {{channel}}",
+      "shareText": "Your Scorize invoice: {{url}}",
+      "smsSent": "Invoice SMS sent {{when}}.",
+      "smsQueued": "The invoice SMS is queued.",
+      "resend": "Send again",
+      "agreed": "Agreed total",
+      "agreedFrom": "Agreed total (standard {{standard}})",
+      "credit": "Wallet credit",
+      "paidByCredit": "No payment link or SMS is needed; the purchase is under Purchases.",
+      "receiptFirst": "The customer sees card transfer first and can pay online too.",
+      "onlineFirst": "The customer sees online payment first. If they pick card transfer, they pay into {{bank}} •••• {{tail}}.",
+      "onlineOnly": "No account is on sale, so the customer can only pay online.",
+      "loadFailed": "Invoice {{id}} was made, but its details didn't load. Loading again makes nothing new.",
+      "linesFailed": "The invoice lines didn't load.",
+      "retry": "Try again"
+    }
   },
   "offer": {
     "title": "Offer for {{name}}",

@@ -1,7 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
 import { PickChip } from '@/components/tasks/CalendarSlots';
 import { AmountField } from '@/components/ui/AmountField';
 import { Button } from '@/components/ui/Button';
@@ -29,9 +28,9 @@ import {
   type QuoteInput,
 } from '../api';
 import { useSalesFormat } from '../format';
-import { customerPath } from '../paths';
 import { toast } from '@/lib/toast';
 import { SaleCard } from './SaleCard';
+import { SaleHandoff, type MadeSale } from './SaleHandoff';
 
 const CATEGORIES = ['consultation', 'writing', 'package', 'event'] as const;
 /** The dialog's first tab: every product, by kind. */
@@ -56,18 +55,26 @@ const codeOf = (error: unknown) =>
 export function SellDialog({
   customer,
   category,
+  sold,
   onClose,
+  onSold,
+  onDone,
 }: {
   customer: CustomerData;
   /** The tab to open on (`all`: every kind); null = closed. The seller can change it. */
   category: SellStart | null;
+  /** The payment just made (`?sold=`): the dialog shows its handoff instead of the form. */
+  sold: number | null;
   onClose: () => void;
+  /** The sale was made: the page keeps its id (`?sold=`), so a reload shows the handoff again. */
+  onSold: (payment: number) => void;
+  /** «بستن» on the handoff. */
+  onDone: () => void;
 }) {
   const { t } = useTranslation('sales');
   const named = useDisplayName();
   const s = useSalesFormat();
   const f = useFormat();
-  const navigate = useNavigate();
   const client = useQueryClient();
   const { data } = useQuery({ ...productsQuery, enabled: category !== null });
   const sell = useSell(customer.id);
@@ -83,6 +90,7 @@ export function SellDialog({
   const [method, setMethod] = useState<PaymentMethod>('online');
   const [account, setAccount] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
+  const [made, setMade] = useState<MadeSale | null>(null);
 
   const products = data?.products ?? [];
   // Card transfers go to an account the seller picks (the first, the default, until they do).
@@ -187,9 +195,9 @@ export function SellDialog({
           }
           toast.error(t('error'));
         },
-        onSuccess: ({ payment }) => {
-          onClose();
-          void navigate(`${customerPath(customer.id)}/money?payment=${String(payment)}`);
+        onSuccess: (result) => {
+          setMade({ result, agreed: price.agreed, standard: price.standard });
+          onSold(result.payment);
         },
       },
     );
@@ -211,6 +219,19 @@ export function SellDialog({
           .filter(Boolean)
           .join(' ')
       : undefined;
+
+  if (sold !== null)
+    return (
+      <Dialog
+        open
+        onClose={onDone}
+        title={t('sell.done.title')}
+        closeLabel={t('close')}
+        footer={<Button onClick={onDone}>{t('close')}</Button>}
+      >
+        <SaleHandoff customer={customer} id={sold} made={made} />
+      </Dialog>
+    );
 
   return (
     <Dialog
