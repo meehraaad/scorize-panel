@@ -25,7 +25,6 @@ import { managerPath } from '@/features/supervisor/paths';
 import { getRoles } from '@/lib/auth/roles';
 import type { PanelDefinition } from '../types';
 
-
 /** The services page waits for Django's client services. */
 function servicesOn() {
   return Promise.resolve(ON_SERVER.clientServices ? null : redirect('/supervisor'));
@@ -41,10 +40,14 @@ export const servicesPage = lazyPage(
   ['supervisor'],
   { guard: servicesOn, data: () => [myServicesQuery], skeleton: 'list' },
 );
-export const reportsPage = lazyPage(() => import('@/features/supervisor/ReportsPage'), ['supervisor'], {
-  data: () => [reportsQuery('month')],
-  skeleton: 'dashboard',
-});
+export const reportsPage = lazyPage(
+  () => import('@/features/supervisor/ReportsPage'),
+  ['supervisor'],
+  {
+    data: () => [reportsQuery('month')],
+    skeleton: 'dashboard',
+  },
+);
 
 /**
  * Supervisors (executive team, or `can_manage_applicant`). Design: canvas "V1 · Supervisor panel"

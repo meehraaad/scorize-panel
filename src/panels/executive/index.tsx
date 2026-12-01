@@ -14,7 +14,15 @@ import { writingRoutes } from './writing';
 
 const session = () => queryClient.query({ ...sessionQuery, staleTime: 'static' });
 const HIDE_WRITING = new Set(['writing']);
-const WRITING_ONLY = new Set(['customers', 'today', 'services', 'reports', 'tickets', 'manager', 'board']);
+const WRITING_ONLY = new Set([
+  'customers',
+  'today',
+  'services',
+  'reports',
+  'tickets',
+  'manager',
+  'board',
+]);
 const NO_HIDDEN = new Set<string>();
 // The supervisor panel's pages read the supervisor API: writers without a supervisor role don't see them.
 const SUPERVISOR_PAGES = ['today', 'services', 'reports'];
