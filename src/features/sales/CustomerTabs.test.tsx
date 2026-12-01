@@ -146,7 +146,7 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
     await user.click(await within(dialog).findByRole('button', { name: 'نگارش' }));
     await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
-    await user.click(screen.getByRole('button', { name: 'ساختن پرداخت و ارسال فاکتور با پیامک' }));
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
     await waitFor(() => expect(keys).toHaveLength(1));
     expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
   });
@@ -188,23 +188,106 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     expect(within(dialog).getByRole('checkbox', { name: /اپلای ارشد/ })).toBeInTheDocument();
   });
 
-  it('sells a product with a discount code and opens its invoice', async () => {
-    const user = userEvent.setup();
-    const router = renderApp(ERFAN);
+  /** Opens the sale with «نگارش رزومه» (3,500,000 toman) in the basket. */
+  async function saleWithCv(user: ReturnType<typeof userEvent.setup>) {
     await user.click(await screen.findByText('فروش تازه'));
     await user.click(screen.getByRole('button', { name: /^خرید جدید/ }));
     const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
     await user.click(await within(dialog).findByRole('button', { name: 'نگارش' }));
     await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
-    await user.type(within(dialog).getByLabelText('کد تخفیف'), 'scorize10');
-    await user.click(within(dialog).getByRole('button', { name: 'اعمال' }));
-    expect(await within(dialog).findByText('تخفیف: ۳۵۰٬۰۰۰ تومان')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'ساختن پرداخت و ارسال فاکتور با پیامک' }));
+    return dialog;
+  }
 
+  it('sells at an agreed total typed in Persian digits, credit taken after it (C01, C05)', async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post('/api/sales/v1/customers/:id/sell/', async ({ request }) => {
+        bodies.push(await request.clone().json());
+        return getResponse(handlers, request);
+      }),
+    );
+    const user = userEvent.setup();
+    const router = renderApp(ERFAN);
+    const dialog = await saleWithCv(user);
+    // No discount code on a seller's sale: the agreed total starts at the standard price.
+    expect(within(dialog).queryByLabelText('کد تخفیف')).toBeNull();
+    const agreed = within(dialog).getByLabelText('مبلغ توافق‌شده فاکتور');
+    await waitFor(() => expect(agreed).toHaveValue('3,500,000'));
+    await user.clear(agreed);
+    await user.type(agreed, '۳۰۰۰۰۰۰');
+    expect(agreed).toHaveValue('3,000,000');
     expect(
-      await screen.findByRole('region', { name: invoiceOf('نگارش رزومه') }),
+      await within(dialog).findByText(
+        '۵۰۰٬۰۰۰ تومان کمتر از قیمت عادی. اعتبار کیف پول بعد از این کم می‌شود.',
+      ),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`${ERFAN}/money`);
+    expect(await within(dialog).findByText('۳٬۰۰۰٬۰۰۰ تومان')).toBeInTheDocument();
+    // The credit changes what is left to pay, never the agreed total.
+    await user.click(within(dialog).getByRole('checkbox', { name: /اعتبار کیف پول/ }));
+    expect(await within(dialog).findByText('۲٬۷۵۰٬۰۰۰ تومان')).toBeInTheDocument();
+    expect(agreed).toHaveValue('3,000,000');
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ agreed_amount: 3_000_000, use_credit: true });
+    expect(bodies[0]).not.toHaveProperty('discount_code');
+    await waitFor(() => expect(router.state.location.pathname).toBe(`${ERFAN}/money`));
+  });
+
+  it('sends no agreed total while the standard price stands, and asks for one left blank (C04)', async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post('/api/sales/v1/customers/:id/sell/', async ({ request }) => {
+        bodies.push(await request.clone().json());
+        return getResponse(handlers, request);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    const dialog = await saleWithCv(user);
+    const agreed = within(dialog).getByLabelText('مبلغ توافق‌شده فاکتور');
+    await waitFor(() => expect(agreed).toHaveValue('3,500,000'));
+    await user.clear(agreed);
+    // Blank is not zero: nothing is priced or sold until an amount is typed.
+    expect(within(dialog).getByText(/مبلغ فاکتور را بنویسید/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ساختن فاکتور' })).toBeDisabled();
+    await user.click(within(dialog).getByRole('button', { name: 'برگشت به قیمت عادی' }));
+    await waitFor(() => expect(agreed).toHaveValue('3,500,000'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'ساختن فاکتور' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).not.toHaveProperty('agreed_amount');
+  });
+
+  it('puts an agreed total back to the standard price when the basket changes (C09)', async () => {
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    const dialog = await saleWithCv(user);
+    const agreed = within(dialog).getByLabelText('مبلغ توافق‌شده فاکتور');
+    await waitFor(() => expect(agreed).toHaveValue('3,500,000'));
+    await user.clear(agreed);
+    await user.type(agreed, '1000000');
+    await user.click(within(dialog).getByRole('checkbox', { name: /نگارش انگیزه‌نامه/ }));
+    expect(within(dialog).getByText(/سبد عوض شد/)).toBeInTheDocument();
+    await waitFor(() => expect(agreed).not.toHaveValue('1,000,000'));
+    expect(within(dialog).queryByRole('button', { name: 'برگشت به قیمت عادی' })).toBeNull();
+  });
+
+  it('offers only card transfer below the gateway minimum, and nothing to pay at zero', async () => {
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    const dialog = await saleWithCv(user);
+    const agreed = within(dialog).getByLabelText('مبلغ توافق‌شده فاکتور');
+    await waitFor(() => expect(agreed).toHaveValue('3,500,000'));
+    await user.clear(agreed);
+    await user.type(agreed, '5000');
+    const online = await within(dialog).findByRole('radio', { name: /^پرداخت آنلاین/ });
+    await waitFor(() => expect(online).toBeDisabled());
+    expect(within(dialog).getByRole('radio', { name: /^کارت‌به‌کارت/ })).toBeChecked();
+    await user.clear(agreed);
+    await user.type(agreed, '0');
+    expect(await within(dialog).findByText(/چیزی برای پرداخت نمی‌ماند/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ثبت خرید بدون پرداخت' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('radio', { name: /^پرداخت آنلاین/ })).toBeNull();
   });
 
   it('sends a card transfer to the account the seller picks, showing what the customer sees', async () => {
@@ -217,13 +300,13 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
     // Online needs no account.
     expect(within(dialog).queryByRole('group', { name: 'به کدام حساب واریز کند' })).toBeNull();
-    await user.click(within(dialog).getByRole('radio', { name: /کارت‌به‌کارت با رسید/ }));
+    await user.click(within(dialog).getByRole('radio', { name: /^کارت‌به‌کارت/ }));
     const accounts = within(dialog).getByRole('group', { name: 'به کدام حساب واریز کند' });
     expect(within(dialog).getByText('•••• ۴۴۲۱')).toBeInTheDocument();
     await user.click(within(accounts).getByRole('radio', { name: /سامان، فروش/ }));
     // The preview shows the chosen card, masked: sellers never see the whole number.
     expect(within(dialog).getByText('•••• ۹۰۱۲')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'ساختن پرداخت و ارسال اطلاعات حساب' }));
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
     await waitFor(() => expect(saleWallet()).toBe(2));
   });
 
@@ -243,8 +326,8 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
     await user.click(await within(dialog).findByRole('button', { name: 'نگارش' }));
     await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
-    await user.click(within(dialog).getByRole('radio', { name: /کارت‌به‌کارت با رسید/ }));
-    await user.click(screen.getByRole('button', { name: 'ساختن پرداخت و ارسال اطلاعات حساب' }));
+    await user.click(within(dialog).getByRole('radio', { name: /^کارت‌به‌کارت/ }));
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
     expect(
       await toasts().findByText('این حساب همین حالا خاموش شد. حساب دیگری انتخاب کنید.'),
     ).toBeInTheDocument();
@@ -259,7 +342,7 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     await user.click(await within(dialog).findByRole('checkbox', { name: /اپلای ارشد/ }));
     // No calendar inside the sale: a chip opens it in its own window.
     expect(within(dialog).queryByRole('region', { name: /^زمان مشاوره‌ی اپلای ارشد/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'ساختن پرداخت و ارسال فاکتور با پیامک' }));
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
     expect(await within(dialog).findByText('زمان مشاوره را انتخاب کنید.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'انتخاب زمان' }));
     const picker = await screen.findByRole('dialog', { name: /^زمان مشاوره‌ی اپلای ارشد/ });
@@ -276,7 +359,7 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
       'aria-pressed',
       'true',
     );
-    await user.click(screen.getByRole('button', { name: 'ساختن پرداخت و ارسال فاکتور با پیامک' }));
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`${ERFAN}/money`));
   });
 

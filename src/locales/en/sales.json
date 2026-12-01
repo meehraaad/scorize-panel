@@ -1278,7 +1278,7 @@
   },
   "sell": {
     "title": "New purchase for {{name}}",
-    "subtitle": "Without leaving the panel; the payment is made in the customer's name",
+    "subtitle": "The invoice is made in the customer's name; they pay it themselves.",
     "category": "Product type",
     "categoryOption": {
       "all": "All",
@@ -1294,27 +1294,16 @@
     "slotEmpty": "No free times this week.",
     "slotNextFree": "First free week",
     "slotOption": "{{when}} · {{consultant}}",
-    "code": "Discount code",
-    "apply": "Apply",
-    "codeError": {
-      "invalid": "This code isn't valid.",
-      "used_by_user": "The customer has already used this code.",
-      "max_use_exceeded": "This code has run out."
-    },
-    "credit": "Use wallet credit (balance: {{amount}})",
-    "discount": "Discount: {{amount}}",
-    "total": "Total",
-    "method": "How will the customer pay?",
+    "credit": "Use wallet credit (has {{amount}})",
+    "method": "Which should the customer see first?",
     "methodOption": {
-      "online": "Online payment link",
-      "receipt": "Card transfer with receipt"
+      "online": "Online payment",
+      "receipt": "Card transfer"
     },
     "methodHint": {
-      "online": "The gateway link goes by SMS",
-      "receipt": "The customer uploads the receipt in their panel"
+      "online": "Card transfer is on the invoice too",
+      "receipt": "To the account you pick"
     },
-    "submitOnline": "Create the payment and text the invoice",
-    "submitReceipt": "Create the payment and send the account details",
     "account": "Which account they pay into",
     "accountHint": "Only active accounts offered in sales",
     "accountTail": "{{bank}} •••• {{tail}}",
@@ -1322,7 +1311,28 @@
     "previewCard": "Destination card",
     "previewAmount": "Exactly {{amount}}",
     "previewNoItem": "The amount once a product is picked",
-    "accountClosed": "This account was just turned off. Choose another."
+    "accountClosed": "This account was just turned off. Choose another.",
+    "standard": "Standard price of this basket",
+    "agreed": "Agreed invoice total",
+    "unit": "toman",
+    "backToStandard": "Back to the standard price",
+    "less": "{{amount}} below the standard price.",
+    "more": "{{amount}} above the standard price.",
+    "creditAfter": "Wallet credit is taken off after this.",
+    "agreedRequired": "Enter the invoice total; for the standard price, press \"Back to the standard price\".",
+    "agreedInvalid": "This amount was not accepted. Enter a whole number from zero up.",
+    "belowMinimum": "The gateway can't take this amount; card transfer only.",
+    "basketChanged": "The basket changed, so the amount went back to the standard price. If you agreed another price, enter it again.",
+    "payable": "Amount to pay",
+    "nothingToPay": "Nothing is left to pay: the purchase is recorded now and no payment link is made.",
+    "quoteError": "The amount couldn't be calculated.",
+    "quoteRetry": "Calculate again",
+    "noAccountsShort": "No account is on sale",
+    "noAccounts": "No account is on sale, so this invoice can only be paid online. Finance can put an account on sale.",
+    "submit": "Make the invoice",
+    "submitFree": "Record the purchase without payment",
+    "inProgress": "This sale is being made; wait a moment.",
+    "noWallet": "There is no toman account to sell to yet. Tell finance."
   },
   "offer": {
     "title": "Offer for {{name}}",

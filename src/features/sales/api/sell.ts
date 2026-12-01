@@ -34,53 +34,95 @@ export const productsQuery = queryOptions({
   staleTime: 5 * 60_000,
 });
 
+/**
+ * The seller's price for a basket (lang `finance.pricing.agreed_quote`): the standard total `S`, the
+ * agreed total before credit `G` (S when none was given), the credit taken `C = min(credit, G)` when
+ * it is on, and what is left to pay `P = G − C`. Integer tomans; the sale stores exactly these.
+ */
 export interface SaleQuote {
-  subtotal: number;
-  discount: number;
-  total: number;
-  /** finance.types.DiscountCheckResult, by name; null when the code is fine or none was given. */
-  discount_error: 'invalid' | 'used_by_user' | 'max_use_exceeded' | null;
+  standard: number;
+  agreed: number;
+  credit: number;
+  payable: number;
+  /** The gateway can take `payable` (0 < P < the bank's minimum: transfer only). */
+  online_allowed: boolean;
+  reason: 'paid_by_credit' | 'below_minimum' | null;
 }
 
 export interface NewSale {
   products: number[];
   slot?: number;
-  discount_code?: string;
+  /** The agreed invoice total before credit; absent: the standard price. */
+  agreed_amount?: number;
   use_credit: boolean;
   method: PaymentMethod;
   /** A card transfer's account (`receipt` only); none: the default one. */
   wallet?: number;
 }
 
-/** The price with a discount code, as the cart would compute it (check-content; S29). */
-export function useQuote(customer: number) {
-  return useMutation({
-    mutationFn: (sale: Pick<NewSale, 'products' | 'discount_code' | 'use_credit'>) =>
-      api<SaleQuote>(`${SALES_API}/customers/${String(customer)}/sell/quote/`, {
-        method: 'POST',
-        body: sale,
-      }),
-  });
+/** What a sale answers, the first time and on a repeated `Idempotency-Key` alike. */
+export interface SaleResult {
+  payment: number;
+  /** `paid`: nothing was left to pay (credit or a zero total). */
+  status: 'pending' | 'paid';
+  /** The customer's invoice page (`/panel/pay/<token>`), never the bank's. */
+  link: string;
+  amount: number;
+  currency: string;
+  /** The tab the customer sees first; they can still pick the other one. */
+  method: PaymentMethod;
 }
 
+export type QuoteInput = Pick<NewSale, 'products' | 'agreed_amount' | 'use_credit'>;
+
 /**
- * Creates the invoice in the customer's name and texts them the payment link (S30). Each sale
- * carries one `Idempotency-Key` until it succeeds, so a double click or a retry after a lost answer
- * makes one sale and one SMS (Django answers the first sale again).
+ * The price of a basket at the agreed amount, from the server (the sale uses the same function),
+ * cached by its inputs so going back to an earlier one asks nothing and a late answer for an older
+ * one never shows for the current one.
+ */
+export const quoteQuery = (customer: number, input: QuoteInput) =>
+  queryOptions({
+    queryKey: [
+      ...customerKey(customer),
+      'quote',
+      [...input.products].sort((a, b) => a - b).join(','),
+      input.agreed_amount ?? null,
+      input.use_credit,
+    ],
+    queryFn: ({ signal }) =>
+      api<SaleQuote>(`${SALES_API}/customers/${String(customer)}/sell/quote/`, {
+        method: 'POST',
+        body: input,
+        signal,
+      }),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+/**
+ * Creates the unpaid invoice in the customer's name and texts them its link (S30); nothing is paid
+ * here, the customer pays from the link. Each sale carries one `Idempotency-Key` until it succeeds,
+ * so a double click or a retry after a lost answer makes one sale and one SMS (Django answers the
+ * first sale again).
  */
 export function useSell(customer: number) {
   const client = useQueryClient();
   const key = useRef(crypto.randomUUID());
   return useMutation({
     mutationFn: (sale: NewSale) =>
-      api<{ payment: number }>(`${SALES_API}/customers/${String(customer)}/sell/`, {
+      api<SaleResult>(`${SALES_API}/customers/${String(customer)}/sell/`, {
         method: 'POST',
         body: sale,
         headers: { 'Idempotency-Key': key.current },
       }),
     onSuccess: () => {
       key.current = crypto.randomUUID();
-      return client.invalidateQueries({ queryKey: customerKey(customer) });
+      // The sale changed the payments, the purchases and the customer's credit: nothing else.
+      return Promise.all([
+        client.invalidateQueries({ queryKey: customerKey(customer), exact: true }),
+        client.invalidateQueries({ queryKey: [...customerKey(customer), 'payments'] }),
+        client.invalidateQueries({ queryKey: [...customerKey(customer), 'purchases'] }),
+      ]);
     },
   });
 }
