@@ -178,7 +178,7 @@ function CurrencySwitch({
     <div
       role="group"
       aria-label={t('flow.currency')}
-      className="inline-grid auto-cols-fr grid-flow-col gap-0.5 rounded-full bg-hero p-1 max-sm:w-full"
+      className="inline-flex gap-0.5 rounded-full bg-hero p-1 max-sm:w-full"
     >
       {options.map((row) => (
         <button
@@ -186,11 +186,11 @@ function CurrencySwitch({
           type="button"
           aria-pressed={row.currency === value}
           onClick={() => onChange(row.currency)}
-          className="flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-bold whitespace-nowrap text-on-hero-2 hover:text-on-hero focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-pressed:bg-surface aria-pressed:text-text"
+          className="flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-full px-3 text-[15px] font-bold whitespace-nowrap text-on-hero-2 hover:text-on-hero focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-pressed:bg-on-hero aria-pressed:text-hero sm:gap-2 sm:px-5"
         >
           {t(`currency.${row.currency}`)}
           {row.open_gaps > 0 && (
-            <span className="rounded-full bg-warn-tint px-2 text-xs leading-5 font-bold text-warn">
+            <span className="rounded-full bg-hero-current px-2 text-xs leading-5 font-bold text-hero">
               {t('flow.gapCount', { n: f.number(row.open_gaps) })}
             </span>
           )}
