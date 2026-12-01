@@ -25,7 +25,7 @@ export default function PublicInvoicePage() {
   const { t } = useTranslation('contract');
   const { data } = useSuspenseQuery(publicInvoiceQuery(token));
   const { pathname, search } = useLocation();
-  const login = loginHref(pathname + search);
+  const login = loginHref(BASE + pathname + search);
 
   if (!data) return <NotFound otherAccount={false} />;
   // Signed in as someone else (a seller opening their customer's link, too): the invoice, read
@@ -69,14 +69,14 @@ export default function PublicInvoicePage() {
             <PayIntent methods={data.methods} pathname={pathname} search={search} />
           ) : (
             <>
-              <a href={login} className={buttonClass('primary', '', 'lg', 'rounded')}>
+              <Link to={login} className={buttonClass('primary', '', 'lg', 'rounded')}>
                 {data.status === 'failed'
                   ? t('payment.public.loginRetry')
                   : t('payment.public.loginPay')}
-              </a>
-              <a href={login} className={buttonClass('outline')}>
+              </Link>
+              <Link to={login} className={buttonClass('outline')}>
                 {t('payment.public.loginReceipt')}
-              </a>
+              </Link>
             </>
           )}
           {data.phone && (
@@ -95,6 +95,9 @@ export default function PublicInvoicePage() {
 }
 
 type Method = 'online' | 'receipt';
+
+/** The login's `next` is a whole site path (with `/panel`), as every other way to the login sends it. */
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 /**
  * How they mean to pay, before the login (canvas "Seller invoice flow", Public): the choice rides
@@ -128,12 +131,12 @@ function PayIntent({
           }))}
         />
       )}
-      <a
-        href={loginHref(`${pathname}?${next.toString()}`)}
+      <Link
+        to={loginHref(`${BASE}${pathname}?${next.toString()}`)}
         className={buttonClass('primary', '', 'lg', 'rounded')}
       >
         {intent === 'online' ? t('payment.public.loginPay') : t('payment.public.loginReceipt')}
-      </a>
+      </Link>
     </>
   );
 }
@@ -166,9 +169,9 @@ function Paid({ invoice, login }: { invoice: PublicInvoice; login: string }) {
         )}
       </Card>
       <Notice tone="info">{t('payment.public.paidLogin')}</Notice>
-      <a href={login} className={buttonClass('primary', '', 'lg', 'rounded')}>
+      <Link to={login} className={buttonClass('primary', '', 'lg', 'rounded')}>
         {t('payment.public.loginContinue')}
-      </a>
+      </Link>
     </>
   );
 }
