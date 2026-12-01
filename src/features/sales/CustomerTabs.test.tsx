@@ -385,11 +385,88 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const online = await within(dialog).findByRole('radio', { name: /^پرداخت آنلاین/ });
     await waitFor(() => expect(online).toBeDisabled());
     expect(within(dialog).getByRole('radio', { name: /^کارت‌به‌کارت/ })).toBeChecked();
+    // A free sale is a sales manager's: a seller is told so and can't submit it.
+    await user.clear(agreed);
+    await user.type(agreed, '0');
+    expect(await within(dialog).findByText(/فقط با مدیر فروش است/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ساختن فاکتور' })).toBeDisabled();
+    expect(within(dialog).queryByRole('radio', { name: /^پرداخت آنلاین/ })).toBeNull();
+  });
+
+  it("opens and closes the sale without loading the customer's page again", async () => {
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    await screen.findByText('فروش تازه');
+    // Everything on the page is stale by now: a revalidation would fetch it all again.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    const gets: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'GET' && request.url.includes('/customers/105/'))
+        gets.push(new URL(request.url).pathname);
+    });
+    try {
+      const dialog = await saleWithCv(user);
+      await user.click(within(dialog).getByRole('button', { name: 'انصراف' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(gets).toEqual([]);
+    } finally {
+      server.events.removeAllListeners('request:start');
+      vi.useRealTimers();
+    }
+  });
+
+  it('lets a sales manager sell for 0, paid at once with no link', async () => {
+    localStorage.setItem('scorize.mock.session', '4');
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    const dialog = await saleWithCv(user);
+    const agreed = within(dialog).getByLabelText('مبلغ توافق‌شده فاکتور');
+    await waitFor(() => expect(agreed).toHaveValue('3,500,000'));
     await user.clear(agreed);
     await user.type(agreed, '0');
     expect(await within(dialog).findByText(/چیزی برای پرداخت نمی‌ماند/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'ثبت خرید بدون پرداخت' })).toBeInTheDocument();
-    expect(within(dialog).queryByRole('radio', { name: /^پرداخت آنلاین/ })).toBeNull();
+    expect(within(dialog).queryByText(/فقط با مدیر فروش است/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'ثبت خرید بدون پرداخت' })).toBeEnabled();
+  });
+
+  it("says a free sale is a manager's when the server refuses it", async () => {
+    server.use(
+      http.post('/api/sales/v1/customers/:id/sell/', () =>
+        HttpResponse.json(
+          { detail: 'Only a sales manager sells for free.', code: 'agreed_zero' },
+          { status: 403 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    const dialog = await saleWithCv(user);
+    const submit = screen.getByRole('button', { name: 'ساختن فاکتور' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    await user.click(submit);
+    expect(await within(dialog).findByText(/فقط با مدیر فروش است/)).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+  });
+
+  it('prices again when the wallet credit changed under the sale', async () => {
+    server.use(
+      http.post('/api/sales/v1/customers/:id/sell/', () =>
+        HttpResponse.json(
+          { detail: 'The credit changed.', code: 'credit_changed' },
+          { status: 409 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    await saleWithCv(user);
+    const submit = screen.getByRole('button', { name: 'ساختن فاکتور' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    await user.click(submit);
+    expect(
+      await toasts().findByText(/اعتبار کیف پول مشتری همین الان تغییر کرد/),
+    ).toBeInTheDocument();
   });
 
   it('sends a card transfer to the account the seller picks, showing what the customer sees', async () => {
