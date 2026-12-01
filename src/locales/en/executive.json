@@ -93,14 +93,12 @@
     "tab": {
       "desk": "Work Desk",
       "tasks": "Tasks",
-      "summary": "Summary",
       "contract": "Contract & Payments",
       "information": "Information",
       "documents": "Documents",
       "reports": "Reports"
     },
     "empty": {
-      "summary": "There is no case summary for this customer yet.",
       "contract": "There is no case contract or case payment history to show.",
       "information": "There is no case information for this customer yet.",
       "documents": "There are no case documents for this customer yet.",
@@ -114,7 +112,6 @@
     "serviceTabs": "Customer services",
     "countries": "This service's countries",
     "serviceUnavailable": "This service is unavailable to your account.",
-    "openService": "Open service",
     "openTasks": "Open",
     "completedTasks": "Completed",
     "newTask": "New task",
@@ -122,7 +119,6 @@
     "completeTask": "Mark done",
     "taskCompleted": "Task completed.",
     "saveError": "The change could not be saved.",
-    "notes": "Case notes",
     "payments": "Payments",
     "purchases": "Purchases outside the contract",
     "payment": "Payment",

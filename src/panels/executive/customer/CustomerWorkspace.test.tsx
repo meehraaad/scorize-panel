@@ -55,7 +55,6 @@ it('uses the shared header and keeps empty case tabs in place for managers', asy
   ).toEqual([
     'Work Desk',
     'Tasks',
-    'Summary',
     'Contract & Payments',
     'Information',
     'Documents',

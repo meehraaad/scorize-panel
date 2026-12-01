@@ -199,7 +199,6 @@ const PAGES: PageCase[] = [
     '/executive/customers/1240/desk/124000',
     '/executive/customers/1240/desk/writing',
     '/executive/customers/1240/tasks',
-    '/executive/customers/1240/summary',
     '/executive/customers/1240/contract',
     '/executive/customers/1240/information',
     '/executive/customers/1240/documents',

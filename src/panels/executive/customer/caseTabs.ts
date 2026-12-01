@@ -3,7 +3,7 @@ import { getRoles, hasPermission } from '@/lib/auth/roles';
 import type { SessionUser } from '@/lib/auth/session';
 import type { CustomerWorkspace } from './api';
 
-export const CASE_TABS = ['summary', 'contract', 'information', 'documents', 'reports'] as const;
+export const CASE_TABS = ['contract', 'information', 'documents', 'reports'] as const;
 
 export function canOpenCaseTabs(user: SessionUser, workspace: CustomerWorkspace) {
   // Executive managers can see every case, so a missing case is an empty state for them.

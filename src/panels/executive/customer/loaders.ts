@@ -1,6 +1,5 @@
 import { redirect, type LoaderFunctionArgs } from 'react-router';
 import {
-  SUPERVISOR_API,
   activityQuery,
   applicationsQuery,
   caseQuery,
@@ -11,7 +10,6 @@ import { orderQuery } from '@/features/writer/api';
 import { queryClient } from '@/lib/api/queryClient';
 import { getRoles } from '@/lib/auth/roles';
 import { sessionQuery } from '@/lib/auth/session';
-import { notebookQuery } from '@/lib/notes/api';
 import { idParam, prefetchQueries, type PageQuery } from '@/lib/router/lazyPage';
 import {
   customerReportQuery,
@@ -30,7 +28,6 @@ type Page =
   | 'desk'
   | 'service'
   | 'tasks'
-  | 'summary'
   | 'contract'
   | 'information'
   | 'documents'
@@ -87,7 +84,6 @@ export const loadWorkspacePage: WorkspaceLoader = async (page, { params }) => {
     prefetchQueries([customerTasksQuery(id, 'open', 1)]);
   } else if (file) {
     const requests = {
-      summary: [notebookQuery(`${SUPERVISOR_API}/cases/${String(file.id)}/notebook/`)],
       contract: [financeQuery(id)],
       information: [workspaceInfoQuery(id)],
       documents: [documentsQuery(file.id)],
