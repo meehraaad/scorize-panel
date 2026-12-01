@@ -8,14 +8,14 @@ import '@/pwa/captureInstallPrompt';
 import { createRouter } from './router';
 
 // The service worker code is only bundled when the PWA is switched on (VITE_ENABLE_PWA).
-const UpdatePrompt =
-  import.meta.env.VITE_ENABLE_PWA === 'true' ? lazy(() => import('@/pwa/UpdatePrompt')) : null;
+const AutoUpdate =
+  import.meta.env.VITE_ENABLE_PWA === 'true' ? lazy(() => import('@/pwa/AutoUpdate')) : null;
 
 export function App() {
   const [router] = useState(createRouter);
   // Builds without a service worker use the foreground build check to pick up a new deploy.
   useEffect(() => {
-    if (UpdatePrompt) return;
+    if (AutoUpdate) return;
     let stop: (() => void) | undefined;
     let done = false;
     void import('@/lib/router/newBuild').then(({ watchForNewBuild }) => {
@@ -35,9 +35,9 @@ export function App() {
           <RouterProvider router={router} />
           <Toaster />
         </Suspense>
-        {UpdatePrompt && (
+        {AutoUpdate && (
           <Suspense fallback={null}>
-            <UpdatePrompt />
+            <AutoUpdate router={router} />
           </Suspense>
         )}
       </ThemeProvider>

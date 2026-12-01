@@ -8,20 +8,25 @@
  * Unsaved contact forms survive the reload (they are kept in sessionStorage).
  */
 
-const CHECK_EVERY = 10 * 60_000;
+export const CHECK_EVERY = 10 * 60_000;
 const RELOADED_KEY = 'scorize.newBuildReload';
 /** Never reload twice in this long: a server answering two builds at once must not loop the tab. */
 const RELOAD_GAP = 60_000;
 
-function reload() {
+/** True (and noted) when the tab may reload into a new build now; false within RELOAD_GAP of the last one. */
+export function mayReload() {
   try {
     const last = Number(sessionStorage.getItem(RELOADED_KEY));
-    if (last && Date.now() - last < RELOAD_GAP) return;
+    if (last && Date.now() - last < RELOAD_GAP) return false;
     sessionStorage.setItem(RELOADED_KEY, String(Date.now()));
+    return true;
   } catch {
-    return; // Without storage a loop couldn't be stopped.
+    return false; // Without storage a loop couldn't be stopped.
   }
-  window.location.reload();
+}
+
+function reload() {
+  if (mayReload()) window.location.reload();
 }
 const ENTRY = /<script[^>]*type="module"[^>]*src="([^"]+)"/i;
 
@@ -51,7 +56,7 @@ async function serverHasNewBuild(current: string) {
   }
 }
 
-interface Navigates {
+export interface Navigates {
   subscribe: (listener: (state: { location: { key: string } }) => void) => () => void;
 }
 

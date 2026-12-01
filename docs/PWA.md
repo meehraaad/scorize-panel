@@ -21,8 +21,10 @@ the production image.
   connection to Django. No API responses are cached by the service worker.
 - The worker leaves Django proxy routes out of the app-shell navigation fallback, including when
   the worker is scoped to the root of the panel domain.
-- A new build waits until the user accepts the update banner or closes all pages using the old
-  worker. The panel asks before reloading an open page.
+- A new build loads by itself, without a banner (`src/pwa/AutoUpdate.tsx`): the worker checks for
+  one when the tab comes back to the front and every 10 minutes; once it is installed, the page
+  switches to it when the tab comes back to the front or at the next page change, never while a
+  save or upload is running, and at most once a minute.
 - nginx serves the worker and manifest with `Cache-Control: no-cache` and the manifest as
   `application/manifest+json`.
 
@@ -32,8 +34,8 @@ the production image.
    screen, sign in and out, and open a direct panel link.
 2. Launch again offline and verify the shell can load and the panel requires a connection for
    private data.
-3. With a form open, deploy a second PWA-enabled build. Check that the banner appears and the page
-   reloads into the new build only after accepting the update.
+3. With a form open, deploy a second PWA-enabled build. Check that the page does not reload while
+   you type, and loads the new build at the next page change or when you come back to the tab.
 
 When rolling back application code after releasing the service worker, publish an image with
 `VITE_ENABLE_PWA=true` so installed clients can receive the rollback. Omitting the service worker
