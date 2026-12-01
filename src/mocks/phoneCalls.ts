@@ -203,6 +203,7 @@ function teamErrors(body: PhoneTeamInput) {
   return errors;
 }
 
+const hoursKeeper = () => storage.get() === 4 || storage.get() === 6;
 export const phoneCallHandlers = [
   http.get('/api/sales/v1/calls/ratings/mine/', () => {
     const user = storage.get();
@@ -385,12 +386,13 @@ export const phoneCallHandlers = [
     };
     return HttpResponse.json(teams);
   }),
-  // Office hours: sales managers only (Reza, user 4), like IsSalesManager.
+  // Office hours: the sales manager (Reza, user 4), like IsPhoneManager, or HR (user 6) with the
+  // hours key (CanEditOfficeHours).
   http.get('/api/sales/v1/calls/hours/', () =>
-    storage.get() === 4 ? HttpResponse.json(hours) : forbidden(),
+    hoursKeeper() ? HttpResponse.json(hours) : forbidden(),
   ),
   http.put('/api/sales/v1/calls/hours/', async ({ request }) => {
-    if (storage.get() !== 4) return forbidden();
+    if (!hoursKeeper()) return forbidden();
     const body = (await request.json()) as OfficeHoursInput;
     const errors = hoursErrors(body);
     if (Object.keys(errors).length > 0) return HttpResponse.json(errors, { status: 400 });

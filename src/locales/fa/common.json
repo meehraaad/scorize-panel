@@ -109,7 +109,8 @@
         "attendance": "حضور و غیاب",
         "pay": "حقوق و پاداش",
         "access": "دسترسی‌ها",
-        "board": "برد"
+        "board": "برد",
+        "phoneHours": "تلفن"
       },
       "tabs": {
         "today": "امروز",

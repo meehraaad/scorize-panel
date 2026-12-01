@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { api } from '@/lib/api/client';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
 import { http, HttpResponse } from 'msw';
@@ -150,6 +151,53 @@ describe('HR panel', () => {
     ).toBeInTheDocument();
     expect(within(panel).getByText('abc123')).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: 'دوباره امتحان کنید' })).toBeInTheDocument();
+  });
+
+  /** AMIR as a plain staff member holding only these keys (the hours mock lets user 6 in). */
+  const amirWith = async (...codenames: string[]) => {
+    loginAs(AMIR);
+    const me = await api<Record<string, unknown>>('/profile/auth/v1/whoami/');
+    server.use(
+      http.get('/api/profile/auth/v1/whoami/', () =>
+        HttpResponse.json({
+          ...me,
+          is_superuser: false,
+          permissions: codenames.map((codename) => ({ codename })),
+          group_permissions: [],
+        }),
+      ),
+    );
+  };
+
+  it('sets the office line’s hours from «تلفن», through the same save as Sales', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    const router = renderApp('/hr');
+    const [phone] = await screen.findAllByRole('link', { name: 'تلفن' });
+    if (!phone) throw new Error('no «تلفن» link');
+    await user.click(phone);
+    expect(await screen.findByRole('heading', { name: 'ساعت کاری تلفن' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/hr/phone-hours');
+    const week = screen.getByRole('region', { name: 'ساعت پاسخ‌گویی' });
+    await user.click(within(week).getByRole('switch', { name: /^شنبه/ }));
+    await user.click(screen.getByRole('button', { name: 'ذخیره‌ی ساعت‌ها' }));
+    expect(await toasts().findByText(/^ذخیره شد/)).toBeInTheDocument();
+    const saved = await api<{ week: { day: string }[] }>('/sales/v1/calls/hours/');
+    expect(saved.week.map((row) => row.day)).toContain('sat');
+  });
+
+  it('hides «تلفن» from HR without the hours key', async () => {
+    await amirWith('can_manage_support_staff');
+    renderApp('/hr');
+    expect(await screen.findByRole('heading', { name: 'امروز', level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'تلفن' })).not.toBeInTheDocument();
+  });
+
+  it('opens just the hours page for the hours key alone', async () => {
+    await amirWith('can_manage_office_hours');
+    const router = renderApp('/hr');
+    expect(await screen.findByRole('heading', { name: 'ساعت کاری تلفن' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/hr/phone-hours');
   });
 
   it('keeps people without the key out', async () => {
