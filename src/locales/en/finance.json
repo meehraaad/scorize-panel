@@ -249,7 +249,6 @@
   },
   "accounts": {
     "title": "Receiving accounts",
-    "subtitle": "The cards and cash boxes money is paid into. Sellers see only the ones “in sales”.",
     "add": "Add account",
     "list": "Accounts",
     "empty": "No account yet.",
@@ -292,8 +291,6 @@
     "defaultStays": "The default account stays on; make another one the default first.",
     "saved": "Saved.",
     "created": "Account created.",
-    "showHistory": "Change history",
-    "hideHistory": "Hide the history",
     "noHistory": "No changes yet.",
     "change": "{{field}} ({{name}})",
     "fromTo": "{{old}} → {{next}}",
@@ -314,6 +311,29 @@
       "manager_id": "Manager",
       "moved_payment": "Invoice moved",
       "balance": "Balance corrected"
+    },
+    "summary": "{{banks}} active bank accounts and {{boxes}} cash boxes. Sellers see only those «for sale».",
+    "group": {
+      "banks": "Bank accounts",
+      "boxes": "Cash boxes",
+      "off": "Inactive"
+    },
+    "sections": "This account",
+    "section": {
+      "settings": "Settings",
+      "senders": "SMS senders",
+      "phones": "Phones",
+      "history": "History"
+    },
+    "rowMeta": "{{number}} · {{name}}",
+    "kind": {
+      "cash": "Cash box",
+      "account": "Bank account"
+    },
+    "fact": {
+      "holder": "Holder, who decides",
+      "name": "In the name of",
+      "currency": "Currency"
     }
   },
   "accountDialog": {
@@ -869,5 +889,12 @@
       "receipt": "{{name}} checked and confirmed the receipt.",
       "legacy": "Recorded on the old site, with no proof attached."
     }
+  },
+  "currencyMark": {
+    "toman": "T",
+    "usd": "$",
+    "eur": "€",
+    "cad": "$",
+    "pound": "£"
   }
 }

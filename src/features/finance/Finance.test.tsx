@@ -238,7 +238,7 @@ describe('finance panel', () => {
     await user.click(screen.getByRole('switch', { name: /تأیید خودکار با پیام بانک/ }));
     expect(await toasts().findByText('ذخیره شد.')).toBeInTheDocument();
     expect(await screen.findByLabelText('حداکثر مبلغ تأیید خودکار (تومان)')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'تاریخچهٔ تغییرات' }));
+    await user.click(screen.getByRole('button', { name: 'تاریخچه' }));
     expect(await screen.findByText(/تأیید خودکار \(امیر عابدی\)/)).toBeInTheDocument();
   });
 
@@ -293,6 +293,8 @@ describe('finance panel', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/accounts');
+    // The phones are one of the picked account's tabs.
+    await user.click(await screen.findByRole('button', { name: 'گوشی‌ها' }));
     const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
     expect(within(phones).getByText(/۲ پیام خوانده نشد/)).toBeInTheDocument();
     await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
