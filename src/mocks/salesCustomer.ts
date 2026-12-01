@@ -13,7 +13,7 @@ import type {
 } from '@/features/sales/api';
 import { recordVersion } from './agreement';
 export { finalText, valuesOf } from './contractText';
-import { notFound } from './session';
+import { notFound, storage } from './session';
 import { ERFAN, failed, stateOrError, type SalesState } from './sales';
 import { addPayment, staffData } from './staff';
 
@@ -147,6 +147,9 @@ const products = (): Product[] =>
 const GATEWAY_MINIMUM = 10_000;
 
 const creditOf = (customer: number) => staffData().users.get(customer)?.credit ?? 0;
+/** Reza (user 4, can_assign_to_seller), as in `salesManager.ts`: only a sales manager sells for 0. */
+const givesAway = (quote: SaleQuote) =>
+  quote.agreed === 0 && quote.standard > 0 && storage.get() !== 4;
 
 /** lang `finance.pricing.agreed_quote`: S, G (S when none), C = min(credit, G), P = G − C. */
 function quoteOf(customer: number, items: number[], agreed?: number | null, useCredit = true) {
@@ -489,8 +492,9 @@ export const salesCustomerHandlers = [
         { discount_code: ['A seller agrees the price instead.'] },
         { status: 400 },
       );
+    const quote = quoteOf(Number(params.id), body.products, body.agreed_amount, body.use_credit);
     return HttpResponse.json(
-      quoteOf(Number(params.id), body.products, body.agreed_amount, body.use_credit),
+      givesAway(quote) ? { ...quote, online_allowed: false, reason: 'needs_manager' } : quote,
     );
   }),
 
@@ -521,6 +525,11 @@ export const salesCustomerHandlers = [
     if (sale.wallet !== undefined && (sale.method !== 'receipt' || !WALLETS.includes(sale.wallet)))
       return HttpResponse.json({ wallet: ['invalid'] }, { status: 400 });
     const quote = quoteOf(item.id, sale.products, sale.agreed_amount, sale.use_credit);
+    if (givesAway(quote))
+      return HttpResponse.json(
+        { detail: 'Only a sales manager sells for free.', code: 'agreed_zero' },
+        { status: 403 },
+      );
     if (sale.method === 'online' && quote.reason === 'below_minimum')
       return HttpResponse.json(
         { agreed_amount: ['Too small for the bank gateway.'] },

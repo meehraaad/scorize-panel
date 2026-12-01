@@ -86,6 +86,8 @@ export function SellDialog({
   const [edited, setEdited] = useState(false);
   const [basketReset, setBasketReset] = useState(false);
   const [refused, setRefused] = useState(false);
+  // The server said only a sales manager sells for free (an older quote said otherwise).
+  const [managerOnly, setManagerOnly] = useState(false);
   const [credit, setCredit] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>('online');
   const [account, setAccount] = useState<string | null>(null);
@@ -124,6 +126,8 @@ export function SellDialog({
     (!edited || settledAgreed === agreed);
 
   const belowMinimum = price?.reason === 'below_minimum';
+  // A free sale (agreed 0) is a sales manager's: the server refuses anyone else's (403 `agreed_zero`).
+  const needsManager = (current && price.reason === 'needs_manager') || managerOnly;
   const noAccounts = data !== undefined && accounts.length === 0;
   const free = current && price.payable === 0;
   const chosenMethod: PaymentMethod = belowMinimum ? 'receipt' : noAccounts ? 'online' : method;
@@ -140,6 +144,7 @@ export function SellDialog({
       setBasketReset(true);
     }
     setRefused(false);
+    setManagerOnly(false);
   };
 
   const typeAgreed = (value: number | null) => {
@@ -147,18 +152,20 @@ export function SellDialog({
     setAgreed(value);
     setBasketReset(false);
     setRefused(false);
+    setManagerOnly(false);
   };
 
   const backToStandard = () => {
     setEdited(false);
     setAgreed(null);
     setRefused(false);
+    setManagerOnly(false);
   };
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setChecked(true);
-    if (chosen.length === 0 || (consultation && !slot) || !current) return;
+    if (chosen.length === 0 || (consultation && !slot) || !current || needsManager) return;
     sell.mutate(
       {
         products: ids,
@@ -183,6 +190,16 @@ export function SellDialog({
           }
           if (code === 'no_wallet') {
             toast.error(t('sell.noWallet'));
+            return;
+          }
+          if (code === 'agreed_zero') {
+            setManagerOnly(true);
+            return;
+          }
+          // The wallet credit changed since the quote: price it again before a new try.
+          if (code === 'credit_changed') {
+            toast.error(t('sell.creditChanged'));
+            void quote.refetch();
             return;
           }
           if (
@@ -245,9 +262,9 @@ export function SellDialog({
           <Button
             type="submit"
             form="sell-form"
-            disabled={sell.isPending || (chosen.length > 0 && !current)}
+            disabled={sell.isPending || (chosen.length > 0 && (!current || needsManager))}
           >
-            {free ? t('sell.submitFree') : t('sell.submit')}
+            {free && !needsManager ? t('sell.submitFree') : t('sell.submit')}
           </Button>
           <Button variant="outline" onClick={onClose}>
             {t('cancel')}
@@ -376,7 +393,11 @@ export function SellDialog({
                 <Bone className="h-3.5 w-28" />
               )}
             </div>
-            {free && <Notice tone="warn">{t('sell.nothingToPay')}</Notice>}
+            {needsManager ? (
+              <Notice tone="warn">{t('sell.needsManager')}</Notice>
+            ) : (
+              free && <Notice tone="warn">{t('sell.nothingToPay')}</Notice>
+            )}
             {quote.isError && !quote.isFetching && (
               <div className="flex flex-wrap items-center gap-3">
                 <Notice tone="error">{t('sell.quoteError')}</Notice>

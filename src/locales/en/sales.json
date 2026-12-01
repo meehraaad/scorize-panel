@@ -1324,6 +1324,8 @@
     "basketChanged": "The basket changed, so the amount went back to the standard price. If you agreed another price, enter it again.",
     "payable": "Amount to pay",
     "nothingToPay": "Nothing is left to pay: the purchase is recorded now and no payment link is made.",
+    "needsManager": "Only a sales manager can sell for 0. Change the amount, or ask a sales manager to make this sale.",
+    "creditChanged": "The customer's wallet credit just changed. Check the amount and submit again.",
     "quoteError": "The amount couldn't be calculated.",
     "quoteRetry": "Calculate again",
     "noAccountsShort": "No account is on sale",

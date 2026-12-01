@@ -46,7 +46,8 @@ export interface SaleQuote {
   payable: number;
   /** The gateway can take `payable` (0 < P < the bank's minimum: transfer only). */
   online_allowed: boolean;
-  reason: 'paid_by_credit' | 'below_minimum' | null;
+  /** Why not online; `needs_manager`: a free sale (agreed 0) only a sales manager makes. */
+  reason: 'paid_by_credit' | 'below_minimum' | 'needs_manager' | null;
 }
 
 export interface NewSale {
