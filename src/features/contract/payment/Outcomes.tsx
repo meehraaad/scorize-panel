@@ -31,8 +31,9 @@ const NEXT: Partial<Record<PaymentItemKind, IconName>> = {
 };
 
 /**
- * Paid (canvas B1/DB1, B3): what was paid, then what is left to do for each item (the to-dos the
- * purchase opened, from the to-do box's list) and where each item lives now.
+ * Paid (canvas "Invoice redesign", after payment): a luxe hero with what was paid and saved, the
+ * gift credit, then the one next step (the first required to-do, else the item's page) and the
+ * rest in a short list; nothing to do shows the way home. The receipt folds away at the end.
  */
 export function Result({ payment }: { payment: PaymentData }) {
   const { t } = useTranslation('contract');
@@ -45,6 +46,10 @@ export function Result({ payment }: { payment: PaymentData }) {
   const links = payment.items.filter(
     (item): item is PaymentItem & { href: string } => item.href !== null,
   );
+  const firstLink = firstTodo ? undefined : links[0];
+  const restTodos = todos.filter((todo) => todo !== firstTodo);
+  const restLinks = links.filter((item) => item !== firstLink);
+  const saved = payment.admin_discount + (payment.code?.discount ?? 0);
   const facts: [string, ReactNode][] = [];
   if (payment.credit_used > 0) facts.push([t('payment.credit'), `−${money(payment.credit_used)}`]);
   facts.push([
@@ -62,73 +67,200 @@ export function Result({ payment }: { payment: PaymentData }) {
 
   return (
     <>
-      <Hero icon="check" tone="good" title={title}>
-        <p className="m-0 text-sm text-text-2">{f.list(payment.items.map((item) => item.label))}</p>
-        {byCredit && <p className="m-0 text-sm text-text-2">{t('payment.result.byCreditText')}</p>}
-      </Hero>
+      <section
+        aria-labelledby="payment-result"
+        className="flex flex-col items-center gap-3 rounded-[24px] p-6 text-center text-on-hero shadow-luxe bg-luxe-soft lg:rounded-[28px] lg:p-8"
+      >
+        <span
+          aria-hidden="true"
+          className="flex size-14 items-center justify-center rounded-full bg-luxe-gold"
+        >
+          <Icon name="check" size={26} />
+        </span>
+        <h1 id="payment-result" className="m-0 text-title font-bold">
+          {title}
+        </h1>
+        <p className="m-0 text-small text-on-hero-2">
+          {f.list(payment.items.map((item) => item.label))}
+        </p>
+        <p className="m-0 text-body font-semibold tabular-nums">
+          {payment.paid_at
+            ? t('payment.result.paidLine', {
+                amount: money(payment.amount),
+                date: f.dateTime(payment.paid_at),
+              })
+            : money(payment.amount)}
+        </p>
+        {byCredit && (
+          <p className="m-0 text-small text-on-hero-2">{t('payment.result.byCreditText')}</p>
+        )}
+        {saved > 0 && (
+          <span className="inline-flex min-h-8 items-center rounded-full bg-hero-raised px-3 text-small font-semibold text-luxe-gold-light">
+            {t('payment.result.saved', { amount: money(saved) })}
+          </span>
+        )}
+      </section>
 
-      <Collapsible title={t('payment.result.details')} amount={money(payment.amount)}>
+      {payment.reward > 0 && (
+        <Card className="flex items-center gap-4 p-5 lg:p-6">
+          <span
+            aria-hidden="true"
+            className="flex size-12 flex-none items-center justify-center rounded-2xl bg-luxe-gold"
+          >
+            <Icon name="star" size={22} />
+          </span>
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-small text-text-2">{t('payment.result.giftTitle')}</span>
+            <b className="text-section text-primary-text tabular-nums">
+              {t('payment.result.giftAmount', { amount: money(payment.reward) })}
+            </b>
+            <span className="text-small leading-6 text-text-2">{t('payment.result.giftText')}</span>
+          </span>
+        </Card>
+      )}
+
+      {firstTodo ? (
+        <NextStep todo={firstTodo} />
+      ) : firstLink ? (
+        <NextLink item={firstLink} />
+      ) : (
+        <Card className="flex flex-col items-center gap-3 p-5 text-center lg:p-6">
+          <span className="text-body text-text-2">{t('payment.result.nothing')}</span>
+          <span className="flex flex-wrap justify-center gap-2">
+            <Link to="/" className={buttonClass('primary')}>
+              {t('payment.result.home')}
+            </Link>
+            {payment.installment !== null && (
+              <Link to="/contract" className={buttonClass('outline')}>
+                {t('payment.result.contract')}
+              </Link>
+            )}
+          </span>
+        </Card>
+      )}
+
+      {restTodos.length + restLinks.length > 0 && (
+        <SectionCard id="payment-next" size="md" title={t('payment.result.more')}>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {restTodos.map((todo) => (
+              <TodoRow key={todo.id} todo={todo} primary={false} />
+            ))}
+            {restLinks.map((item) => (
+              <li key={`${item.kind}-${item.href}`} className="shadow-[inset_0_1px_0_var(--hair)]">
+                <Link
+                  to={item.href}
+                  className="flex min-h-14 items-center gap-3 px-5 py-3 lg:px-[26px]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex size-10 flex-none items-center justify-center rounded-xl bg-tint text-primary-text"
+                  >
+                    <Icon name={NEXT[item.kind] ?? 'check'} size={20} />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-semibold">{item.label}</span>
+                    <span className="text-small text-text-2">
+                      {t(`payment.result.kind.${item.kind}`)}
+                    </span>
+                  </span>
+                  <Icon name="chevronEnd" size={18} className="text-text-2" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {todos.length > 0 && (
+            <p className="m-0 px-5 pt-1 pb-4 text-small leading-6 text-text-2 lg:px-[26px]">
+              {t('payment.result.later')}
+            </p>
+          )}
+        </SectionCard>
+      )}
+
+      <Collapsible
+        title={t('payment.result.invoice', { id: f.digits(String(payment.id)) })}
+        amount={money(payment.amount)}
+      >
         <ItemRows payment={payment} />
         <Facts facts={facts} />
       </Collapsible>
-
-      <SectionCard
-        id="payment-next"
-        size="md"
-        title={todos.length ? t('payment.result.next') : t('payment.result.after')}
-        end={
-          <span className="text-[13px] text-text-2">
-            {todos.length
-              ? t('payment.result.todoCount', { n: f.number(todos.length) })
-              : t('payment.result.nothing')}
-          </span>
-        }
-      >
-        <ul className="m-0 flex list-none flex-col p-0">
-          {todos.map((todo) => (
-            <TodoRow key={todo.id} todo={todo} primary={todo === firstTodo} />
-          ))}
-          {links.map((item) => (
-            <li key={`${item.kind}-${item.href}`} className="shadow-[inset_0_1px_0_var(--hair)]">
-              <Link
-                to={item.href}
-                className="flex min-h-14 items-center gap-3 px-5 py-3 lg:px-[26px]"
-              >
-                <span
-                  aria-hidden="true"
-                  className="flex size-10 flex-none items-center justify-center rounded-xl bg-tint text-primary-text"
-                >
-                  <Icon name={NEXT[item.kind] ?? 'check'} size={20} />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-semibold">{item.label}</span>
-                  <span className="text-[13px] text-text-2">
-                    {t(`payment.result.kind.${item.kind}`)}
-                  </span>
-                </span>
-                <Icon name="chevronEnd" size={18} className="text-text-2" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-        {todos.length > 0 && (
-          <p className="m-0 px-5 pt-1 pb-4 text-[13px] leading-6 text-text-2 lg:px-[26px]">
-            {t('payment.result.later')}
-          </p>
-        )}
-      </SectionCard>
-
-      {payment.reward > 0 && (
-        <Notice tone="success">
-          {t('payment.result.reward', { amount: money(payment.reward) })}
-        </Notice>
-      )}
-      {!firstTodo && (
-        <Link to="/" className={buttonClass('outline', 'self-center')}>
-          {t('payment.result.home')}
-        </Link>
-      )}
     </>
+  );
+}
+
+/** The one next step, as a card of its own: the to-do, what it needs and its button. */
+function NextStep({ todo }: { todo: Activity }) {
+  const { t } = useTranslation('contract');
+  const href = todo.payload.href;
+  const url = safeHref(todo.payload.url);
+  const label = t('payment.result.open');
+  const look = buttonClass('primary', 'self-stretch sm:self-start', 'lg', 'rounded');
+
+  return (
+    <Card aria-labelledby={`next-${String(todo.id)}`} className="flex flex-col gap-4 p-5 lg:p-6">
+      <span className="text-small font-semibold text-primary-text">
+        {t('payment.result.nextStep')}
+      </span>
+      <span className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="flex size-12 flex-none items-center justify-center rounded-2xl bg-tint text-primary-text"
+        >
+          <Icon name="formMissing" size={22} />
+        </span>
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <b id={`next-${String(todo.id)}`} className="text-lead">
+              {todo.title}
+            </b>
+            {todo.required && (
+              <Chip tone="warn" small>
+                {t('payment.result.required')}
+              </Chip>
+            )}
+          </span>
+          {todo.text && <span className="text-small leading-6 text-text-2">{todo.text}</span>}
+        </span>
+      </span>
+      {href ? (
+        <Link to={href} className={look}>
+          {label}
+        </Link>
+      ) : url ? (
+        <a href={url} className={look}>
+          {label}
+        </a>
+      ) : null}
+    </Card>
+  );
+}
+
+/** No to-do: the bought item's page is the next step (the session, the course, the contract). */
+function NextLink({ item }: { item: PaymentItem & { href: string } }) {
+  const { t } = useTranslation('contract');
+  return (
+    <Card className="flex flex-col gap-4 p-5 lg:p-6">
+      <span className="text-small font-semibold text-primary-text">
+        {t('payment.result.nextStep')}
+      </span>
+      <span className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="flex size-12 flex-none items-center justify-center rounded-2xl bg-tint text-primary-text"
+        >
+          <Icon name={NEXT[item.kind] ?? 'check'} size={22} />
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <b className="text-lead">{item.label}</b>
+          <span className="text-small text-text-2">{t(`payment.result.kind.${item.kind}`)}</span>
+        </span>
+      </span>
+      <Link
+        to={item.href}
+        className={buttonClass('primary', 'self-stretch sm:self-start', 'lg', 'rounded')}
+      >
+        {t('payment.result.go')}
+      </Link>
+    </Card>
   );
 }
 

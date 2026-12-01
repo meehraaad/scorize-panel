@@ -155,7 +155,7 @@ export interface PaymentData {
   code: { code: string; discount: number } | null;
   tax: number;
   credit_used: number;
-  /** Raised to the bank's minimum, or a price the seller set (negative: lower). */
+  /** Raised to the bank's minimum, or a price the seller set (negative: lower); not the transfer's tail. */
   adjustment: number;
   amount: number;
   /** The receiving account's currency: ISO 4217, or `IRT` for the toman. */
@@ -192,6 +192,13 @@ export interface PaymentData {
   };
   /** A transfer receipt can be sent now (an invoice started online, on an account with a card, too). */
   receipt_allowed: boolean;
+  /**
+   * The card transfer's own tail (1–999 tomans), already in `amount`; 0: none. The person transfers
+   * exactly `amount` and the bank's SMS settles it, no receipt needed (lang `finance/card_transfer.py`).
+   */
+  transfer_extra: number;
+  /** A card transfer with its own amount can start (`transfer/`): unpaid, toman, an account with a card. */
+  transfer_allowed: boolean;
   /** An instalment's contract, with every instalment (the same list as the contract page). */
   contract: InvoiceContract | null;
   /** The code and the credit can change: unpaid, made by the person, not at the bank yet. */

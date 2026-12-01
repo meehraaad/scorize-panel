@@ -4,27 +4,31 @@ import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Card } from '@/components/ui/Card';
+import { segment } from '@/components/ui/Choices';
 import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Notice';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { Switch } from '@/components/ui/Switch';
 import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api/client';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { type DiscountResult, type PaymentData } from '../api';
-import { useApplyCode, useStartOnlinePayment, useUseCredit } from '../mutations';
+import { useApplyCode, useCardTransfer, useStartOnlinePayment, useUseCredit } from '../mutations';
 import { ReceiptForm } from '../components/ReceiptForm';
 import { itemPrice, useItemNote, useMinutesLeft, useMoney } from './money';
+import { CardTransfer } from './CardTransfer';
 import { Collapsible, Dock, ItemRows, Row } from './parts';
 
-type Stage = 'buy' | 'receipt' | 'vpn';
+type Stage = 'buy' | 'card' | 'receipt' | 'vpn';
+const METHODS = ['online', 'card'] as const;
+type Method = (typeof METHODS)[number];
 
 /**
- * The purchase screen for one or several items (canvas "Scorize Payment States" A1/DA1): the items
- * and the amount fold away, the discount code and the wallet credit change the price until the bank
- * (A7), then the bank, or card transfer instead. The bank opens only from Iran (A6); while leaving
- * for it, or when it doesn't answer, the button says so (A5).
+ * The purchase screen (canvas "Invoice redesign", before payment): the final amount on a luxe card
+ * with what was saved, the gift credit and the wallet switch; the items, code and breakdown fold
+ * away; then the way to pay, a quiet choice above the one main button. Online goes to the bank (it
+ * opens only from Iran, A6); card transfer shows the amount with its own last digits, and the bank's
+ * SMS pays it by itself (`CardTransfer`); a receipt stays for accounts that can't do that.
  */
 export function Purchase({
   payment,
@@ -42,11 +46,22 @@ export function Purchase({
   const noteOf = useItemNote();
   const left = useMinutesLeft(payment);
   const start = useStartOnlinePayment();
-  const [stage, setStage] = useState<Stage>(receipt ? 'receipt' : 'buy');
+  const transfer = useCardTransfer();
+  // `?method=receipt` goes straight to the receipt form where there's no automatic card transfer.
+  const [stage, setStage] = useState<Stage>(
+    receipt && (!toman || !payment.transfer_allowed)
+      ? 'receipt'
+      : payment.transfer_extra > 0
+        ? 'card'
+        : 'buy',
+  );
+  const canCard = payment.transfer_allowed || payment.receipt_allowed;
+  const [method, setMethod] = useState<Method>(receipt && canCard ? 'card' : 'online');
   const [vpnTarget, setVpnTarget] = useState<string | null>(null);
   const [down, setDown] = useState(false);
   // Stays "redirecting" after success: the browser is leaving for the bank.
   const leaving = start.isPending || (start.isSuccess && stage === 'buy');
+  const busy = leaving || transfer.isPending;
 
   const pay = () => {
     setDown(false);
@@ -63,28 +78,63 @@ export function Purchase({
       },
     });
   };
+  // Card transfer with its own amount where the account allows it, else the receipt form.
+  const toCard = () => {
+    if (!payment.transfer_allowed) {
+      setStage('receipt');
+      return;
+    }
+    transfer.mutate(
+      { id: payment.id, start: true },
+      {
+        onSuccess: () => setStage('card'),
+        onError: () => {
+          toast.error(t('payment.transfer.error'));
+          if (payment.receipt_allowed) setStage('receipt');
+        },
+      },
+    );
+  };
+  const back = () => {
+    if (payment.transfer_extra === 0) {
+      setStage('buy');
+      return;
+    }
+    transfer.mutate(
+      { id: payment.id, start: false },
+      {
+        onSuccess: () => setStage('buy'),
+        onError: () => toast.error(t('payment.transfer.backError')),
+      },
+    );
+  };
 
   if (stage === 'vpn' && vpnTarget)
     return (
       <OutsideIran
         payment={payment}
         target={vpnTarget}
-        onReceipt={() => setStage('receipt')}
+        onReceipt={() => {
+          setMethod('card');
+          setStage('buy');
+          toCard();
+        }}
         onBack={() => setStage('buy')}
       />
     );
+  if (stage === 'card' && payment.transfer_extra > 0)
+    return (
+      <CardTransfer
+        payment={payment}
+        backing={transfer.isPending}
+        onBack={back}
+        onReceipt={() => setStage('receipt')}
+      />
+    );
 
-  const [first] = payment.items;
   const several = payment.items.length > 1;
   const subtotal = payment.items.reduce((sum, item) => sum + itemPrice(item), 0);
-  const saved = payment.admin_discount + (payment.code?.discount ?? 0);
-  const summary = [
-    saved > 0 && t('payment.buy.saved', { amount: f.number(saved) }),
-    payment.credit_used > 0 &&
-      t('payment.buy.creditShort', { amount: f.number(payment.credit_used) }),
-    payment.tax > 0 && t('payment.buy.withTax'),
-    payment.editable && t('payment.buy.codeAndCredit'),
-  ].filter((part): part is string => typeof part === 'string');
+  const [first] = payment.items;
 
   return (
     <>
@@ -95,7 +145,7 @@ export function Purchase({
         }
         actions={
           left !== null && (
-            <span className="inline-flex items-center gap-1 text-[13px] whitespace-nowrap text-warn">
+            <span className="inline-flex items-center gap-1 text-small whitespace-nowrap text-warn">
               <Icon name="clock" size={15} />
               {t('payment.buy.minutesLeft', { minutes: f.number(left) })}
             </span>
@@ -104,16 +154,14 @@ export function Purchase({
       />
       {!toman && <Notice tone="info">{t('payment.buy.foreign')}</Notice>}
 
+      <PriceCard payment={payment} />
+
       <Collapsible
-        title={
-          several
-            ? t('payment.buy.items', { n: f.number(payment.items.length) })
-            : (first?.label ?? '')
-        }
+        title={t('payment.buy.details')}
         summary={
           several
             ? f.list(payment.items.map((item) => item.label))
-            : first && (noteOf(first) ?? undefined)
+            : first && [first.label, noteOf(first)].filter(Boolean).join(' · ')
         }
         amount={money(subtotal)}
       >
@@ -127,23 +175,12 @@ export function Purchase({
             {t('payment.cart.more')}
           </Link>
         )}
-      </Collapsible>
-
-      <Collapsible
-        title={t('payment.amount')}
-        summary={summary.join(' · ') || undefined}
-        amount={money(payment.amount)}
-        big
-      >
         {payment.editable && <CodeRow payment={payment} />}
-        {payment.editable && (payment.wallet ?? 0) + payment.credit_used > 0 && (
-          <CreditRow payment={payment} />
-        )}
         <Breakdown payment={payment} />
       </Collapsible>
 
       {stage === 'receipt' ? (
-        <ReceiptForm payment={payment} onOnline={toman ? () => setStage('buy') : undefined} />
+        <ReceiptForm payment={payment} onOnline={toman ? back : undefined} />
       ) : (
         <>
           {down && (
@@ -154,40 +191,144 @@ export function Purchase({
               </span>
             </Notice>
           )}
-          {/* Card transfer once this invoice can take a receipt (one started online needs an
-              account with a card to switch to). */}
-          {payment.receipt_allowed && (
-            <Button
-              variant="outline"
-              className="self-center"
-              disabled={leaving}
-              onClick={() => setStage('receipt')}
-            >
-              {t('payment.toReceipt')}
-            </Button>
-          )}
           <Dock>
-            <Button size="lg" shape="rounded" disabled={leaving} onClick={pay}>
-              {leaving
-                ? t('payment.redirecting')
-                : down
-                  ? t('payment.buy.retry')
-                  : t('payment.buy.pay', { amount: money(payment.amount) })}
-            </Button>
-            {leaving ? (
-              <span className="text-center text-[13px] text-text-2">
-                {t('payment.buy.dontClose')}
+            <Card className="flex flex-col gap-3 p-3 lg:p-4">
+              {toman && canCard && (
+                <div
+                  role="radiogroup"
+                  aria-label={t('payment.buy.method')}
+                  className="grid grid-cols-2 gap-1 rounded-[14px] bg-track p-1"
+                >
+                  {METHODS.map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={method === value}
+                      disabled={busy}
+                      onClick={() => setMethod(value)}
+                      className={`${segment} gap-1.5 aria-checked:bg-surface aria-checked:text-text aria-checked:shadow-panel`}
+                    >
+                      <Icon name={value === 'online' ? 'shield' : 'card'} size={16} />
+                      {t(`payment.buy.${value}`)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Button
+                size="lg"
+                shape="rounded"
+                disabled={busy}
+                onClick={method === 'card' && toman ? toCard : pay}
+              >
+                {leaving
+                  ? t('payment.redirecting')
+                  : method === 'card' && toman
+                    ? t('payment.buy.toCard')
+                    : down
+                      ? t('payment.buy.retry')
+                      : t('payment.buy.pay', { amount: money(payment.amount) })}
+              </Button>
+              <span className="text-center text-small text-text-2">
+                {leaving
+                  ? t('payment.buy.dontClose')
+                  : method === 'card' && toman
+                    ? t('payment.buy.cardNote')
+                    : t('payment.gateway')}
               </span>
-            ) : (
-              <span className="flex items-center justify-center gap-1.5 text-[13px] text-text-2">
-                <Icon name="shield" size={16} />
-                {t('payment.gateway')}
-              </span>
-            )}
+            </Card>
           </Dock>
         </>
       )}
     </>
+  );
+}
+
+/**
+ * The final amount on the luxe card: the list price struck through, what was saved, the credit
+ * this purchase gives back and the wallet switch.
+ */
+function PriceCard({ payment }: { payment: PaymentData }) {
+  const { t } = useTranslation('contract');
+  const money = useMoney(payment.currency);
+  const saved = payment.admin_discount + (payment.code?.discount ?? 0);
+  const balance = (payment.wallet ?? 0) + payment.credit_used;
+
+  return (
+    <section
+      aria-labelledby="payment-final"
+      className="flex flex-col gap-4 rounded-[24px] p-6 text-on-hero shadow-luxe bg-luxe-soft lg:rounded-[28px] lg:p-8"
+    >
+      <span id="payment-final" className="text-small text-on-hero-2">
+        {t('payment.buy.final')}
+      </span>
+      <span className="flex flex-col gap-1">
+        {payment.original > payment.amount && (
+          <s className="text-small text-on-hero-2 tabular-nums">{money(payment.original)}</s>
+        )}
+        <b className="text-display tabular-nums">{money(payment.amount)}</b>
+      </span>
+      {(saved > 0 || payment.reward > 0) && (
+        <span className="flex flex-wrap gap-2">
+          {saved > 0 && (
+            <span className="inline-flex min-h-8 items-center rounded-full bg-hero-raised px-3 text-small font-semibold text-luxe-gold-light">
+              {t('payment.buy.savedLine', { amount: money(saved) })}
+            </span>
+          )}
+          {payment.reward > 0 && (
+            <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-hero-raised px-3 text-small">
+              <Icon name="star" size={15} className="text-luxe-gold-light" />
+              {t('payment.buy.gift', { amount: money(payment.reward) })}
+            </span>
+          )}
+        </span>
+      )}
+      {payment.editable && balance > 0 && <CreditToggle payment={payment} balance={balance} />}
+    </section>
+  );
+}
+
+/** The wallet credit switch, on the luxe card: what it takes off, or the balance when off. */
+function CreditToggle({ payment, balance }: { payment: PaymentData; balance: number }) {
+  const { t } = useTranslation('contract');
+  const money = useMoney(payment.currency);
+  const credit = useUseCredit();
+  const on = payment.use_credit;
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      disabled={credit.isPending}
+      onClick={() =>
+        credit.mutate(
+          { id: payment.id, use: !on },
+          { onError: () => toast.error(t('payment.wallet.error')) },
+        )
+      }
+      className="flex min-h-12 items-center gap-3 rounded-2xl bg-hero-raised px-4 py-2.5 text-start disabled:opacity-60"
+    >
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-body font-semibold">{t('payment.wallet.label')}</span>
+        <span className="text-small text-on-hero-2">
+          {on
+            ? t('payment.wallet.using', {
+                used: money(payment.credit_used),
+                balance: money(balance),
+              })
+            : t('payment.wallet.balance', { balance: money(balance) })}
+        </span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={`relative h-6 w-10 flex-none rounded-full transition-colors ${on ? 'bg-primary' : 'bg-hero-line'}`}
+      >
+        <span
+          className={`absolute top-0.5 size-5 rounded-full bg-on-hero transition-[inset-inline-start] ${on ? 'start-[18px]' : 'start-0.5'}`}
+        />
+      </span>
+    </button>
   );
 }
 
@@ -323,38 +464,6 @@ function CodeRow({ payment }: { payment: PaymentData }) {
         </Button>
       </div>
     </form>
-  );
-}
-
-/** The wallet credit switch: what it takes off, or the balance when off. */
-function CreditRow({ payment }: { payment: PaymentData }) {
-  const { t } = useTranslation('contract');
-  const money = useMoney(payment.currency);
-  const credit = useUseCredit();
-  const balance = (payment.wallet ?? 0) + payment.credit_used;
-
-  return (
-    <div className="px-4 shadow-[inset_0_1px_0_var(--hair)] lg:px-[22px]">
-      <Switch
-        label={t('payment.wallet.label')}
-        description={
-          payment.use_credit
-            ? t('payment.wallet.using', {
-                used: money(payment.credit_used),
-                balance: money(balance),
-              })
-            : t('payment.wallet.balance', { balance: money(balance) })
-        }
-        checked={payment.use_credit}
-        disabled={credit.isPending}
-        onChange={(use) =>
-          credit.mutate(
-            { id: payment.id, use },
-            { onError: () => toast.error(t('payment.wallet.error')) },
-          )
-        }
-      />
-    </div>
   );
 }
 

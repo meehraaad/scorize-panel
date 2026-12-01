@@ -25,8 +25,16 @@ const openPayment = async (path: string) => {
 
 const pdf = (name: string) => new File([new Uint8Array(1024)], name, { type: 'application/pdf' });
 
-/** The amount card's header: opens the code, the credit and the breakdown. */
-const amountCard = () => screen.getByRole('button', { name: /^مبلغ پرداختی/ });
+/** The luxe card with the final amount, what was saved, the gift credit and the wallet switch. */
+const amountCard = () => screen.getByRole('region', { name: 'مبلغ نهایی' });
+/** The folded invoice: the items, the code and the breakdown. */
+const details = () => screen.getByRole('button', { name: /^جزئیات فاکتور/ });
+
+/** Picks card transfer and goes on (the method choice above the main button). */
+const toCardTransfer = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByRole('radio', { name: 'کارت‌به‌کارت' }));
+  await user.click(screen.getByRole('button', { name: 'ادامه با کارت‌به‌کارت' }));
+};
 
 describe('payment page', () => {
   beforeEach(async () => {
@@ -39,14 +47,16 @@ describe('payment page', () => {
     await openPayment('/payments/501');
 
     expect(screen.getByRole('heading', { name: 'تکمیل خرید', level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^قسط ۲ قرارداد ۱۲۴۰/ })).toBeInTheDocument();
+    expect(details()).toHaveTextContent('قسط ۲ قرارداد ۱۲۴۰');
     expect(screen.getByRole('button', { name: 'پرداخت ۴۵٬۰۰۰٬۰۰۰ تومان' })).toBeInTheDocument();
-    // An instalment never expires, and its price is the contract's: no code, no credit.
+    // An instalment never expires, and its price is the contract's: no code, no credit, no gift.
     expect(screen.queryByText(/دقیقه$/)).toBeNull();
-    await user.click(amountCard());
+    expect(screen.queryByRole('switch')).toBeNull();
+    await user.click(details());
     expect(screen.queryByRole('button', { name: 'افزودن کد' })).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'پرداخت کارت‌به‌کارت' }));
+    // Its amount is the contract's: card transfer goes to the receipt form.
+    await toCardTransfer(user);
     const form = screen.getByRole('region', { name: 'پرداخت با رسید' });
     expect(within(form).getByRole('button', { name: 'کپی شماره شبا' })).toBeInTheDocument();
 
@@ -143,26 +153,30 @@ describe('payment page', () => {
     server.use(
       http.get('/api/applicant/v1/payments/502/', async ({ request }) => {
         const answer = await getResponse(handlers, request);
-        return HttpResponse.json({ ...((await answer?.json()) as object), receipt_allowed: false });
+        return HttpResponse.json({
+          ...((await answer?.json()) as object),
+          receipt_allowed: false,
+          transfer_allowed: false,
+        });
       }),
     );
     await openPayment('/payments/502?method=receipt');
     expect(screen.queryByRole('region', { name: 'پرداخت با رسید' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'پرداخت کارت‌به‌کارت' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'کارت‌به‌کارت' })).toBeNull();
   });
 
   it('takes a discount code and the wallet credit before the bank', async () => {
     const user = userEvent.setup();
     await openPayment('/payments/502');
 
-    // Two items folded into one line, the time left, and the amount with what changes it.
-    expect(screen.getByRole('button', { name: /^۲ آیتم/ })).toHaveTextContent(
-      'رزرو مشاوره و سفارش نگارش',
-    );
+    // Two items folded into one line, the time left, and the amount with what was saved and the gift.
+    expect(details()).toHaveTextContent('رزرو مشاوره و سفارش نگارش');
     expect(screen.getByText('۱۸ دقیقه')).toBeInTheDocument();
     expect(amountCard()).toHaveTextContent('۱٬۲۰۵٬۰۰۰ تومان');
+    expect(amountCard()).toHaveTextContent('۱۰۰٬۰۰۰ تومان تخفیف گرفتید');
+    expect(amountCard()).toHaveTextContent('اعتبار هدیه بعد از پرداخت');
 
-    await user.click(amountCard());
+    await user.click(details());
     await user.click(screen.getByRole('button', { name: 'افزودن کد' }));
     const field = screen.getByRole('textbox', { name: 'کد تخفیف' });
     await user.type(field, 'OLD');
@@ -203,7 +217,32 @@ describe('payment page', () => {
       'https://bank.example/pay/1',
     );
     await user.click(screen.getByRole('button', { name: 'خارج از ایران هستم: کارت‌به‌کارت' }));
-    expect(screen.getByRole('region', { name: 'پرداخت با رسید' })).toBeInTheDocument();
+    expect(await screen.findByText('کد پرداخت شما')).toBeInTheDocument();
+  });
+
+  it('pays by card transfer with its own amount, and goes back to the price', async () => {
+    const user = userEvent.setup();
+    await openPayment('/payments/502');
+    await toCardTransfer(user);
+
+    expect(
+      await screen.findByRole('heading', { name: 'کارت‌به‌کارت', level: 1 }),
+    ).toBeInTheDocument();
+    // The amount with its own last digits, pointed out, to copy into the banking app.
+    expect(screen.getByText('۳۴۷')).toBeInTheDocument();
+    expect(screen.getByText('کد پرداخت شما')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'کپی مبلغ' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'کپی شماره کارت' })).toBeInTheDocument();
+    // No receipt: the bank's SMS pays it, and the page waits for it.
+    expect(screen.getByRole('status')).toHaveTextContent('منتظر واریز شما هستیم');
+    expect(screen.queryByLabelText('فایل رسید')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'تغییر روش پرداخت' }));
+    expect(await screen.findByRole('region', { name: 'مبلغ نهایی' })).toHaveTextContent(
+      '۱٬۲۰۵٬۰۰۰ تومان',
+    );
+    await user.click(screen.getByRole('radio', { name: 'درگاه آنلاین' }));
+    expect(screen.getByRole('button', { name: 'پرداخت ۱٬۲۰۵٬۰۰۰ تومان' })).toBeInTheDocument();
   });
 
   it('shows why a receipt was declined, with the form to send it again', async () => {
@@ -225,16 +264,15 @@ describe('payment page', () => {
   it('after paying, shows what was bought and where each item lives now', async () => {
     await openPayment('/payments/510');
     expect(screen.getByRole('heading', { name: 'پرداخت موفق بود' })).toBeInTheDocument();
-    const next = screen.getByRole('region', { name: 'بعد از این' });
-    expect(within(next).getByRole('link', { name: /رزرو مشاوره/ })).toHaveAttribute(
-      'href',
-      '/consultations/31',
-    );
-    expect(within(next).getByRole('link', { name: /سفارش نگارش/ })).toHaveAttribute(
+    // No to-do: the first item's page is the one next step, the rest in a short list.
+    expect(screen.getByRole('link', { name: 'رفتن' })).toHaveAttribute('href', '/consultations/31');
+    const more = screen.getByRole('region', { name: 'بعد از آن' });
+    expect(within(more).getByRole('link', { name: /سفارش نگارش/ })).toHaveAttribute(
       'href',
       '/writing/sop',
     );
-    expect(screen.getByText(/اعتبار هدیه/)).toBeInTheDocument();
+    expect(screen.getByText('هدیه‌ی این خرید')).toBeInTheDocument();
+    expect(screen.getByText('۲۴٬۰۰۰ تومان اعتبار')).toBeInTheDocument();
   });
 
   it('makes a new invoice for an expired one', async () => {
@@ -348,7 +386,7 @@ describe('campaign page', () => {
     await user.click(screen.getByRole('button', { name: 'ثبت‌نام و پرداخت ۴۹۰٬۰۰۰ تومان' }));
     // Sara's cart (502) was open: the campaign joins it.
     await waitFor(() => expect(router.state.location.pathname).toBe('/payments/502'));
-    const items = await screen.findByRole('button', { name: /^۳ آیتم/ });
+    const items = await screen.findByRole('button', { name: /^جزئیات فاکتور/ });
     expect(items).toHaveTextContent('هفته‌ی اپلای');
     expect(amountCard()).toHaveTextContent('۱٬۶۹۵٬۰۰۰ تومان');
 
@@ -360,7 +398,7 @@ describe('campaign page', () => {
     await user.click(screen.getByRole('button', { name: 'حذف «هفته‌ی اپلای» از سبد' }));
     expect(await toasts().findByText('«هفته‌ی اپلای» از سبد حذف شد.')).toBeInTheDocument();
     expect(amountCard()).toHaveTextContent('۱٬۲۰۵٬۰۰۰ تومان');
-    expect(screen.getByRole('button', { name: /^۲ آیتم/ })).toBeInTheDocument();
+    expect(details()).not.toHaveTextContent('هفته‌ی اپلای');
   });
 
   it('says so when the campaign is closed', async () => {

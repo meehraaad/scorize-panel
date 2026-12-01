@@ -542,6 +542,13 @@ from the rows below:
 - A cart (quiet) or a seller's invoice (required) opens a `pay` activity linking `/payments/<id>`, due with it;
   paying, a receipt, a bank check or the end closes it.
 
+**Card transfer with its own amount (2026-12-01)**, lang `claude/project-thread-fhw3de` (invoice redesign):
+
+- `POST payments/<id>/transfer/` adds 1–999 tomans at the amount's end (`Payment.transfer_extra`, **a migration**),
+  unique among the account's open card transfers, and holds the invoice at least an hour; the bank SMS of that exact
+  amount pays it (`finance/card_transfer.py`, matched by `deposits.match`). `DELETE` and paying online take it off.
+  The page answers `transfer_extra` and `transfer_allowed`; the price is fixed while it's on. Not for instalments.
+
 | #     | Change                                                                                                                                                                                                                                                                                                                                       | Why                                                                                                                                      | Until then                                                    | Status |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------ |
 | PAY1  | **Retry after a failed or cancelled payment**, and **online after a declined receipt**: `payments/<id>/online/` reopens a FAILED or RECEIPT_DECLINED payment (new authority, PENDING) instead of 409. H24 adds `last_attempt: failed \| cancelled \| null`                                                                                   | The page shows a pay button for these, but the endpoint answers 409 for anything but PENDING                                             | The pay button fails with a toast                             | ☑      |

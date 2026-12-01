@@ -183,11 +183,6 @@
       "fromSeller": "Invoice from {{name}}, sales team",
       "minutesLeft": "{{minutes}} min",
       "foreign": "This invoice isn't in toman and the bank gateway takes toman only. Transfer the amount to the account below and upload the receipt. To pay online, your adviser sends a toman invoice.",
-      "items": "{{n}} items",
-      "saved": "{{amount}} off",
-      "creditShort": "credit −{{amount}}",
-      "withTax": "with tax",
-      "codeAndCredit": "code and credit",
       "taxed": "Taxed",
       "percentOff": "{{percent}}% off",
       "original": "List price",
@@ -200,7 +195,16 @@
       "retry": "Try again",
       "dontClose": "The bank's page is opening. Don't close this page.",
       "bankDown": "The bank gateway isn't answering. Try again in a moment, or pay by card transfer.",
-      "notCharged": "Nothing was taken from your account."
+      "notCharged": "Nothing was taken from your account.",
+      "details": "Invoice details",
+      "final": "Total to pay",
+      "savedLine": "You saved {{amount}}",
+      "gift": "{{amount}} gift credit after paying",
+      "method": "Payment method",
+      "online": "Online",
+      "card": "Card transfer",
+      "toCard": "Continue with card transfer",
+      "cardNote": "The card number and your own amount are on the next page"
     },
     "code": {
       "label": "Discount code",
@@ -242,11 +246,7 @@
       "receiptAccepted": "Your receipt was accepted",
       "byCredit": "Paid with wallet credit",
       "byCreditText": "Your credit covered the whole amount, so the bank wasn't needed.",
-      "details": "Payment details",
       "ref": "Bank reference",
-      "next": "What's next",
-      "after": "After this",
-      "todoCount": "{{n}} things for you",
       "nothing": "Nothing to do",
       "kind": {
         "consultation": "Your session",
@@ -260,11 +260,20 @@
         "other": "Your purchase"
       },
       "later": "No time now? These stay on your home page and you'll get a reminder text.",
-      "reward": "{{amount}} gift credit will be added to your wallet soon.",
       "home": "Go home",
       "open": "Do it",
       "required": "Required",
-      "optional": "Optional"
+      "optional": "Optional",
+      "paidLine": "{{amount}} · {{date}}",
+      "saved": "You paid {{amount}} less",
+      "giftTitle": "Gift from this purchase",
+      "giftAmount": "{{amount}} credit",
+      "giftText": "It is added to your wallet and taken off your next purchase by itself.",
+      "nextStep": "Next step",
+      "more": "After that",
+      "invoice": "Invoice {{id}}",
+      "contract": "See the contract",
+      "go": "Go"
     },
     "renew": {
       "today": "Made at today's price and credit.",
@@ -342,6 +351,25 @@
       "removed": "“{{label}}” was removed from the cart.",
       "error": "The item wasn't removed. Try again.",
       "more": "Add another purchase to this cart"
+    },
+    "transfer": {
+      "back": "Change payment method",
+      "title": "Card transfer",
+      "step1": "Transfer exactly this amount",
+      "holder": "In the name of {{name}}",
+      "copyCard": "Copy card number",
+      "amount": "Exact amount",
+      "unit": "tomans",
+      "tail": "Your payment code",
+      "copyAmount": "Copy amount",
+      "exact": "The last three digits are yours alone. With this exact amount your transfer is found and recorded by itself; no receipt needed.",
+      "step2": "We do the rest",
+      "waiting": "Waiting for your transfer",
+      "waitingText": "We check every new bank message the moment it arrives.",
+      "leave": "You don't need to keep this page open; your payment is recorded by itself.",
+      "receipt": "Transferred and it isn't recorded? Send the receipt",
+      "error": "Automatic card transfer isn't available now. Pay with a receipt or online.",
+      "backError": "Couldn't go back. Try again."
     }
   },
   "preview": {
