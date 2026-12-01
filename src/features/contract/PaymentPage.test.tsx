@@ -40,13 +40,15 @@ describe('payment page', () => {
 
     expect(screen.getByRole('heading', { name: 'تکمیل خرید', level: 1 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^قسط ۲ قرارداد ۱۲۴۰/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'پرداخت ۴۵٬۰۰۰٬۰۰۰ تومان' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'ادامه به درگاه پرداخت · ۴۵٬۰۰۰٬۰۰۰ تومان' }),
+    ).toBeInTheDocument();
     // An instalment never expires, and its price is the contract's: no code, no credit.
     expect(screen.queryByText(/دقیقه$/)).toBeNull();
     await user.click(amountCard());
     expect(screen.queryByRole('button', { name: 'افزودن کد' })).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'پرداخت کارت‌به‌کارت' }));
+    await user.click(screen.getByRole('radio', { name: 'کارت‌به‌کارت' }));
     const form = screen.getByRole('region', { name: 'پرداخت با رسید' });
     expect(within(form).getByRole('button', { name: 'کپی شماره شبا' })).toBeInTheDocument();
 
@@ -139,6 +141,124 @@ describe('payment page', () => {
     expect(within(form).queryByLabelText('فایل رسید')).toBeNull();
   });
 
+  /** 502 as a seller's invoice at an agreed price: 4,200,000, 19,900 of it from the credit. */
+  const sellerInvoice = (extra: Record<string, unknown> = {}) =>
+    server.use(
+      http.get('/api/applicant/v1/payments/502/', async ({ request }) => {
+        const answer = (await (await getResponse(handlers, request))?.json()) as Record<
+          string,
+          unknown
+        >;
+        const line = (label: string, price: number, amount: number, credit: number) => ({
+          id: null,
+          removable: false,
+          label,
+          kind: 'writing',
+          note: null,
+          href: null,
+          price,
+          discounted_price: null,
+          code_discount: 0,
+          credit,
+          tax: 0,
+          amount,
+        });
+        return HttpResponse.json({
+          ...answer,
+          seller: 'نیما رستمی',
+          editable: false,
+          wallet: null,
+          items: [
+            line('نگارش SOP', 2_900_000, 2_571_589, 19_900),
+            line('لیست اساتید', 1_800_000, 1_608_511, 0),
+          ],
+          total: 4_180_100,
+          original: 4_700_000,
+          admin_discount: 0,
+          credit_used: 19_900,
+          amount: 4_180_100,
+          adjustment: 0,
+          receipt_allowed: true,
+          online_allowed: true,
+          preferred_method: 'online',
+          ...extra,
+        });
+      }),
+    );
+
+  it("shows a seller's agreed total, and both methods on one invoice (E01, E03)", async () => {
+    const requests: string[] = [];
+    sellerInvoice();
+    const user = userEvent.setup();
+    server.events.on('request:start', ({ request }) => {
+      requests.push(`${request.method} ${new URL(request.url).pathname}`);
+    });
+    await openPayment('/payments/502');
+    // The seller chose online: it opens first, card transfer stays one tap away.
+    const how = screen.getByRole('region', { name: 'چطور پرداخت می‌کنید؟' });
+    expect(within(how).getByRole('radio', { name: 'پرداخت آنلاین' })).toBeChecked();
+    expect(
+      screen.getByRole('button', { name: 'ادامه به درگاه پرداخت · ۴٬۱۸۰٬۱۰۰ تومان' }),
+    ).toBeInTheDocument();
+    await user.click(amountCard());
+    expect(screen.getByText('جمع فاکتور').nextElementSibling).toHaveTextContent('۴٬۲۰۰٬۰۰۰ تومان');
+    expect(screen.getByText('از اعتبار کیف پول شما').nextElementSibling).toHaveTextContent(
+      '−۱۹٬۹۰۰ تومان',
+    );
+    expect(screen.queryByText('قیمت اصلی')).toBeNull();
+
+    const before = requests.length;
+    await user.click(within(how).getByRole('radio', { name: 'کارت‌به‌کارت' }));
+    expect(screen.getByRole('region', { name: 'پرداخت با رسید' })).toBeInTheDocument();
+    await user.click(within(how).getByRole('radio', { name: 'پرداخت آنلاین' }));
+    expect(screen.queryByRole('region', { name: 'پرداخت با رسید' })).toBeNull();
+    // Switching is the page's own: no request, no new invoice.
+    expect(requests.slice(before).filter((line) => !line.startsWith('GET'))).toEqual([]);
+    server.events.removeAllListeners();
+  });
+
+  it("opens the method the link asks for, else the seller's (E02)", async () => {
+    sellerInvoice({ preferred_method: 'receipt' });
+    await openPayment('/payments/502');
+    expect(screen.getByRole('radio', { name: 'کارت‌به‌کارت' })).toBeChecked();
+    expect(screen.getByRole('region', { name: 'پرداخت با رسید' })).toBeInTheDocument();
+  });
+
+  it("a method asked in the link wins over the seller's", async () => {
+    sellerInvoice({ preferred_method: 'receipt' });
+    await openPayment('/payments/502?method=online');
+    expect(screen.getByRole('radio', { name: 'پرداخت آنلاین' })).toBeChecked();
+  });
+
+  it('moves to card transfer when the bank refuses the amount as too small', async () => {
+    sellerInvoice();
+    server.use(
+      http.post('/api/applicant/v1/payments/502/online/', () =>
+        HttpResponse.json({ detail: 'Too small.', code: 'below_minimum' }, { status: 409 }),
+      ),
+    );
+    const user = userEvent.setup();
+    await openPayment('/payments/502');
+    await user.click(screen.getByRole('button', { name: /^ادامه به درگاه پرداخت/ }));
+    expect(
+      await toasts().findByText('درگاه این مبلغ را نمی‌گیرد؛ با کارت‌به‌کارت بپردازید.'),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'پرداخت با رسید' })).toBeInTheDocument();
+  });
+
+  it('offers only card transfer on a foreign invoice (E09)', async () => {
+    sellerInvoice({ currency: 'EUR', online_allowed: false });
+    await openPayment('/payments/502?method=online');
+    expect(screen.queryByRole('radio', { name: 'پرداخت آنلاین' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^ادامه به درگاه پرداخت/ })).toBeNull();
+    expect(screen.getByRole('region', { name: 'پرداخت با رسید' })).toBeInTheDocument();
+  });
+
+  it('shows no method choice once the receipt is in review (E05)', async () => {
+    await openPayment('/payments/503');
+    expect(screen.queryByRole('region', { name: 'چطور پرداخت می‌کنید؟' })).toBeNull();
+  });
+
   it('hides card transfer when this invoice cannot take a receipt', async () => {
     server.use(
       http.get('/api/applicant/v1/payments/502/', async ({ request }) => {
@@ -148,7 +268,7 @@ describe('payment page', () => {
     );
     await openPayment('/payments/502?method=receipt');
     expect(screen.queryByRole('region', { name: 'پرداخت با رسید' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'پرداخت کارت‌به‌کارت' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'کارت‌به‌کارت' })).toBeNull();
   });
 
   it('takes a discount code and the wallet credit before the bank', async () => {
@@ -178,7 +298,9 @@ describe('payment page', () => {
 
     await user.click(screen.getByRole('switch', { name: /اعتبار کیف پول/ }));
     await waitFor(() => expect(amountCard()).toHaveTextContent('۱٬۰۳۴٬۵۰۰ تومان'));
-    expect(screen.getByRole('button', { name: 'پرداخت ۱٬۰۳۴٬۵۰۰ تومان' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'ادامه به درگاه پرداخت · ۱٬۰۳۴٬۵۰۰ تومان' }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'حذف کد تخفیف' }));
     expect(await toasts().findByText('کد تخفیف حذف شد.')).toBeInTheDocument();
@@ -193,7 +315,7 @@ describe('payment page', () => {
       ),
     );
     await openPayment('/payments/502');
-    await user.click(screen.getByRole('button', { name: /^پرداخت ۱٬۲۰۵٬۰۰۰/ }));
+    await user.click(screen.getByRole('button', { name: /^ادامه به درگاه پرداخت · ۱٬۲۰۵٬۰۰۰/ }));
 
     expect(
       await screen.findByRole('heading', { name: 'اول فیلترشکن را خاموش کنید' }),

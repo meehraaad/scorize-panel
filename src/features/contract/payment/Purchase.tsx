@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
+import { ChoiceGroup } from '@/components/ui/Choices';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Card } from '@/components/ui/Card';
 import { Icon } from '@/components/ui/Icon';
@@ -15,26 +16,28 @@ import { toast } from '@/lib/toast';
 import { type DiscountResult, type PaymentData } from '../api';
 import { useApplyCode, useStartOnlinePayment, useUseCredit } from '../mutations';
 import { ReceiptForm } from '../components/ReceiptForm';
-import { itemPrice, useItemNote, useMinutesLeft, useMoney } from './money';
+import { agreedOf, itemPrice, useItemNote, useMinutesLeft, useMoney } from './money';
 import { Collapsible, Dock, ItemRows, Row } from './parts';
 
-type Stage = 'buy' | 'receipt' | 'vpn';
+export type PayMethod = 'online' | 'receipt';
 
 /**
- * The purchase screen for one or several items (canvas "Scorize Payment States" A1/DA1): the items
- * and the amount fold away, the discount code and the wallet credit change the price until the bank
- * (A7), then the bank, or card transfer instead. The bank opens only from Iran (A6); while leaving
- * for it, or when it doesn't answer, the button says so (A5).
+ * The purchase screen for one or several items (canvas "Scorize Payment States" A1/DA1, and
+ * "Seller invoice flow", Customer): the items and the amount fold away, the discount code and the
+ * wallet credit change the price until the bank (A7). Then how to pay: online or card transfer on
+ * the same invoice, whichever the seller showed first; switching asks nothing of the server. The
+ * bank opens only from Iran (A6); while leaving for it, or when it doesn't answer, the button says
+ * so (A5).
  */
 export function Purchase({
   payment,
   toman,
-  receipt,
+  initial,
 }: {
   payment: PaymentData;
   toman: boolean;
-  /** Opens on card transfer (a currency the bank can't take, or `?method=receipt`). */
-  receipt: boolean;
+  /** The method shown first (`?method=`, else the seller's, else whichever is open). */
+  initial: PayMethod;
 }) {
   const { t } = useTranslation('contract');
   const f = useFormat();
@@ -42,47 +45,63 @@ export function Purchase({
   const noteOf = useItemNote();
   const left = useMinutesLeft(payment);
   const start = useStartOnlinePayment();
-  const [stage, setStage] = useState<Stage>(receipt ? 'receipt' : 'buy');
+  const online = toman && payment.online_allowed;
+  const receipt = payment.receipt_allowed || !toman;
+  const [method, setMethod] = useState<PayMethod>(initial);
   const [vpnTarget, setVpnTarget] = useState<string | null>(null);
   const [down, setDown] = useState(false);
+  const shown: PayMethod | null =
+    method === 'online' && online ? 'online' : receipt ? 'receipt' : online ? 'online' : null;
   // Stays "redirecting" after success: the browser is leaving for the bank.
-  const leaving = start.isPending || (start.isSuccess && stage === 'buy');
+  const leaving = start.isPending || (start.isSuccess && vpnTarget === null);
 
   const pay = () => {
     setDown(false);
     start.mutate(payment.id, {
       onSuccess: ({ redirect_url, outside_iran }) => {
-        if (outside_iran) {
-          setVpnTarget(redirect_url);
-          setStage('vpn');
-        } else window.location.assign(redirect_url);
+        if (outside_iran) setVpnTarget(redirect_url);
+        else window.location.assign(redirect_url);
       },
       onError: (error) => {
         if (error instanceof ApiError && error.status === 503) setDown(true);
-        else toast.error(t('payment.onlineError'));
+        else if (
+          error instanceof ApiError &&
+          (error.body as { code?: unknown } | null)?.code === 'below_minimum'
+        ) {
+          toast.error(t('payment.choose.belowMinimum'));
+          if (receipt) setMethod('receipt');
+        } else toast.error(t('payment.onlineError'));
       },
     });
   };
 
-  if (stage === 'vpn' && vpnTarget)
+  if (vpnTarget)
     return (
       <OutsideIran
         payment={payment}
         target={vpnTarget}
-        onReceipt={() => setStage('receipt')}
-        onBack={() => setStage('buy')}
+        onReceipt={() => {
+          start.reset();
+          setVpnTarget(null);
+          setMethod('receipt');
+        }}
+        onBack={() => {
+          start.reset();
+          setVpnTarget(null);
+        }}
       />
     );
 
   const [first] = payment.items;
   const several = payment.items.length > 1;
-  const subtotal = payment.items.reduce((sum, item) => sum + itemPrice(item), 0);
+  const agreed = agreedOf(payment);
+  const subtotal = agreed?.total ?? payment.items.reduce((sum, item) => sum + itemPrice(item), 0);
   const saved = payment.admin_discount + (payment.code?.discount ?? 0);
   const summary = [
-    saved > 0 && t('payment.buy.saved', { amount: f.number(saved) }),
+    !agreed && saved > 0 && t('payment.buy.saved', { amount: f.number(saved) }),
     payment.credit_used > 0 &&
       t('payment.buy.creditShort', { amount: f.number(payment.credit_used) }),
-    payment.tax > 0 && t('payment.buy.withTax'),
+    !agreed && payment.tax > 0 && t('payment.buy.withTax'),
     payment.editable && t('payment.buy.codeAndCredit'),
   ].filter((part): part is string => typeof part === 'string');
 
@@ -142,50 +161,68 @@ export function Purchase({
         <Breakdown payment={payment} />
       </Collapsible>
 
-      {stage === 'receipt' ? (
-        <ReceiptForm payment={payment} onOnline={toman ? () => setStage('buy') : undefined} />
-      ) : (
-        <>
-          {down && (
-            <Notice tone="error">
-              <span className="flex flex-col gap-1">
-                <span>{t('payment.buy.bankDown')}</span>
-                <span className="text-text-2">{t('payment.buy.notCharged')}</span>
-              </span>
-            </Notice>
+      {toman && (
+        <Card aria-labelledby="pay-how" className="flex flex-col gap-4 p-5 lg:p-[26px]">
+          <h2 id="pay-how" className="m-0 font-display text-section font-bold">
+            {t('payment.choose.title')}
+          </h2>
+          {online && receipt && (
+            <ChoiceGroup
+              legend={t('payment.choose.title')}
+              hideLegend
+              look="segmented"
+              value={shown}
+              onChange={setMethod}
+              options={(['online', 'receipt'] as const).map((value) => ({
+                value,
+                label: t(`payment.choose.${value}`),
+              }))}
+            />
           )}
-          {/* Card transfer once this invoice can take a receipt (one started online needs an
-              account with a card to switch to). */}
-          {payment.receipt_allowed && (
-            <Button
-              variant="outline"
-              className="self-center"
-              disabled={leaving}
-              onClick={() => setStage('receipt')}
-            >
-              {t('payment.toReceipt')}
-            </Button>
+          {shown === 'online' ? (
+            <>
+              <p className="m-0 text-body leading-8">{t('payment.choose.onlineText')}</p>
+              {down && (
+                <Notice tone="error">
+                  <span className="flex flex-col gap-1">
+                    <span>{t('payment.buy.bankDown')}</span>
+                    <span className="text-text-2">{t('payment.buy.notCharged')}</span>
+                  </span>
+                </Notice>
+              )}
+              <span className="text-[13px] leading-6 text-text-2">
+                {receipt ? t('payment.choose.vpnHint') : t('payment.choose.vpnHintOnly')}
+              </span>
+            </>
+          ) : shown === 'receipt' ? (
+            <p className="m-0 text-body leading-8">{t('payment.choose.receiptText')}</p>
+          ) : (
+            <Notice tone="warn">{t('payment.choose.none')}</Notice>
           )}
-          <Dock>
-            <Button size="lg" shape="rounded" disabled={leaving} onClick={pay}>
-              {leaving
-                ? t('payment.redirecting')
-                : down
-                  ? t('payment.buy.retry')
-                  : t('payment.buy.pay', { amount: money(payment.amount) })}
-            </Button>
-            {leaving ? (
-              <span className="text-center text-[13px] text-text-2">
-                {t('payment.buy.dontClose')}
-              </span>
-            ) : (
-              <span className="flex items-center justify-center gap-1.5 text-[13px] text-text-2">
-                <Icon name="shield" size={16} />
-                {t('payment.gateway')}
-              </span>
-            )}
-          </Dock>
-        </>
+        </Card>
+      )}
+
+      {shown === 'receipt' && <ReceiptForm payment={payment} />}
+      {shown === 'online' && (
+        <Dock>
+          <Button size="lg" shape="rounded" disabled={leaving} onClick={pay}>
+            {leaving
+              ? t('payment.redirecting')
+              : down
+                ? t('payment.buy.retry')
+                : t('payment.choose.continue', { amount: money(payment.amount) })}
+          </Button>
+          {leaving ? (
+            <span className="text-center text-[13px] text-text-2">
+              {t('payment.buy.dontClose')}
+            </span>
+          ) : (
+            <span className="flex items-center justify-center gap-1.5 text-[13px] text-text-2">
+              <Icon name="shield" size={16} />
+              {t('payment.gateway')}
+            </span>
+          )}
+        </Dock>
       )}
     </>
   );
@@ -195,6 +232,22 @@ export function Purchase({
 function Breakdown({ payment }: { payment: PaymentData }) {
   const { t } = useTranslation('contract');
   const money = useMoney(payment.currency);
+  const agreed = agreedOf(payment);
+  if (agreed)
+    return (
+      <dl className="m-0">
+        <Row>
+          <dt className="text-text-2">{t('payment.choose.invoiceTotal')}</dt>
+          <dd className="m-0 tabular-nums">{money(agreed.total)}</dd>
+        </Row>
+        {payment.credit_used > 0 && (
+          <Row>
+            <dt className="text-text-2">{t('payment.choose.yourCredit')}</dt>
+            <dd className="m-0 text-good tabular-nums">−{money(payment.credit_used)}</dd>
+          </Row>
+        )}
+      </dl>
+    );
   const lines: [string, string, boolean][] = [
     [t('payment.buy.original'), money(payment.original), false],
   ];

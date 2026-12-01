@@ -342,6 +342,20 @@
       "removed": "“{{label}}” was removed from the cart.",
       "error": "The item wasn't removed. Try again.",
       "more": "Add another purchase to this cart"
+    },
+    "choose": {
+      "title": "How will you pay?",
+      "online": "Online payment",
+      "receipt": "Card transfer",
+      "onlineText": "Pay on the secure gateway with any Shetab bank card. You come back to this page afterwards.",
+      "receiptText": "Transfer the exact amount to the card below, then send the receipt or the bank's SMS. Finance checks it and lets you know.",
+      "vpnHint": "Outside Iran or with a VPN on, the gateway won't open; choose card transfer.",
+      "vpnHintOnly": "If a VPN is on, turn it off first; the gateway opens only from Iran.",
+      "continue": "Continue to the gateway · {{amount}}",
+      "belowMinimum": "The gateway can't take this amount; pay by card transfer.",
+      "none": "This invoice can't be paid any way right now. Message your seller.",
+      "invoiceTotal": "Invoice total",
+      "yourCredit": "From your wallet credit"
     }
   },
   "preview": {

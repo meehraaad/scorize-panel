@@ -192,6 +192,10 @@ export interface PaymentData {
   };
   /** A transfer receipt can be sent now (an invoice started online, on an account with a card, too). */
   receipt_allowed: boolean;
+  /** The bank gateway can take it now (`online/`): toman, unpaid, at least the bank's minimum. */
+  online_allowed: boolean;
+  /** The tab the seller chose to show first; null: the person's own purchase. Both stay open. */
+  preferred_method: 'online' | 'receipt' | null;
   /** An instalment's contract, with every instalment (the same list as the contract page). */
   contract: InvoiceContract | null;
   /** The code and the credit can change: unpaid, made by the person, not at the bank yet. */
