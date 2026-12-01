@@ -302,28 +302,130 @@ describe('finance panel', () => {
     expect(await toasts().findByText('۱ فاکتور منتقل و حساب غیرفعال شد.')).toBeInTheDocument();
   });
 
-  it('connects a phone with a one-time code, and again', async () => {
+  it('connects a phone to the picked account with a one-time code, and again', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/accounts');
+    const sent: unknown[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST' && request.url.endsWith('/devices/pairings/'))
+        void request
+          .clone()
+          .json()
+          .then((body: unknown) => sent.push(body));
+    });
+    renderApp('/finance/accounts?account=1');
     // The phones are one of the picked account's tabs.
     await user.click(await screen.findByRole('button', { name: 'گوشی‌ها' }));
     const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
     expect(within(phones).getByText(/۲ پیام خوانده نشد/)).toBeInTheDocument();
     await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
-    expect(within(phones).getByRole('button', { name: 'ساخت کد اتصال' })).toBeDisabled();
-    await user.click(within(phones).getByRole('checkbox', { name: /سامان/ }));
-    await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
+    // The account is already chosen: the form names it and can be sent as it is.
+    const form = within(phones).getByRole('form', { name: /اتصال گوشی به ملت/ });
+    expect(within(form).queryByRole('checkbox')).toBeNull();
+    await user.click(within(form).getByRole('button', { name: 'ساخت کد اتصال' }));
     const code = await within(phones).findByRole('region', { name: 'کد اتصال گوشی' });
     expect(within(code).getByLabelText('کد اتصال')).toHaveTextContent('4829 1736');
+    expect(within(code).getByText(/برای ملت/)).toBeInTheDocument();
     expect(within(code).getByRole('button', { name: 'کپی کد اتصال' })).toBeInTheDocument();
     expect(within(code).getByText(/فقط یک بار کار می‌کند/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(sent).toEqual([{ wallets: [1] }]);
+    });
     await user.click(within(code).getByRole('button', { name: 'وصل شد' }));
     expect(within(phones).queryByRole('region', { name: 'کد اتصال گوشی' })).toBeNull();
 
     await user.click(within(phones).getByRole('button', { name: 'اتصال دوباره‌ی آیفون دفتر' }));
     const again = await within(phones).findByRole('region', { name: 'کد اتصال دوباره' });
     expect(within(again).getByText(/کلید قبلی این گوشی دیگر کار نمی‌کند/)).toBeInTheDocument();
+    // A re-pair names only the phone: it keeps its own accounts.
+    await waitFor(() => {
+      expect(sent.at(-1)).toEqual({ device: 1 });
+    });
+    server.events.removeAllListeners();
+  });
+
+  it('adds other accounts to a new phone only when asked', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    const sent: unknown[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST' && request.url.endsWith('/devices/pairings/'))
+        void request
+          .clone()
+          .json()
+          .then((body: unknown) => sent.push(body));
+    });
+    renderApp('/finance/accounts?account=1&section=phones');
+    const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
+    await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
+    const more = within(phones).getByRole('button', { name: 'حساب‌های دیگر این گوشی' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    await user.click(more);
+    // Only the other active bank accounts: no cash box, not the picked one.
+    const extras = within(phones).getAllByRole('checkbox');
+    expect(extras).toHaveLength(1);
+    await user.click(within(phones).getByRole('checkbox', { name: /سامان/ }));
+    expect(
+      within(phones).getByRole('button', { name: /حساب‌های دیگر این گوشی \(۱\)/ }),
+    ).toBeInTheDocument();
+    await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
+    expect(await within(phones).findByText(/برای ملت •••• ۴۴۲۱ و سامان/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(sent).toEqual([{ wallets: [1, 2] }]);
+    });
+    server.events.removeAllListeners();
+  });
+
+  it('shows only the picked account’s phones and starts over on another account', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/accounts?account=1&section=phones');
+    let phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
+    expect(within(phones).getByText('آیفون دفتر')).toBeInTheDocument();
+    await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
+    await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
+    expect(
+      await within(phones).findByRole('region', { name: 'کد اتصال گوشی' }),
+    ).toBeInTheDocument();
+
+    // Saman's phones: the Mellat phone isn't one, and Mellat's code is gone.
+    await user.click(screen.getByRole('button', { name: /سامان، فروش/ }));
+    await user.click(await screen.findByRole('button', { name: 'گوشی‌ها' }));
+    phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
+    expect(within(phones).queryByText('آیفون دفتر')).toBeNull();
+    expect(within(phones).queryByRole('region', { name: 'کد اتصال گوشی' })).toBeNull();
+    expect(
+      within(phones).getByText('هنوز گوشی‌ای پیامک این حساب را نمی‌فرستد.'),
+    ).toBeInTheDocument();
+    await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
+    expect(within(phones).getByRole('form', { name: /اتصال گوشی به سامان/ })).toBeInTheDocument();
+  });
+
+  it('keeps the picked account when a pairing fails', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    server.use(
+      http.post('*/finance/v1/devices/pairings/', () =>
+        HttpResponse.json({ detail: 'x' }, { status: 503 }),
+      ),
+    );
+    renderApp('/finance/accounts?account=1&section=phones');
+    const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
+    await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
+    await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
+    expect(await toasts().findByText('انجام نشد. دوباره امتحان کنید.')).toBeInTheDocument();
+    expect(within(phones).getByRole('form', { name: /اتصال گوشی به ملت/ })).toBeInTheDocument();
+    expect(within(phones).getByRole('button', { name: 'ساخت کد اتصال' })).toBeEnabled();
+  });
+
+  it('gives a cash box no phones tab', async () => {
+    loginAs(AMIR);
+    renderApp('/finance/accounts?account=3&section=phones');
+    expect(
+      await screen.findByRole('heading', { name: 'صندوق دلار دفتر', level: 2 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'گوشی‌ها' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'گوشی‌های پیامک بانک' })).toBeNull();
   });
 
   it('shows an unread SMS’s text on demand and starts a template from it', async () => {

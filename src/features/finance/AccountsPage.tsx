@@ -48,10 +48,10 @@ export default function AccountsPage() {
   const banks = data.results.filter((item) => item.is_active && item.kind === 'account');
   const boxes = data.results.filter((item) => item.is_active && item.kind === 'cash');
   const off = data.results.filter((item) => !item.is_active);
+  // A cash box gets no bank SMS, so it has no senders or phones.
   const sections: Section[] = [
     'settings',
-    ...(selected?.kind === 'account' ? (['senders'] as const) : []),
-    'phones',
+    ...(selected?.kind === 'account' ? (['senders', 'phones'] as const) : []),
     'history',
   ];
   const asked = params.get('section') as Section | null;
@@ -137,7 +137,12 @@ export default function AccountsPage() {
               }))}
             />
             {section === 'phones' ? (
-              <DevicesCard accounts={data.results} managesAll={data.manages_all} />
+              <DevicesCard
+                key={selected.id}
+                account={selected}
+                accounts={data.results}
+                managesAll={data.manages_all}
+              />
             ) : (
               <AccountSettings
                 key={selected.id}

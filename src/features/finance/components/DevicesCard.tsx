@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { TogglePill } from '@/components/ui/Choices';
 import { ConfirmIconButton } from '@/components/ui/ConfirmIconButton';
 import { CopyButton } from '@/components/ui/CopyButton';
+import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
@@ -15,54 +16,67 @@ import { useFinanceFormat } from '../format';
 import { usePairing, useRevokeDevice } from '../mutations';
 
 /**
- * «گوشی‌های پیامک بانک»: the iPhones whose «اسکورایز پیامک» Shortcut forwards every bank SMS
- * (docs/finance/shortcut.md in lang). A phone is connected with a one-time 8-digit code typed in
- * the Shortcut (15 minutes, shown once): an account's holder for their own accounts, a finance
- * admin for any. «اتصال دوباره» makes a code for one phone and its old key stops working. Only a
- * finance admin revokes.
+ * «گوشی‌های پیامک بانک» of the picked bank account: the iPhones whose «اسکورایز پیامک» Shortcut
+ * forwards its SMS (docs/finance/shortcut.md in lang). A phone is connected with a one-time 8-digit
+ * code typed in the Shortcut (15 minutes, shown once): an account's holder for their own accounts, a
+ * finance admin for any. A new phone always reads this account; other accounts are an optional extra.
+ * «اتصال دوباره» makes a code for one phone, keeping its accounts, and its old key stops working.
+ * Only a finance admin revokes. The page mounts it once per account (`key`), so a form or code made
+ * for one account never shows under another.
  */
 export function DevicesCard({
+  account,
   accounts,
   managesAll,
 }: {
+  account: Account;
   accounts: Account[];
   managesAll: boolean;
 }) {
   const { t } = useTranslation('finance');
+  const m = useFinanceFormat();
   // Preloaded with the page for whoever sees this card; a failed load shows the page's error, not «none».
-  const devices = useSuspenseQuery(devicesQuery).data;
+  const devices = useSuspenseQuery(devicesQuery).data.filter((device) =>
+    device.wallets.some((wallet) => wallet.id === account.id),
+  );
   const [adding, setAdding] = useState(false);
   const [code, setCode] = useState<Pairing | null>(null);
   const pairing = usePairing();
-  const bankAccounts = accounts.filter(
-    (account) => account.is_active && account.kind === 'account',
+  // A holder pairs only accounts they hold, so the extras are this account's holder's other ones.
+  const others = accounts.filter(
+    (other) =>
+      other.id !== account.id &&
+      other.is_active &&
+      other.kind === 'account' &&
+      (managesAll || other.manager.id === account.manager.id),
   );
   const failed = (error: unknown) => toast.error(t(financeError(error)));
   const rePair = (device: Device) =>
     pairing.mutate({ device: device.id }, { onSuccess: setCode, onError: failed });
 
   return (
-    <Card
-      aria-labelledby="devices-title"
-      className="flex min-w-0 flex-[1_1_20rem] flex-col gap-4 p-5 lg:p-7"
-    >
+    // No flex basis here: in the page's column it became a 20rem height the card's overflow clipped.
+    <Card aria-labelledby="devices-title" className="flex min-w-0 flex-col gap-4 p-5 lg:p-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="devices-title" className="m-0 font-display text-lg font-bold">
           {t('devices.title')}
         </h2>
-        {!adding && !code && (
+        {!adding && !code && account.is_active && (
           <Button variant="outline" onClick={() => setAdding(true)}>
             {t('devices.add')}
           </Button>
         )}
       </div>
-      <p className="m-0 text-sm leading-7 text-text-2">{t('devices.hint')}</p>
+      <p className="m-0 text-sm leading-7 text-text-2">
+        {t('devices.hintFor', { account: m.account(account) })}
+      </p>
 
       {code && <PairingCode pairing={code} onDone={() => setCode(null)} />}
 
       {adding && (
         <NewPhoneForm
-          accounts={bankAccounts}
+          account={account}
+          others={others}
           onCancel={() => setAdding(false)}
           onMade={(made) => {
             setAdding(false);
@@ -72,7 +86,7 @@ export function DevicesCard({
       )}
 
       {devices.length === 0 && !adding && !code ? (
-        <span className="text-sm text-text-2">{t('devices.empty')}</span>
+        <span className="text-sm text-text-2">{t('devices.emptyFor')}</span>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
           {devices.map((device) => (
@@ -113,6 +127,7 @@ const PAIRING_SECONDS = 15 * 60;
 function PairingCode({ pairing, onDone }: { pairing: Pairing; onDone: () => void }) {
   const { t } = useTranslation('finance');
   const f = useFormat();
+  const m = useFinanceFormat();
   const left = useSecondsLeft(pairing.expires_at);
   const clock = `${f.digits(String(Math.floor(left / 60)))}:${f.digits(String(left % 60).padStart(2, '0'))}`;
   const expired = left === 0;
@@ -148,6 +163,11 @@ function PairingCode({ pairing, onDone }: { pairing: Pairing; onDone: () => void
         className={`text-sm ${expired ? 'text-warn' : 'text-text-2'}`}
       >
         {expired ? t('devices.codeExpired') : t('devices.codeLeft', { clock })}
+      </span>
+      <span className="text-sm text-text-2">
+        {t('devices.codeFor', {
+          accounts: f.list(pairing.wallets.map((wallet) => m.account(wallet))),
+        })}
       </span>
       <ol className="m-0 flex list-decimal flex-col gap-1.5 ps-5 text-sm leading-7 [&:lang(fa)]:list-[persian]">
         <li>{t('devices.step1')}</li>
@@ -231,53 +251,85 @@ function DeviceRow({
   );
 }
 
+/** A new phone for `account` (fixed), and, if asked, the other accounts whose SMS come to it. */
 function NewPhoneForm({
-  accounts,
+  account,
+  others,
   onCancel,
   onMade,
 }: {
-  accounts: Account[];
+  account: Account;
+  others: Account[];
   onCancel: () => void;
   onMade: (pairing: Pairing) => void;
 }) {
   const { t } = useTranslation('finance');
   const m = useFinanceFormat();
+  const f = useFormat();
   const pairing = usePairing();
-  const [wallets, setWallets] = useState<number[]>([]);
+  const [more, setMore] = useState(false);
+  const [extra, setExtra] = useState<number[]>([]);
   return (
     <form
-      className="flex flex-col gap-3 rounded-2xl bg-canvas p-4"
+      aria-labelledby="new-phone-title"
+      className="flex flex-col gap-4 rounded-2xl bg-canvas p-4"
       onSubmit={(event) => {
         event.preventDefault();
         pairing.mutate(
-          { wallets },
+          { wallets: [account.id, ...extra] },
           { onSuccess: onMade, onError: (error) => toast.error(t(financeError(error))) },
         );
       }}
     >
-      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="mb-2 text-sm font-semibold text-text-2">{t('devices.accounts')}</legend>
-        {accounts.length === 0 ? (
-          <span className="text-sm text-text-2">{t('devices.noAccounts')}</span>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {accounts.map((account) => (
-              <TogglePill
-                key={account.id}
-                label={m.account(account)}
-                checked={wallets.includes(account.id)}
-                onChange={(on) =>
-                  setWallets((current) =>
-                    on ? [...current, account.id] : current.filter((id) => id !== account.id),
-                  )
-                }
-              />
-            ))}
-          </div>
-        )}
-      </fieldset>
+      <div className="flex flex-col gap-1">
+        <h3 id="new-phone-title" className="m-0 text-base font-bold">
+          {t('devices.newFor', { account: m.account(account) })}
+        </h3>
+        <span className="text-sm leading-6 text-text-2">{t('devices.newHint')}</span>
+      </div>
+      {others.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            aria-expanded={more}
+            aria-controls="new-phone-more"
+            onClick={() => setMore((open) => !open)}
+            className="flex min-h-11 items-center gap-1.5 self-start rounded-lg text-sm font-semibold text-primary-text focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            <Icon
+              name="chevronDown"
+              size={18}
+              className={`transition-transform motion-reduce:transition-none ${more ? 'rotate-180' : ''}`}
+            />
+            {extra.length > 0
+              ? t('devices.moreCount', { n: f.number(extra.length) })
+              : t('devices.more')}
+          </button>
+          {more && (
+            <fieldset id="new-phone-more" className="m-0 flex flex-col gap-2 border-0 p-0">
+              <legend className="mb-2 text-sm leading-6 text-text-2">
+                {t('devices.moreHint')}
+              </legend>
+              <div className="flex flex-wrap gap-2">
+                {others.map((other) => (
+                  <TogglePill
+                    key={other.id}
+                    label={m.account(other)}
+                    checked={extra.includes(other.id)}
+                    onChange={(on) =>
+                      setExtra((current) =>
+                        on ? [...current, other.id] : current.filter((id) => id !== other.id),
+                      )
+                    }
+                  />
+                ))}
+              </div>
+            </fieldset>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={pairing.isPending || wallets.length === 0}>
+        <Button type="submit" disabled={pairing.isPending}>
           {t('devices.create')}
         </Button>
         <Button variant="outline" onClick={onCancel}>
