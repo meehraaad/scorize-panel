@@ -142,8 +142,8 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const user = userEvent.setup();
     renderApp(ERFAN);
     await user.click(await screen.findByText('فروش تازه'));
-    await user.click(screen.getByRole('button', { name: /^فروش محصول/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'فروش محصول به عرفان ملکی' });
+    await user.click(screen.getByRole('button', { name: /^خرید جدید/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
     await user.click(await within(dialog).findByRole('button', { name: 'نگارش' }));
     await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
     await user.click(screen.getByRole('button', { name: 'ساختن پرداخت و ارسال فاکتور با پیامک' }));
@@ -151,12 +151,49 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it('opens «خرید جدید» on every kind of product from the purchases list', async () => {
+    const user = userEvent.setup();
+    renderApp(`${ERFAN}/money`);
+    const purchases = await screen.findByRole('region', { name: 'خریدها' });
+    await user.click(within(purchases).getByRole('button', { name: 'خرید جدید' }));
+    const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
+    expect(within(dialog).getByRole('button', { name: 'همه' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    // Every kind is offered at once, each under its name.
+    expect(await within(dialog).findByRole('group', { name: 'مشاوره' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('group', { name: 'نگارش' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: /اپلای ارشد/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ })).toBeInTheDocument();
+  });
+
+  it('opens the sale on a filtered kind, which the seller can change', async () => {
+    const user = userEvent.setup();
+    renderApp(`${ERFAN}/money`);
+    const purchases = await screen.findByRole('region', { name: 'خریدها' });
+    await user.click(within(purchases).getByRole('radio', { name: 'نگارش' }));
+    // Same words on a filtered list: a new purchase, not a writing-only sale.
+    await user.click(within(purchases).getByRole('button', { name: 'خرید جدید' }));
+    const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
+    expect(within(dialog).getByRole('button', { name: 'نگارش' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(
+      await within(dialog).findByRole('checkbox', { name: /نگارش رزومه/ }),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole('checkbox', { name: /اپلای ارشد/ })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'مشاوره' }));
+    expect(within(dialog).getByRole('checkbox', { name: /اپلای ارشد/ })).toBeInTheDocument();
+  });
+
   it('sells a product with a discount code and opens its invoice', async () => {
     const user = userEvent.setup();
     const router = renderApp(ERFAN);
     await user.click(await screen.findByText('فروش تازه'));
-    await user.click(screen.getByRole('button', { name: /^فروش محصول/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'فروش محصول به عرفان ملکی' });
+    await user.click(screen.getByRole('button', { name: /^خرید جدید/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
     await user.click(await within(dialog).findByRole('button', { name: 'نگارش' }));
     await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
     await user.type(within(dialog).getByLabelText('کد تخفیف'), 'scorize10');
@@ -174,8 +211,8 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const user = userEvent.setup();
     renderApp(ERFAN);
     await user.click(await screen.findByText('فروش تازه'));
-    await user.click(screen.getByRole('button', { name: /^فروش محصول/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'فروش محصول به عرفان ملکی' });
+    await user.click(screen.getByRole('button', { name: /^خرید جدید/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
     await user.click(await within(dialog).findByRole('button', { name: 'نگارش' }));
     await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
     // Online needs no account.
@@ -202,8 +239,8 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const user = userEvent.setup();
     renderApp(ERFAN);
     await user.click(await screen.findByText('فروش تازه'));
-    await user.click(screen.getByRole('button', { name: /^فروش محصول/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'فروش محصول به عرفان ملکی' });
+    await user.click(screen.getByRole('button', { name: /^خرید جدید/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
     await user.click(await within(dialog).findByRole('button', { name: 'نگارش' }));
     await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
     await user.click(within(dialog).getByRole('radio', { name: /کارت‌به‌کارت با رسید/ }));
@@ -217,8 +254,8 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const user = userEvent.setup();
     const router = renderApp(ERFAN);
     await user.click(await screen.findByText('فروش تازه'));
-    await user.click(screen.getByRole('button', { name: /^فروش محصول/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'فروش محصول به عرفان ملکی' });
+    await user.click(screen.getByRole('button', { name: /^خرید جدید/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
     await user.click(await within(dialog).findByRole('checkbox', { name: /اپلای ارشد/ }));
     // No calendar inside the sale: a chip opens it in its own window.
     expect(within(dialog).queryByRole('region', { name: /^زمان مشاوره‌ی اپلای ارشد/ })).toBeNull();

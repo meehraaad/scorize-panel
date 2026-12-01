@@ -20,7 +20,9 @@ const GROUPS = ['consultation', 'writing', 'product'] as const;
 type Group = (typeof GROUPS)[number];
 const groupOf = (category: ProductCategory): Group =>
   category === 'consultation' || category === 'writing' ? category : 'product';
-const SELL_CATEGORY: Record<Group, ProductCategory> = {
+/** A filtered list opens the sale on its own kind (the seller can change it); «همه» on every kind. */
+const SELL_CATEGORY: Record<Group | 'all', ProductCategory | 'all'> = {
+  all: 'all',
   consultation: 'consultation',
   writing: 'writing',
   product: 'package',
@@ -65,7 +67,7 @@ export default function CustomerPurchasesPage() {
   const sell = () =>
     setParams(
       (current) => {
-        current.set('sell', SELL_CATEGORY[group === 'all' ? 'consultation' : group]);
+        current.set('sell', SELL_CATEGORY[group]);
         return current;
       },
       { replace: true },
@@ -115,7 +117,7 @@ export default function CustomerPurchasesPage() {
               className="inline-flex h-10 items-center gap-1.5 rounded-full bg-tint px-4 text-[13px] font-semibold text-primary-text"
             >
               <Icon name="plus" size={15} />
-              {t(`purchases.add.${group === 'all' ? 'consultation' : group}`)}
+              {t('purchases.add')}
             </button>
           </span>
         }

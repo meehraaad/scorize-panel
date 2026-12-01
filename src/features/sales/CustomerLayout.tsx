@@ -36,7 +36,7 @@ const ContractChooser = lazy(() =>
  * Frame of every customer page: the sales work area (header with the next step, the sub-tabs:
  * summary, contract and money, details, application file) beside the shared column (what the team
  * knows, and the notebook), and the product-sale dialog. Canvas "صفحه‌ی مشتری".
- * `?log=call|message|meeting` opens the contact log; `?sell=<category>` the product sale;
+ * `?log=call|message|meeting` opens the contact log; `?sell=all|<category>` the product sale (on that tab);
  * `?contract=new` the choice of a contract to start (S71).
  */
 export default function CustomerLayout() {
@@ -75,7 +75,7 @@ export default function CustomerLayout() {
     );
   }, [intent, channel, reservation, id, data.name, setParams]);
   const sell = params.get('sell');
-  const category = CATEGORIES.find((value) => value === sell) ?? null;
+  const category = sell === 'all' ? 'all' : (CATEGORIES.find((value) => value === sell) ?? null);
   const choosing = params.get('contract') === 'new';
 
   const update = (change: (current: URLSearchParams) => void) =>
@@ -101,7 +101,7 @@ export default function CustomerLayout() {
           <CustomerHead
             customer={data}
             onLog={openLog}
-            onSell={() => update((current) => current.set('sell', 'consultation'))}
+            onSell={() => update((current) => current.set('sell', 'all'))}
             onContract={() => update((current) => current.set('contract', 'new'))}
             side={wide ? null : side}
           />

@@ -784,8 +784,8 @@
     },
     "newSale": {
       "label": "New sale",
-      "product": "Sell a product",
-      "productHint": "Consultation, package, writing, webinar; payment link or receipt",
+      "product": "New purchase",
+      "productHint": "Consultation, writing, package, webinar; payment link or card transfer",
       "offer": "Contract offer",
       "offerHint": "Application, visa, writing; a draft for the manager to approve"
     },
@@ -1027,11 +1027,7 @@
       "product": "Products and webinars",
       "all": "All"
     },
-    "add": {
-      "consultation": "Book a consultation",
-      "writing": "Sell writing",
-      "product": "Sell a product"
-    },
+    "add": "New purchase",
     "empty": "No purchases yet.",
     "free": "Free",
     "status": {
@@ -1281,10 +1277,11 @@
     }
   },
   "sell": {
-    "title": "Sell a product to {{name}}",
+    "title": "New purchase for {{name}}",
     "subtitle": "Without leaving the panel; the payment is made in the customer's name",
     "category": "Product type",
     "categoryOption": {
+      "all": "All",
       "consultation": "Consultation",
       "writing": "Writing",
       "package": "Packages",

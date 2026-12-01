@@ -32,6 +32,8 @@ import { customerPath } from '../paths';
 import { toast } from '@/lib/toast';
 
 const CATEGORIES = ['consultation', 'writing', 'package', 'event'] as const;
+/** The dialog's first tab: every product, by kind. */
+export type SellStart = ProductCategory | 'all';
 /** Products don't say a session's length yet: blocks are drawn an hour long. */
 const SESSION_MINUTES = 60;
 
@@ -47,8 +49,8 @@ export function SellDialog({
   onClose,
 }: {
   customer: CustomerData;
-  /** The tab to open on; null = closed. */
-  category: ProductCategory | null;
+  /** The tab to open on (`all`: every kind); null = closed. The seller can change it. */
+  category: SellStart | null;
   onClose: () => void;
 }) {
   const { t } = useTranslation('sales');
@@ -60,7 +62,7 @@ export function SellDialog({
   const { data } = useQuery({ ...productsQuery, enabled: category !== null });
   const quote = useQuote(customer.id);
   const sell = useSell(customer.id);
-  const [tab, setTab] = useState<ProductCategory>(category ?? 'consultation');
+  const [tab, setTab] = useState<SellStart>(category ?? 'all');
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
   const [slot, setSlot] = useState('');
   const [code, setCode] = useState('');
@@ -150,36 +152,48 @@ export function SellDialog({
           label={t('sell.category')}
           value={tab}
           onChange={setTab}
-          options={CATEGORIES.map((value) => ({ value, label: t(`sell.categoryOption.${value}`) }))}
+          options={(['all', ...CATEGORIES] as const).map((value) => ({
+            value,
+            label: t(`sell.categoryOption.${value}`),
+          }))}
         />
         {!data ? (
           <SkeletonRows rows={3} />
         ) : (
-          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-            <legend className="sr-only">{t(`sell.categoryOption.${tab}`)}</legend>
-            {products
-              .filter((product) => product.category === tab)
-              .map((product) => (
-                <label
-                  key={product.id}
-                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 shadow-[inset_0_0_0_1px_var(--line-2)] has-checked:bg-tint has-checked:shadow-[inset_0_0_0_1.5px_var(--primary)] has-focus-visible:outline-2 has-focus-visible:outline-focus"
+          (tab === 'all' ? CATEGORIES : [tab]).map((kind) => {
+            const rows = products.filter((product) => product.category === kind);
+            // «همه» names each kind; one kind's tab already does.
+            if (tab === 'all' && rows.length === 0) return null;
+            return (
+              <fieldset key={kind} className="m-0 flex flex-col gap-2 border-0 p-0">
+                <legend
+                  className={tab === 'all' ? 'mb-1 text-sm font-semibold text-text-2' : 'sr-only'}
                 >
-                  <input
-                    type="checkbox"
-                    checked={picked.has(product.id)}
-                    onChange={() => toggle(product.id)}
-                    className="size-[18px] flex-none accent-primary"
-                  />
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-[15px] font-semibold">{product.title}</span>
-                    <span className="text-[13px] text-text-2">{product.detail}</span>
-                  </span>
-                  <span className="flex-none text-sm font-bold tabular-nums">
-                    {product.price === 0 ? t('purchases.free') : s.toman(product.price)}
-                  </span>
-                </label>
-              ))}
-          </fieldset>
+                  {t(`sell.categoryOption.${kind}`)}
+                </legend>
+                {rows.map((product) => (
+                  <label
+                    key={product.id}
+                    className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 shadow-[inset_0_0_0_1px_var(--line-2)] has-checked:bg-tint has-checked:shadow-[inset_0_0_0_1.5px_var(--primary)] has-focus-visible:outline-2 has-focus-visible:outline-focus"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={picked.has(product.id)}
+                      onChange={() => toggle(product.id)}
+                      className="size-[18px] flex-none accent-primary"
+                    />
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="text-[15px] font-semibold">{product.title}</span>
+                      <span className="text-[13px] text-text-2">{product.detail}</span>
+                    </span>
+                    <span className="flex-none text-sm font-bold tabular-nums">
+                      {product.price === 0 ? t('purchases.free') : s.toman(product.price)}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            );
+          })
         )}
         {checked && chosen.length === 0 && <Notice tone="error">{t('sell.nothingPicked')}</Notice>}
 
