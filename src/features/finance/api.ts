@@ -349,6 +349,9 @@ export interface Deposit {
   /** The transfer's reference, when the message had one. */
   reference?: string;
   suggestions: SuggestedPayment[];
+  /** Its account is mine: only its holder links it or puts it aside. */
+  mine: boolean;
+  holder: string | null;
 }
 
 /** `keyword` is the older money-in word (read as `keyword_in`); a template has one direction word. */

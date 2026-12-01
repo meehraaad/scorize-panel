@@ -34,6 +34,7 @@ export function DepositDetail({
   const dismiss = useDismissDeposit();
   const [dismissing, setDismissing] = useState(false);
   const failed = (error: unknown) => toast.error(t(financeError(error)));
+  const locked = !deposit.mine;
   const facts = [
     { key: 'amount' as const, value: m.toman(deposit.amount) },
     {
@@ -100,7 +101,7 @@ export function DepositDetail({
                   {m.toman(payment.amount)}
                 </span>
                 <Button
-                  disabled={link.isPending}
+                  disabled={locked || link.isPending}
                   onClick={() =>
                     link.mutate(
                       { id: deposit.id, payment: payment.id },
@@ -122,10 +123,17 @@ export function DepositDetail({
         )}
       </div>
 
+      {locked && (
+        <Notice tone="info">
+          {deposit.holder
+            ? t('receipts.lockedHolder', { name: deposit.holder })
+            : t('receipts.locked')}
+        </Notice>
+      )}
       <Button
         variant="danger"
         className="self-start"
-        disabled={link.isPending}
+        disabled={locked || link.isPending}
         onClick={() => setDismissing(true)}
       >
         {t('deposits.dismissAction')}

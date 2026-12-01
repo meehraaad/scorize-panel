@@ -179,6 +179,9 @@ const deposit = (fields: Partial<Deposit> & Pick<Deposit, 'id' | 'amount'>): Dep
   handled_at: null,
   dismiss_reason: '',
   suggestions: [],
+  // Set per caller by the list (`deposits/`), as Django does.
+  mine: false,
+  holder: null,
   ...fields,
 });
 
@@ -370,6 +373,13 @@ const forbiddenSelf = () =>
 
 const holderOf = (item: QueueRow) =>
   accounts.find((account) => account.id === item.account?.id)?.manager ?? null;
+const holdsAccount = (accountId: number) => {
+  const user = storage.get();
+  return (
+    user !== null &&
+    accounts.find((account) => account.id === accountId)?.manager.id === STAFF[user]
+  );
+};
 const holdsIt = (item: QueueRow) => {
   const user = storage.get();
   return user !== null && holderOf(item)?.id === STAFF[user];
@@ -503,9 +513,15 @@ export const financeHandlers = [
     return HttpResponse.json({ id: item.id, result: 'declined' });
   }),
 
-  http.get(`${API}/deposits/`, ({ request }) =>
-    holds(REVIEW) ? HttpResponse.json(pageOf(request, deposits, 30)) : forbidden(),
-  ),
+  http.get(`${API}/deposits/`, ({ request }) => {
+    if (!holds(REVIEW)) return forbidden();
+    const user = storage.get() ?? 0;
+    const rows = deposits.map((item) => {
+      const manager = accounts.find((account) => account.id === item.account.id)?.manager;
+      return { ...item, mine: manager?.id === STAFF[user], holder: manager?.name ?? null };
+    });
+    return HttpResponse.json(pageOf(request, rows, 30));
+  }),
   http.post<{ id: string }>(`${API}/deposits/:id/link/`, async ({ params, request }) => {
     if (!holds(REVIEW)) return forbidden();
     const item = deposits.find((other) => String(other.id) === params.id);
@@ -513,7 +529,8 @@ export const financeHandlers = [
     const body = (await request.json()) as { payment: number };
     const payment = receipts.find((other) => other.id === body.payment);
     if (!payment) return notFound();
-    if (payment.parties.includes(storage.get() ?? 0)) return forbiddenSelf();
+    if (!holdsAccount(item.account.id) || payment.parties.includes(storage.get() ?? 0))
+      return forbiddenSelf();
     pay(payment, item.id);
     return HttpResponse.json({ id: payment.id, result: 'confirmed' });
   }),
@@ -521,8 +538,9 @@ export const financeHandlers = [
     if (!holds(REVIEW)) return forbidden();
     const item = deposits.find((other) => String(other.id) === params.id);
     if (!item) return notFound();
+    if (!holdsAccount(item.account.id)) return forbiddenSelf();
     deposits = deposits.filter((other) => other !== item);
-    return HttpResponse.json({ ...item, state: 'dismissed' });
+    return HttpResponse.json({ ...item, state: 'dismissed', mine: true });
   }),
 
   http.get<{ id: string }>(`${API}/received/:id/`, ({ params }) => {

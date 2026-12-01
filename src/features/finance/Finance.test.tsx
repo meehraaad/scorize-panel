@@ -172,9 +172,22 @@ describe('finance panel', () => {
     expect(await toasts().findByText(/کنار گذاشته شد/)).toBeInTheDocument();
   });
 
+  it('leaves another holder’s deposit read only, naming who decides', async () => {
+    loginAs(FATEMEH);
+    renderApp('/finance?tab=deposits&open=901');
+    const sheet = await screen.findByRole('dialog', { name: 'واریز ۹۰۱' });
+    expect(
+      within(sheet).getByText(
+        'فقط امیر عابدی، دارندهٔ حسابی که پول به آن رفته، تأیید یا رد می‌کند.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'کنار گذاشتن' })).toBeDisabled();
+    expect(within(sheet).getByRole('button', { name: 'وصل و تأیید' })).toBeDisabled();
+  });
+
   it('links a bank deposit to the invoice it proves', async () => {
     const user = userEvent.setup();
-    loginAs(FATEMEH);
+    loginAs(AMIR);
     renderApp('/finance?tab=deposits&open=901');
     const sheet = await screen.findByRole('dialog', { name: 'واریز ۹۰۱' });
     expect(within(sheet).getByText('سارا محمدی')).toBeInTheDocument();
