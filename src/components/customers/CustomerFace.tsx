@@ -62,7 +62,7 @@ export function CustomerFace({
   /** The page data that carries `face`, updated after a save. */
   queryKey: QueryKey;
   /** For a page that keeps the face in other data than `queryKey`. */
-  onSaved?: (face: Face | null) => void;
+  onSaved?: ((face: Face | null) => void) | undefined;
   className: string;
   plain: string;
 }) {

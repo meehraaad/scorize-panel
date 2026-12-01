@@ -33,7 +33,7 @@ export function FaceDialog({
   url: string;
   queryKey: QueryKey;
   /** For a page that keeps the face in other data than `queryKey`. */
-  onSaved?: (face: Face | null) => void;
+  onSaved?: ((face: Face | null) => void) | undefined;
   onClose: () => void;
 }) {
   const { t } = useTranslation('notes');
