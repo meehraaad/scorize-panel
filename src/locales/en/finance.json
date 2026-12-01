@@ -119,17 +119,24 @@
     "confirm": {
       "one": "Confirm and activate",
       "several": "Pick the deposit and confirm",
-      "manual": "Confirm after checking"
+      "manual": "Confirm"
     },
     "confirmed": "Confirmed; the purchase is active.",
     "declineAction": "Decline with a reason",
     "decline": "Decline the receipt",
-    "declineConfirm": "Decline this receipt? The reason is texted to the customer.",
+    "declineConfirm": "The reason is texted to the customer and the purchase stays inactive.",
     "declined": "Receipt declined; the customer was told.",
     "reason": "Reason",
     "reasonHint": "For example “the receipt's amount differs from the invoice”.",
     "reasonNeeded": "Write the reason.",
-    "history": "History"
+    "history": "History",
+    "declineTitle": "Decline {{name}}'s receipt",
+    "presets": "Common reasons",
+    "preset": {
+      "amount": "The receipt's amount doesn't match the invoice.",
+      "unreadable": "The receipt can't be read.",
+      "otherAccount": "The money went to another account."
+    }
   },
   "review": {
     "account": "Account",
@@ -195,10 +202,11 @@
     "link": "Link and confirm",
     "linked": "Deposit linked; the payment is confirmed.",
     "dismissAction": "Put aside",
-    "dismiss": "Put the deposit aside",
-    "dismissConfirm": "Put this deposit aside?",
+    "dismiss": "Put aside",
     "dismissHint": "For example “a personal transfer” or “a duplicate”.",
-    "dismissed": "Deposit put aside."
+    "dismissed": "Deposit put aside.",
+    "dismissTitle": "Put the deposit aside",
+    "dismissConfirmLong": "{{amount}} to {{account}}. It leaves this queue and is linked to no invoice."
   },
   "received": {
     "title": "Received",

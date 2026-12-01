@@ -148,11 +148,28 @@ describe('finance panel', () => {
     const sheet = await screen.findByRole('dialog', { name: 'امیر رستمی' });
     expect(within(sheet).getByText('هنوز پیام بانکی نیامده')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'رد با دلیل' }));
-    await user.click(screen.getByRole('button', { name: 'رد رسید' }));
-    expect(await toasts().findByText('دلیل را بنویسید.')).toBeInTheDocument();
-    await user.type(screen.getByLabelText('دلیل'), 'مبلغ با فاکتور یکی نیست');
-    await user.click(screen.getByRole('button', { name: 'رد رسید' }));
+    // A window of its own: the receipt under it doesn't move.
+    const ask = await screen.findByRole('dialog', { name: 'رد رسید امیر رستمی' });
+    await user.click(within(ask).getByRole('button', { name: 'رد رسید' }));
+    expect(within(ask).getByText('دلیل را بنویسید.')).toBeInTheDocument();
+    await user.click(within(ask).getByRole('button', { name: 'رسید خوانا نیست.' }));
+    expect(within(ask).getByLabelText('دلیل')).toHaveValue('رسید خوانا نیست.');
+    await user.click(within(ask).getByRole('button', { name: 'رد رسید' }));
     expect(await toasts().findByText('رسید رد شد و به مشتری خبر داده شد.')).toBeInTheDocument();
+  });
+
+  it('puts a deposit aside only with a reason, in a window of its own', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance?tab=deposits&open=904');
+    const sheet = await screen.findByRole('dialog', { name: 'واریز ۹۰۴' });
+    await user.click(within(sheet).getByRole('button', { name: 'کنار گذاشتن' }));
+    const ask = await screen.findByRole('dialog', { name: 'کنار گذاشتن واریز' });
+    await user.click(within(ask).getByRole('button', { name: 'کنار گذاشتن' }));
+    expect(within(ask).getByText('دلیل را بنویسید.')).toBeInTheDocument();
+    await user.type(within(ask).getByLabelText('دلیل'), 'واریز شخصی است');
+    await user.click(within(ask).getByRole('button', { name: 'کنار گذاشتن' }));
+    expect(await toasts().findByText(/کنار گذاشته شد/)).toBeInTheDocument();
   });
 
   it('links a bank deposit to the invoice it proves', async () => {

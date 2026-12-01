@@ -1,9 +1,7 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
-import { TextAreaField } from '@/components/ui/Choices';
-import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { Notice } from '@/components/ui/Notice';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
@@ -11,6 +9,8 @@ import type { Deposit } from '../api';
 import { financeError } from '../errors';
 import { DEPOSIT_TONE, useFinanceFormat } from '../format';
 import { useDismissDeposit, useLinkDeposit } from '../mutations';
+
+const ReasonDialog = lazy(() => import('./ReasonDialog'));
 
 /**
  * A bank deposit no invoice took by itself: what the bank said, the open card transfers it could
@@ -33,7 +33,6 @@ export function DepositDetail({
   const link = useLinkDeposit();
   const dismiss = useDismissDeposit();
   const [dismissing, setDismissing] = useState(false);
-  const [reason, setReason] = useState('');
   const failed = (error: unknown) => toast.error(t(financeError(error)));
   const facts = [
     { key: 'amount' as const, value: m.toman(deposit.amount) },
@@ -123,48 +122,42 @@ export function DepositDetail({
         )}
       </div>
 
-      {dismissing ? (
-        <InlineConfirm
-          message={t('deposits.dismissConfirm')}
-          confirmLabel={t('deposits.dismiss')}
-          cancelLabel={t('cancel')}
-          pending={dismiss.isPending}
-          onCancel={() => setDismissing(false)}
-          onConfirm={() => {
-            if (!reason.trim()) {
-              toast.error(t('receipts.reasonNeeded'));
-              return;
-            }
-            dismiss.mutate(
-              { id: deposit.id, reason: reason.trim() },
-              {
-                onSuccess: () => {
-                  toast.success(t('deposits.dismissed'));
-                  onDone();
-                },
-                onError: failed,
-              },
-            );
-          }}
-        >
-          <TextAreaField
-            label={t('receipts.reason')}
+      <Button
+        variant="danger"
+        className="self-start"
+        disabled={link.isPending}
+        onClick={() => setDismissing(true)}
+      >
+        {t('deposits.dismissAction')}
+      </Button>
+      {dismissing && (
+        <Suspense fallback={null}>
+          <ReasonDialog
+            title={t('deposits.dismissTitle')}
+            subtitle={t('deposits.dismissConfirmLong', {
+              amount: m.toman(deposit.amount),
+              account: m.account(deposit.account),
+            })}
+            confirmLabel={t('deposits.dismiss')}
             hint={t('deposits.dismissHint')}
-            rows={2}
             maxLength={200}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
+            pending={dismiss.isPending}
+            onClose={() => setDismissing(false)}
+            onSubmit={(reason) =>
+              dismiss.mutate(
+                { id: deposit.id, reason },
+                {
+                  onSuccess: () => {
+                    toast.success(t('deposits.dismissed'));
+                    setDismissing(false);
+                    onDone();
+                  },
+                  onError: failed,
+                },
+              )
+            }
           />
-        </InlineConfirm>
-      ) : (
-        <Button
-          variant="danger"
-          className="self-start"
-          disabled={link.isPending}
-          onClick={() => setDismissing(true)}
-        >
-          {t('deposits.dismissAction')}
-        </Button>
+        </Suspense>
       )}
     </div>
   );

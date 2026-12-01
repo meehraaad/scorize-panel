@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Chip } from '@/components/ui/Chip';
-import { ChoiceGroup, TextAreaField } from '@/components/ui/Choices';
-import { InlineConfirm } from '@/components/ui/InlineConfirm';
+import { ChoiceGroup } from '@/components/ui/Choices';
 import { Notice } from '@/components/ui/Notice';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
@@ -13,6 +12,10 @@ import type { ReceiptRow } from '../api';
 import { financeError } from '../errors';
 import { MATCH_TONE, useFinanceFormat } from '../format';
 import { useConfirmReceipt, useDeclineReceipt } from '../mutations';
+
+const ReasonDialog = lazy(() => import('./ReasonDialog'));
+/** The usual reasons a receipt is declined: one tap fills the reason. */
+const PRESETS = ['amount', 'unreadable', 'otherAccount'] as const;
 
 /**
  * One card transfer in the queue: what was sold and by whom, the receipt, how it compares with the
@@ -40,7 +43,6 @@ export function ReceiptDetail({
   const only = matching.length === 1 ? matching[0] : undefined;
   const [chosen, setChosen] = useState<string | null>(only ? String(only.id) : null);
   const [declining, setDeclining] = useState(false);
-  const [reason, setReason] = useState('');
   const state = receipt.match.state;
   const shown = matching.find((deposit) => String(deposit.id) === chosen) ?? matching[0];
   // A payment with no receipt is in the queue only because a deposit fits it: confirm needs one.
@@ -171,68 +173,62 @@ export function ReceiptDetail({
         </Notice>
       )}
 
-      {declining ? (
-        <InlineConfirm
-          message={t('receipts.declineConfirm')}
-          confirmLabel={t('receipts.decline')}
-          cancelLabel={t('cancel')}
-          pending={decline.isPending}
-          onCancel={() => setDeclining(false)}
-          onConfirm={() => {
-            if (!reason.trim()) {
-              toast.error(t('receipts.reasonNeeded'));
-              return;
-            }
-            decline.mutate(
-              { id: receipt.id, reason: reason.trim() },
+      <div className="flex flex-wrap gap-2">
+        <Button
+          disabled={locked || confirm.isPending || (needsDeposit && chosen === null)}
+          onClick={() =>
+            confirm.mutate(
+              { id: receipt.id, deposit: chosen === null ? undefined : Number(chosen) },
               {
                 onSuccess: () => {
-                  toast.success(t('receipts.declined'));
+                  toast.success(t('receipts.confirmed'));
                   onDone();
                 },
                 onError: failed,
               },
-            );
-          }}
+            )
+          }
         >
-          <TextAreaField
-            label={t('receipts.reason')}
-            hint={t('receipts.reasonHint')}
-            rows={2}
-            maxLength={500}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </InlineConfirm>
-      ) : (
-        <div className="flex flex-wrap gap-2">
+          {t(`receipts.confirm.${state === 'none' ? 'manual' : state}`)}
+        </Button>
+        {receipt.status === 'receipt' && (
           <Button
-            disabled={locked || confirm.isPending || (needsDeposit && chosen === null)}
-            onClick={() =>
-              confirm.mutate(
-                { id: receipt.id, deposit: chosen === null ? undefined : Number(chosen) },
+            variant="danger"
+            disabled={locked || confirm.isPending}
+            onClick={() => setDeclining(true)}
+          >
+            {t('receipts.declineAction')}
+          </Button>
+        )}
+      </div>
+      {declining && (
+        <Suspense fallback={null}>
+          <ReasonDialog
+            title={t('receipts.declineTitle', {
+              name: receipt.customer?.name ?? t('receipts.noCustomer'),
+            })}
+            subtitle={t('receipts.declineConfirm')}
+            confirmLabel={t('receipts.decline')}
+            hint={t('receipts.reasonHint')}
+            maxLength={500}
+            presets={PRESETS.map((key) => t(`receipts.preset.${key}`))}
+            pending={decline.isPending}
+            onClose={() => setDeclining(false)}
+            onSubmit={(reason) =>
+              decline.mutate(
+                { id: receipt.id, reason },
                 {
                   onSuccess: () => {
-                    toast.success(t('receipts.confirmed'));
+                    toast.success(t('receipts.declined'));
+                    setDeclining(false);
                     onDone();
                   },
                   onError: failed,
                 },
               )
             }
-          >
-            {t(`receipts.confirm.${state === 'none' ? 'manual' : state}`)}
-          </Button>
-          {receipt.status === 'receipt' && (
-            <Button
-              variant="danger"
-              disabled={locked || confirm.isPending}
-              onClick={() => setDeclining(true)}
-            >
-              {t('receipts.declineAction')}
-            </Button>
-          )}
-        </div>
+          />
+        </Suspense>
       )}
 
       {receipt.history.length > 0 && (
