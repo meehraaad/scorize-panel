@@ -75,13 +75,15 @@ describe('finance panel', () => {
     expect(within(sheet).getByRole('button', { name: 'تأیید و فعال کردن خرید' })).toBeEnabled();
   });
 
-  it('never lets a reviewer decide on a receipt they recorded', async () => {
+  it('locks the decision for someone who may not decide on the receipt', async () => {
     loginAs(FATEMEH);
     renderApp('/finance?open=48220');
     const sheet = await screen.findByRole('dialog', { name: 'نگار صادقی' });
     expect(within(sheet).getByText('۲ واریز با همین مبلغ')).toBeInTheDocument();
     expect(
-      within(sheet).getByText('این فروش یا رسید مال خودتان است، پس همکار دیگری باید تصمیم بگیرد.'),
+      within(sheet).getByText(
+        'فقط دارندهٔ حسابی که پول به آن رفته تأیید یا رد می‌کند، و نه برای فروش خودش.',
+      ),
     ).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'انتخاب واریز و تأیید' })).toBeDisabled();
     expect(within(sheet).getByRole('button', { name: 'رد با دلیل' })).toBeDisabled();
@@ -154,6 +156,36 @@ describe('finance panel', () => {
     expect(await screen.findByLabelText('حداکثر مبلغ تأیید خودکار (تومان)')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'تاریخچهٔ تغییرات' }));
     expect(await screen.findByText(/تأیید خودکار \(امیر عابدی\)/)).toBeInTheDocument();
+  });
+
+  it('makes a cash box for a colleague with them as its holder', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    let sent: Record<string, unknown> | undefined;
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST' && request.url.endsWith('/finance/v1/accounts/'))
+        void request
+          .clone()
+          .json()
+          .then((body: Record<string, unknown>) => {
+            sent = body;
+          });
+    });
+    renderApp('/finance/accounts');
+    await user.click(await screen.findByRole('button', { name: 'افزودن حساب' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('نام حساب'), 'صندوق دلار نیما');
+    await user.click(within(dialog).getByRole('radio', { name: 'صندوق نقدی' }));
+    await user.type(within(dialog).getByRole('combobox', { name: 'دارنده‌ی حساب' }), 'نیما');
+    await user.click(await within(dialog).findByRole('option', { name: /نیما رستمی/ }));
+    // The holder's name fills the "in the name of" field when it is empty.
+    expect(within(dialog).getByLabelText('به نام')).toHaveValue('نیما رستمی');
+    await user.click(within(dialog).getByRole('button', { name: 'ذخیره' }));
+    expect(await toasts().findByText('حساب ساخته شد.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(sent).toMatchObject({ manager: 8, kind: 'cash', holder_name: 'نیما رستمی' });
+    });
+    server.events.removeAllListeners();
   });
 
   it('moves the open invoices before turning an account off', async () => {

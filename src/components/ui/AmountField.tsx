@@ -14,11 +14,17 @@ interface AmountFieldProps extends InputProps {
   decimals?: number | undefined;
 }
 
+/**
+ * Whole digits kept: 15 stay exact in a JavaScript number (below 2^53), so what the field shows is
+ * always what it sends. A 16th digit typed is dropped (a quadrillion tomans is far above any amount).
+ */
+const MAX_WHOLE_DIGITS = 15;
+
 /** The typed text as `1234.5`: Persian/Arabic digits made Latin, the Persian decimal sign a point. */
 function clean(text: string, decimals: number) {
   const latin = toLatinDigits(text).replace(/٫/g, '.');
   const [first = '', ...rest] = latin.replace(/[^\d.]/g, '').split('.');
-  const whole = first.replace(/^0+(?=\d)/, '');
+  const whole = first.replace(/^0+(?=\d)/, '').slice(0, MAX_WHOLE_DIGITS);
   if (!decimals || rest.length === 0) return whole;
   return `${whole || '0'}.${rest.join('').slice(0, decimals)}`;
 }
