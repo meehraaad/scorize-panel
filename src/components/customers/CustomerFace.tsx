@@ -48,6 +48,7 @@ export function CustomerFace({
   face,
   url,
   queryKey,
+  onSaved,
   className,
   plain,
   round = false,
@@ -60,6 +61,8 @@ export function CustomerFace({
   url: string;
   /** The page data that carries `face`, updated after a save. */
   queryKey: QueryKey;
+  /** For a page that keeps the face in other data than `queryKey`. */
+  onSaved?: (face: Face | null) => void;
   className: string;
   plain: string;
 }) {
@@ -93,6 +96,7 @@ export function CustomerFace({
             face={face}
             url={url}
             queryKey={queryKey}
+            onSaved={onSaved}
             onClose={() => setOpen(false)}
           />
         </Suspense>

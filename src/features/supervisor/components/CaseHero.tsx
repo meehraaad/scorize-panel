@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/SectionCard';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { daysUntil, isPast } from '@/lib/dates';
 import { openCaseChat } from '@/lib/supervisor/caseChats';
+import type { Face } from '@/lib/face/api';
 import { caseKey, SUPERVISOR_API, type CaseData } from '../api';
 import { StageChip } from './Chips';
 
@@ -16,7 +17,7 @@ const raised =
 
 type CaseHeroProps = (
   | { data: CaseData; appearance?: 'supervisor' }
-  | { data: CaseData | null; appearance: 'executive'; name: string }
+  | { data: CaseData | null; appearance: 'executive'; name: string; onFace?: (face: Face | null) => void }
 ) & {
   onStage?: () => void;
   children?: ReactNode;
@@ -67,6 +68,7 @@ export function CaseHero(props: CaseHeroProps) {
             face={data.face ?? null}
             url={`${SUPERVISOR_API}/cases/${String(data.id)}/face/`}
             queryKey={caseKey(data.id)}
+            onSaved={props.appearance === 'executive' ? props.onFace : undefined}
             className="size-14 text-xl"
             plain={executive ? 'bg-primary text-on-primary' : 'bg-hero-raised text-on-hero'}
           />

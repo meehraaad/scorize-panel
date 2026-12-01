@@ -25,18 +25,21 @@ export function FaceDialog({
   face,
   url,
   queryKey,
+  onSaved,
   onClose,
 }: {
   name: string;
   face: Face | null;
   url: string;
   queryKey: QueryKey;
+  /** For a page that keeps the face in other data than `queryKey`. */
+  onSaved?: (face: Face | null) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation('notes');
   const [emoji, setEmoji] = useState(face?.emoji ?? '');
   const [color, setColor] = useState<FaceColor>(face?.color || 'plum');
-  const save = useSetFace(url, queryKey);
+  const save = useSetFace(url, queryKey, onSaved);
 
   const submit = (next: Face) =>
     save.mutate(next, {
