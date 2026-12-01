@@ -141,6 +141,22 @@ it('requires a termination reason before changing the contract status in Reports
   expect(await screen.findByText('Contract status updated.')).toBeVisible();
 });
 
+it('shows how the case is doing and hides team details in the customer version', async () => {
+  const user = userEvent.setup();
+  renderApp('/executive/customers/1240/reports');
+  expect(await screen.findByRole('heading', { name: 'Needs attention' })).toBeVisible();
+  expect(screen.getByText('ویزا · آلمان has no owner')).toBeVisible();
+  expect(screen.getByText('Admitted to TU Munich')).toBeVisible();
+  expect(screen.getByText('مرحلهٔ پذیرش · آلمان: اپلای')).toBeVisible();
+  expect(screen.getAllByText('Maryam Kazemi').length).toBeGreaterThan(0);
+  await user.click(screen.getByRole('switch', { name: 'Version to send to the customer' }));
+  expect(screen.getByRole('heading', { name: 'You have 1 admission' })).toBeVisible();
+  expect(screen.queryByText('ویزا · آلمان has no owner')).not.toBeInTheDocument();
+  expect(screen.queryByText('مرحلهٔ پذیرش · آلمان: اپلای')).not.toBeInTheDocument();
+  expect(screen.queryByText('Maryam Kazemi')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Contract status')).not.toBeInTheDocument();
+});
+
 it('puts a kind with one owner in one tab and switches its countries under it', async () => {
   const me = { id: 1, name: 'Maryam Kazemi' };
   const other = { id: 9, name: 'Ali Nouri' };
