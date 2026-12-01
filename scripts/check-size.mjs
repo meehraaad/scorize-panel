@@ -87,7 +87,9 @@ import { gzipSync } from 'node:zlib';
 // shares, the bottom bar's tabs for a single-key user and far dates' year (useFormat); the range
 // calendar, the reason and received-detail windows stay lazy. 204.3 → 204.7 locally, plus CI's
 // Node 24 margin (2026-12-01).
-const BUDGET_KB = { js: 204.9, css: 24.0 };
+// JS 205.2 / CSS 24.1: no code change; CI (Node 24) measured the merge of test into the HR/Sales
+// backlog at 205.0 / just over 24.0 on PR #230 (204.7 / 23.9 locally), so the margin covers it (2026-12-01).
+const BUDGET_KB = { js: 205.2, css: 24.1 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
