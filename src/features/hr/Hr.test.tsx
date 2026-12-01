@@ -198,6 +198,9 @@ describe('HR panel', () => {
     const router = renderApp('/hr');
     expect(await screen.findByRole('heading', { name: 'ساعت کاری تلفن' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/hr/phone-hours');
+    // On a phone its one section is a tab of the bottom bar, not a lone «بیشتر».
+    const links = screen.getAllByRole('link', { name: 'تلفن' });
+    expect(links.some((link) => link.closest('nav')?.className.includes('bottom-0'))).toBe(true);
   });
 
   it('keeps people without the key out', async () => {

@@ -193,7 +193,7 @@ export function FollowUpDialog({
               disabled={save.isPending || createTask.isPending}
             >
               {when && !past
-                ? t('followUpDialog.saveAt', { day: f.weekdayName(when), time: f.time(when) })
+                ? t('followUpDialog.saveAt', { day: f.dayOrDate(when), time: f.time(when) })
                 : day && !past
                   ? t('followUpDialog.saveOn', { day: f.weekday(day) })
                   : t(moving ? 'followUpDialog.move' : 'followUpDialog.save')}
