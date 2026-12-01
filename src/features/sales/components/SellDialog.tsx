@@ -231,7 +231,8 @@ export function SellDialog({
     difference !== 0
       ? [
           t(difference < 0 ? 'sell.less' : 'sell.more', { amount: s.toman(Math.abs(difference)) }),
-          customer.credit > 0 && t('sell.creditAfter'),
+          // At 0 there is nothing for the credit to come off.
+          customer.credit > 0 && (price?.agreed ?? 0) > 0 && t('sell.creditAfter'),
         ]
           .filter(Boolean)
           .join(' ')
