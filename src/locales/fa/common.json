@@ -229,10 +229,6 @@
     "copyCode": "کپی کد",
     "codeCopied": "کپی شد"
   },
-  "update": {
-    "available": "نسخه‌ی جدید پنل آماده است.",
-    "reload": "به‌روزرسانی"
-  },
   "auth": {
     "homeLink": "اسکورایز، صفحه‌ی اصلی",
     "backToSite": "بازگشت به سایت",
