@@ -31,6 +31,8 @@
     "order": "مرتب‌سازی مشتری‌ها",
     "you": "شما",
     "unassigned": "بی‌مسئول",
+    "countryJoin": "، ",
+    "ownerGroup": "{{owner}} · {{n}} خدمت: {{kinds}}",
     "emailing": "در حال ارسال ایمیل",
     "empty": "مشتری‌ای با این فیلترها پیدا نشد.",
     "fileNumber": "شمارهٔ {{n}}",

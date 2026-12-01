@@ -16,7 +16,9 @@ const customerCases = [
     file_number: 1240,
     contract: 'دکترای کانادا',
     services: [
-      { id: 124000, name: 'پذیرش کانادا', owner: { name: 'مریم کاظمی', mine: true } },
+      { id: 124000, name: 'پذیرش · کانادا', owner: { name: 'مریم کاظمی', mine: true } },
+      { id: 124002, name: 'پذیرش · آلمان', owner: { name: 'مریم کاظمی', mine: true } },
+      { id: 124003, name: 'مکاتبه با استاد · کانادا', owner: { name: 'مریم کاظمی', mine: true } },
       { id: 124001, name: 'ویزا', owner: null },
     ],
     stage: 'applying',
