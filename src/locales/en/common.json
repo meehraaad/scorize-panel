@@ -228,10 +228,6 @@
     "copyCode": "Copy code",
     "codeCopied": "Copied"
   },
-  "update": {
-    "available": "A new version of the panel is ready.",
-    "reload": "Update"
-  },
   "auth": {
     "homeLink": "Scorize home page",
     "backToSite": "Back to the website",
