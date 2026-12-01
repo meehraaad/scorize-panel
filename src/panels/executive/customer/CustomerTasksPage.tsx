@@ -8,6 +8,8 @@ import { PageStack } from '@/components/ui/PageColumns';
 import { Pager } from '@/components/ui/Pager';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { SkeletonRows } from '@/components/ui/Skeleton';
+import { TaskById } from '@/features/tasks/components/TaskById';
+import { TASK_CONTEXTS } from '@/panels/taskContexts';
 import { TaskList } from '@/features/sales/components/CustomerTasks';
 import { NewTaskDialog } from '@/features/supervisor/components/NewTaskDialog';
 import { pagesOf } from '@/lib/api/page';
@@ -28,6 +30,7 @@ export default function CustomerTasksPage() {
   const [state, setState] = useState<TaskState>('open');
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
+  const [opened, setOpened] = useState<number | null>(null);
   const refresh = useRefreshCustomerWorkspace(workspace.id, workspace.case?.id);
   const { data, isPlaceholderData, error } = useQuery(
     customerTasksQuery(workspace.id, state, page),
@@ -93,6 +96,7 @@ export default function CustomerTasksPage() {
         ) : (
           <TaskList
             tasks={data.results}
+            onOpen={(task) => setOpened(task.id)}
             action={(task) => <TaskCompleteButton workspace={workspace} task={task} />}
           />
         )}
@@ -100,6 +104,16 @@ export default function CustomerTasksPage() {
           <Pager page={page} pages={pagesOf(data)} onPage={setPage} pending={isPlaceholderData} />
         )}
       </SectionCard>
+      {opened !== null && (
+        <TaskById
+          id={opened}
+          config={TASK_CONTEXTS.executive}
+          onClose={() => {
+            setOpened(null);
+            refresh();
+          }}
+        />
+      )}
       {workspace.case && creating && (
         <NewTaskDialog
           caseId={workspace.case.id}
