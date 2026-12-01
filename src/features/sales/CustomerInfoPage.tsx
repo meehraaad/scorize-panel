@@ -112,7 +112,10 @@ export function CustomerInfoEditor({
           </div>
         </div>
       )}
-      <fieldset disabled={readOnly} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+      <fieldset
+        disabled={readOnly}
+        className={`m-0 flex min-w-0 flex-col border-0 p-0 ${source ? 'gap-5' : 'gap-4'}`}
+      >
         <PersonalCard />
         {source ? (
           <>

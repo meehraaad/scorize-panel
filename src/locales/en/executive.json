@@ -104,6 +104,11 @@
       "documents": "There are no case documents for this customer yet.",
       "reports": "There are no case reports for this customer yet."
     },
+    "info": {
+      "autosave": "Saves automatically",
+      "note": "The same form sales and the customer see; every change is logged under your name in activities.",
+      "readOnly": "Read only"
+    },
     "call": "Call",
     "nextDue": "My next task · {{when}}",
     "myTasks": "All my tasks · {{n}}",
