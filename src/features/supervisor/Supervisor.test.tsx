@@ -312,7 +312,7 @@ describe('case file links for the executive panel', () => {
   });
 
   it.each([
-    ['', 'summary'],
+    ['', 'desk'],
     ['/documents', 'documents'],
     ['/activity', 'reports'],
     ['/services/124001', 'desk/124001'],
