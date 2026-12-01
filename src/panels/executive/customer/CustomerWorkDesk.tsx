@@ -3,11 +3,31 @@ import { NavLink, Outlet, useOutletContext, useParams } from 'react-router';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageStack } from '@/components/ui/PageColumns';
+import { SectionNav } from '@/components/ui/SectionNav';
 import { useUser } from '@/lib/auth/session';
-import { serviceTitle } from '@/features/supervisor/api/services';
+import { serviceTitle, type CaseService } from '@/features/supervisor/api/services';
 import { CustomerWritingDesk } from './CustomerWritingDesk';
 import { type CustomerWorkspace } from './api';
 import { customerWorkspacePath } from './paths';
+
+/**
+ * One tab per service, except a kind whose countries all have the same owner: that kind is one
+ * tab, and its countries switch under it. When owners differ, each country keeps its own tab.
+ */
+function deskTabs(services: CaseService[]) {
+  const kinds = new Map<string, CaseService[]>();
+  for (const service of services)
+    kinds.set(service.kind, [...(kinds.get(service.kind) ?? []), service]);
+  const tabs: CaseService[][] = [];
+  for (const group of kinds.values()) {
+    const owner = group[0]?.owner?.id ?? null;
+    const shared =
+      group.length > 1 && group.every((service) => (service.owner?.id ?? null) === owner);
+    if (shared) tabs.push(group);
+    else tabs.push(...group.map((service) => [service]));
+  }
+  return tabs;
+}
 
 export default function CustomerWorkDesk() {
   const { t } = useTranslation(['executive', 'writer']);
@@ -17,25 +37,33 @@ export default function CustomerWorkDesk() {
   const { services, writing, id } = workspace;
   const tabs = services.filter((service) => workspace.service_tabs.includes(service.id));
   const canReadWriting = writing.length > 0;
+  const countries = deskTabs(tabs).find((group) =>
+    group.some((service) => String(service.id) === active),
+  );
   return (
     <PageStack>
       {(tabs.length > 0 || canReadWriting) && (
         <nav className="customer-service-tabs" aria-label={t('workspace.serviceTabs')}>
-          {tabs.map((service) => (
-            <NavLink
-              key={service.id}
-              end
-              to={customerWorkspacePath(id, `desk/${String(service.id)}`)}
-              className={({ isActive }) => buttonClass(isActive ? 'dark' : 'outline')}
-            >
-              {serviceTitle(service)}
-              <span className="text-label font-normal">
-                {service.owner?.id === staff
-                  ? t('customers.you')
-                  : (service.owner?.name ?? t('customers.unassigned'))}
-              </span>
-            </NavLink>
-          ))}
+          {deskTabs(tabs).map((group) => {
+            const [first] = group;
+            if (!first) return null;
+            const current = group.find((service) => String(service.id) === active);
+            return (
+              <NavLink
+                key={first.id}
+                end
+                to={customerWorkspacePath(id, `desk/${String((current ?? first).id)}`)}
+                className={({ isActive }) => buttonClass(isActive ? 'dark' : 'outline')}
+              >
+                {group.length > 1 ? first.name : serviceTitle(first)}
+                <span className="text-label font-normal">
+                  {first.owner?.id === staff
+                    ? t('customers.you')
+                    : (first.owner?.name ?? t('customers.unassigned'))}
+                </span>
+              </NavLink>
+            );
+          })}
           {canReadWriting && (
             <NavLink
               end
@@ -46,6 +74,16 @@ export default function CustomerWorkDesk() {
             </NavLink>
           )}
         </nav>
+      )}
+      {countries && countries.length > 1 && (
+        <SectionNav
+          label={t('workspace.countries')}
+          sections={countries.map((service) => ({
+            id: String(service.id),
+            to: customerWorkspacePath(id, `desk/${String(service.id)}`),
+            label: service.country ?? service.name,
+          }))}
+        />
       )}
       {active &&
         active !== 'writing' &&
