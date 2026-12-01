@@ -179,8 +179,7 @@ function Totals({ total }: { total: FlowCurrency }) {
   const { t } = useTranslation('finance');
   const f = useFormat();
   const m = useFinanceFormat();
-  const signed = (sign: '+' | '−', amount: number) =>
-    amount ? `${sign}${f.number(amount)}` : f.number(0);
+  const signed = m.signed;
   return (
     <div className="flex flex-col gap-2">
       <p className="m-0 text-sm font-semibold text-text-2">
@@ -235,8 +234,12 @@ function AccountLine({ row, seesOutgoing }: { row: FlowAccount; seesOutgoing: bo
         </Chip>
       </div>
       <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
-        <Figure label={t('flow.in')} value={`+${money(row.in.total)}`} tone="text-good" />
-        <Figure label={t('flow.out')} value={`−${money(row.out.total)}`} />
+        <Figure
+          label={t('flow.in')}
+          value={m.signed('+', row.in.total, row.account.currency)}
+          tone="text-good"
+        />
+        <Figure label={t('flow.out')} value={m.signed('−', row.out.total, row.account.currency)} />
         {(row.transfers.in > 0 || row.transfers.out > 0) && (
           <Figure
             label={t('flow.transfers')}

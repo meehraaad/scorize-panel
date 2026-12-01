@@ -330,7 +330,7 @@ function OutgoingLine({
       </span>
       <span className="order-1 flex items-center justify-between gap-3 lg:order-none">
         <span className="text-lead font-bold tabular-nums lg:text-body">
-          {t('explain.out', { amount: m.money(row.amount, row.currency) })}
+          {m.signed('−', row.amount, row.currency)}
         </span>
         <span className="lg:hidden">
           <Chip tone={STATE_TONE[state]} small>
@@ -372,7 +372,7 @@ function OutgoingLine({
             tip={action.label}
             aria-label={t('outgoing.actionFor', {
               action: action.label,
-              amount: t('explain.out', { amount: m.money(row.amount, row.currency) }),
+              amount: m.signed('−', row.amount, row.currency),
             })}
           />
         )}

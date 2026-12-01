@@ -597,7 +597,6 @@
       "linked": "Linked to the booked expense. It counts once."
     },
     "noHolder": "No one holds this account now; the finance team explains it.",
-    "out": "−{{amount}}",
     "when": "{{day}}, {{time}}",
     "titleNeeded": "Write a line on what it was for.",
     "categoryNeeded": "Pick a category."

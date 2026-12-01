@@ -101,7 +101,7 @@ export function ExplainSheet({
             </p>
           )}
           <AmountHeader
-            amount={t('explain.out', { amount: m.money(ask.amount, ask.currency) })}
+            amount={m.signed('−', ask.amount, ask.currency)}
             where={t('explain.from', {
               account: m.account(ask.account),
               when: t('explain.when', { day: f.dateShort(when), time: f.time(when) }),

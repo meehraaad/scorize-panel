@@ -45,7 +45,9 @@ describe('money out («خروجی‌ها»)', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/outgoing');
-    await user.click(await screen.findByRole('button', { name: /^توضیح این برداشت، −۲۵۰٬۰۰۰/ }));
+    await user.click(
+      await screen.findByRole('button', { name: /^توضیح این برداشت، \u2066−۲۵۰٬۰۰۰\u2069 تومان/ }),
+    );
     const dialog = await screen.findByRole('dialog', { name: 'این پول برای چه بود؟' });
     const save = within(dialog).getByRole('button', { name: 'ثبت توضیح' });
     // Save says what is missing instead of greying out.

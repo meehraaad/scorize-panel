@@ -28,16 +28,36 @@ export const DEPOSIT_TONE: Record<Deposit['state'], ChipTone> = {
 export const sideName = (side: HandoverSide) =>
   side.kind === 'cash' && side.holder ? side.holder.name : side.title;
 
+export type Sign = '+' | '−';
+
+/**
+ * A signed number kept left to right in Persian text (LRI … PDI): the sign stays stuck to the
+ * digits on their left wherever the text around it flows, so + and − land on the same side.
+ */
+const ltr = (text: string) => `\u2066${text}\u2069`;
+
 /** The finance pages' own formats on top of `useFormat`: tomans, an amount in its currency, an account. */
 export function useFinanceFormat() {
   const { t } = useTranslation('finance');
   const f = useFormat();
   const toman = (amount: number) => t('toman', { amount: f.number(amount) });
+  const money = (amount: number, currency: Currency) =>
+    f.price(amount, CURRENCY_CODE[currency], (value) => t('toman', { amount: value }));
   return {
     toman,
     /** An amount in its own currency (the toman through the page's own words). */
-    money: (amount: number, currency: Currency) =>
-      f.price(amount, CURRENCY_CODE[currency], (value) => t('toman', { amount: value })),
+    money,
+    /**
+     * Money in or out with its sign («−۲۵۰٬۰۰۰ تومان», «+€۱٬۵۰۰»): the sign and digits as one
+     * left-to-right piece, the toman's word outside it. Zero has no sign. No currency: the number.
+     */
+    signed: (sign: Sign, amount: number, currency?: Currency) => {
+      if (!amount) return currency ? money(0, currency) : f.number(0);
+      if (!currency) return ltr(`${sign}${f.number(amount)}`);
+      return currency === 'toman'
+        ? t('toman', { amount: ltr(`${sign}${f.number(amount)}`) })
+        : ltr(`${sign}${money(amount, currency)}`);
+    },
     /** «ملت •••• ۴۴۲۱»: the bank (or the account's title) and the number's last 4 digits. */
     account: (account: MaskedAccount | null) =>
       account

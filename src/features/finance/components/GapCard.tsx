@@ -6,7 +6,7 @@ import { Chip } from '@/components/ui/Chip';
 import { useWide } from '@/components/ui/useWide';
 import { useFormat } from '@/lib/i18n/useFormat';
 import type { BalanceGap, FlowAccount } from '../api';
-import { useFinanceFormat } from '../format';
+import { useFinanceFormat, type Sign } from '../format';
 
 /** Wide enough for the chain beside its explanation; narrower, the chain folds under the facts. */
 const SIDE_BY_SIDE = 720;
@@ -30,6 +30,7 @@ export function GapCard({
   const wide = useWide(card, SIDE_BY_SIDE);
   const open = row.gaps.filter((gap) => gap.state === 'open');
   const money = (amount: number) => m.money(amount, row.account.currency);
+  const signed = (sign: Sign, amount: number) => m.signed(sign, amount, row.account.currency);
   const headingId = `gap-account-${String(row.account.id)}`;
 
   return (
@@ -61,6 +62,7 @@ export function GapCard({
           holder={row.holder?.name ?? null}
           wide={wide}
           money={money}
+          signed={signed}
           onExplain={() => onExplain(gap)}
         />
       ))}
@@ -73,12 +75,14 @@ function GapBody({
   holder,
   wide,
   money,
+  signed,
   onExplain,
 }: {
   gap: BalanceGap;
   holder: string | null;
   wide: boolean;
   money: (amount: number) => string;
+  signed: (sign: Sign, amount: number) => string;
   onExplain: () => void;
 }) {
   const { t } = useTranslation('finance');
@@ -105,7 +109,7 @@ function GapBody({
       }`}
     >
       {wide ? (
-        <Chain gap={gap} money={money} />
+        <Chain gap={gap} money={money} signed={signed} />
       ) : (
         <div className="flex flex-col gap-2 pt-3">
           <Fact label={t('flow.gap.expected')} value={money(gap.expected)} />
@@ -126,7 +130,7 @@ function GapBody({
               <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-primary-text">
                 {t('flow.gap.messages')}
               </summary>
-              <Chain gap={gap} money={money} />
+              <Chain gap={gap} money={money} signed={signed} />
             </details>
             {explain}
           </>
@@ -158,7 +162,15 @@ function Fact({
  * it (most carry no balance), a dashed line with what the balance should have been, and the bank's
  * figure that doesn't match.
  */
-function Chain({ gap, money }: { gap: BalanceGap; money: (amount: number) => string }) {
+function Chain({
+  gap,
+  money,
+  signed,
+}: {
+  gap: BalanceGap;
+  money: (amount: number) => string;
+  signed: (sign: Sign, amount: number) => string;
+}) {
   const { t } = useTranslation('finance');
   const f = useFormat();
   const when = (at: string) => t('flow.dayTime', { day: f.dateShort(at), time: f.time(at) });
@@ -181,7 +193,7 @@ function Chain({ gap, money }: { gap: BalanceGap; money: (amount: number) => str
             when: when(step.at),
           })}
           note={step.balance === null ? t('flow.gap.noBalance') : t('flow.gap.balance')}
-          value={`${step.direction === 'in' ? '+' : '−'}${money(step.amount)}`}
+          value={signed(step.direction === 'in' ? '+' : '−', step.amount)}
           tone={step.direction === 'in' ? 'text-good' : ''}
         />
       ))}
