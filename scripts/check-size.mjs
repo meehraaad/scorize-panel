@@ -80,7 +80,9 @@ import { gzipSync } from 'node:zlib';
 // and the dialogs stay lazy. +0.1 KB locally, plus CI's Node 24 margin (2026-11-30).
 // JS 204.4 / CSS 23.9: no code change; CI (Node 24) measured the phase-8 build a few bytes over
 // 204.2 / 23.8 on PR #225, so the margin covers it (2026-11-30).
-const BUDGET_KB = { js: 204.4, css: 23.9 };
+// CSS 24.0: test's service stepper and hidden scrollbars (8fd3ee8, cbb85c7) measure 23.925 locally
+// with no other change; the executive customers' merged owner pills add nothing measurable (2026-12-01).
+const BUDGET_KB = { js: 204.4, css: 24.0 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
