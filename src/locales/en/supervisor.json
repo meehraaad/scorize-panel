@@ -762,6 +762,7 @@
     "conversation": "This service's conversation",
     "stages": "Stages",
     "state": {
+      "now": "now",
       "done": "done",
       "ahead": "ahead"
     },
