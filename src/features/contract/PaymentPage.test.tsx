@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { getResponse, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
+import { handlers } from '@/mocks/handlers';
 import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 
@@ -65,6 +66,89 @@ describe('payment page', () => {
     await openPayment('/payments/501?method=receipt');
     expect(screen.getByRole('region', { name: 'پرداخت با رسید' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^پرداخت ۴۵/ })).toBeNull();
+    // No code when the account's bank SMS doesn't carry one.
+    expect(screen.queryByText('کد واریز')).toBeNull();
+  });
+
+  it('tells the customer when the invoice moved to a new account', async () => {
+    server.use(
+      http.get('/api/applicant/v1/payments/501/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        const data = (await answer?.json()) as { bank: object };
+        return HttpResponse.json({
+          ...data,
+          bank: { ...data.bank, changed_at: '2026-11-23T08:00:00Z' },
+        });
+      }),
+    );
+    await openPayment('/payments/501?method=receipt');
+    const form = screen.getByRole('region', { name: 'پرداخت با رسید' });
+    expect(within(form).getByText(/حساب مقصد این فاکتور .* عوض شد/)).toBeInTheDocument();
+    expect(within(form).getByText('ملت')).toBeInTheDocument();
+  });
+
+  it('asks for the transfer code when the bank sends it back', async () => {
+    server.use(
+      http.get('/api/applicant/v1/payments/501/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        const data = (await answer?.json()) as { bank: object };
+        return HttpResponse.json({ ...data, bank: { ...data.bank, code: '482913' } });
+      }),
+    );
+    await openPayment('/payments/501?method=receipt');
+    const form = screen.getByRole('region', { name: 'پرداخت با رسید' });
+    expect(within(form).getByText('482913')).toBeInTheDocument();
+    expect(within(form).getByText(/در شرح انتقال بنویسید/)).toBeInTheDocument();
+  });
+
+  it("shows an instalment's whole contract under its invoice", async () => {
+    await openPayment('/payments/501');
+    const list = screen.getByRole('list', { name: 'قسط‌های قرارداد' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows).toHaveLength(4);
+    const row = (index: number) => rows[index] ?? list;
+    // This invoice's row is marked and has no link to itself; the paid ones open their invoices.
+    expect(rows[2]).toHaveAttribute('aria-current', 'true');
+    expect(within(row(2)).queryByRole('link')).toBeNull();
+    expect(within(row(0)).getByRole('link', { name: 'فاکتور پیش‌پرداخت' })).toHaveAttribute(
+      'href',
+      '/payments/505',
+    );
+    expect(within(row(3)).queryByRole('link')).toBeNull();
+    expect(screen.getByText('۲ از ۴ قسط پرداخت شد.')).toBeInTheDocument();
+  });
+
+  it('never shows the toman card for a euro instalment with no euro account', async () => {
+    server.use(
+      http.get('/api/applicant/v1/payments/501/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        const data = (await answer?.json()) as { bank: object };
+        return HttpResponse.json({
+          ...data,
+          currency: 'EUR',
+          amount: 3000,
+          total: 3000,
+          bank: { ...data.bank, card: '', iban: '' },
+        });
+      }),
+    );
+    await openPayment('/payments/501');
+    const form = screen.getByRole('region', { name: 'پرداخت با رسید' });
+    expect(within(form).getByText('برای این واحد پول هنوز حسابی ثبت نشده')).toBeInTheDocument();
+    expect(within(form).queryByRole('button', { name: /^کپی/ })).toBeNull();
+    expect(within(form).queryByLabelText('فایل رسید')).toBeNull();
+  });
+
+  it('hides card transfer when this invoice cannot take a receipt', async () => {
+    server.use(
+      http.get('/api/applicant/v1/payments/502/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        return HttpResponse.json({ ...((await answer?.json()) as object), receipt_allowed: false });
+      }),
+    );
+    await openPayment('/payments/502?method=receipt');
+    expect(screen.queryByRole('region', { name: 'پرداخت با رسید' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'پرداخت کارت‌به‌کارت' })).toBeNull();
   });
 
   it('takes a discount code and the wallet credit before the bank', async () => {
@@ -218,12 +302,20 @@ describe('an invoice by its public link', () => {
 
   it('shows it signed out, with the way to sign in and pay', async () => {
     renderApp('/pay/TOKEN502');
-    expect(await screen.findByRole('heading', { name: 'فاکتور پرداخت' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /^فاکتور پرداخت/ })).toBeInTheDocument();
     expect(screen.getByText('در انتظار پرداخت')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'ورود و پرداخت آنلاین' })).toHaveAttribute(
       'href',
       expect.stringContaining('TOKEN502'),
     );
+  });
+
+  it('says which instalment of the contract it is', async () => {
+    renderApp('/pay/TOKEN501');
+    expect(
+      await screen.findByRole('heading', { name: 'قسط ۲ از ۳', level: 1 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('برای سارا احمدی')).toBeInTheDocument();
   });
 
   it('sends its owner to the payment page', async () => {

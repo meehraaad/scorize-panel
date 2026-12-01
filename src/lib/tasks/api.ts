@@ -29,7 +29,14 @@ export const TASKS_KEY = ['tasks'] as const;
 export const TASKS_API = '/staff/v1/tasks';
 
 /** The panels with tasks of their own, in the panels' order. */
-const PANELS_WITH_TASKS = ['supervisor', 'executive', 'sales', 'marketing', 'hr'] as const;
+const PANELS_WITH_TASKS = [
+  'supervisor',
+  'executive',
+  'sales',
+  'marketing',
+  'hr',
+  'finance',
+] as const;
 
 /** `staff`: the shared tasks page (`/tasks`) of a staff member outside these panels (no people's pages). */
 export type TasksPanel = (typeof PANELS_WITH_TASKS)[number] | 'staff';

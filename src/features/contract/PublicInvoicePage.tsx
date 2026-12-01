@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams } from 'react-router';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Card } from '@/components/ui/Card';
-import { Chip } from '@/components/ui/Chip';
+import { InvoiceCard } from '@/components/invoice/InvoiceCard';
+import { type ChipTone } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Notice';
 import { loginHref } from '@/lib/auth/session';
@@ -41,10 +42,8 @@ export default function PublicInvoicePage() {
           <h1 className="m-0 text-xl font-bold">{t('payment.failed.title')}</h1>
           <p className="m-0 text-sm leading-7 text-text-2">{t('payment.failed.refund')}</p>
         </Card>
-      ) : (
-        <Header invoice={data} />
-      )}
-      <Items invoice={data} />
+      ) : null}
+      <Invoice invoice={data} />
       {data.status !== 'paid' && (
         <div className="flex flex-col gap-2">
           <a href={login} className={buttonClass('primary', '', 'lg', 'rounded')}>
@@ -65,25 +64,6 @@ export default function PublicInvoicePage() {
             </p>
           )}
         </div>
-      )}
-    </div>
-  );
-}
-
-function Header({ invoice }: { invoice: PublicInvoice }) {
-  const { t } = useTranslation('contract');
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="m-0 text-xl font-bold">{t('payment.public.title')}</h1>
-        <Chip tone={invoice.status === 'expired' ? 'neutral' : 'warn'} dot>
-          {t(`payment.public.status.${invoice.status}`)}
-        </Chip>
-      </div>
-      {invoice.seller && invoice.customer && (
-        <p className="m-0 text-sm leading-7 text-text-2">
-          {t('payment.public.madeBy', { seller: invoice.seller, customer: invoice.customer })}
-        </p>
       )}
     </div>
   );
@@ -124,48 +104,65 @@ function Paid({ invoice, login }: { invoice: PublicInvoice; login: string }) {
   );
 }
 
-function Items({ invoice }: { invoice: PublicInvoice }) {
+const TONE: Record<PublicInvoice['status'], ChipTone> = {
+  unpaid: 'warn',
+  review: 'info',
+  declined: 'danger',
+  paid: 'good',
+  expired: 'neutral',
+  failed: 'danger',
+  checking: 'info',
+};
+
+/** The invoice itself, the same card every role sees: whose and which, the amount, the lines. */
+function Invoice({ invoice }: { invoice: PublicInvoice }) {
   const { t } = useTranslation('contract');
   const f = useFormat();
   const money = useMoney(invoice.currency);
-  const rows: [string, string][] = [];
-  if (invoice.credit_used > 0) {
-    rows.push([t('payment.public.sum'), money(invoice.total + invoice.credit_used)]);
-    rows.push([t('payment.credit'), `−${money(invoice.credit_used)}`]);
-  }
-  rows.push([t('payment.created'), f.dateTime(invoice.created_at)]);
+  const amount = f.amountParts(invoice.amount, invoice.currency, t('start.toman'));
+  const which = invoice.instalment
+    ? invoice.instalment.number === 0
+      ? t('installments.prepayment')
+      : t('payment.public.instalmentOf', {
+          n: f.number(invoice.instalment.number ?? 0),
+          count: f.number(invoice.instalment.count),
+        })
+    : null;
+  const caption = [
+    which ?? t('payment.public.title'),
+    invoice.seller && t('payment.public.seller', { name: invoice.seller }),
+  ]
+    .filter(Boolean)
+    .join('، ');
+  const totals = [
+    ...(invoice.credit_used > 0
+      ? [
+          { label: t('payment.public.sum'), value: money(invoice.total + invoice.credit_used) },
+          { label: t('payment.credit'), value: money(invoice.credit_used), cut: true },
+        ]
+      : []),
+    { label: t('payment.created'), value: f.dateTime(invoice.created_at) },
+  ];
 
   return (
-    <Card className="overflow-hidden">
-      <ol className="m-0 list-none p-0">
-        {invoice.items.map((item, index) => (
-          <li
-            key={`${String(index)}-${item.label}`}
-            className="flex justify-between gap-3 px-5 py-3 text-[15px] shadow-[inset_0_1px_0_var(--hair)] first:shadow-none"
-          >
-            <span>
-              {f.number(index + 1)}. {item.label}
-            </span>
-            <b className="whitespace-nowrap tabular-nums">{money(item.amount)}</b>
-          </li>
-        ))}
-      </ol>
-      <dl className="m-0">
-        {rows.map(([label, value]) => (
-          <div
-            key={label}
-            className="flex justify-between gap-3 px-5 py-3 text-sm shadow-[inset_0_1px_0_var(--hair)]"
-          >
-            <dt className="text-text-2">{label}</dt>
-            <dd className="m-0">{value}</dd>
-          </div>
-        ))}
-        <div className="flex items-baseline justify-between gap-3 px-5 py-3.5 shadow-[inset_0_1px_0_var(--hair)]">
-          <dt className="text-sm text-text-2">{t('payment.amount')}</dt>
-          <dd className="m-0 text-lg font-bold tabular-nums">{money(invoice.amount)}</dd>
-        </div>
-      </dl>
-    </Card>
+    <InvoiceCard
+      headingId="public-invoice"
+      level={1}
+      caption={caption}
+      amount={amount.amount}
+      unit={amount.unit}
+      status={{ label: t(`payment.public.status.${invoice.status}`), tone: TONE[invoice.status] }}
+      lines={invoice.items.map((item) => ({ label: item.label, amount: money(item.amount) }))}
+      totals={totals}
+      payable={{ label: t('payment.amount'), value: money(invoice.amount) }}
+      footer={
+        invoice.customer && (
+          <span className="text-small text-text-2">
+            {t('payment.public.for', { customer: invoice.customer })}
+          </span>
+        )
+      }
+    />
   );
 }
 

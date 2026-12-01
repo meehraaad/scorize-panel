@@ -26,11 +26,7 @@ export const EVENT_COLOR: Record<HrEventKind, string> = {
   birthday: 'var(--cal-3)',
 };
 
-/** A whole number of Tomans typed with Persian or Latin digits and separators; null if none. */
-export function parseAmount(value: string) {
-  const digits = toLatinDigits(value).replace(/\D/g, '');
-  return digits ? Number(digits) : null;
-}
+export { parseAmount } from '@/lib/text';
 
 export { fieldErrors } from '@/lib/api/fieldErrors';
 

@@ -25,8 +25,14 @@ export interface PaymentRow {
   id: number;
   /** What it pays for, localized. */
   what: string;
-  /** Toman, after discounts and credit. */
+  /** In `currency`, after discounts and credit. */
   amount: number;
+  /** The account's currency: ISO 4217, `IRT` for the toman (lang finance phase 2, part 3). */
+  currency: string;
+  /** The invoice link to text or copy, while it is unpaid. */
+  link: string | null;
+  /** Which contract instalment it pays (number 0: the prepayment). */
+  instalment: { id: number; number: number; count: number } | null;
   method: PaymentMethod;
   status: PaymentStatus;
   created_at: string;
@@ -46,11 +52,28 @@ export interface PaymentRow {
 export interface CustomerInstalment extends Instalment {
   /** A receipt of it waits for review. */
   review: boolean;
+  /** 0: the prepayment, then 1, 2, … of `count`. */
+  number: number;
+  count: number;
+  currency: string;
+  /** Its open invoice (the system makes one when it falls due); null before that or once paid. */
+  payment: InstalmentInvoice | null;
+}
+
+/** An instalment's open invoice, as the seller sends it. */
+export interface InstalmentInvoice {
+  id: number;
+  status: 'pending' | 'pending_receipt' | 'receipt_declined';
+  factor: { sent_at: string; opened: boolean } | null;
+  link: string | null;
+  /** It may go by SMS: toman only (the SMS says toman); otherwise the link is copied. */
+  sms: boolean;
 }
 
 export interface PaymentsData {
   /** Destination accounts for card transfers. */
-  wallets: { id: number; name: string }[];
+  /** Sellable accounts, masked: the bank and the card's last 4 digits (lang `tabs.card_wallets`). */
+  wallets: { id: number; name: string; bank?: string; tail?: string }[];
   results: PaymentRow[];
   /** The customer's contract instalments, the prepayment first; empty without a contract. */
   instalments: CustomerInstalment[];

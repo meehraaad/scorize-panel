@@ -37,6 +37,7 @@ import {
   failed,
   listHolderOf,
   recordInstalmentReceipt,
+  sendInstalmentInvoice,
   stateOrError,
   upcomingVisitOf,
 } from './sales';
@@ -526,6 +527,37 @@ export const salesStaffHandlers = [
       // Nima is a plain seller: a receipt he records waits for review.
       confirms_receipts: false,
     }));
+  }),
+  http.post(`${BASE}/instalments/:id/invoice/`, ({ params }) => {
+    const data = stateOrError();
+    if (failed(data)) return data;
+    const row = sendInstalmentInvoice(data, id(params));
+    if (row === 404) return notFound();
+    if (row === 409 || !row.payment)
+      return HttpResponse.json(
+        { detail: 'This instalment is already paid.', code: 'paid' },
+        { status: 409 },
+      );
+    return HttpResponse.json({
+      payment: {
+        id: row.payment.id,
+        what: row.title,
+        amount: row.amount ?? 0,
+        method: 'receipt',
+        status: row.payment.status,
+        created_at: new Date().toISOString(),
+        lines: [],
+        wallet: 1,
+        reference: null,
+        receipt: null,
+        factor: row.payment.factor,
+        pay_url: '',
+        currency: row.currency,
+        link: row.payment.link,
+        instalment: { id: row.id, number: row.number, count: row.count },
+      },
+      sent: row.payment.sms,
+    });
   }),
   http.post(`${BASE}/instalments/:id/receipt/`, async ({ params, request }) => {
     const data = stateOrError();

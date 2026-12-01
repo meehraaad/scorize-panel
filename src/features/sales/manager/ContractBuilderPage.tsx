@@ -2,6 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router';
+import { AmountField } from '@/components/ui/AmountField';
 import { Button } from '@/components/ui/Button';
 import { BackLink } from '@/components/ui/BackLink';
 import { ChoiceGroup, SelectField, TextAreaField, TogglePill } from '@/components/ui/Choices';
@@ -779,55 +780,32 @@ function Settings({ data }: { data: ContractBuilder }) {
   );
 
   const amountField = (key: 'min_amount' | 'max_amount', error?: string) => (
-    <TextField
-      type="number"
-      inputMode="numeric"
-      dir="ltr"
-      min={0}
+    <AmountField
       label={t(`manager.builder.settings.${key}`)}
       hint={t('manager.builder.settings.amountHint')}
       error={error}
-      value={form[key] === null ? '' : String(form[key])}
-      onChange={(event) =>
-        set(
-          key,
-          event.target.value === '' ? null : Math.max(0, Math.round(Number(event.target.value))),
-        )
-      }
+      value={form[key]}
+      onChange={(value) => set(key, value)}
     />
   );
   const countField = (key: 'min_applies' | 'max_applies', error?: string) => (
-    <TextField
-      type="number"
-      inputMode="numeric"
-      dir="ltr"
-      min={1}
-      max={60}
+    <AmountField
       label={t(`manager.builder.settings.${key}`)}
       hint={t(`manager.builder.settings.${key}Hint`)}
       error={error}
-      value={String(form[key])}
-      onChange={(event) =>
-        set(key, Math.min(60, Math.max(1, Math.round(Number(event.target.value)))))
-      }
+      value={form[key]}
+      onChange={(value) => set(key, Math.min(60, Math.max(1, value ?? 1)))}
     />
   );
   const numberField = (
     key: 'approval_above' | 'min_prepayment' | 'max_instalments',
     max: number,
   ) => (
-    <TextField
-      type="number"
-      inputMode="numeric"
-      dir="ltr"
-      min={key === 'max_instalments' ? 1 : 0}
-      max={max}
+    <AmountField
       label={t(`manager.builder.rules.${key}`)}
       hint={t(`manager.builder.rules.${key}Hint`)}
-      value={String(form[key])}
-      onChange={(event) =>
-        set(key, Math.min(max, Math.max(0, Math.round(Number(event.target.value)))))
-      }
+      value={form[key]}
+      onChange={(value) => set(key, Math.min(max, Math.max(0, value ?? 0)))}
     />
   );
   const steps = (
@@ -892,11 +870,7 @@ function Settings({ data }: { data: ContractBuilder }) {
         />
         {listed ? (
           <>
-            <TextField
-              type="number"
-              inputMode="numeric"
-              dir="ltr"
-              min={0}
+            <AmountField
               label={t('manager.builder.services.price')}
               hint={
                 price === null
@@ -904,14 +878,8 @@ function Settings({ data }: { data: ContractBuilder }) {
                   : `${money(price)} · ${t('manager.builder.services.priceHint')}`
               }
               error={price === null ? t('manager.builder.services.priceMissing') : undefined}
-              value={price === null ? '' : String(price)}
-              onChange={(event) =>
-                setPrice(
-                  event.target.value === ''
-                    ? null
-                    : Math.max(0, Math.round(Number(event.target.value))),
-                )
-              }
+              value={price}
+              onChange={setPrice}
             />
             <ul className="m-0 flex list-none flex-col gap-3 p-0">
               {services.map((row) => (
@@ -952,15 +920,10 @@ function Settings({ data }: { data: ContractBuilder }) {
                 key={row.feature}
                 className="grid grid-cols-1 items-start gap-2 rounded-2xl p-4 shadow-[inset_0_0_0_1px_var(--line-2)] sm:grid-cols-[1fr_auto]"
               >
-                <TextField
-                  type="number"
-                  inputMode="numeric"
-                  dir="ltr"
-                  min={0}
+                <AmountField
                   label={t('manager.builder.settings.priceOf', {
                     name: t(`manager.contracts.feature.${row.feature}`),
                   })}
-                  value={row.price === null ? '' : String(row.price)}
                   hint={
                     row.price
                       ? money(row.price)
@@ -968,14 +931,8 @@ function Settings({ data }: { data: ContractBuilder }) {
                         ? t('manager.builder.prices.free')
                         : t('manager.builder.prices.none')
                   }
-                  onChange={(event) =>
-                    change(index, {
-                      price:
-                        event.target.value === ''
-                          ? null
-                          : Math.max(0, Math.round(Number(event.target.value))),
-                    })
-                  }
+                  value={row.price}
+                  onChange={(price) => change(index, { price })}
                 />
                 <Switch
                   label={t('manager.builder.prices.offered')}

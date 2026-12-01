@@ -45,6 +45,7 @@ const REZA = 4; // sales manager
 const BAHAR = 5; // a founder (src/mocks/assistant.ts)
 const AMIR = 6; // a superuser: the messages section (src/mocks/messages.ts)
 const ELHAM = 7; // the marketing team (src/mocks/marketing.ts)
+const FATEMEH = 8; // finance reviewer (src/mocks/finance.ts)
 const HIRE = 603; // a new hire with her personal details form open (src/mocks/hr.ts)
 const ERFAN = 105; // a customer with history, purchases and payments (src/mocks/sales.ts)
 
@@ -246,6 +247,22 @@ const PAGES: PageCase[] = [
     '/hr/access/keys',
     '/hr/access/history',
   ].map((path) => ({ path, user: AMIR })),
+  // Finance panel (src/mocks/finance.ts): Amir holds every key, Fatemeh reviews and reads reports.
+  ...[
+    '/finance',
+    '/finance?tab=deposits',
+    '/finance/received',
+    '/finance/received?period=last&currency=toman',
+    '/finance/outgoing',
+    '/finance/outgoing?tab=all&source=manual&period=month',
+    '/finance/flow',
+    '/finance/flow?period=last&currency=usd',
+    '/finance/cash',
+    '/finance/accounts',
+    '/finance/templates',
+  ].map((path) => ({ path, user: AMIR })),
+  { path: '/finance', user: FATEMEH },
+  { path: '/finance/received', user: FATEMEH },
   // The new hire's form (docs/backend-changes.md OB3).
   { path: '/me/onboarding', user: HIRE },
   {

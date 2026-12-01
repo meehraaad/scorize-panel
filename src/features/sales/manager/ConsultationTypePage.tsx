@@ -2,6 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
+import { AmountField } from '@/components/ui/AmountField';
 import { BackLink } from '@/components/ui/BackLink';
 import { Button } from '@/components/ui/Button';
 import { ChoiceGroup, SelectField } from '@/components/ui/Choices';
@@ -322,17 +323,12 @@ function TypeForm({ item }: { item: ConsultationTypeRow | null }) {
               title={t('manager.consultations.price.title')}
             >
               <div className="flex flex-col gap-4">
-                <TextField
-                  type="number"
-                  inputMode="numeric"
-                  dir="ltr"
-                  min={0}
-                  step={10000}
+                <AmountField
                   label={t('manager.consultations.price.price')}
-                  value={draft.price}
                   hint={draft.price ? s.toman(Number(draft.price)) : undefined}
                   error={show(problems.price) ? t('manager.consultations.errors.price') : undefined}
-                  onChange={(event) => set({ price: event.target.value })}
+                  value={draft.price === '' ? null : Number(draft.price)}
+                  onChange={(value) => set({ price: value === null ? '' : String(value) })}
                 />
                 <Switch
                   label={t('manager.consultations.price.discount')}
@@ -342,14 +338,8 @@ function TypeForm({ item }: { item: ConsultationTypeRow | null }) {
                 />
                 {draft.discount && (
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <TextField
-                      type="number"
-                      inputMode="numeric"
-                      dir="ltr"
-                      min={0}
-                      step={10000}
+                    <AmountField
                       label={t('manager.consultations.price.discounted')}
-                      value={draft.discountedPrice}
                       hint={
                         draft.discountedPrice ? s.toman(Number(draft.discountedPrice)) : undefined
                       }
@@ -358,7 +348,10 @@ function TypeForm({ item }: { item: ConsultationTypeRow | null }) {
                           ? t('manager.consultations.errors.discounted')
                           : undefined
                       }
-                      onChange={(event) => set({ discountedPrice: event.target.value })}
+                      value={draft.discountedPrice === '' ? null : Number(draft.discountedPrice)}
+                      onChange={(value) =>
+                        set({ discountedPrice: value === null ? '' : String(value) })
+                      }
                     />
                     <LazyDatePicker
                       label={t('manager.consultations.price.until')}
@@ -628,21 +621,11 @@ function WeekEditor({
                         options={withTime(row.end)}
                         onChange={(end) => change(day, index, { end })}
                       />
-                      <TextField
-                        type="number"
-                        inputMode="numeric"
-                        dir="ltr"
-                        min={1}
-                        max={50}
+                      <AmountField
                         label={t('manager.consultations.week.capacity')}
-                        value={String(row.capacity)}
-                        onChange={(event) =>
-                          change(day, index, {
-                            capacity: Math.min(
-                              50,
-                              Math.max(0, Math.round(Number(event.target.value))),
-                            ),
-                          })
+                        value={row.capacity}
+                        onChange={(capacity) =>
+                          change(day, index, { capacity: Math.min(50, capacity ?? 0) })
                         }
                       />
                       <IconButton

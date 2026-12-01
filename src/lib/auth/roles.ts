@@ -23,7 +23,15 @@ export const Team = {
 } as const;
 
 export type Role =
-  'applicant' | 'supervisor' | 'writer' | 'executive' | 'sales' | 'marketing' | 'founders' | 'hr';
+  | 'applicant'
+  | 'supervisor'
+  | 'writer'
+  | 'executive'
+  | 'sales'
+  | 'marketing'
+  | 'founders'
+  | 'hr'
+  | 'finance';
 
 /** ai.use_founders_assistant: the four partners (Django group `Founders`), and superusers. */
 export const FOUNDERS_PERMISSION = 'use_founders_assistant';
@@ -43,6 +51,21 @@ export const READY_MESSAGES_PERMISSION = 'manage_ready_messages';
 export const MESSAGES_PERMISSIONS = [
   SYSTEM_MESSAGES_PERMISSION,
   READY_MESSAGES_PERMISSION,
+] as const;
+
+/**
+ * The finance panel's keys (src/features/finance/api.ts): receipts, the received list, all accounts
+ * or the ones the person manages. Any of them opens the panel; each page checks its own.
+ */
+const FINANCE_PERMISSIONS = [
+  'can_review_payment_receipt',
+  'can_generate_payment_reports',
+  'can_manage_all_wallet',
+  'can_manage_wallet',
+  // Money out (src/features/finance/api.ts `EXPENSES_PERMISSIONS`).
+  'can_manage_all_expense',
+  'can_manage_expense',
+  'view_expense',
 ] as const;
 
 /** attendance.manage_attendance: the HR panel's attendance section (src/features/attendance/api.ts). */
@@ -146,6 +169,10 @@ export function getRoles(user: SessionUser): Role[] {
       (ON_SERVER.attendance && hasPermission(user, ATTENDANCE_PERMISSION)))
   )
     roles.push('hr');
+  // Finance: money in (receipts, deposits, received, accounts). The API also wants an active staff
+  // record.
+  if (ON_SERVER.finance && isActiveStaff(user) && hasAnyPermission(user, FINANCE_PERMISSIONS))
+    roles.push('finance');
   // The applicant panel: everyone without a work panel (no contract = the guest state, V7 design),
   // and staff who also have an applicant file of their own (`whoami.applicant`, R1).
   if (roles.length === 0 || user.applicant) roles.push('applicant');

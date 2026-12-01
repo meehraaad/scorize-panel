@@ -59,7 +59,28 @@ import { gzipSync } from 'node:zlib';
 // automation pass; CI (Node 24) measured 201.1, 200.9 locally (2026-11-28).
 // JS 201.5: the executive customer page's case-file links (#212) merged after the budget above;
 // 201.169 → 201.230 locally, CI (Node 24) measures ~0.2 more (2026-11-28).
-const BUDGET_KB = { js: 201.5, css: 23.2 };
+// JS 202.8 / CSS 23.4: the finance panel (finance phase 1): its definition, role, nav strings and the
+// queries its routes start; every page stays lazy. 201.2 → 202.6 JS and 23.0 → 23.3 CSS locally,
+// plus CI's ~0.2 (2026-11-28).
+// JS 203.0 / CSS 23.5: finance phase 2 part 4 (bank SMS): the unread-SMS query and its key that the
+// templates route starts, and the pairing card's classes; every page stays lazy. Both were a few bytes
+// over 202.8 / 23.4 locally (2026-11-29).
+// JS 203.4 / CSS 23.6: finance phase 2 part 5 (money out): the «خروجی‌ها» nav item and route, its two
+// page-data queries and filter, and whoami's open-asks count; the page, its dialogs and the category
+// lists stay lazy. +0.2 KB JS and +0.1 CSS locally, plus CI's Node 24 margin (2026-11-29).
+// JS 203.6: the withdrawal popup's once-a-session check in the workspace and finance in the task
+// panels (bell, dock); the popup and its form stay lazy, +0.2 KB locally (2026-11-29).
+// JS 203.8: «گردش و مغایرت» in the finance nav and its route's page data (the period filter); the
+// page, its gap card and dialog stay lazy, +0.1 KB locally (2026-11-30).
+// JS 204.0 / CSS 23.8: «صندوق‌ها» in the finance nav (its icon and route's page data) and the
+// handover popup's once-a-session check; the page, its dialog and the popup stay lazy. 203.91 /
+// 23.72 KB locally, plus CI's Node 24 margin (2026-11-30).
+// JS 204.2: finance phase 8 (audit): the popups' one session flag the layout reads, and the finance
+// lists' own query keys (each write refreshes only its lists); the popups' queue, the amount field
+// and the dialogs stay lazy. +0.1 KB locally, plus CI's Node 24 margin (2026-11-30).
+// JS 204.4 / CSS 23.9: no code change; CI (Node 24) measured the phase-8 build a few bytes over
+// 204.2 / 23.8 on PR #225, so the margin covers it (2026-11-30).
+const BUDGET_KB = { js: 204.4, css: 23.9 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

@@ -1088,6 +1088,7 @@
       "receipt": "Card transfer with receipt"
     },
     "wallet": "Destination account (for receipts)",
+    "walletTail": "{{name}} •••• {{tail}}",
     "sendFactor": "Text the invoice",
     "copyLink": "Copy payment link",
     "factorOpened": "Invoice last sent {{when}} · the customer opened the link",
@@ -1124,7 +1125,27 @@
       "sending": "Recording…",
       "donePaid": "Receipt recorded and the instalment is paid.",
       "doneReview": "Receipt recorded; waiting for finance to confirm.",
-      "failed": "Receipt not recorded"
+      "failed": "Receipt not recorded",
+      "made": "Invoice made automatically",
+      "notMade": "No invoice yet",
+      "send": "Send the instalment link",
+      "sendFor": "Text the link of {{title}}",
+      "make": "Make the instalment link",
+      "makeFor": "Make the link of {{title}}",
+      "copyFor": "Copy the link of {{title}}",
+      "sentDone": "Instalment link sent by SMS.",
+      "madeDone": "The instalment link is ready: copy and send it."
+    },
+    "invoice": {
+      "caption": "Invoice {{id}}, {{what}}",
+      "instalment": "Invoice {{id}}, instalment {{n}} of {{count}}",
+      "prepayment": "Invoice {{id}}, prepayment",
+      "toman": "toman",
+      "sent": "SMS sent {{when}}",
+      "opened": "Customer opened it",
+      "notSent": "SMS not sent",
+      "resend": "Send the invoice SMS again",
+      "noSms": "Foreign-currency invoices don't go by SMS; copy the link and send it."
     }
   },
   "info": {
@@ -1292,7 +1313,15 @@
       "receipt": "The customer uploads the receipt in their panel"
     },
     "submitOnline": "Create the payment and text the invoice",
-    "submitReceipt": "Create the payment and send the account details"
+    "submitReceipt": "Create the payment and send the account details",
+    "account": "Which account they pay into",
+    "accountHint": "Only active accounts offered in sales",
+    "accountTail": "{{bank}} •••• {{tail}}",
+    "preview": "What the customer sees",
+    "previewCard": "Destination card",
+    "previewAmount": "Exactly {{amount}}",
+    "previewNoItem": "The amount once a product is picked",
+    "accountClosed": "This account was just turned off. Choose another."
   },
   "offer": {
     "title": "Offer for {{name}}",

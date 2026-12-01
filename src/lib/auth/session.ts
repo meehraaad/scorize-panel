@@ -21,6 +21,10 @@ export interface SessionUser {
     is_active: boolean;
     /** Their own new-hire form, while open (OB5; absent until shipped). */
     onboarding?: 'draft' | 'returned' | 'submitted' | null;
+    /** Withdrawals of the accounts they hold waiting for their answer (finance; absent until shipped). */
+    explanations?: number;
+    /** Cash handovers to them waiting for them to accept (finance; absent until shipped). */
+    handovers?: number;
   } | null;
   is_superuser: boolean;
   /** Direct user permissions. */

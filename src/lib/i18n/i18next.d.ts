@@ -23,6 +23,7 @@ import type turkey from '@/locales/fa/turkey.json';
 import type writer from '@/locales/fa/writer.json';
 import type assistant from '@/locales/fa/assistant.json';
 import type attendance from '@/locales/fa/attendance.json';
+import type finance from '@/locales/fa/finance.json';
 import type hr from '@/locales/fa/hr.json';
 import type marketing from '@/locales/fa/marketing.json';
 import type mail from '@/locales/fa/mail.json';
@@ -71,6 +72,7 @@ declare module 'i18next' {
       writer: typeof writer;
       assistant: typeof assistant;
       attendance: typeof attendance;
+      finance: typeof finance;
       hr: typeof hr;
       marketing: typeof marketing;
       mail: typeof mail;

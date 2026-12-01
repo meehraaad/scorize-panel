@@ -2,6 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { AmountField } from '@/components/ui/AmountField';
 import { BackLink } from '@/components/ui/BackLink';
 import { Button } from '@/components/ui/Button';
 import { SelectField, TextAreaField } from '@/components/ui/Choices';
@@ -485,13 +486,12 @@ function OfferForm({
                         label: tc(`degree.${degree}`),
                       }))}
                     />
-                    <TextField
-                      type="number"
-                      min={options.min_applies}
-                      max={options.max_applies}
+                    <AmountField
                       label={t('offer.applies')}
-                      value={String(offer.applies)}
-                      onChange={(event) => set('applies', Number(event.target.value))}
+                      value={offer.applies}
+                      onChange={(value) =>
+                        set('applies', Math.min(options.max_applies, value ?? options.min_applies))
+                      }
                     />
                     <DatePicker
                       only="future"

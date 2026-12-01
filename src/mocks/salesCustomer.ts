@@ -31,6 +31,14 @@ const inDays = (days: number, hour: number) => {
 
 /** finance.Wallet ids a card transfer can go to. */
 const WALLETS = [1, 2];
+/** The sellable accounts, masked as Django sends them with the products (`finance.accounts.masked`). */
+const ACCOUNTS = [
+  { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
+  { id: 2, title: 'سامان، فروش', bank: 'سامان', tail: '9012' },
+];
+/** The account the last card-transfer sale went to (tests read it). */
+let lastSaleWallet: number | null = null;
+export const saleWallet = () => lastSaleWallet;
 
 const paymentExists = (id: unknown) =>
   staffData().payments.some((row) => row.data.id === Number(id));
@@ -436,7 +444,7 @@ export const salesCustomerHandlers = [
 
   http.get(`${BASE}/products/`, () => {
     const data = stateOrError();
-    return failed(data) ? data : HttpResponse.json({ products: products() });
+    return failed(data) ? data : HttpResponse.json({ products: products(), accounts: ACCOUNTS });
   }),
 
   http.post(`${BASE}/customers/:id/sell/quote/`, async ({ request }) => {
@@ -456,6 +464,10 @@ export const salesCustomerHandlers = [
     if (chosen.length === 0) return HttpResponse.json({ products: ['required'] }, { status: 400 });
     if (chosen.some((product) => product.category === 'consultation') && !sale.slot)
       return HttpResponse.json({ slot: ['required'] }, { status: 400 });
+    // Django: only a card transfer goes to an account, and only a sellable one.
+    if (sale.wallet !== undefined && (sale.method !== 'receipt' || !WALLETS.includes(sale.wallet)))
+      return HttpResponse.json({ wallet: ['invalid'] }, { status: 400 });
+    lastSaleWallet = sale.method === 'receipt' ? (sale.wallet ?? null) : null;
     // Django keeps one invoice per product; a discount lowers the invoices' amounts.
     const { total, subtotal } = quoteOf(sale.products, sale.discount_code);
     const id = addPayment(

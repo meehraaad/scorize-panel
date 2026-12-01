@@ -28,6 +28,14 @@ const PATHS = {
       <path d="M2 10h20" />
     </>
   ),
+  /** A banknote: cash (the finance panel's cash boxes). */
+  cash: (
+    <>
+      <rect x="2" y="6" width="20" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M6 9.5v5M18 9.5v5" />
+    </>
+  ),
   grid: (
     <>
       <rect x="3" y="3" width="7" height="7" rx="1.5" />

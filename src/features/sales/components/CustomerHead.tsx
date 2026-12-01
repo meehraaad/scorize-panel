@@ -78,10 +78,11 @@ export function CustomerHead({
 
   return (
     <section aria-label={t('customer.summary')} className="flex flex-col gap-5">
-      {/* Lit in the customer's picked colour (their face colour), else the brand plum. */}
+      {/* Lit in the customer's picked colour (their face colour), else the brand plum. Its rise animation makes
+          it a layer of its own: `relative z-10` keeps its menus above the tabs that follow it. */}
       <div
         data-hue={customer.face?.color || undefined}
-        className="flex animate-rise flex-col gap-5 rounded-card p-5 shadow-aurora bg-aurora lg:p-7"
+        className="relative z-10 flex animate-rise flex-col gap-5 rounded-card p-5 shadow-aurora bg-aurora lg:p-7"
       >
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           <div className="flex min-w-0 items-center gap-4">

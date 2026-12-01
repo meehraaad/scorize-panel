@@ -171,8 +171,29 @@ export interface PaymentData {
   receipt: { url: string; uploaded_at: string } | null;
   /** Why the sales team declined the receipt. */
   decline_reason: string | null;
-  /** Where to transfer for a receipt payment (from the server, never hard-coded here). */
-  bank: { card: string; iban: string; holder: string };
+  /**
+   * Where to transfer for a receipt payment (from the server, never hard-coded here): always an
+   * account in the invoice's own currency. No card and no IBAN: none takes transfers yet.
+   */
+  bank: {
+    card: string;
+    iban: string;
+    holder: string;
+    /** The bank's name, from the card or IBAN (lang finance phase 1; older answers lack it). */
+    bank?: string;
+    /** When finance moved this invoice to this account (its old one was closed); null: never. */
+    changed_at?: string | null;
+    /**
+     * 6 digits to write in the transfer's description: the bank's SMS carries it back, so the
+     * payment is found even when others have the same amount (lang finance phase 2, part 4). Null
+     * or missing: this account's bank doesn't send it, so nothing is asked.
+     */
+    code?: string | null;
+  };
+  /** A transfer receipt can be sent now (an invoice started online, on an account with a card, too). */
+  receipt_allowed: boolean;
+  /** An instalment's contract, with every instalment (the same list as the contract page). */
+  contract: InvoiceContract | null;
   /** The code and the credit can change: unpaid, made by the person, not at the bank yet. */
   editable: boolean;
   /** The wallet's credit now (for the switch); null when it can't change. */
@@ -187,6 +208,20 @@ export interface PaymentData {
   /** Its public link: `/pay/<token>`. */
   token: string;
 }
+
+/** The contract an instalment's invoice belongs to (lang finance phase 2, part 3). */
+export interface InvoiceContract {
+  number: number | null;
+  currency: string | null;
+  /** Null when the instalments are in more than one currency (never added together). */
+  total: number | null;
+  paid_count: number;
+  count: number;
+  instalments: Installment[];
+}
+
+/** An account in the invoice's currency takes transfers (a card or an IBAN to show). */
+export const hasAccount = (payment: PaymentData) => Boolean(payment.bank.card || payment.bank.iban);
 
 /** One open payment in the list (PAY7). */
 export interface OpenPayment {

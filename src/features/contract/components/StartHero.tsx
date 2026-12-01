@@ -28,6 +28,8 @@ export function StartHero({
   const f = useFormat();
   const { status } = prepayment;
   const payment = `/payments/${String(prepayment.payment_id)}`;
+  // In the contract's currency (a euro contract's prepayment is in euros).
+  const amount = f.amountParts(prepayment.amount, prepayment.currency ?? null, t('start.toman'));
   const about = [
     f.list(contract.features.map((key) => t(`feature.${key}`))),
     f.list(contract.countries),
@@ -65,9 +67,9 @@ export function StartHero({
           </span>
           <span className="flex items-baseline gap-2.5">
             <span className="font-display text-[40px] leading-tight font-bold tabular-nums lg:text-[44px]">
-              {f.number(prepayment.amount)}
+              {amount.amount}
             </span>
-            <span className="text-base text-on-luxe-2">{t('start.toman')}</span>
+            <span className="text-base text-on-luxe-2">{amount.unit}</span>
           </span>
           {status !== 'paid' && (
             <div className="mt-1.5 flex flex-wrap gap-2.5">
