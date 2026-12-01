@@ -335,7 +335,13 @@
       "sum": "Total",
       "instalmentOf": "Instalment {{n}} of {{count}}",
       "seller": "Seller: {{name}}",
-      "for": "For {{customer}}"
+      "for": "For {{customer}}",
+      "otherTitle": "This invoice belongs to another account",
+      "otherText": "You can only view it. It is paid from the account it was made for.",
+      "intent": {
+        "online": "Bank gateway, right now",
+        "receipt": "Transfer and send the receipt"
+      }
     },
     "cart": {
       "remove": "Remove “{{label}}” from the cart",

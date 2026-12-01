@@ -768,9 +768,7 @@ const item = (label: string, price: number, extra: Partial<PaymentItem> = {}): P
 
 /** lang `online_allowed`: unpaid, toman, at least the bank's minimum (10,000 toman). */
 const onlineAllowed = (payment: PaymentData) =>
-  payment.status === 'unpaid' &&
-  (payment.currency ?? 'IRT') === 'IRT' &&
-  payment.amount >= 10_000;
+  payment.status === 'unpaid' && (payment.currency ?? 'IRT') === 'IRT' && payment.amount >= 10_000;
 
 const invoice = (id: number, extra: Partial<PaymentData>): PaymentData => {
   const made = draftInvoice(id, extra);
@@ -2676,6 +2674,14 @@ export const applicantHandlers = [
       phone: user ? null : '0912●●●6789',
       payment_id: user === SARA ? payment.id : null,
       other_account: user !== null && user !== SARA,
+      methods: (
+        [
+          ['online', payment.status === 'unpaid' && payment.online_allowed],
+          ['receipt', payment.status === 'unpaid' && payment.receipt_allowed],
+        ] as const
+      )
+        .filter(([, open]) => open)
+        .map(([name]) => name),
       instalment:
         payment.installment === null
           ? null

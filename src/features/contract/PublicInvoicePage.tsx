@@ -1,8 +1,10 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useParams } from 'react-router';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Card } from '@/components/ui/Card';
+import { ChoiceGroup } from '@/components/ui/Choices';
 import { InvoiceCard } from '@/components/invoice/InvoiceCard';
 import { type ChipTone } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
@@ -15,8 +17,8 @@ import { useMoney } from './payment/money';
 /**
  * An invoice by its public link (`/pay/<token>`: the seller's SMS, the bank's return), signed out
  * or as another account (canvas D1–D3). It shows the invoice or its result; paying, receipts and
- * next steps need the login, which comes back here and on to the payment page. Its owner, signed
- * in, never sees this: the route sends them to the payment page.
+ * next steps need the login, which comes back here (with the method picked) and on to the payment
+ * page. Its owner, signed in, never sees this: the route sends them to the payment page.
  */
 export default function PublicInvoicePage() {
   const token = useParams().token ?? '';
@@ -25,7 +27,24 @@ export default function PublicInvoicePage() {
   const { pathname, search } = useLocation();
   const login = loginHref(pathname + search);
 
-  if (!data || data.other_account) return <NotFound otherAccount={data?.other_account ?? false} />;
+  if (!data) return <NotFound otherAccount={false} />;
+  // Signed in as someone else (a seller opening their customer's link, too): the invoice, read
+  // only, and the way to the right account; never a way to pay it from here.
+  if (data.other_account)
+    return (
+      <div className="flex flex-col gap-4">
+        <Notice tone="info">
+          <span className="flex flex-col gap-1">
+            <b>{t('payment.public.otherTitle')}</b>
+            <span>{t('payment.public.otherText')}</span>
+          </span>
+        </Notice>
+        <Invoice invoice={data} />
+        <Link to="/account" className={buttonClass('outline')}>
+          {t('payment.missing.otherAccount')}
+        </Link>
+      </div>
+    );
 
   return (
     <div className="flex flex-col gap-4" data-synthetic-checkout={data.status}>
@@ -46,14 +65,20 @@ export default function PublicInvoicePage() {
       <Invoice invoice={data} />
       {data.status !== 'paid' && (
         <div className="flex flex-col gap-2">
-          <a href={login} className={buttonClass('primary', '', 'lg', 'rounded')}>
-            {data.status === 'failed'
-              ? t('payment.public.loginRetry')
-              : t('payment.public.loginPay')}
-          </a>
-          <a href={login} className={buttonClass('outline')}>
-            {t('payment.public.loginReceipt')}
-          </a>
+          {data.status === 'unpaid' && data.methods?.length ? (
+            <PayIntent methods={data.methods} pathname={pathname} search={search} />
+          ) : (
+            <>
+              <a href={login} className={buttonClass('primary', '', 'lg', 'rounded')}>
+                {data.status === 'failed'
+                  ? t('payment.public.loginRetry')
+                  : t('payment.public.loginPay')}
+              </a>
+              <a href={login} className={buttonClass('outline')}>
+                {t('payment.public.loginReceipt')}
+              </a>
+            </>
+          )}
           {data.phone && (
             <p className="m-0 text-center text-[13px] leading-6 text-text-2">
               {t('payment.public.withPhone')}{' '}
@@ -66,6 +91,50 @@ export default function PublicInvoicePage() {
         </div>
       )}
     </div>
+  );
+}
+
+type Method = 'online' | 'receipt';
+
+/**
+ * How they mean to pay, before the login (canvas "Seller invoice flow", Public): the choice rides
+ * the login's return (`?method=`) to the payment page, which opens on it. Bank details only after.
+ */
+function PayIntent({
+  methods,
+  pathname,
+  search,
+}: {
+  methods: Method[];
+  pathname: string;
+  search: string;
+}) {
+  const { t } = useTranslation('contract');
+  const [intent, setIntent] = useState<Method>(methods[0] ?? 'online');
+  const next = new URLSearchParams(search);
+  next.set('method', intent);
+  return (
+    <>
+      {methods.length > 1 && (
+        <ChoiceGroup
+          legend={t('payment.choose.title')}
+          look="cards"
+          value={intent}
+          onChange={setIntent}
+          options={methods.map((value) => ({
+            value,
+            label: t(`payment.choose.${value}`),
+            hint: t(`payment.public.intent.${value}`),
+          }))}
+        />
+      )}
+      <a
+        href={loginHref(`${pathname}?${next.toString()}`)}
+        className={buttonClass('primary', '', 'lg', 'rounded')}
+      >
+        {intent === 'online' ? t('payment.public.loginPay') : t('payment.public.loginReceipt')}
+      </a>
+    </>
   );
 }
 

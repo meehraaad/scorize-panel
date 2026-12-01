@@ -34,6 +34,8 @@ export interface PublicInvoice {
   other_account: boolean;
   /** Instalment N of M of a contract (0: the prepayment); null for any other invoice. */
   instalment?: { number: number | null; count: number } | null;
+  /** How it can be paid now, after the login: names only, no bank data before it. */
+  methods?: ('online' | 'receipt')[];
 }
 
 /** An invoice by its public link, signed out too; null when the link is unknown. */

@@ -447,11 +447,33 @@ describe('an invoice by its public link', () => {
     expect(router.state.location.search).toBe('?from=bank');
   });
 
-  it('tells another account the invoice is not theirs', async () => {
+  it('shows another account the invoice read-only, never a way to pay it (E04)', async () => {
     loginAs(MARYAM);
     renderApp('/pay/TOKEN502');
-    expect(await screen.findByText('این پرداخت پیدا نشد')).toBeInTheDocument();
+    expect(await screen.findByText('این فاکتور برای حساب دیگری است')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^فاکتور پرداخت/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'خروج و ورود با حساب دیگر' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^ورود و/ })).toBeNull();
+    expect(screen.queryByText(/شماره کارت|شماره شبا/)).toBeNull();
+  });
+
+  it('keeps the method picked before the login for the payment page', async () => {
+    const user = userEvent.setup();
+    renderApp('/pay/TOKEN502');
+    const how = await screen.findByRole('group', { name: 'چطور پرداخت می‌کنید؟' });
+    await user.click(within(how).getByRole('radio', { name: /^کارت‌به‌کارت/ }));
+    const go = screen.getByRole('link', { name: 'ورود و کارت‌به‌کارت' });
+    const next = new URL(go.getAttribute('href') ?? '', 'https://x').searchParams.get('next');
+    expect(next).toBe('/pay/TOKEN502?method=receipt');
+    // No bank details before the login.
+    expect(screen.queryByText(/شماره کارت|شماره شبا/)).toBeNull();
+  });
+
+  it('brings the picked method through the login to the payment page', async () => {
+    loginAs(SARA);
+    const router = renderApp('/pay/TOKEN502?method=receipt');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/payments/502'));
+    expect(await screen.findByRole('radio', { name: 'کارت‌به‌کارت' })).toBeChecked();
   });
 });
 
