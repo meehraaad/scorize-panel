@@ -174,6 +174,17 @@ describe('supervisor panel', () => {
     expect(await within(card).findByText('گواهی رتبه')).toBeInTheDocument();
   });
 
+  it('documents: offers the names asked for before while typing a request', async () => {
+    const user = userEvent.setup();
+    renderApp(`${SARA_CASE}/documents`);
+    const card = await screen.findByRole('region', { name: 'مدارک خواسته‌شده' });
+    await user.click(within(card).getByRole('button', { name: 'درخواست مدرک' }));
+    const dialog = await screen.findByRole('dialog', { name: 'درخواست مدرک' });
+    await user.click(within(dialog).getByLabelText('نام مدرک'));
+    await user.click(await within(dialog).findByRole('option', { name: 'Passport' }));
+    expect(within(dialog).getByLabelText('نام مدرک')).toHaveValue('Passport');
+  });
+
   it('applications: edits one in the side panel, adds and deletes', async () => {
     const user = userEvent.setup();
     renderApp(`${SARA_CASE}/applications`);
