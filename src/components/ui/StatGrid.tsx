@@ -14,6 +14,8 @@ export interface Stat {
   /** A line under the number ("oldest: 33 minutes", "team goal: 15"). */
   note?: string;
   tone?: keyof typeof TONES;
+  /** A link-styled button under the note: the list behind the number. */
+  action?: { label: string; onClick: () => void };
 }
 
 /**
@@ -59,6 +61,17 @@ export function StatGrid({
               {stat.unit && <span className="text-sm text-text-2">{stat.unit}</span>}
             </dd>
             {stat.note && <dd className="m-0 text-[13px] text-text-2">{stat.note}</dd>}
+            {stat.action && (
+              <dd className="m-0">
+                <button
+                  type="button"
+                  onClick={stat.action.onClick}
+                  className="-my-2 inline-flex min-h-11 items-center text-[13px] font-semibold text-primary-text underline decoration-1 underline-offset-4"
+                >
+                  {stat.action.label}
+                </button>
+              </dd>
+            )}
           </div>
         ))}
       </dl>

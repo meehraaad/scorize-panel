@@ -90,6 +90,12 @@ describe('roles', () => {
     expect(getRoles({ ...base, permissions: [{ codename: 'manage_attendance' }] })).toEqual(['hr']);
   });
 
+  it('opens the HR panel for the office hours key alone', () => {
+    expect(getRoles({ ...base, permissions: [{ codename: 'can_manage_office_hours' }] })).toEqual([
+      'hr',
+    ]);
+  });
+
   it('treats superusers as having every permission', () => {
     const admin = { ...base, is_superuser: true };
     expect(hasPermission(admin, 'anything')).toBe(true);

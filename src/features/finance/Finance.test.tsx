@@ -43,7 +43,7 @@ describe('finance panel', () => {
 
   it('confirms a receipt with its matching deposit', async () => {
     const user = userEvent.setup();
-    loginAs(FATEMEH);
+    loginAs(AMIR); // holds the Mellat account the money went to
     renderApp('/finance');
     // Phones (the tests' width) open a receipt in a sheet.
     await user.click(await screen.findByRole('button', { name: 'سارا محمدی' }));
@@ -67,7 +67,7 @@ describe('finance panel', () => {
         HttpResponse.json({ count: 0, page_size: 30, results: [] }),
       ),
     );
-    loginAs(FATEMEH);
+    loginAs(AMIR);
     renderApp('/finance?open=48217');
     const sheet = await screen.findByRole('dialog', { name: 'سارا محمدی' });
     const compare = within(sheet).getByRole('table', { name: 'مقایسه با پیام بانک' });
@@ -75,14 +75,14 @@ describe('finance panel', () => {
     expect(within(sheet).getByRole('button', { name: 'تأیید و فعال کردن خرید' })).toBeEnabled();
   });
 
-  it('locks the decision for someone who may not decide on the receipt', async () => {
-    loginAs(FATEMEH);
+  it('shows another holder’s receipt read only, naming who decides', async () => {
+    loginAs(FATEMEH); // holds the Saman account; this money went to Amir's Mellat account
     renderApp('/finance?open=48220');
     const sheet = await screen.findByRole('dialog', { name: 'نگار صادقی' });
     expect(within(sheet).getByText('۲ واریز با همین مبلغ')).toBeInTheDocument();
     expect(
       within(sheet).getByText(
-        'فقط دارندهٔ حسابی که پول به آن رفته تأیید یا رد می‌کند، و نه برای فروش خودش.',
+        'فقط امیر عابدی، دارندهٔ حسابی که پول به آن رفته، تأیید یا رد می‌کند.',
       ),
     ).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'انتخاب واریز و تأیید' })).toBeDisabled();
@@ -102,6 +102,45 @@ describe('finance panel', () => {
     expect(await toasts().findByText('تأیید شد و خرید فعال شد.')).toBeInTheDocument();
   });
 
+  it('narrows the queue to my accounts and to one account', async () => {
+    const user = userEvent.setup();
+    loginAs(FATEMEH);
+    renderApp('/finance');
+    expect(await screen.findByRole('button', { name: 'سارا محمدی' })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'حساب‌های من (۱)' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'سارا محمدی' })).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'امیر رستمی' })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'همه' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'حساب' }), '1');
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'امیر رستمی' })).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'سارا محمدی' })).toBeInTheDocument();
+  });
+
+  it('lists the expenses’ invoice files read only, for those with an expense key', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance?tab=expenses');
+    await user.click(await screen.findByRole('button', { name: 'اجارهٔ آذر دفتر' }));
+    const sheet = await screen.findByRole('dialog', { name: 'اجارهٔ آذر دفتر' });
+    expect(within(sheet).getByRole('link', { name: 'باز کردن فاکتور' })).toHaveAttribute(
+      'href',
+      '/media/receipt-files/rent-azar.pdf',
+    );
+    // No file, no row.
+    expect(screen.queryByRole('button', { name: 'خرید پذیرایی جلسه' })).toBeNull();
+  });
+
+  it('hides the expense invoices from a reviewer with no expense key', async () => {
+    loginAs(FATEMEH);
+    renderApp('/finance?tab=expenses');
+    expect(await screen.findByRole('button', { name: 'سارا محمدی' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /فاکتورهای هزینه/ })).toBeNull();
+  });
+
   it('declines a receipt only with a reason', async () => {
     const user = userEvent.setup();
     loginAs(FATEMEH);
@@ -109,16 +148,46 @@ describe('finance panel', () => {
     const sheet = await screen.findByRole('dialog', { name: 'امیر رستمی' });
     expect(within(sheet).getByText('هنوز پیام بانکی نیامده')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'رد با دلیل' }));
-    await user.click(screen.getByRole('button', { name: 'رد رسید' }));
-    expect(await toasts().findByText('دلیل را بنویسید.')).toBeInTheDocument();
-    await user.type(screen.getByLabelText('دلیل'), 'مبلغ با فاکتور یکی نیست');
-    await user.click(screen.getByRole('button', { name: 'رد رسید' }));
+    // A window of its own: the receipt under it doesn't move.
+    const ask = await screen.findByRole('dialog', { name: 'رد رسید امیر رستمی' });
+    await user.click(within(ask).getByRole('button', { name: 'رد رسید' }));
+    expect(within(ask).getByText('دلیل را بنویسید.')).toBeInTheDocument();
+    await user.click(within(ask).getByRole('button', { name: 'رسید خوانا نیست.' }));
+    expect(within(ask).getByLabelText('دلیل')).toHaveValue('رسید خوانا نیست.');
+    await user.click(within(ask).getByRole('button', { name: 'رد رسید' }));
     expect(await toasts().findByText('رسید رد شد و به مشتری خبر داده شد.')).toBeInTheDocument();
+  });
+
+  it('puts a deposit aside only with a reason, in a window of its own', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance?tab=deposits&open=904');
+    const sheet = await screen.findByRole('dialog', { name: 'واریز ۹۰۴' });
+    await user.click(within(sheet).getByRole('button', { name: 'کنار گذاشتن' }));
+    const ask = await screen.findByRole('dialog', { name: 'کنار گذاشتن واریز' });
+    await user.click(within(ask).getByRole('button', { name: 'کنار گذاشتن' }));
+    expect(within(ask).getByText('دلیل را بنویسید.')).toBeInTheDocument();
+    await user.type(within(ask).getByLabelText('دلیل'), 'واریز شخصی است');
+    await user.click(within(ask).getByRole('button', { name: 'کنار گذاشتن' }));
+    expect(await toasts().findByText(/کنار گذاشته شد/)).toBeInTheDocument();
+  });
+
+  it('leaves another holder’s deposit read only, naming who decides', async () => {
+    loginAs(FATEMEH);
+    renderApp('/finance?tab=deposits&open=901');
+    const sheet = await screen.findByRole('dialog', { name: 'واریز ۹۰۱' });
+    expect(
+      within(sheet).getByText(
+        'فقط امیر عابدی، دارندهٔ حسابی که پول به آن رفته، تأیید یا رد می‌کند.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'کنار گذاشتن' })).toBeDisabled();
+    expect(within(sheet).getByRole('button', { name: 'وصل و تأیید' })).toBeDisabled();
   });
 
   it('links a bank deposit to the invoice it proves', async () => {
     const user = userEvent.setup();
-    loginAs(FATEMEH);
+    loginAs(AMIR);
     renderApp('/finance?tab=deposits&open=901');
     const sheet = await screen.findByRole('dialog', { name: 'واریز ۹۰۱' });
     expect(within(sheet).getByText('سارا محمدی')).toBeInTheDocument();
@@ -144,6 +213,34 @@ describe('finance panel', () => {
     expect(screen.getByRole('button', { name: /تومان/, pressed: true })).toBeInTheDocument();
   });
 
+  it('opens a received payment from its row', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/received');
+    await user.click(await screen.findByRole('button', { name: 'باز کردن دریافت #۴۸۱۹۸' }));
+    const panel = await screen.findByRole('dialog', { name: 'مریم توکلی' });
+    expect(await within(panel).findByText('مشاورهٔ یک‌ساعتهٔ کانادا')).toBeInTheDocument();
+    expect(within(panel).getByText('تخفیف «AUTUMN»')).toBeInTheDocument();
+    expect(within(panel).getByText(/پیام بانک از «آیفون دفتر»/)).toBeInTheDocument();
+  });
+
+  it('picks a range of days in one calendar, without moving the page', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/received');
+    await user.click(await screen.findByRole('button', { name: 'بازهٔ دیگر' }));
+    const calendar = await screen.findByRole('dialog', { name: 'انتخاب بازه' });
+    expect(within(calendar).getByText('روز اول بازه را بزنید')).toBeInTheDocument();
+    const days = within(calendar).getAllByRole('gridcell');
+    await user.click(within(days[8] as HTMLElement).getByRole('button'));
+    expect(within(calendar).getByText('حالا روز آخر را بزنید')).toBeInTheDocument();
+    await user.click(within(days[12] as HTMLElement).getByRole('button'));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'انتخاب بازه' })).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: /تا/, pressed: true })).toBeInTheDocument();
+  });
+
   it('turns auto-settle on for an account and logs who did it', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
@@ -154,7 +251,7 @@ describe('finance panel', () => {
     await user.click(screen.getByRole('switch', { name: /تأیید خودکار با پیام بانک/ }));
     expect(await toasts().findByText('ذخیره شد.')).toBeInTheDocument();
     expect(await screen.findByLabelText('حداکثر مبلغ تأیید خودکار (تومان)')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'تاریخچهٔ تغییرات' }));
+    await user.click(screen.getByRole('button', { name: 'تاریخچه' }));
     expect(await screen.findByText(/تأیید خودکار \(امیر عابدی\)/)).toBeInTheDocument();
   });
 
@@ -209,6 +306,8 @@ describe('finance panel', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/accounts');
+    // The phones are one of the picked account's tabs.
+    await user.click(await screen.findByRole('button', { name: 'گوشی‌ها' }));
     const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
     expect(within(phones).getByText(/۲ پیام خوانده نشد/)).toBeInTheDocument();
     await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));

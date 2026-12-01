@@ -23,11 +23,11 @@ export const REQUEST_TIMEOUT_MS = 20_000;
  */
 const SLOW_UPLOAD_BYTES_PER_MS = 32;
 
-function timeoutFor(body: unknown) {
-  if (!(body instanceof FormData)) return REQUEST_TIMEOUT_MS;
+function timeoutFor(body: unknown, base = REQUEST_TIMEOUT_MS) {
+  if (!(body instanceof FormData)) return base;
   let bytes = 0;
   for (const value of body.values()) if (value instanceof Blob) bytes += value.size;
-  return REQUEST_TIMEOUT_MS + Math.ceil(bytes / SLOW_UPLOAD_BYTES_PER_MS);
+  return base + Math.ceil(bytes / SLOW_UPLOAD_BYTES_PER_MS);
 }
 
 /** Django answered with an error status. */
@@ -64,6 +64,11 @@ export interface RequestOptions {
   signal?: AbortSignal | undefined;
   /** Extra headers (an `Idempotency-Key`). */
   headers?: Record<string, string>;
+  /**
+   * How long to wait before a NetworkError, instead of REQUEST_TIMEOUT_MS: for the few calls the
+   * server answers only after another server has (a new mailbox over SSH, scorize docs/mail-servers.md).
+   */
+  timeoutMs?: number;
 }
 
 export interface RawResponse {
@@ -77,7 +82,7 @@ export interface RawResponse {
 /** Sends a request and returns status + parsed JSON without throwing on HTTP errors. */
 export async function request(
   url: string,
-  { method = 'GET', body, signal, headers: extra }: RequestOptions = {},
+  { method = 'GET', body, signal, headers: extra, timeoutMs }: RequestOptions = {},
 ): Promise<RawResponse> {
   const headers = new Headers({
     ...extra,
@@ -86,7 +91,7 @@ export async function request(
   });
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm) headers.set('Content-Type', 'application/json');
-  const timeout = AbortSignal.timeout(timeoutFor(body));
+  const timeout = AbortSignal.timeout(timeoutFor(body, timeoutMs));
   let response: Response;
   try {
     if (method !== 'GET') {

@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { Chip, type ChipTone } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { FilterTabs } from '@/components/ui/Filters';
-import { LazyDatePicker } from '@/components/ui/LazyDatePicker';
+import { PeriodFilter } from '@/components/ui/PeriodFilter';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { StatGrid } from '@/components/ui/StatGrid';
@@ -20,6 +19,7 @@ import {
   flowPeriodOf,
   flowQuery,
   type BalanceGap,
+  type Currency,
   type FlowAccount,
   type FlowCheck,
   type FlowCurrency,
@@ -43,7 +43,6 @@ const CHECK_TONE: Record<Exclude<FlowCheck, 'gap'>, ChipTone> = {
  */
 export default function FlowPage() {
   const { t, i18n } = useTranslation('finance');
-  const f = useFormat();
   const user = useUser();
   const [params, setParams] = useSearchParams();
   const period = flowPeriodOf(params);
@@ -73,35 +72,34 @@ export default function FlowPage() {
 
   return (
     <PageStack>
-      <PageHeader
-        title={t('flow.title')}
-        subtitle={t('flow.subtitle')}
-        actions={
-          <FilterTabs
-            look="pills"
-            label={t('flow.period')}
-            value={period}
-            onChange={(value) => change({ period: value === 'month' ? null : value })}
-            options={FLOW_PERIODS.map((value) => ({ value, label: t(`flow.periods.${value}`) }))}
+      <PageHeader title={t('flow.title')} subtitle={t('flow.subtitle')} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {total && data.currencies.length > 1 ? (
+          <CurrencySwitch
+            value={total.currency}
+            options={data.currencies}
+            onChange={(value) =>
+              change({ currency: value === data.currencies[0]?.currency ? null : value })
+            }
           />
-        }
-      />
-      {period === 'range' && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:max-w-xl">
-          <LazyDatePicker
-            label={t('flow.from')}
-            value={params.get('from') ?? ''}
-            onChange={(value) => change({ from: value || null })}
-            clearable
-          />
-          <LazyDatePicker
-            label={t('flow.to')}
-            value={params.get('to') ?? ''}
-            onChange={(value) => change({ to: value || null })}
-            clearable
-          />
-        </div>
-      )}
+        ) : (
+          <span />
+        )}
+        <PeriodFilter
+          label={t('flow.period')}
+          value={period}
+          options={FLOW_PERIODS.filter((value) => value !== 'range').map((value) => ({
+            value,
+            label: t(`flow.periods.${value}`),
+          }))}
+          onChange={(value) =>
+            change({ period: value === 'month' ? null : value, from: null, to: null })
+          }
+          from={params.get('from') ?? ''}
+          to={params.get('to') ?? ''}
+          onRange={(from, to) => change({ period: 'range', from, to })}
+        />
+      </div>
 
       {!total ? (
         <EmptyState variant="card" icon="chart" title={t('flow.empty.title')}>
@@ -109,20 +107,6 @@ export default function FlowPage() {
         </EmptyState>
       ) : (
         <>
-          {data.currencies.length > 1 && (
-            <FilterTabs
-              label={t('flow.currency')}
-              value={total.currency}
-              onChange={(value) =>
-                change({ currency: value === data.currencies[0]?.currency ? null : value })
-              }
-              options={data.currencies.map((row) => ({
-                value: row.currency,
-                label: t(`currency.${row.currency}`),
-                ...(row.open_gaps > 0 ? { count: f.number(row.open_gaps) } : {}),
-              }))}
-            />
-          )}
           <Totals total={total} />
 
           {withGaps.length === 0 ? (
@@ -175,12 +159,52 @@ export default function FlowPage() {
   );
 }
 
+/**
+ * Which currency's money the page sums: one dark track, the open balance gaps of each currency on
+ * its part. Currencies are never added together.
+ */
+function CurrencySwitch({
+  value,
+  options,
+  onChange,
+}: {
+  value: Currency;
+  options: FlowCurrency[];
+  onChange: (value: Currency) => void;
+}) {
+  const { t } = useTranslation('finance');
+  const f = useFormat();
+  return (
+    <div
+      role="group"
+      aria-label={t('flow.currency')}
+      className="inline-flex gap-0.5 rounded-full bg-hero p-1 max-sm:w-full"
+    >
+      {options.map((row) => (
+        <button
+          key={row.currency}
+          type="button"
+          aria-pressed={row.currency === value}
+          onClick={() => onChange(row.currency)}
+          className="flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-full px-3 text-[15px] font-bold whitespace-nowrap text-on-hero-2 hover:text-on-hero focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-pressed:bg-on-hero aria-pressed:text-hero sm:gap-2 sm:px-5"
+        >
+          {t(`currency.${row.currency}`)}
+          {row.open_gaps > 0 && (
+            <span className="rounded-full bg-hero-current px-2 text-xs leading-5 font-bold text-hero">
+              {t('flow.gapCount', { n: f.number(row.open_gaps) })}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Totals({ total }: { total: FlowCurrency }) {
   const { t } = useTranslation('finance');
   const f = useFormat();
   const m = useFinanceFormat();
-  const signed = (sign: '+' | '−', amount: number) =>
-    amount ? `${sign}${f.number(amount)}` : f.number(0);
+  const signed = m.signed;
   return (
     <div className="flex flex-col gap-2">
       <p className="m-0 text-sm font-semibold text-text-2">
@@ -235,8 +259,12 @@ function AccountLine({ row, seesOutgoing }: { row: FlowAccount; seesOutgoing: bo
         </Chip>
       </div>
       <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
-        <Figure label={t('flow.in')} value={`+${money(row.in.total)}`} tone="text-good" />
-        <Figure label={t('flow.out')} value={`−${money(row.out.total)}`} />
+        <Figure
+          label={t('flow.in')}
+          value={m.signed('+', row.in.total, row.account.currency)}
+          tone="text-good"
+        />
+        <Figure label={t('flow.out')} value={m.signed('−', row.out.total, row.account.currency)} />
         {(row.transfers.in > 0 || row.transfers.out > 0) && (
           <Figure
             label={t('flow.transfers')}

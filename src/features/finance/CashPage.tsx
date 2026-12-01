@@ -219,7 +219,7 @@ function History() {
           >
             <span>{t('cash.col.when')}</span>
             <span>{t('cash.col.who')}</span>
-            <span className="text-end">{t('cash.col.amount')}</span>
+            <span className="text-center">{t('cash.col.amount')}</span>
             <span>{t('cash.col.by')}</span>
             <span>{t('cash.col.state')}</span>
           </div>
@@ -257,7 +257,7 @@ function HistoryRow({ row }: { row: Handover }) {
       <span className="min-w-0 font-medium">
         {t('cash.fromTo', { from: sideName(row.from), to: sideName(row.to) })}
       </span>
-      <span dir="ltr" className="text-end font-semibold tabular-nums">
+      <span className="text-end font-semibold tabular-nums lg:text-center">
         {m.money(row.amount, row.currency)}
       </span>
       <span className="text-text-2 max-lg:text-xs max-lg:leading-5">

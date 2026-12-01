@@ -29,12 +29,9 @@ describe('money out («خروجی‌ها»)', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     expect(within(list).getByText(/منتظر توضیح مریم صادقی/)).toBeInTheDocument();
     expect(within(list).getByText(/شاید همان «خرید پذیرایی جلسه» باشد/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^نیاز به توضیح\s*۲/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(screen.getByRole('radio', { name: 'نیاز به توضیح (۲)' })).toBeChecked();
     const view = screen.getByRole('group', { name: 'نمای خروجی‌ها' });
-    await userEvent.setup().click(within(view).getByRole('button', { name: 'همه' }));
+    await userEvent.setup().click(within(view).getByRole('radio', { name: 'همه' }));
     await waitFor(() => {
       expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(5);
     });
@@ -45,7 +42,9 @@ describe('money out («خروجی‌ها»)', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/outgoing');
-    await user.click(await screen.findByRole('button', { name: /^توضیح این برداشت، −۲۵۰٬۰۰۰/ }));
+    await user.click(
+      await screen.findByRole('button', { name: /^توضیح این برداشت، \u2066−۲۵۰٬۰۰۰\u2069 تومان/ }),
+    );
     const dialog = await screen.findByRole('dialog', { name: 'این پول برای چه بود؟' });
     const save = within(dialog).getByRole('button', { name: 'ثبت توضیح' });
     // Save says what is missing instead of greying out.

@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SelectField, TogglePill } from '@/components/ui/Choices';
 import { FilterTabs } from '@/components/ui/Filters';
+import { Icon } from '@/components/ui/Icon';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { LazyDatePicker } from '@/components/ui/LazyDatePicker';
@@ -26,6 +29,38 @@ const RANGES: readonly Exclude<ConsultationRange, 'span'>[] = [
 ];
 type View = 'week' | 'list';
 const VIEWS: readonly View[] = ['week', 'list'];
+type Range = Exclude<ConsultationRange, 'span'>;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The view, the list's range and its day live in the address (`?view=list&range=day&date=…`), so
+ * the day-report shortcut can open them and coming back from a customer keeps them.
+ */
+function useCalendarAddress() {
+  const [params, setParams] = useSearchParams();
+  const view: View = params.get('view') === 'list' ? 'list' : 'week';
+  const asked = params.get('range') as Range | null;
+  const range: Range = asked && RANGES.includes(asked) ? asked : 'week';
+  const date = params.get('date');
+  const day = date && DATE.test(date) ? date : toValue(new Date(), false);
+  const change = (next: { view?: View; range?: Range; day?: string }) =>
+    setParams(
+      (current) => {
+        if (next.view) {
+          if (next.view === 'week') current.delete('view');
+          else current.set('view', next.view);
+        }
+        if (next.range) {
+          if (next.range === 'week') current.delete('range');
+          else current.set('range', next.range);
+        }
+        if (next.day) current.set('date', next.day);
+        return current;
+      },
+      { replace: true },
+    );
+  return { view, range, day, change };
+}
 
 /**
  * Consultations assigned to the seller: a week calendar (with the timed follow-ups), or the list
@@ -33,14 +68,29 @@ const VIEWS: readonly View[] = ['week', 'list'];
  */
 export default function ConsultationsPage() {
   const { t } = useTranslation('sales');
-  const [view, setView] = useState<View>('week');
+  const address = useCalendarAddress();
+  const { view, range, change } = address;
+  // What the seller logged on one day, from every source: the list on «یک روز», today first.
+  const dayReport =
+    view === 'list' && range === 'day' ? null : (
+      <Button
+        variant="outline"
+        onClick={() => change({ view: 'list', range: 'day', day: toValue(new Date(), false) })}
+      >
+        <Icon name="document" size={18} />
+        {t('consultations.dayReport.open')}
+      </Button>
+    );
   const switcher = (
-    <FilterTabs
-      label={t('consultationCalendar.views')}
-      value={view}
-      onChange={setView}
-      options={VIEWS.map((value) => ({ value, label: t(`consultationCalendar.${value}`) }))}
-    />
+    <div className="flex flex-wrap items-center gap-2.5">
+      {dayReport}
+      <FilterTabs
+        label={t('consultationCalendar.views')}
+        value={view}
+        onChange={(value) => change({ view: value })}
+        options={VIEWS.map((value) => ({ value, label: t(`consultationCalendar.${value}`) }))}
+      />
+    </div>
   );
   if (view === 'week')
     return (
@@ -53,19 +103,24 @@ export default function ConsultationsPage() {
         <ConsultationCalendar />
       </PageStack>
     );
-  return <ConsultationsList switcher={switcher} />;
+  return <ConsultationsList switcher={switcher} address={address} />;
 }
 
 /** The list view: a range, a type, only unlogged; by day, a page at a time. */
-function ConsultationsList({ switcher }: { switcher: ReactNode }) {
+function ConsultationsList({
+  switcher,
+  address,
+}: {
+  switcher: ReactNode;
+  address: ReturnType<typeof useCalendarAddress>;
+}) {
   const { t } = useTranslation('sales');
   const f = useFormat();
-  const [range, setRange] = useState<Exclude<ConsultationRange, 'span'>>('week');
+  const { range, day, change } = address;
   const [type, setType] = useState('all');
   const [unlogged, setUnlogged] = useState(false);
   const [page, setPage] = useState(1);
-  // One chosen day (`day` range), and a manager's seller.
-  const [day, setDay] = useState(() => toValue(new Date(), false));
+  // A manager's seller.
   const [seller, setSeller] = useState('all');
   const filters = {
     ...(range === 'day' && day ? { date: day } : {}),
@@ -93,7 +148,7 @@ function ConsultationsList({ switcher }: { switcher: ReactNode }) {
           label={t('consultations.range')}
           value={range}
           onChange={(value) => {
-            setRange(value);
+            change({ range: value });
             setPage(1);
           }}
           options={RANGES.map((value) => {
@@ -150,7 +205,7 @@ function ConsultationsList({ switcher }: { switcher: ReactNode }) {
             label={t('consultations.day')}
             value={day}
             onChange={(value) => {
-              setDay(value);
+              if (value) change({ day: value });
               setPage(1);
             }}
           />

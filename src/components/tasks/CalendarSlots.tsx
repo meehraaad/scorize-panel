@@ -16,8 +16,11 @@ export const TASK_COLOR = 'var(--cal-5)';
 
 const PICKED = 'picked';
 
-/** How far ahead the picker's weeks go. */
-const WEEKS_AHEAD = 8;
+/**
+ * How far ahead the picker's weeks go: a year, so a follow-up can be set for next year (Django has
+ * no limit on a follow-up or a task). An office meeting keeps its own eight weeks (`VisitDialog`).
+ */
+export const WEEKS_AHEAD = 52;
 
 /** A picker of a time on someone's week, as a task composer's «از تقویم» window shows it. */
 export interface SlotsProps {

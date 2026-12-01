@@ -109,7 +109,8 @@
         "attendance": "Attendance",
         "pay": "Pay and rewards",
         "access": "Access",
-        "board": "Board"
+        "board": "Board",
+        "phoneHours": "Phone"
       },
       "tabs": {
         "today": "Today",
@@ -411,7 +412,11 @@
     "hour": "Hour",
     "minute": "Minute",
     "gregorian": "Same as {{date}}",
-    "weekend": "Weekend"
+    "weekend": "Weekend",
+    "pickStart": "Tap the first day",
+    "pickEnd": "Now tap the last day",
+    "range": "{{from}} to {{to}}",
+    "rangeLabel": "Pick a range"
   },
   "weekCalendar": {
     "range": "{{from}} – {{to}}",
@@ -516,5 +521,8 @@
   "copy": {
     "copied": "Copied",
     "failed": "Couldn't copy; select the text and copy it yourself"
+  },
+  "period": {
+    "other": "Other range"
   }
 }

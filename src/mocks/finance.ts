@@ -15,8 +15,9 @@ import type {
 import { forbidden, notFound, pageOf, storage } from './session';
 
 /**
- * Fake finance area (lang `api/finance/v1/`). Amir (6, a superuser) holds every key and manages
- * every account; Fatemeh (8) reviews receipts and reads the received list only. The queue: Sara's
+ * Fake finance area (lang `api/finance/v1/`). Amir (6, a superuser, staff 16) holds every key and
+ * the Mellat account; Fatemeh (8, staff 30) reviews receipts, reads the received list and holds the
+ * Saman account. Both see every receipt; only the account's holder decides. The queue: Sara's
  * receipt with one matching deposit, Amir Rostami's with none, and Negar's with two same-amount
  * deposits whose receipt Fatemeh recorded herself (so she can't decide on it). A deposit no invoice
  * took waits in the deposits tab. Bodies follow Django's, including 409s with their `code`.
@@ -27,6 +28,7 @@ const FATEMEH = 8;
 const REVIEW = new Set([AMIR, FATEMEH]);
 const REPORTS = new Set([AMIR, FATEMEH]);
 const ALL = new Set([AMIR]);
+const STAFF: Record<number, number> = { [AMIR]: 16, [FATEMEH]: 30 };
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const masked = ({ id, title, bank, tail }: Account) => ({ id, title, bank, tail });
@@ -67,7 +69,7 @@ const accountsSeed = (): Account[] => [
     auto_settle: false,
     auto_settle_max: 0,
     sms_senders: [],
-    manager: { id: 16, name: 'امیر عابدی' },
+    manager: { id: 30, name: 'فاطمه صادقی' },
     description: '',
   },
   {
@@ -98,7 +100,7 @@ const decision = (action: Decision['action'], by: string | null, minutes: number
   reason: '',
 });
 
-interface QueueRow extends Omit<ReceiptRow, 'match'> {
+interface QueueRow extends Omit<ReceiptRow, 'match' | 'holder' | 'mine'> {
   /** The fitting deposits' ids; `row` adds their details as Django does. */
   match: Omit<ReceiptRow['match'], 'rows'>;
   /** Users who sold, sent the receipt or pay it: they may not decide. */
@@ -177,6 +179,9 @@ const deposit = (fields: Partial<Deposit> & Pick<Deposit, 'id' | 'amount'>): Dep
   handled_at: null,
   dismiss_reason: '',
   suggestions: [],
+  // Set per caller by the list (`deposits/`), as Django does.
+  mine: false,
+  holder: null,
   ...fields,
 });
 
@@ -366,8 +371,23 @@ const conflict = (code: string, extra: object = {}) =>
 const forbiddenSelf = () =>
   HttpResponse.json({ detail: 'Someone else must decide.' }, { status: 403 });
 
+const holderOf = (item: QueueRow) =>
+  accounts.find((account) => account.id === item.account?.id)?.manager ?? null;
+const holdsAccount = (accountId: number) => {
+  const user = storage.get();
+  return (
+    user !== null &&
+    accounts.find((account) => account.id === accountId)?.manager.id === STAFF[user]
+  );
+};
+const holdsIt = (item: QueueRow) => {
+  const user = storage.get();
+  return user !== null && holderOf(item)?.id === STAFF[user];
+};
+
 const row = (item: QueueRow): ReceiptRow => {
   const { parties, ...rest } = item;
+  const mine = holdsIt(item);
   const rows = deposits
     .filter((other) => item.match.deposits.includes(other.id))
     .map(({ id, amount, account, occurred_at, received_at, device }) => ({
@@ -380,8 +400,10 @@ const row = (item: QueueRow): ReceiptRow => {
     }));
   return {
     ...rest,
+    holder: holderOf(item)?.name ?? null,
+    mine,
     match: { ...item.match, rows },
-    can_decide: !parties.includes(storage.get() ?? 0),
+    can_decide: mine && !parties.includes(storage.get() ?? 0),
   };
 };
 
@@ -452,14 +474,27 @@ function readSample(parts: SmsPart[], unit: 'rial' | 'toman', sample: string) {
 }
 
 export const financeHandlers = [
-  http.get(`${API}/receipts/`, ({ request }) =>
-    holds(REVIEW) ? HttpResponse.json(pageOf(request, receipts.map(row), 30)) : forbidden(),
-  ),
+  http.get(`${API}/receipts/`, ({ request }) => {
+    if (!holds(REVIEW)) return forbidden();
+    const params = new URL(request.url).searchParams;
+    const account = Number(params.get('account')) || null;
+    const listed = receipts.filter((item) => !account || item.account?.id === account);
+    const own = listed.filter(holdsIt);
+    const user = storage.get() ?? 0;
+    return HttpResponse.json({
+      ...pageOf(request, (params.get('scope') === 'mine' ? own : listed).map(row), 30),
+      mine_count: own.length,
+      accounts: accounts
+        .filter((item) => item.kind === 'account' && item.is_active)
+        .map((item) => ({ ...masked(item), mine: item.manager.id === STAFF[user] }))
+        .sort((a, b) => Number(b.mine) - Number(a.mine)),
+    });
+  }),
   http.post<{ id: string }>(`${API}/receipts/:id/confirm/`, async ({ params, request }) => {
     if (!holds(REVIEW)) return forbidden();
     const item = receipts.find((other) => String(other.id) === params.id);
     if (!item) return notFound();
-    if (item.parties.includes(storage.get() ?? 0)) return forbiddenSelf();
+    if (!holdsIt(item) || item.parties.includes(storage.get() ?? 0)) return forbiddenSelf();
     const body = (await request.json()) as { deposit?: number };
     if (body.deposit !== undefined && !item.match.deposits.includes(body.deposit))
       return conflict('deposit_mismatch');
@@ -470,7 +505,7 @@ export const financeHandlers = [
     if (!holds(REVIEW)) return forbidden();
     const item = receipts.find((other) => String(other.id) === params.id);
     if (!item) return notFound();
-    if (item.parties.includes(storage.get() ?? 0)) return forbiddenSelf();
+    if (!holdsIt(item) || item.parties.includes(storage.get() ?? 0)) return forbiddenSelf();
     const body = (await request.json()) as { reason?: string };
     if (!body.reason?.trim())
       return HttpResponse.json({ reason: ['This field is required.'] }, { status: 400 });
@@ -478,9 +513,15 @@ export const financeHandlers = [
     return HttpResponse.json({ id: item.id, result: 'declined' });
   }),
 
-  http.get(`${API}/deposits/`, ({ request }) =>
-    holds(REVIEW) ? HttpResponse.json(pageOf(request, deposits, 30)) : forbidden(),
-  ),
+  http.get(`${API}/deposits/`, ({ request }) => {
+    if (!holds(REVIEW)) return forbidden();
+    const user = storage.get() ?? 0;
+    const rows = deposits.map((item) => {
+      const manager = accounts.find((account) => account.id === item.account.id)?.manager;
+      return { ...item, mine: manager?.id === STAFF[user], holder: manager?.name ?? null };
+    });
+    return HttpResponse.json(pageOf(request, rows, 30));
+  }),
   http.post<{ id: string }>(`${API}/deposits/:id/link/`, async ({ params, request }) => {
     if (!holds(REVIEW)) return forbidden();
     const item = deposits.find((other) => String(other.id) === params.id);
@@ -488,7 +529,8 @@ export const financeHandlers = [
     const body = (await request.json()) as { payment: number };
     const payment = receipts.find((other) => other.id === body.payment);
     if (!payment) return notFound();
-    if (payment.parties.includes(storage.get() ?? 0)) return forbiddenSelf();
+    if (!holdsAccount(item.account.id) || payment.parties.includes(storage.get() ?? 0))
+      return forbiddenSelf();
     pay(payment, item.id);
     return HttpResponse.json({ id: payment.id, result: 'confirmed' });
   }),
@@ -496,10 +538,42 @@ export const financeHandlers = [
     if (!holds(REVIEW)) return forbidden();
     const item = deposits.find((other) => String(other.id) === params.id);
     if (!item) return notFound();
+    if (!holdsAccount(item.account.id)) return forbiddenSelf();
     deposits = deposits.filter((other) => other !== item);
-    return HttpResponse.json({ ...item, state: 'dismissed' });
+    return HttpResponse.json({ ...item, state: 'dismissed', mine: true });
   }),
 
+  http.get<{ id: string }>(`${API}/received/:id/`, ({ params }) => {
+    if (!holds(REPORTS)) return forbidden();
+    const item = received.find((other) => String(other.id) === params.id);
+    if (!item) return notFound();
+    return HttpResponse.json({
+      ...item,
+      seller: 'نیما رستمی',
+      holder: 'امیر عابدی',
+      note: '',
+      lines: [
+        {
+          title: 'مشاورهٔ یک‌ساعتهٔ کانادا',
+          type: item.items[0] ?? 'general',
+          amount: item.amount,
+          before_discount: item.amount + 110_000,
+          discount_code: 'AUTUMN',
+          credit: 0,
+        },
+      ],
+      deposit:
+        item.proof.kind === 'deposit'
+          ? {
+              id: item.proof.deposit ?? 0,
+              occurred_at: item.proof.occurred_at ?? null,
+              received_at: item.received_at ?? minutesAgo(30),
+              device: 'آیفون دفتر',
+            }
+          : null,
+      history: item.proof.kind === 'receipt' ? [decision('confirm', 'امیر عابدی', 190)] : [],
+    });
+  }),
   http.get(`${API}/received/`, ({ request }) => {
     if (!holds(REPORTS)) return forbidden();
     const params = new URL(request.url).searchParams;

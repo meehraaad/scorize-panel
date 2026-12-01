@@ -103,6 +103,7 @@ export function resetOutgoingMocks() {
       category: 'rent',
       title: 'اجارهٔ آذر دفتر',
       withdrawal: 503,
+      file: '/media/receipt-files/rent-azar.pdf',
       at: minutesAgo(3000),
       created_at: minutesAgo(2900),
     }),
@@ -121,6 +122,7 @@ export function resetOutgoingMocks() {
       category: 'office',
       title: 'کاغذ و کارتریج',
       account: ACCOUNTS[3] as MoneyAccount,
+      file: '/media/receipt-files/cartridge.jpg',
       at: minutesAgo(5000),
     }),
   ];
@@ -311,6 +313,21 @@ export const outgoingHandlers = [
             }))),
     ].sort((a, b) => b.at.localeCompare(a.at));
     return HttpResponse.json({ ...pageOf(request, rows, 30), open_count: sms.length });
+  }),
+
+  // «فاکتورهای هزینه» on the review page.
+  http.get(`${API}/expenses/`, ({ request }) => {
+    if (!seesExpenses()) return forbidden();
+    const params = new URL(request.url).searchParams;
+    const account = Number(params.get('account')) || null;
+    const held = (accountId: number) => HOLDERS[accountId]?.id === staffOf(me());
+    const seen = expenses
+      .filter((item) => mine(item.account.id) && (!account || item.account.id === account))
+      .filter((item) => params.get('file') !== '1' || item.file !== null)
+      .sort((a, b) => (b.at ?? b.created_at).localeCompare(a.at ?? a.created_at));
+    const own = seen.filter((item) => held(item.account.id));
+    const rows = (params.get('scope') === 'mine' ? own : seen).map(withChange);
+    return HttpResponse.json({ ...pageOf(request, rows, 30), mine_count: own.length });
   }),
 
   http.get(`${API}/expenses/accounts/`, () => {

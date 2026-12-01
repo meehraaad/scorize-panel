@@ -21,6 +21,7 @@ import {
 } from '@/features/attendance/api';
 import {
   HR_PERMISSION,
+  OFFICE_HOURS_PERMISSIONS,
   PAY_PERMISSION,
   calendarQuery,
   fileQuery,
@@ -41,33 +42,42 @@ import {
 import { hrPath } from '@/features/hr/paths';
 import { teamQuery, teamsQuery } from '@/features/hr/teams/api';
 import { queryClient } from '@/lib/api/queryClient';
-import { hasPermission } from '@/lib/auth/roles';
+import { OFFICE_HOURS_PERMISSION, hasAnyPermission, hasPermission } from '@/lib/auth/roles';
+import { ON_SERVER } from '@/lib/applicant/onServer';
 import { sessionQuery, START_PATH } from '@/lib/auth/session';
 import { weekOf, weekStart } from '@/lib/calendar';
 import i18n from '@/lib/i18n';
 import { calendarKind } from '@/lib/i18n/useCalendar';
 import { idParam, lazyPage } from '@/lib/router/lazyPage';
+import { officeHoursQuery } from '@/lib/sales/phoneCalls';
 import { hubAddressFor } from '@/lib/tasks/api';
 import type { PanelDefinition } from '../types';
 
 /**
  * The pages check the key too: the role only decides what the menu shows. Someone without this
- * page's key goes to the first part of the panel they may open: HR's day, else attendance (the
- * attendance key alone opens the panel for its section only).
+ * page's key goes to the first part of the panel they may open: HR's day, else attendance, else
+ * the phone hours (the attendance key or the hours key alone opens the panel for its section only).
  */
-const holders = (permission: string) => async () => {
+const holders = (permission: string | readonly string[]) => async () => {
   const me = await queryClient.query({ ...sessionQuery, staleTime: 'static' });
   if (!me) return redirect(START_PATH);
-  if (hasPermission(me, permission)) return null;
+  if (hasAnyPermission(me, permission)) return null;
   if (permission !== HR_PERMISSION && hasPermission(me, HR_PERMISSION)) return redirect('/hr');
   if (permission !== ATTENDANCE_PERMISSION && hasPermission(me, ATTENDANCE_PERMISSION))
     return redirect('/hr/attendance');
+  if (
+    ON_SERVER.officeHours &&
+    permission !== OFFICE_HOURS_PERMISSIONS &&
+    hasPermission(me, OFFICE_HOURS_PERMISSION)
+  )
+    return redirect('/hr/phone-hours');
   return redirect(START_PATH);
 };
 const hrOnly = holders(HR_PERMISSION);
 const payOnly = holders(PAY_PERMISSION);
 const attendanceOnly = holders(ATTENDANCE_PERMISSION);
 const accessOnly = holders(STAFF_ACCESS_PERMISSION);
+const phoneHoursOnly = holders(OFFICE_HOURS_PERMISSIONS);
 
 /**
  * Human resources, for holders of `can_manage_support_staff` (design: "HR panel" canvas v2): HR's
@@ -129,6 +139,19 @@ export const hrPanel: PanelDefinition = {
       icon: 'clock',
       permission: ATTENDANCE_PERMISSION,
     },
+    // The office line's hours (the same page as Sales' phone tab): attendance reads its workdays
+    // from them. HR's hours key, or the phone key.
+    ...(ON_SERVER.officeHours
+      ? [
+          {
+            id: 'phone-hours',
+            to: 'phone-hours',
+            label: 'panels.hr.nav.phoneHours',
+            icon: 'phone',
+            permission: OFFICE_HOURS_PERMISSIONS,
+          } as const,
+        ]
+      : []),
     {
       id: 'pay',
       to: 'pay',
@@ -248,6 +271,18 @@ export const hrPanel: PanelDefinition = {
         },
       ],
     },
+    ...(ON_SERVER.officeHours
+      ? [
+          {
+            path: 'phone-hours',
+            ...lazyPage(() => import('@/features/sales/manager/OfficeHoursPage'), ['sales'], {
+              guard: phoneHoursOnly,
+              data: () => [officeHoursQuery],
+              skeleton: 'form',
+            }),
+          },
+        ]
+      : []),
     // Pay and KPIs: this month's scores, the groups' score plans, the month's pay, the settings;
     // the detailed pages (values, KPIs, rules) stay reachable from them.
     {

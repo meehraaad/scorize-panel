@@ -82,7 +82,14 @@ import { gzipSync } from 'node:zlib';
 // 204.2 / 23.8 on PR #225, so the margin covers it (2026-11-30).
 // CSS 24.0: test's service stepper and hidden scrollbars (8fd3ee8, cbb85c7) measure 23.925 locally
 // with no other change; the executive customers' merged owner pills add nothing measurable (2026-12-01).
-const BUDGET_KB = { js: 204.4, css: 24.0 };
+// JS 204.9: phase 7 of the HR/Sales backlog: the review page's route data (its mine/account filter
+// and the expense-invoice tab's query), the segmented parts' pressed style that the new period bar
+// shares, the bottom bar's tabs for a single-key user and far dates' year (useFormat); the range
+// calendar, the reason and received-detail windows stay lazy. 204.3 → 204.7 locally, plus CI's
+// Node 24 margin (2026-12-01).
+// JS 205.2 / CSS 24.1: no code change; CI (Node 24) measured the merge of test into the HR/Sales
+// backlog at 205.0 / just over 24.0 on PR #230 (204.7 / 23.9 locally), so the margin covers it (2026-12-01).
+const BUDGET_KB = { js: 205.2, css: 24.1 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

@@ -9,14 +9,13 @@ import {
   accountsQuery,
   cashQuery,
   handoversQuery,
-  depositsQuery,
   devicesQuery,
   expenseAccountsQuery,
   flowFilterOf,
   flowQuery,
   outgoingFilterOf,
   outgoingQuery,
-  receiptsQuery,
+  reviewQueriesOf,
   receivedFilterOf,
   receivedQuery,
   templatesQuery,
@@ -130,7 +129,16 @@ export const financePanel: PanelDefinition = {
       index: true,
       ...lazyPage(() => import('@/features/finance/ReceiptsPage'), ['finance'], {
         guard: holders(REVIEW_PERMISSION),
-        data: () => [receiptsQuery(), depositsQuery()],
+        data: ({ request }) => {
+          const seesExpenses = holds(EXPENSES_PERMISSIONS);
+          const view = reviewQueriesOf(new URL(request.url).searchParams, seesExpenses);
+          return [
+            view.receipts,
+            view.deposits,
+            view.expenses,
+            view.tab === 'expenses' && expenseAccountsQuery,
+          ];
+        },
         skeleton: 'list',
       }),
     },

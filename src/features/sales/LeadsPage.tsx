@@ -44,6 +44,8 @@ export default function LeadsPage() {
   const f = useFormat();
   const [params, setParams] = useSearchParams();
   const stage = leadFilterOf(params.get('stage'));
+  // In the address like the stage, so coming back from a customer keeps it.
+  const uncalled = params.get('uncalled') === '1';
   // Starts as `firstLeadQuery`, which the route prefetches.
   const [source, setSource] = useState<LeadQuery['source']>('all');
   const teamSources = useQuery(salesSourcesQuery);
@@ -69,6 +71,7 @@ export default function LeadsPage() {
     // Absent unless chosen: the first page stays the one the route prefetched.
     ...(seller === null ? {} : { seller }),
     ...(noFollowUp ? { noFollowUp } : {}),
+    ...(uncalled ? { uncalled } : {}),
     ...(mode === 'all' ? {} : { consultation: mode }),
     ...(consultationType === null ? {} : { consultationType }),
   };
@@ -89,6 +92,16 @@ export default function LeadsPage() {
       (current) => {
         if (value === 'all') current.delete('stage');
         else current.set('stage', value);
+        return current;
+      },
+      { replace: true },
+    ),
+  );
+  const setUncalled = refilter((value: boolean) =>
+    setParams(
+      (current) => {
+        if (value) current.set('uncalled', '1');
+        else current.delete('uncalled');
         return current;
       },
       { replace: true },
@@ -136,7 +149,16 @@ export default function LeadsPage() {
           </Button>
         }
       />
-      {data && <LeadStats stats={data.stats} />}
+      {data && (
+        <LeadStats
+          stats={data.stats}
+          onShowUncalled={
+            data.supports.uncalled && !uncalled && data.stats.uncalled
+              ? () => setUncalled(true)
+              : undefined
+          }
+        />
+      )}
 
       <section aria-label={t('leads.list')} className="flex flex-col gap-4">
         <FilterTabs
@@ -261,6 +283,17 @@ export default function LeadsPage() {
               onChange={refilter(setNoFollowUp)}
             />
           )}
+          {data?.supports.uncalled && (
+            <TogglePill
+              label={
+                data.stats.uncalled
+                  ? t('leads.uncalledCount', { n: f.number(data.stats.uncalled) })
+                  : t('leads.uncalledOnly')
+              }
+              checked={uncalled}
+              onChange={setUncalled}
+            />
+          )}
         </div>
 
         <Card aria-busy={isPending || isPlaceholderData}>
@@ -307,7 +340,14 @@ export default function LeadsPage() {
   );
 }
 
-function LeadStats({ stats }: { stats: LeadsData['stats'] }) {
+function LeadStats({
+  stats,
+  onShowUncalled,
+}: {
+  stats: LeadsData['stats'];
+  /** Shown on the «لید تازه، بدون تماس» tile while the filter is off and someone is waiting. */
+  onShowUncalled?: (() => void) | undefined;
+}) {
   const { t } = useTranslation('sales');
   const f = useFormat();
   const s = useSalesFormat();
@@ -326,6 +366,9 @@ function LeadStats({ stats }: { stats: LeadsData['stats'] }) {
               : t('leads.stats.oldest', {
                   age: s.duration(stats.oldest_new_minutes),
                 }),
+          ...(onShowUncalled
+            ? { action: { label: t('leads.stats.showUncalled'), onClick: onShowUncalled } }
+            : {}),
         },
         {
           label: t('leads.stats.today'),

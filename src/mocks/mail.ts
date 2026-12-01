@@ -375,6 +375,27 @@ export const mailHandlers = [
     if (mailboxes.some((row) => row.address === address))
       return HttpResponse.json({ detail: 'This address already exists.' }, { status: 409 });
     if (body.local_part.startsWith('fail')) return serverFailure(address);
+    // `lost…`: an earlier try made it on the server, its answer was lost (Django: found_on_server).
+    if (body.local_part.startsWith('lost')) {
+      const found = mailbox(address, {
+        server: host.id,
+        used_mb: 0,
+        quota_mb: null,
+        has_password: false,
+      });
+      log(found, 'create');
+      mailboxes.push(found);
+      return HttpResponse.json(
+        {
+          detail: 'This address had already been made on the server; it was added to the list.',
+          code: 'found_on_server',
+          mailbox: json(found),
+        },
+        { status: 409 },
+      );
+    }
+    // `timeout…`: the answer never comes back (the panel gives up waiting).
+    if (body.local_part.startsWith('timeout')) return HttpResponse.error();
     const row = mailbox(address, {
       server: host.id,
       used_mb: 0,

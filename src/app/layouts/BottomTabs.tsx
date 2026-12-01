@@ -25,7 +25,10 @@ export function BottomTabs({ panel }: Props) {
   const { pathname } = useLocation();
   const close = () => sheet.current?.close();
 
-  const tabs = panel.navigation.filter((item) => item.tab).slice(0, MAX_TABS);
+  // Someone who opens only sections without a short label (a single key: attendance, phone hours)
+  // gets those as tabs, not a lone «بیشتر».
+  const tabbed = panel.navigation.filter((item) => item.tab);
+  const tabs = (tabbed.length > 0 ? tabbed : panel.navigation).slice(0, MAX_TABS);
   const rest = panel.navigation.filter((item) => !tabs.includes(item));
   const moreActive =
     rest.some((item) => pathname === panelHref(panel, item.to)) ||
@@ -59,7 +62,7 @@ export function BottomTabs({ panel }: Props) {
                 >
                   <Icon name={item.icon} />
                 </span>
-                {item.tab && t(item.tab)}
+                {t(item.tab ?? item.label)}
               </>
             )}
           </NavLink>

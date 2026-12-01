@@ -186,6 +186,25 @@ describe('sales panel, seller pages', () => {
     server.events.removeAllListeners('request:start');
   });
 
+  it('leads: «تماس نگرفته» lives in the address, and the waiting tile turns it on', async () => {
+    const asked: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.includes('/api/sales/v1/leads/?')) asked.push(request.url);
+    });
+    const user = userEvent.setup();
+    const router = renderApp('/sales/leads');
+    await user.click(await screen.findByRole('button', { name: 'دیدن تماس‌نگرفته‌ها' }));
+    await waitFor(() => expect(asked.some((url) => url.includes('uncalled=1'))).toBe(true));
+    expect(router.state.location.search).toContain('uncalled=1');
+    const pill = screen.getByRole('checkbox', { name: /^تماس نگرفته/ });
+    expect(pill).toBeChecked();
+    // Already on: the tile no longer offers it.
+    expect(screen.queryByRole('button', { name: 'دیدن تماس‌نگرفته‌ها' })).not.toBeInTheDocument();
+    await user.click(pill);
+    await waitFor(() => expect(router.state.location.search).not.toContain('uncalled'));
+    server.events.removeAllListeners('request:start');
+  });
+
   it("leads: a sales manager's rows name their seller, with a seller filter", async () => {
     loginAs(4);
     onDesktop();
@@ -663,6 +682,27 @@ describe('sales panel, seller pages', () => {
     expect(within(report).getByText('تماس: ۳')).toBeInTheDocument();
     expect(within(report).getByText('تماس ورودی، قیمت پرسید')).toBeInTheDocument();
     expect(asked.at(-1)).toMatch(/^day \d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('calendar: «گزارش یک روز» opens today in the list, and the address keeps it', async () => {
+    const asked: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.includes('/api/sales/v1/consultations/?')) asked.push(request.url);
+    });
+    const user = userEvent.setup();
+    const router = renderApp('/sales/calendar');
+    await user.click(await screen.findByRole('button', { name: 'گزارش یک روز' }));
+    await waitFor(() => expect(router.state.location.search).toMatch(/view=list/));
+    const address = new URLSearchParams(router.state.location.search);
+    expect(address.get('range')).toBe('day');
+    expect(address.get('date')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    await waitFor(() =>
+      expect(asked.some((url) => url.includes('range=day') && url.includes('date='))).toBe(true),
+    );
+    expect(screen.getByRole('button', { name: /^یک روز/ })).toHaveAttribute('aria-pressed', 'true');
+    // Already there: the shortcut steps aside.
+    expect(screen.queryByRole('button', { name: 'گزارش یک روز' })).not.toBeInTheDocument();
+    server.events.removeAllListeners('request:start');
   });
 
   it('customer: the Play button opens the recording for its own call', async () => {

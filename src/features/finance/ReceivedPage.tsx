@@ -1,15 +1,16 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { Card } from '@/components/ui/Card';
 import { Chip, type ChipTone } from '@/components/ui/Chip';
-import { SelectField } from '@/components/ui/Choices';
+import { Icon } from '@/components/ui/Icon';
+import { ChoiceGroup, SelectField } from '@/components/ui/Choices';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { FilterTabs } from '@/components/ui/Filters';
-import { LazyDatePicker } from '@/components/ui/LazyDatePicker';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pager } from '@/components/ui/Pager';
+import { PeriodFilter } from '@/components/ui/PeriodFilter';
 import { hasAnyPermission } from '@/lib/auth/roles';
 import { useSession } from '@/lib/auth/session';
 import { calendarKind } from '@/lib/i18n/useCalendar';
@@ -27,6 +28,8 @@ import {
 } from './api';
 import { useFinanceFormat } from './format';
 
+const ReceivedDetailDialog = lazy(() => import('./components/ReceivedDetailDialog'));
+
 const METHODS = ['all', 'online', 'card'] as const;
 const PROOF_TONE: Record<Proof['kind'], ChipTone> = {
   deposit: 'good',
@@ -35,6 +38,7 @@ const PROOF_TONE: Record<Proof['kind'], ChipTone> = {
   legacy: 'neutral',
 };
 const COLUMNS = ['when', 'who', 'amount', 'where', 'proof', 'invoice'] as const;
+const CENTRED = new Set<string>(['amount']);
 
 /**
  * «دریافت‌ها» (canvas board 5): money that really came in, by when it landed (the bank's time when a
@@ -56,6 +60,7 @@ export default function ReceivedPage() {
     enabled: Boolean(user && hasAnyPermission(user, ACCOUNTS_PERMISSIONS)),
   }).data;
   const pages = Math.max(1, Math.ceil(data.count / data.page_size));
+  const openId = Number(params.get('open')) || null;
 
   const change = (values: Record<string, string | null>) =>
     setParams(
@@ -71,39 +76,7 @@ export default function ReceivedPage() {
 
   return (
     <PageStack>
-      <PageHeader
-        title={t('received.title')}
-        subtitle={t('received.subtitle')}
-        actions={
-          <FilterTabs
-            look="pills"
-            label={t('received.period')}
-            value={period}
-            onChange={(value) => change({ period: value === 'month' ? null : value })}
-            options={RECEIVED_PERIODS.map((value) => ({
-              value,
-              label: t(`received.periods.${value}`),
-            }))}
-          />
-        }
-      />
-      {period === 'range' && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:max-w-xl">
-          <LazyDatePicker
-            label={t('received.from')}
-            value={params.get('from') ?? ''}
-            onChange={(value) => change({ from: value || null })}
-            clearable
-          />
-          <LazyDatePicker
-            label={t('received.to')}
-            value={params.get('to') ?? ''}
-            onChange={(value) => change({ to: value || null })}
-            clearable
-          />
-        </div>
-      )}
-
+      <PageHeader title={t('received.title')} subtitle={t('received.subtitle')} />
       <div role="group" aria-label={t('received.totals')} className="grid gap-3 sm:grid-cols-3">
         {data.totals.length === 0 ? (
           <Card className="p-5 text-sm text-text-2">{t('received.noTotals')}</Card>
@@ -133,30 +106,46 @@ export default function ReceivedPage() {
         )}
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <FilterTabs
-          look="pills"
-          label={t('received.method')}
+      <div className="flex flex-wrap items-center gap-3">
+        {accounts && accounts.results.length > 0 && (
+          <SelectField
+            inline
+            hideLabel
+            label={t('received.account')}
+            value={filter.account ? String(filter.account) : ''}
+            onChange={(value) => change({ account: value || null })}
+            options={[
+              { value: '', label: t('received.allAccounts') },
+              ...accounts.results.map((account) => ({
+                value: String(account.id),
+                label: account.title,
+              })),
+            ]}
+          />
+        )}
+        <ChoiceGroup
+          legend={t('received.method')}
+          hideLegend
+          look="segmented"
           value={filter.method ?? 'all'}
           onChange={(value) => change({ method: value === 'all' ? null : value })}
           options={METHODS.map((value) => ({ value, label: t(`received.methods.${value}`) }))}
         />
-        {accounts && accounts.results.length > 0 && (
-          <div className="min-w-56">
-            <SelectField
-              label={t('received.account')}
-              value={filter.account ? String(filter.account) : ''}
-              onChange={(value) => change({ account: value || null })}
-              options={[
-                { value: '', label: t('received.allAccounts') },
-                ...accounts.results.map((account) => ({
-                  value: String(account.id),
-                  label: account.title,
-                })),
-              ]}
-            />
-          </div>
-        )}
+        <span className="hidden flex-1 lg:block" />
+        <PeriodFilter
+          label={t('received.period')}
+          value={period}
+          options={RECEIVED_PERIODS.filter((value) => value !== 'range').map((value) => ({
+            value,
+            label: t(`received.periods.${value}`),
+          }))}
+          onChange={(value) =>
+            change({ period: value === 'month' ? null : value, from: null, to: null })
+          }
+          from={params.get('from') ?? ''}
+          to={params.get('to') ?? ''}
+          onRange={(from, to) => change({ period: 'range', from, to })}
+        />
       </div>
 
       {data.results.length === 0 ? (
@@ -171,12 +160,12 @@ export default function ReceivedPage() {
           <div className="relative overflow-x-auto pb-2">
             <table className="w-full min-w-[760px] border-collapse">
               <thead>
-                <tr className="text-[13px] text-text-2">
+                <tr className="text-label text-text-2">
                   {COLUMNS.map((column) => (
                     <th
                       key={column}
                       scope="col"
-                      className="px-3 py-3 text-start font-medium first:ps-5 last:pe-5 lg:first:ps-8 lg:last:pe-8"
+                      className={`px-3 py-3 font-medium first:ps-5 last:pe-5 lg:first:ps-8 lg:last:pe-8 ${CENTRED.has(column) ? 'text-center' : 'text-start'}`}
                     >
                       {t(`received.column.${column}`)}
                     </th>
@@ -185,7 +174,11 @@ export default function ReceivedPage() {
               </thead>
               <tbody>
                 {data.results.map((row) => (
-                  <ReceivedLine key={row.id} row={row} />
+                  <ReceivedLine
+                    key={row.id}
+                    row={row}
+                    onOpen={() => change({ open: String(row.id), page: params.get('page') })}
+                  />
                 ))}
               </tbody>
             </table>
@@ -200,18 +193,30 @@ export default function ReceivedPage() {
         />
       )}
       <p className="m-0 text-xs leading-6 text-text-2">{t('received.note')}</p>
+      {openId !== null && (
+        <Suspense fallback={null}>
+          <ReceivedDetailDialog
+            id={openId}
+            onClose={() => change({ open: null, page: params.get('page') })}
+          />
+        </Suspense>
+      )}
     </PageStack>
   );
 }
 
-function ReceivedLine({ row }: { row: ReceivedRow }) {
+/** A row opens its payment (`?open=`): the whole row for a pointer, the invoice number for the keyboard. */
+function ReceivedLine({ row, onOpen }: { row: ReceivedRow; onOpen: () => void }) {
   const { t } = useTranslation('finance');
   const f = useFormat();
   const m = useFinanceFormat();
   const when = row.received_at ?? row.payment_date;
   const method: ReceivedMethod = row.method;
   return (
-    <tr className="shadow-[inset_0_1px_0_var(--hair)]">
+    <tr
+      onClick={onOpen}
+      className="cursor-pointer shadow-[inset_0_1px_0_var(--hair)] hover:bg-row-highlight"
+    >
       <td className="px-3 py-3 ps-5 text-sm lg:ps-8">
         {when ? (
           <span className="flex flex-col">
@@ -234,7 +239,7 @@ function ReceivedLine({ row }: { row: ReceivedRow }) {
           </span>
         </span>
       </td>
-      <td className="px-3 py-3 text-sm font-semibold tabular-nums">
+      <td className="px-3 py-3 text-center text-sm font-semibold tabular-nums">
         {m.money(row.amount, row.currency)}
       </td>
       <td className="px-3 py-3 text-sm">
@@ -253,8 +258,20 @@ function ReceivedLine({ row }: { row: ReceivedRow }) {
           })}
         </Chip>
       </td>
-      <td className="px-3 py-3 pe-5 text-sm text-text-2 tabular-nums lg:pe-8">
-        {m.invoice(row.id)}
+      <td className="px-3 py-3 pe-5 text-sm tabular-nums lg:pe-8">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={t('receivedDetail.open', { invoice: m.invoice(row.id) })}
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpen();
+          }}
+          className="-mx-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 font-semibold text-primary-text hover:bg-tint focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          {m.invoice(row.id)}
+          <Icon name="chevronEnd" size={16} />
+        </button>
       </td>
     </tr>
   );

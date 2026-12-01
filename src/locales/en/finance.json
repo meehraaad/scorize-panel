@@ -95,14 +95,16 @@
   },
   "receipts": {
     "title": "Review receipts",
-    "subtitle": "Card transfers waiting for your decision, oldest first.",
+    "subtitle": "Card transfers to every account waiting for a decision. Oldest first.",
     "tabsLabel": "Kind",
     "tab": "Receipts",
     "list": "Receipts",
     "empty": "No receipt is waiting.",
+    "emptyMine": "No receipt for your accounts is waiting.",
     "noCustomer": "No customer",
     "meta": "{{title}} · invoice {{invoice}}",
     "seller": "Seller: {{name}}",
+    "holderLine": "{{name}}'s account",
     "open": "Open the receipt",
     "noReceipt": "The customer hasn't sent a receipt, but a bank message with this amount came in.",
     "uploadedBy": {
@@ -113,20 +115,53 @@
     "pickDeposit": "Which deposit belongs to this invoice",
     "depositFrom": "From {{device}}",
     "locked": "Only the holder of the account the money went to decides, and never on their own sale.",
+    "lockedHolder": "Only {{name}}, who holds the account the money went to, confirms or declines.",
     "confirm": {
       "one": "Confirm and activate",
       "several": "Pick the deposit and confirm",
-      "manual": "Confirm after checking"
+      "manual": "Confirm"
     },
     "confirmed": "Confirmed; the purchase is active.",
     "declineAction": "Decline with a reason",
     "decline": "Decline the receipt",
-    "declineConfirm": "Decline this receipt? The reason is texted to the customer.",
+    "declineConfirm": "The reason is texted to the customer and the purchase stays inactive.",
     "declined": "Receipt declined; the customer was told.",
     "reason": "Reason",
     "reasonHint": "For example “the receipt's amount differs from the invoice”.",
     "reasonNeeded": "Write the reason.",
-    "history": "History"
+    "history": "History",
+    "declineTitle": "Decline {{name}}'s receipt",
+    "presets": "Common reasons",
+    "preset": {
+      "amount": "The receipt's amount doesn't match the invoice.",
+      "unreadable": "The receipt can't be read.",
+      "otherAccount": "The money went to another account."
+    }
+  },
+  "review": {
+    "account": "Account",
+    "allAccounts": "All accounts",
+    "scope": "Whose accounts",
+    "all": "All",
+    "mine": "My accounts",
+    "mineCount": "My accounts ({{n}})"
+  },
+  "expenseInvoices": {
+    "tab": "Expense invoices",
+    "list": "Expense invoices",
+    "empty": "No expense has an invoice file.",
+    "open": "Open invoice",
+    "toOutgoing": "Edit in money out",
+    "noOne": "Unknown",
+    "fromSms": "From a withdrawal SMS",
+    "manual": "Booked by hand",
+    "fact": {
+      "category": "Category",
+      "account": "Account",
+      "at": "Date",
+      "by": "Booked by",
+      "source": "Source"
+    }
   },
   "deposits": {
     "tab": "Unmatched deposits",
@@ -167,10 +202,11 @@
     "link": "Link and confirm",
     "linked": "Deposit linked; the payment is confirmed.",
     "dismissAction": "Put aside",
-    "dismiss": "Put the deposit aside",
-    "dismissConfirm": "Put this deposit aside?",
+    "dismiss": "Put aside",
     "dismissHint": "For example “a personal transfer” or “a duplicate”.",
-    "dismissed": "Deposit put aside."
+    "dismissed": "Deposit put aside.",
+    "dismissTitle": "Put the deposit aside",
+    "dismissConfirmLong": "{{amount}} to {{account}}. It leaves this queue and is linked to no invoice."
   },
   "received": {
     "title": "Received",
@@ -213,7 +249,6 @@
   },
   "accounts": {
     "title": "Receiving accounts",
-    "subtitle": "The cards and cash boxes money is paid into. Sellers see only the ones “in sales”.",
     "add": "Add account",
     "list": "Accounts",
     "empty": "No account yet.",
@@ -256,8 +291,6 @@
     "defaultStays": "The default account stays on; make another one the default first.",
     "saved": "Saved.",
     "created": "Account created.",
-    "showHistory": "Change history",
-    "hideHistory": "Hide the history",
     "noHistory": "No changes yet.",
     "change": "{{field}} ({{name}})",
     "fromTo": "{{old}} → {{next}}",
@@ -278,6 +311,29 @@
       "manager_id": "Manager",
       "moved_payment": "Invoice moved",
       "balance": "Balance corrected"
+    },
+    "summary": "{{banks}} active bank accounts and {{boxes}} cash boxes. Sellers see only those «for sale».",
+    "group": {
+      "banks": "Bank accounts",
+      "boxes": "Cash boxes",
+      "off": "Inactive"
+    },
+    "sections": "This account",
+    "section": {
+      "settings": "Settings",
+      "senders": "SMS senders",
+      "phones": "Phones",
+      "history": "History"
+    },
+    "rowMeta": "{{number}} · {{name}}",
+    "kind": {
+      "cash": "Cash box",
+      "account": "Bank account"
+    },
+    "fact": {
+      "holder": "Holder, who decides",
+      "name": "In the name of",
+      "currency": "Currency"
     }
   },
   "accountDialog": {
@@ -478,7 +534,8 @@
     "tabs": {
       "label": "Money out view",
       "open": "Needs an explanation",
-      "all": "All"
+      "all": "All",
+      "openCount": "To explain ({{n}})"
     },
     "period": "Period",
     "periods": {
@@ -506,7 +563,8 @@
       "account": "Account",
       "amount": "Amount",
       "what": "What for",
-      "state": "State"
+      "state": "State",
+      "action": "Action"
     },
     "state": {
       "open": "Needs an explanation",
@@ -561,7 +619,6 @@
       "linked": "Linked to the booked expense. It counts once."
     },
     "noHolder": "No one holds this account now; the finance team explains it.",
-    "out": "−{{amount}}",
     "when": "{{day}}, {{time}}",
     "titleNeeded": "Write a line on what it was for.",
     "categoryNeeded": "Pick a category."
@@ -708,7 +765,8 @@
       "needed": "Write a few words on why.",
       "save": "Save explanation",
       "saved": "Saved."
-    }
+    },
+    "gapCount": "{{n}} gaps"
   },
   "cash": {
     "title": "Cash",
@@ -805,5 +863,38 @@
     "confirmRefuse": "So it didn't reach you? The handover is cancelled and nothing moves.",
     "confirmCancel": "Cancel this handover?",
     "keep": "No, keep it"
+  },
+  "receivedDetail": {
+    "title": "Payment",
+    "invoice": "Invoice {{invoice}}",
+    "paid": "Paid",
+    "bought": "Bought",
+    "payment": "Payment",
+    "proofTitle": "Proof",
+    "discount": "Discount",
+    "discountCode": "Discount “{{code}}”",
+    "credit": "From wallet credit",
+    "accountOf": "{{account}} · held by {{name}}",
+    "open": "Open payment {{invoice}}",
+    "fact": {
+      "method": "Method",
+      "account": "Into account",
+      "bankTime": "Bank time",
+      "paidTime": "Recorded",
+      "seller": "Seller"
+    },
+    "proof": {
+      "deposit": "A bank message from “{{device}}” showed this amount at {{when}} and proved the payment.",
+      "gateway": "The payment gateway confirmed it with reference {{ref}}.",
+      "receipt": "{{name}} checked and confirmed the receipt.",
+      "legacy": "Recorded on the old site, with no proof attached."
+    }
+  },
+  "currencyMark": {
+    "toman": "T",
+    "usd": "$",
+    "eur": "€",
+    "cad": "$",
+    "pound": "£"
   }
 }

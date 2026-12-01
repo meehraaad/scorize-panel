@@ -5,18 +5,25 @@ import { useCalendar } from '@/lib/i18n/useCalendar';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { IconButton } from './IconButton';
 
-/** "12 to 18 Aban 1405": a week's first and last day, the month said once when they share it. */
+/**
+ * "12 to 18 Aban 1405": a week's first and last day, the month said once when they share it, and
+ * the year twice when they don't ("29 Esfand 1405 to 6 Farvardin 1406").
+ */
 function useWeekTitle() {
   const { t } = useTranslation();
   const f = useFormat();
   const cal = useCalendar();
   return (week: Date) => {
     const end = addDays(week, 6);
-    const sameMonth = toCalendar(week, cal.kind).month === toCalendar(end, cal.kind).month;
-    return t('weekCalendar.range', {
-      from: sameMonth ? cal.number.format(toCalendar(week, cal.kind).day) : f.dateShort(week),
-      to: f.date(end),
-    });
+    const first = toCalendar(week, cal.kind);
+    const last = toCalendar(end, cal.kind);
+    const from =
+      first.year !== last.year
+        ? f.date(week)
+        : first.month === last.month
+          ? cal.number.format(first.day)
+          : f.dateShort(week);
+    return t('weekCalendar.range', { from, to: f.date(end) });
   };
 }
 

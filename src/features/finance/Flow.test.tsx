@@ -42,7 +42,7 @@ describe('balance check («گردش و مغایرت»)', () => {
     const user = userEvent.setup();
     loginAs(FATEMEH);
     renderApp('/finance/flow');
-    const currencies = await screen.findByRole('group', { name: 'واحد پول' });
+    const currencies = await screen.findByRole('group', { name: 'ارز' });
     await user.click(within(currencies).getByRole('button', { name: /دلار/ }));
     expect(await screen.findByText('پیامک بانک ندارد؛ فقط دفتر خودمان')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: /پیامکش نیامده/ })).not.toBeInTheDocument();
