@@ -187,6 +187,8 @@
     }
   },
   "case": {
+    "contractEnds": "پایان قرارداد {{date}} · {{n}} روز مانده",
+    "contractEnded": "قرارداد {{date}} تمام شد",
     "back": "همه‌ی پرونده‌ها",
     "summary": "خلاصه‌ی پرونده",
     "supervisors": "سوپروایزر: {{names}}",
