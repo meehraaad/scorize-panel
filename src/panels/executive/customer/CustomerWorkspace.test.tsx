@@ -52,14 +52,7 @@ it('uses the shared header and keeps empty case tabs in place for managers', asy
     within(navigation)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual([
-    'Work Desk',
-    'Tasks',
-    'Contract & Payments',
-    'Information',
-    'Documents',
-    'Reports',
-  ]);
+  ).toEqual(['Work Desk', 'Tasks', 'Contract & Payments', 'Information', 'Documents', 'Reports']);
 
   await user.click(within(navigation).getByRole('link', { name: 'Contract & Payments' }));
   expect(

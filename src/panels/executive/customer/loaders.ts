@@ -24,14 +24,7 @@ import { canOpenCaseTabs } from './caseTabs';
 import { mailWorkspaceQuery, searchWorkspaceQuery } from './serviceToolsApi';
 
 type Page =
-  | 'frame'
-  | 'desk'
-  | 'service'
-  | 'tasks'
-  | 'contract'
-  | 'information'
-  | 'documents'
-  | 'reports';
+  'frame' | 'desk' | 'service' | 'tasks' | 'contract' | 'information' | 'documents' | 'reports';
 
 export type WorkspaceLoader = (page: Page, args: LoaderFunctionArgs) => Promise<Response | null>;
 

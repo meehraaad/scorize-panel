@@ -52,11 +52,7 @@ export const FACE_EMOJIS = [
 ] as const;
 
 /** Saves the face and puts it on the page's data (`queryKey`: the customer or the case). */
-export function useSetFace(
-  url: string,
-  queryKey: QueryKey,
-  onSaved?: (face: Face | null) => void,
-) {
+export function useSetFace(url: string, queryKey: QueryKey, onSaved?: (face: Face | null) => void) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (face: Face) =>

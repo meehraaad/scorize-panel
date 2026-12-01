@@ -17,7 +17,12 @@ const raised =
 
 type CaseHeroProps = (
   | { data: CaseData; appearance?: 'supervisor' }
-  | { data: CaseData | null; appearance: 'executive'; name: string; onFace?: (face: Face | null) => void }
+  | {
+      data: CaseData | null;
+      appearance: 'executive';
+      name: string;
+      onFace?: (face: Face | null) => void;
+    }
 ) & {
   onStage?: () => void;
   children?: ReactNode;
