@@ -368,7 +368,7 @@ function AccountSettings({
                     {t('accounts.saveCap')}
                   </Button>
                 )}
-                <p className="m-0 w-full rounded-xl bg-warn-tint px-3 py-2 text-[13px] leading-6 text-warn">
+                <p className="m-0 w-full rounded-xl bg-warn-tint px-3 py-2 text-label leading-6 text-warn">
                   {t('accounts.capNote')}
                 </p>
               </div>
@@ -380,7 +380,7 @@ function AccountSettings({
           <div className="flex flex-col gap-3 py-1">
             <div className="flex flex-col gap-0.5">
               <span className="text-[15px] font-medium">{t('accounts.senders')}</span>
-              <span className="text-[13px] text-text-2">{t('accounts.sendersHint')}</span>
+              <span className="text-label text-text-2">{t('accounts.sendersHint')}</span>
             </div>
             <TagList
               label={t('accounts.senders')}
@@ -435,7 +435,7 @@ function AccountSettings({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-col gap-0.5">
                     <span className="text-[15px] font-medium">{t('accounts.deactivate')}</span>
-                    <span className="text-[13px] text-text-2">{t('accounts.deactivateHint')}</span>
+                    <span className="text-label text-text-2">{t('accounts.deactivateHint')}</span>
                   </div>
                   <Button
                     variant="danger"

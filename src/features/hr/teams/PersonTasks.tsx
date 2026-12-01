@@ -192,7 +192,7 @@ function TaskRow({ task, now }: { task: PersonTask; now: number }) {
       <div className="flex flex-none flex-col items-end gap-1.5">
         {task.days_late > 0 ? (
           <span
-            className={`text-[13px] font-bold whitespace-nowrap ${task.days_late >= OLD_DAYS ? 'text-danger' : 'text-warn'}`}
+            className={`text-label font-bold whitespace-nowrap ${task.days_late >= OLD_DAYS ? 'text-danger' : 'text-warn'}`}
           >
             {t('personTasks.daysLate', { n: f.number(task.days_late) })}
           </span>

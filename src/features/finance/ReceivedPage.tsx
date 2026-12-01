@@ -160,7 +160,7 @@ export default function ReceivedPage() {
           <div className="relative overflow-x-auto pb-2">
             <table className="w-full min-w-[760px] border-collapse">
               <thead>
-                <tr className="text-[13px] text-text-2">
+                <tr className="text-label text-text-2">
                   {COLUMNS.map((column) => (
                     <th
                       key={column}

@@ -245,7 +245,7 @@ function Step({
       <span aria-hidden="true" className={`relative size-3 flex-none rounded-full ${node}`} />
       <span className={`flex min-w-0 flex-1 flex-col ${strong ? 'font-bold' : ''}`}>
         <span>{title}</span>
-        {note && <span className="text-[13px] font-normal text-text-2">{note}</span>}
+        {note && <span className="text-label font-normal text-text-2">{note}</span>}
       </span>
       <span className={`tabular-nums ${strong ? 'font-bold' : ''} ${tone}`}>{value}</span>
     </li>
