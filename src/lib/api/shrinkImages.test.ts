@@ -49,7 +49,10 @@ describe('shrinkImage', () => {
     const original = photo(1_000_000);
     vi.stubGlobal('createImageBitmap', undefined);
     expect(await shrinkImage(original)).toBe(original);
-    vi.stubGlobal('createImageBitmap', vi.fn(() => Promise.reject(new Error('broken'))));
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(() => Promise.reject(new Error('broken'))),
+    );
     expect(await shrinkImage(original)).toBe(original);
   });
 });
