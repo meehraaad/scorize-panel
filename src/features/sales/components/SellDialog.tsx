@@ -218,7 +218,7 @@ export function SellDialog({
         ]
           .filter(Boolean)
           .join(' ')
-      : undefined;
+      : t('sell.agreedHint');
 
   if (sold !== null)
     return (
@@ -338,7 +338,6 @@ export function SellDialog({
                   </button>
                 )
               }
-              trailing={<span className="px-2 text-sm text-text-2">{t('sell.unit')}</span>}
               value={shownAgreed}
               onChange={typeAgreed}
               error={agreedError}

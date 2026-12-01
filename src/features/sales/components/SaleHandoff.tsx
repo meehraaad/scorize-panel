@@ -94,22 +94,24 @@ export function SaleHandoff({
 
   return (
     <div className="flex flex-col gap-[18px]">
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex items-start gap-3">
         <span
           aria-hidden="true"
           className="flex size-11 flex-none items-center justify-center rounded-[14px] bg-good-tint text-good"
         >
           <Icon name="check" size={22} />
         </span>
-        <span className="min-w-0 flex-1 text-sm text-text-2">
-          {t(status === 'pending' ? 'sell.done.unpaid' : 'sell.done.lead', {
-            name: named(customer.name),
-            id: f.digits(String(id)),
-          })}
+        <span className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+          <span className="text-sm leading-6 text-text-2">
+            {t(status === 'pending' ? 'sell.done.unpaid' : 'sell.done.lead', {
+              name: named(customer.name),
+              id: f.digits(String(id)),
+            })}
+          </span>
+          <Chip tone={TONE[status]} small>
+            {status === 'pending' ? t('sell.done.waiting') : t(`payments.status.${status}`)}
+          </Chip>
         </span>
-        <Chip tone={TONE[status]}>
-          {status === 'pending' ? t('sell.done.waiting') : t(`payments.status.${status}`)}
-        </Chip>
       </div>
 
       {link && (
@@ -156,8 +158,8 @@ export function SaleHandoff({
       )}
 
       {status === 'pending' && currency === TOMAN && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] px-3.5 py-1 text-sm shadow-[inset_0_0_0_1px_var(--hair)]">
-          <span className="py-2 text-text-2">
+        <div className="flex items-center justify-between gap-2 rounded-[14px] py-1 ps-3.5 pe-1.5 text-sm shadow-[inset_0_0_0_1px_var(--hair)]">
+          <span className="min-w-0 flex-1 py-2 leading-6 text-text-2">
             {row?.factor
               ? t('sell.done.smsSent', { when: f.timeAgo(row.factor.sent_at) })
               : t('sell.done.smsQueued')}
@@ -174,7 +176,7 @@ export function SaleHandoff({
                 },
               )
             }
-            className="min-h-11 rounded-[10px] px-2 font-semibold text-primary-text disabled:opacity-50"
+            className="min-h-11 flex-none rounded-[10px] px-2 font-semibold text-primary-text disabled:opacity-50"
           >
             {t('sell.done.resend')}
           </button>

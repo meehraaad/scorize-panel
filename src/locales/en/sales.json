@@ -1314,7 +1314,6 @@
     "accountClosed": "This account was just turned off. Choose another.",
     "standard": "Standard price of this basket",
     "agreed": "Agreed invoice total",
-    "unit": "toman",
     "backToStandard": "Back to the standard price",
     "less": "{{amount}} below the standard price.",
     "more": "{{amount}} above the standard price.",
@@ -1356,7 +1355,8 @@
       "loadFailed": "Invoice {{id}} was made, but its details didn't load. Loading again makes nothing new.",
       "linesFailed": "The invoice lines didn't load.",
       "retry": "Try again"
-    }
+    },
+    "agreedHint": "In toman, before wallet credit is taken off."
   },
   "offer": {
     "title": "Offer for {{name}}",
