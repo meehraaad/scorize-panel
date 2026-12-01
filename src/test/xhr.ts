@@ -13,6 +13,7 @@ class FetchXMLHttpRequest {
   private url = '';
   private headers = new Headers();
   private controller = new AbortController();
+  private answerHeaders = new Headers();
 
   open(method: string, url: string) {
     this.method = method;
@@ -21,6 +22,11 @@ class FetchXMLHttpRequest {
 
   setRequestHeader(name: string, value: string) {
     this.headers.set(name, value);
+  }
+
+  /** The client reads the request id from a refused upload's answer. */
+  getResponseHeader(name: string) {
+    return this.answerHeaders.get(name);
   }
 
   abort() {
@@ -37,6 +43,7 @@ class FetchXMLHttpRequest {
       async (response) => {
         this.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 1 } as ProgressEvent);
         this.status = response.status;
+        this.answerHeaders = response.headers;
         this.responseText = await response.text();
         this.onload?.();
       },

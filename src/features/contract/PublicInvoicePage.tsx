@@ -85,7 +85,8 @@ export default function PublicInvoicePage() {
               <span dir="ltr" className="font-semibold text-text">
                 {data.phone}
               </span>{' '}
-              {t('payment.public.loginNote')}
+              {/* A seller's invoice is fixed: no code to enter after the login. */}
+              {t(data.seller ? 'payment.public.loginNoteSeller' : 'payment.public.loginNote')}
             </p>
           )}
         </div>

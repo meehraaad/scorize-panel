@@ -116,7 +116,10 @@ export function Purchase({
           left !== null && (
             <span className="inline-flex items-center gap-1 text-[13px] whitespace-nowrap text-warn">
               <Icon name="clock" size={15} />
-              {t('payment.buy.minutesLeft', { minutes: f.number(left) })}
+              {/* A seller's invoice has days: its date, as the open-payments list says it. */}
+              {left > 120 && payment.expires_at
+                ? t('payment.open.until', { date: f.dateTime(payment.expires_at) })
+                : t('payment.buy.minutesLeft', { minutes: f.number(left) })}
             </span>
           )
         }

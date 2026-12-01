@@ -797,7 +797,8 @@ const draftInvoice = (id: number, extra: Partial<PaymentData>): PaymentData => {
     amount: total,
     currency: 'IRT',
     created_at: hoursAgo(26),
-    expires_at: null,
+    // A seller's invoice has three days (Django's HANDLED_PAYMENT_EXPIRY_TIME).
+    expires_at: hoursAgo(26 - 72),
     paid_at: null,
     ref_id: null,
     seller: SELLER,
