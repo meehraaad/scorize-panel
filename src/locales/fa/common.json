@@ -412,7 +412,11 @@
     "hour": "ساعت",
     "minute": "دقیقه",
     "gregorian": "مطابق با {{date}}",
-    "weekend": "تعطیل"
+    "weekend": "تعطیل",
+    "pickStart": "روز اول بازه را بزنید",
+    "pickEnd": "حالا روز آخر را بزنید",
+    "range": "{{from}} تا {{to}}",
+    "rangeLabel": "انتخاب بازه"
   },
   "weekCalendar": {
     "range": "{{from}} تا {{to}}",
@@ -517,5 +521,8 @@
   "copy": {
     "copied": "کپی شد",
     "failed": "کپی نشد؛ متن را انتخاب و دستی کپی کنید"
+  },
+  "period": {
+    "other": "بازهٔ دیگر"
   }
 }

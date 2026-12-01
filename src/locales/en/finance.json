@@ -514,7 +514,8 @@
     "tabs": {
       "label": "Money out view",
       "open": "Needs an explanation",
-      "all": "All"
+      "all": "All",
+      "openCount": "To explain ({{n}})"
     },
     "period": "Period",
     "periods": {
@@ -542,7 +543,8 @@
       "account": "Account",
       "amount": "Amount",
       "what": "What for",
-      "state": "State"
+      "state": "State",
+      "action": "Action"
     },
     "state": {
       "open": "Needs an explanation",
@@ -743,7 +745,8 @@
       "needed": "Write a few words on why.",
       "save": "Save explanation",
       "saved": "Saved."
-    }
+    },
+    "gapCount": "{{n}} gaps"
   },
   "cash": {
     "title": "Cash",
@@ -840,5 +843,31 @@
     "confirmRefuse": "So it didn't reach you? The handover is cancelled and nothing moves.",
     "confirmCancel": "Cancel this handover?",
     "keep": "No, keep it"
+  },
+  "receivedDetail": {
+    "title": "Payment",
+    "invoice": "Invoice {{invoice}}",
+    "paid": "Paid",
+    "bought": "Bought",
+    "payment": "Payment",
+    "proofTitle": "Proof",
+    "discount": "Discount",
+    "discountCode": "Discount “{{code}}”",
+    "credit": "From wallet credit",
+    "accountOf": "{{account}} · held by {{name}}",
+    "open": "Open payment {{invoice}}",
+    "fact": {
+      "method": "Method",
+      "account": "Into account",
+      "bankTime": "Bank time",
+      "paidTime": "Recorded",
+      "seller": "Seller"
+    },
+    "proof": {
+      "deposit": "A bank message from “{{device}}” showed this amount at {{when}} and proved the payment.",
+      "gateway": "The payment gateway confirmed it with reference {{ref}}.",
+      "receipt": "{{name}} checked and confirmed the receipt.",
+      "legacy": "Recorded on the old site, with no proof attached."
+    }
   }
 }

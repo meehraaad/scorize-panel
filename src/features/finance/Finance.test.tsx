@@ -200,6 +200,34 @@ describe('finance panel', () => {
     expect(screen.getByRole('button', { name: /تومان/, pressed: true })).toBeInTheDocument();
   });
 
+  it('opens a received payment from its row', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/received');
+    await user.click(await screen.findByRole('button', { name: 'باز کردن دریافت #۴۸۱۹۸' }));
+    const panel = await screen.findByRole('dialog', { name: 'مریم توکلی' });
+    expect(await within(panel).findByText('مشاورهٔ یک‌ساعتهٔ کانادا')).toBeInTheDocument();
+    expect(within(panel).getByText('تخفیف «AUTUMN»')).toBeInTheDocument();
+    expect(within(panel).getByText(/پیام بانک از «آیفون دفتر»/)).toBeInTheDocument();
+  });
+
+  it('picks a range of days in one calendar, without moving the page', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/received');
+    await user.click(await screen.findByRole('button', { name: 'بازهٔ دیگر' }));
+    const calendar = await screen.findByRole('dialog', { name: 'انتخاب بازه' });
+    expect(within(calendar).getByText('روز اول بازه را بزنید')).toBeInTheDocument();
+    const days = within(calendar).getAllByRole('gridcell');
+    await user.click(within(days[8] as HTMLElement).getByRole('button'));
+    expect(within(calendar).getByText('حالا روز آخر را بزنید')).toBeInTheDocument();
+    await user.click(within(days[12] as HTMLElement).getByRole('button'));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'انتخاب بازه' })).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: /تا/, pressed: true })).toBeInTheDocument();
+  });
+
   it('turns auto-settle on for an account and logs who did it', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);

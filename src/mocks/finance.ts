@@ -525,6 +525,37 @@ export const financeHandlers = [
     return HttpResponse.json({ ...item, state: 'dismissed' });
   }),
 
+  http.get<{ id: string }>(`${API}/received/:id/`, ({ params }) => {
+    if (!holds(REPORTS)) return forbidden();
+    const item = received.find((other) => String(other.id) === params.id);
+    if (!item) return notFound();
+    return HttpResponse.json({
+      ...item,
+      seller: 'نیما رستمی',
+      holder: 'امیر عابدی',
+      note: '',
+      lines: [
+        {
+          title: 'مشاورهٔ یک‌ساعتهٔ کانادا',
+          type: item.items[0] ?? 'general',
+          amount: item.amount,
+          before_discount: item.amount + 110_000,
+          discount_code: 'AUTUMN',
+          credit: 0,
+        },
+      ],
+      deposit:
+        item.proof.kind === 'deposit'
+          ? {
+              id: item.proof.deposit ?? 0,
+              occurred_at: item.proof.occurred_at ?? null,
+              received_at: item.received_at ?? minutesAgo(30),
+              device: 'آیفون دفتر',
+            }
+          : null,
+      history: item.proof.kind === 'receipt' ? [decision('confirm', 'امیر عابدی', 190)] : [],
+    });
+  }),
   http.get(`${API}/received/`, ({ request }) => {
     if (!holds(REPORTS)) return forbidden();
     const params = new URL(request.url).searchParams;

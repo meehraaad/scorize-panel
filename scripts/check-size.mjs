@@ -80,7 +80,11 @@ import { gzipSync } from 'node:zlib';
 // and the dialogs stay lazy. +0.1 KB locally, plus CI's Node 24 margin (2026-11-30).
 // JS 204.4 / CSS 23.9: no code change; CI (Node 24) measured the phase-8 build a few bytes over
 // 204.2 / 23.8 on PR #225, so the margin covers it (2026-11-30).
-const BUDGET_KB = { js: 204.4, css: 23.9 };
+// JS 204.8: phase 7 of the HR/Sales backlog: the review page's route data (its mine/account filter
+// and the expense-invoice tab's query) and the segmented parts' pressed style that the new period
+// bar shares; the range calendar, the reason and received-detail windows stay lazy. 204.3 → 204.6
+// locally, plus CI's Node 24 margin (2026-12-01).
+const BUDGET_KB = { js: 204.8, css: 23.9 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

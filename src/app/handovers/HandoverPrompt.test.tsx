@@ -31,7 +31,7 @@ describe('the handover popup', () => {
     await user.click(within(withdrawals).getByRole('button', { name: 'بعداً' }));
     const popup = await screen.findByRole('dialog', { name: 'پول را گرفتید؟' });
     expect(within(popup).getByText(/امیر عابدی .* به شما تحویل داد/)).toBeInTheDocument();
-    await user.click(within(popup).getByRole('button', { name: 'گرفتم، قبول' }));
+    await user.click(within(popup).getByRole('button', { name: 'دریافت کردم' }));
     expect(await toasts().findByText(/به صندوق شما آمد/)).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'پول را گرفتید؟' })).toBeNull();
@@ -44,9 +44,9 @@ describe('the handover popup', () => {
     sessionStorage.setItem(`scorize.explanations.seen.${String(MARYAM)}`, '1');
     renderApp('/');
     const popup = await screen.findByRole('dialog', { name: 'پول را گرفتید؟' });
-    await user.click(within(popup).getByRole('button', { name: 'نگرفتم' }));
+    await user.click(within(popup).getByRole('button', { name: 'دریافت نکردم' }));
     const confirm = within(popup).getByRole('group', { name: /پول به دستتان نرسیده/ });
-    await user.click(within(confirm).getByRole('button', { name: 'نگرفتم' }));
+    await user.click(within(confirm).getByRole('button', { name: 'دریافت نکردم' }));
     expect(await toasts().findByText('تحویل لغو شد و پولی جابه‌جا نشد.')).toBeInTheDocument();
   });
 
@@ -61,9 +61,9 @@ describe('the handover popup', () => {
     expect(
       within(popup).getByText(/مریم صادقی ثبت کرده که .* از صندوق شما گرفته/),
     ).toBeInTheDocument();
-    expect(within(popup).getByRole('button', { name: 'دادم، تأیید' })).toBeInTheDocument();
-    expect(within(popup).getByRole('button', { name: 'ندادم' })).toBeInTheDocument();
-    await user.click(within(popup).getByRole('button', { name: 'دادم، تأیید' }));
+    expect(within(popup).getByRole('button', { name: 'تحویل دادم' })).toBeInTheDocument();
+    expect(within(popup).getByRole('button', { name: 'تحویل ندادم' })).toBeInTheDocument();
+    await user.click(within(popup).getByRole('button', { name: 'تحویل دادم' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'این پول را دادید؟' })).toBeNull();
     });

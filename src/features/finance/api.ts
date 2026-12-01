@@ -177,6 +177,24 @@ export interface ReceivedRow {
   receipt_url: string | null;
 }
 
+/** One paid payment opened from «دریافت‌ها» (`received/<id>/`). */
+export interface ReceivedDetail extends ReceivedRow {
+  seller: string | null;
+  /** The receiving account's holder. */
+  holder: string | null;
+  note: string;
+  lines: {
+    title: string;
+    type: string;
+    amount: number;
+    before_discount: number | null;
+    discount_code: string | null;
+    credit: number;
+  }[];
+  deposit: { id: number; occurred_at: string | null; received_at: string; device: string } | null;
+  history: Decision[];
+}
+
 export interface ReceivedData extends Page<ReceivedRow> {
   totals: { currency: Currency; amount: number; count: number }[];
 }
@@ -452,6 +470,15 @@ export const receivedQuery = (filter: ReceivedFilter) =>
     queryKey: [...FINANCE_KEY, 'received', filter],
     queryFn: ({ signal }) =>
       api<ReceivedData>(`${FINANCE_API}/received/${searchOf({ ...filter })}`, { signal }),
+  });
+
+export const receivedDetailQuery = (id: number) =>
+  queryOptions({
+    queryKey: [...FINANCE_KEY, 'received', 'detail', id],
+    // A paid payment doesn't change: no refetch on every focus.
+    staleTime: 5 * 60_000,
+    queryFn: ({ signal }) =>
+      api<ReceivedDetail>(`${FINANCE_API}/received/${String(id)}/`, { signal }),
   });
 
 // Accounts and templates change only through this panel, whose writes refresh them: not on every focus.
