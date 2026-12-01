@@ -100,9 +100,7 @@ function OwnerPill({ services }: { services: Service[] }) {
       >
         <span className="font-semibold">{ownerLabel(owner)}</span>
         <span>{lines.map((line) => line.kind).join(t('customers.countryJoin'))}</span>
-        <span className="font-semibold tabular-nums opacity-80">
-          {f.number(services.length)}
-        </span>
+        <span className="font-semibold tabular-nums opacity-80">{f.number(services.length)}</span>
         <Icon
           name="chevronDown"
           size={14}
