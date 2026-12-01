@@ -774,8 +774,10 @@ describe('contract builder and agreement desk (S64)', () => {
     renderApp('/sales/manager/contract/standard');
     const rules = await screen.findByRole('region', { name: '۳. اختیار فروشنده' });
     const prepayment = within(rules).getByLabelText('کمترین پیش‌پرداخت (٪)');
-    await user.clear(prepayment);
-    await user.type(prepayment, '50');
+    // Typed over the selected value: clearing first leaves «۰», and the caret the field puts back
+    // after a frame can land before it on a slow machine, so «50» became «500» (100%).
+    await user.tripleClick(prepayment);
+    await user.keyboard('50');
     await user.click(screen.getByRole('button', { name: 'ذخیره' }));
     expect(await screen.findByText('تنظیمات ذخیره شد.')).toBeInTheDocument();
 
