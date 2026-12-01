@@ -9,11 +9,11 @@ import { customerWorkspacePath } from '../executive/customer/paths';
 
 /** A case file's tab and the customer page's tab that shows the same. */
 const TABS: Record<string, string> = {
-  '': 'summary',
+  '': 'desk',
   documents: 'documents',
   applications: 'desk',
   activity: 'reports',
-  tickets: 'summary',
+  tickets: 'desk',
 };
 
 /**

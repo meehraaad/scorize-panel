@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui/Icon';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PageSkeleton } from '@/components/ui/Skeleton';
+import { BotProblems } from '@/features/supervisor/components/BotProblems';
 import { CaseHero } from '@/features/supervisor/components/CaseHero';
 import { CaseIdContext } from '@/features/supervisor/useCaseId';
 import { useUser } from '@/lib/auth/session';
@@ -82,6 +83,7 @@ function WorkspaceFrame({ workspace }: { workspace: CustomerWorkspace }) {
             </div>
           )}
         </CaseHero>
+        {file && <BotProblems caseId={file.id} problems={file.bot.problems} />}
         <nav className="customer-workspace-tabs" aria-label={t('workspace.navigation')}>
           {(showCaseTabs ? [...PRIMARY_TABS, ...CASE_TABS] : PRIMARY_TABS).map((tab) => {
             const count =

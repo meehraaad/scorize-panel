@@ -22,12 +22,29 @@ import { SUPERVISOR_API } from '@/features/supervisor/api';
 import { ON_SERVER } from '@/lib/applicant/onServer';
 import { redirect } from 'react-router';
 import { managerPath } from '@/features/supervisor/paths';
+import { getRoles } from '@/lib/auth/roles';
 import type { PanelDefinition } from '../types';
+
 
 /** The services page waits for Django's client services. */
 function servicesOn() {
   return Promise.resolve(ON_SERVER.clientServices ? null : redirect('/supervisor'));
 }
+
+// The home, «my services» and the monthly report: the executive panel shows them too.
+export const todayPage = lazyPage(() => import('@/features/supervisor/TodayPage'), ['supervisor'], {
+  data: () => [todayBoardQuery(1), todayWaitingQuery(1), todayCountsQuery],
+  skeleton: 'dashboard',
+});
+export const servicesPage = lazyPage(
+  () => import('@/features/supervisor/MyServicesPage'),
+  ['supervisor'],
+  { guard: servicesOn, data: () => [myServicesQuery], skeleton: 'list' },
+);
+export const reportsPage = lazyPage(() => import('@/features/supervisor/ReportsPage'), ['supervisor'], {
+  data: () => [reportsQuery('month')],
+  skeleton: 'dashboard',
+});
 
 /**
  * Supervisors (executive team, or `can_manage_applicant`). Design: canvas "V1 · Supervisor panel"
@@ -40,6 +57,10 @@ export const supervisorPanel: PanelDefinition = {
   description: 'panels.supervisor.description',
   icon: 'fileCheck',
   tone: 'primary',
+  // Being retired (ON_SERVER.supervisorRetired): whoever works in the executive panel works there.
+  retiredFor: (user) => ON_SERVER.supervisorRetired && getRoles(user).includes('executive'),
+  // Loaded only when someone opens one of its old addresses.
+  movedTo: async (url) => (await import('./moved')).movedToExecutive(url),
   navLabel: 'panels.supervisor.nav.label',
   navigation: [
     {
@@ -88,13 +109,7 @@ export const supervisorPanel: PanelDefinition = {
         { skeleton: 'board' },
       ),
     },
-    {
-      index: true,
-      ...lazyPage(() => import('@/features/supervisor/TodayPage'), ['supervisor'], {
-        data: () => [todayBoardQuery(1), todayWaitingQuery(1), todayCountsQuery],
-        skeleton: 'dashboard',
-      }),
-    },
+    { index: true, ...todayPage },
     {
       path: 'files',
       ...lazyPage(() => import('@/features/supervisor/CasesPage'), ['supervisor'], {
@@ -203,18 +218,11 @@ export const supervisorPanel: PanelDefinition = {
     // The services the viewer owns (SVC4), once Django serves them.
     {
       path: 'services',
-      ...lazyPage(() => import('@/features/supervisor/MyServicesPage'), ['supervisor'], {
-        guard: servicesOn,
-        data: () => [myServicesQuery],
-        skeleton: 'list',
-      }),
+      ...servicesPage,
     },
     {
       path: 'reports',
-      ...lazyPage(() => import('@/features/supervisor/ReportsPage'), ['supervisor'], {
-        data: () => [reportsQuery('month')],
-        skeleton: 'dashboard',
-      }),
+      ...reportsPage,
     },
   ],
 };
