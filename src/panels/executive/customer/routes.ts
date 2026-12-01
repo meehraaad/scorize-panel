@@ -38,7 +38,7 @@ export const customerWorkspaceRoute: RouteObject = {
     },
     {
       path: 'tasks',
-      ...lazyPage(() => import('./CustomerTasksPage')),
+      ...lazyPage(() => import('./CustomerTasksPage'), ['sales']),
       loader: load('tasks'),
     },
     {

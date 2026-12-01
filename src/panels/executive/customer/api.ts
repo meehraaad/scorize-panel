@@ -8,7 +8,7 @@ import { ApiError, api } from '@/lib/api/client';
 import type { Page } from '@/lib/api/page';
 import type { WritingDepartment } from '@/lib/tickets/api';
 import type { WritingState } from '@/features/executive/api';
-import { TASKS_KEY } from '@/lib/tasks/api';
+import { TASKS_KEY, type TaskSummary } from '@/lib/tasks/api';
 
 export const CONTRACT_STATUSES = [
   'pending',
@@ -26,11 +26,8 @@ export interface ContractState {
   termination_reason: string | null;
 }
 
-export interface CustomerTask {
-  id: number;
-  text: string;
-  status: string;
-  due_at: string;
+/** The sales customer page's task row, plus what the executive panel adds. */
+export interface CustomerTask extends TaskSummary {
   done_at: string | null;
   can_complete: boolean;
 }

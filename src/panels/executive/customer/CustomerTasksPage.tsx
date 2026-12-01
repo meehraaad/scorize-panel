@@ -1,14 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useOutletContext } from 'react-router';
-import { Button } from '@/components/ui/Button';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { Link, useOutletContext } from 'react-router';
 import { FilterTabs } from '@/components/ui/Filters';
+import { Icon } from '@/components/ui/Icon';
 import { PageStack } from '@/components/ui/PageColumns';
 import { Pager } from '@/components/ui/Pager';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { SkeletonRows } from '@/components/ui/Skeleton';
+import { TaskList } from '@/features/sales/components/CustomerTasks';
 import { NewTaskDialog } from '@/features/supervisor/components/NewTaskDialog';
 import { pagesOf } from '@/lib/api/page';
 import { useFormat } from '@/lib/i18n/useFormat';
@@ -22,6 +22,7 @@ import { TaskCompleteButton } from './TaskCompleteButton';
 
 export default function CustomerTasksPage() {
   const { t } = useTranslation('executive');
+  const { t: ts } = useTranslation('sales');
   const f = useFormat();
   const workspace = useOutletContext<CustomerWorkspace>();
   const [state, setState] = useState<TaskState>('open');
@@ -32,17 +33,37 @@ export default function CustomerTasksPage() {
     customerTasksQuery(workspace.id, state, page),
   );
   if (error && !data) throw error;
+  const first = workspace.name.split(' ')[0] ?? workspace.name;
   return (
     <PageStack>
       <SectionCard
         id="customer-tasks"
-        title={t('workspace.tab.tasks')}
+        title={ts('customer.tasks.title', { name: first })}
+        badge={
+          data && data.open > 0 ? (
+            <span className="text-base font-medium text-text-2">{f.number(data.open)}</span>
+          ) : undefined
+        }
         end={
-          workspace.case && (
-            <Button variant="outline" onClick={() => setCreating(true)}>
-              {t('workspace.newTask')}
-            </Button>
-          )
+          <span className="flex items-center gap-1">
+            <Link
+              to="/executive/tasks"
+              className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-text-2 hover:text-text"
+            >
+              {ts('customer.tasks.all')}
+            </Link>
+            {workspace.case && (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => setCreating(true)}
+                className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-tint px-4 text-[13px] font-semibold text-primary-text"
+              >
+                <Icon name="plus" size={15} />
+                {ts('customer.tasks.add')}
+              </button>
+            )}
+          </span>
         }
       >
         <div className="px-5 pb-3">
@@ -69,25 +90,11 @@ export default function CustomerTasksPage() {
         </div>
         {!data || isPlaceholderData ? (
           <SkeletonRows rows={4} />
-        ) : data.results.length ? (
-          <ul className="m-0 list-none divide-y divide-hair p-0">
-            {data.results.map((task) => (
-              <li
-                key={task.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
-              >
-                <div>
-                  <div className="font-semibold wrap-anywhere">{task.text}</div>
-                  <time className="text-label text-text-2" dateTime={task.done_at ?? task.due_at}>
-                    {f.dateTime(task.done_at ?? task.due_at)}
-                  </time>
-                </div>
-                <TaskCompleteButton workspace={workspace} task={task} />
-              </li>
-            ))}
-          </ul>
         ) : (
-          <EmptyState>{t('workspace.noTasks')}</EmptyState>
+          <TaskList
+            tasks={data.results}
+            action={(task) => <TaskCompleteButton workspace={workspace} task={task} />}
+          />
         )}
         {data && pagesOf(data) > 1 && (
           <Pager page={page} pages={pagesOf(data)} onPage={setPage} pending={isPlaceholderData} />

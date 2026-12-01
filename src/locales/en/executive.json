@@ -119,8 +119,6 @@
     "serviceUnavailable": "This service is unavailable to your account.",
     "openTasks": "Open",
     "completedTasks": "Completed",
-    "newTask": "New task",
-    "noTasks": "No tasks in this view.",
     "completeTask": "Mark done",
     "taskCompleted": "Task completed.",
     "saveError": "The change could not be saved.",

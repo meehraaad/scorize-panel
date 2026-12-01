@@ -119,8 +119,6 @@
     "serviceUnavailable": "این خدمت با دسترسی فعلی شما باز نمی‌شود.",
     "openTasks": "باز",
     "completedTasks": "انجام‌شده",
-    "newTask": "کار تازه",
-    "noTasks": "کاری برای نمایش نیست.",
     "completeTask": "انجام شد",
     "taskCompleted": "کار انجام شد.",
     "saveError": "ذخیرهٔ تغییر انجام نشد.",
