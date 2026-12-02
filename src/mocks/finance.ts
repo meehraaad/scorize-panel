@@ -345,6 +345,17 @@ let receipts = receiptsSeed();
 let deposits = depositsSeed();
 let received = receivedSeed();
 let templates = templatesSeed();
+/** A few of lang's built-in banks (`sms_defaults.py`) by name; Mellat's is in the seed already. */
+const PRESETS: Record<string, string> = {
+  'بانک ملت': 'mellat',
+  'بانک ملت · برداشت': 'mellat-out',
+  'بانک سامان': 'saman',
+  'بانک سامان · برداشت': 'saman-out',
+};
+const missingPresets = () =>
+  Object.entries(PRESETS)
+    .filter(([, preset]) => !templates.some((item) => item.preset === preset))
+    .map(([name]) => name);
 let devices: Device[] = [];
 let changes: (AccountChange & { wallet: number })[] = [];
 let nextId = 1000;
@@ -761,6 +772,20 @@ export const financeHandlers = [
   http.get(`${API}/sms-templates/`, () =>
     holds(ALL) ? HttpResponse.json(templates) : forbidden(),
   ),
+  http.get(`${API}/sms-templates/presets/`, () =>
+    holds(ALL) ? HttpResponse.json({ missing: missingPresets() }) : forbidden(),
+  ),
+  http.post(`${API}/sms-templates/presets/`, () => {
+    if (!holds(ALL)) return forbidden();
+    const added = missingPresets();
+    templates = [
+      ...templates,
+      ...added.map((name, index) =>
+        template({ id: ++nextId, name, preset: PRESETS[name] ?? `bank-${String(index)}` }),
+      ),
+    ];
+    return HttpResponse.json({ added, missing: [] });
+  }),
   http.post(`${API}/sms-templates/tokenise/`, async ({ request }) => {
     if (!holds(ALL)) return forbidden();
     const { text } = (await request.json()) as { text: string };

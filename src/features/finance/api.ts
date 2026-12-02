@@ -457,6 +457,14 @@ export const templatesQuery = queryOptions({
   queryFn: ({ signal }) => api<SmsTemplate[]>(`${FINANCE_API}/sms-templates/`, { signal }),
 });
 
+/** The built-in banks' starting templates not added yet, by name (lang `sms_defaults.py`). */
+export const presetsQuery = queryOptions({
+  queryKey: [...TEMPLATES_KEY, 'presets'],
+  staleTime: SETTINGS_STALE,
+  queryFn: ({ signal }) =>
+    api<{ missing: string[] }>(`${FINANCE_API}/sms-templates/presets/`, { signal }),
+});
+
 // Money out (lang `outgoing.py`, `expenses.py`, finance phase 2 part 5).
 
 /** `Expense.Category` by name (the lists the forms show: `./categories`). */

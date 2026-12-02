@@ -441,6 +441,12 @@
     "new": "New template",
     "list": "Templates",
     "empty": "No template yet.",
+    "presets": {
+      "title": "Banks' ready templates",
+      "text": "Deposit and withdrawal templates for the common banks are ready ({{n}} not added yet). They're added as drafts with no sender: add the sender, try one on a real message and activate it.",
+      "add": "Add ready templates",
+      "added": "{{n}} draft templates added."
+    },
     "matched": "{{n}} messages read · version {{version}}",
     "statusNote": {
       "draft": "Draft · version {{version}}",

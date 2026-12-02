@@ -180,6 +180,13 @@ export const useSaveTemplate = () =>
     [TEMPLATES_KEY],
   );
 
+/** Adds the banks' starting templates that are missing, as drafts with no senders. */
+export const useAddPresets = () =>
+  useWrite(
+    () => post<{ added: string[]; missing: string[] }>('sms-templates/presets/'),
+    [TEMPLATES_KEY],
+  );
+
 export const useActivateTemplate = () =>
   useWrite(
     (id: number) => post<SmsTemplate>(`sms-templates/${String(id)}/activate/`),

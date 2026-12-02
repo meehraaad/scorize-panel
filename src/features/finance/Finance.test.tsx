@@ -418,6 +418,20 @@ describe('finance panel', () => {
     });
   });
 
+  it('adds the banks’ ready templates once, as drafts', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/settings/templates');
+    const ready = await screen.findByRole('region', { name: 'قالب‌های آمادهٔ بانک‌ها' });
+    expect(within(ready).getByText(/۳ قالب هنوز اضافه نشده/)).toBeInTheDocument();
+    await user.click(within(ready).getByRole('button', { name: 'افزودن قالب‌های آماده' }));
+    expect(await toasts().findByText('۳ قالب پیش‌نویس اضافه شد.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /بانک سامان · برداشت/ })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: 'قالب‌های آمادهٔ بانک‌ها' })).toBeNull();
+    });
+  });
+
   it('opens a bank template with its marks, tries it and activates it', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
