@@ -50,6 +50,12 @@ versions V6/V7 for the applicant panel.
   never `'+' + amount`; a report's period through `PeriodFilter` (its range calendar is lazy); a decision
   that needs a reason through `components/ReasonDialog`. Gate each page and nav item by its own finance key, like the route guard. A new locale namespace only reaches the tests
   after `node_modules/.vitest-cache` is cleared.
+- **A seller's sale** (`features/sales/components/SellDialog`, `SaleHandoff`; lang docs/sales-invoice-flow):
+  every number is the server's quote (`quoteQuery`, keyed by basket, agreed total and credit); the sale never
+  pays or opens the bank, its handoff shows the one invoice link; the customer picks online or transfer on
+  that invoice (`contract/payment/Purchase.tsx`). A dialog that lives in the search (`?sell=`, `?sold=`)
+  goes on a route with `shouldRevalidate: keepOnSearchChange` (`lib/router/lazyPage.ts`), so opening it
+  doesn't refetch the page under it.
 - **Links from API data** go through `safeHref()` (`src/lib/url.ts`). The CSP (`security-headers.conf`)
   allows no inline scripts except the hashed boot script in `index.html`.
 
