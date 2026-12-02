@@ -249,21 +249,21 @@ const PAGES: PageCase[] = [
   // Finance panel (src/mocks/finance.ts): Amir holds every key, Fatemeh reviews and reads reports.
   ...[
     '/finance',
-    '/finance?tab=deposits',
-    '/finance/received',
-    '/finance/received?period=last&currency=toman',
-    '/finance/outgoing',
-    '/finance/outgoing?tab=all&source=manual&period=month',
+    '/finance?month=1405-08',
+    '/finance/transactions',
+    '/finance/transactions?tab=waiting&open=r48217',
+    '/finance/transactions?tab=out&q=اجاره',
+    '/finance/obligations',
     '/finance/flow',
     '/finance/flow?period=last&currency=usd',
-    '/finance/cash',
     '/finance/accounts',
+    '/finance/accounts/1',
     '/finance/settings',
     '/finance/settings/templates',
   ].map((path) => ({ path, user: AMIR })),
   { path: '/finance/settings', user: FATEMEH },
   { path: '/finance', user: FATEMEH },
-  { path: '/finance/received', user: FATEMEH },
+  { path: '/finance/transactions', user: FATEMEH },
   // The new hire's form (docs/backend-changes.md OB3).
   { path: '/me/onboarding', user: HIRE },
   {

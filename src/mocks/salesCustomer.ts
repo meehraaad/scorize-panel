@@ -35,8 +35,8 @@ const inDays = (days: number, hour: number) => {
 const WALLETS = [1, 2];
 /** The sellable accounts, masked as Django sends them with the products (`finance.accounts.masked`). */
 const ACCOUNTS = [
-  { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
-  { id: 2, title: 'سامان، فروش', bank: 'سامان', tail: '9012' },
+  { id: 1, name: 'ملت، حساب اصلی', title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
+  { id: 2, name: 'سامان، فروش', title: 'سامان، فروش', bank: 'سامان', tail: '9012' },
 ];
 /** The account the last card-transfer sale went to (tests read it). */
 let lastSaleWallet: number | null = null;

@@ -31,11 +31,22 @@ const ALL = new Set([AMIR]);
 const STAFF: Record<number, number> = { [AMIR]: 16, [FATEMEH]: 30 };
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
-const masked = ({ id, title, bank, tail }: Account) => ({ id, title, bank, tail });
+const NAME_TAKEN = 'Another active account in this currency has this name.';
+/** Django's `unique_active_wallet_title`: one active account per name in a currency. */
+const nameTaken = (title: string, currency: string, except?: number) =>
+  accounts.some(
+    (other) =>
+      other.id !== except &&
+      other.is_active &&
+      other.currency === currency &&
+      other.title.trim().toLowerCase() === title.trim().toLowerCase(),
+  );
+const masked = ({ id, title, bank, tail }: Account) => ({ id, name: title, title, bank, tail });
 
 const accountsSeed = (): Account[] => [
   {
     id: 1,
+    name: 'ملت، حساب اصلی',
     title: 'ملت، حساب اصلی',
     bank: 'ملت',
     tail: '4421',
@@ -55,6 +66,7 @@ const accountsSeed = (): Account[] => [
   },
   {
     id: 2,
+    name: 'سامان، فروش',
     title: 'سامان، فروش',
     bank: 'سامان',
     tail: '9012',
@@ -74,6 +86,7 @@ const accountsSeed = (): Account[] => [
   },
   {
     id: 3,
+    name: 'صندوق دلار دفتر',
     title: 'صندوق دلار دفتر',
     bank: '',
     tail: '',
@@ -117,7 +130,7 @@ const receiptsSeed = (): QueueRow[] => [
     status: 'receipt',
     customer: { id: 501, name: 'سارا محمدی' },
     amount: 1_200_000,
-    account: { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
+    account: { id: 1, name: 'ملت، حساب اصلی', title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
     created_at: minutesAgo(180),
     uploaded_at: minutesAgo(40),
     receipt_url: '/media/receipts/48217.jpg',
@@ -135,7 +148,7 @@ const receiptsSeed = (): QueueRow[] => [
     status: 'receipt',
     customer: { id: 502, name: 'امیر رستمی' },
     amount: 3_450_000,
-    account: { id: 2, title: 'سامان، فروش', bank: 'سامان', tail: '9012' },
+    account: { id: 2, name: 'سامان، فروش', title: 'سامان، فروش', bank: 'سامان', tail: '9012' },
     created_at: minutesAgo(1200),
     uploaded_at: minutesAgo(300),
     receipt_url: '/media/receipts/48209.jpg',
@@ -153,7 +166,7 @@ const receiptsSeed = (): QueueRow[] => [
     status: 'receipt',
     customer: { id: 503, name: 'نگار صادقی' },
     amount: 690_000,
-    account: { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
+    account: { id: 1, name: 'ملت، حساب اصلی', title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
     created_at: minutesAgo(100),
     uploaded_at: minutesAgo(80),
     receipt_url: '/media/receipts/48220.jpg',
@@ -165,7 +178,7 @@ const receiptsSeed = (): QueueRow[] => [
 ];
 
 const deposit = (fields: Partial<Deposit> & Pick<Deposit, 'id' | 'amount'>): Deposit => ({
-  account: { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
+  account: { id: 1, name: 'ملت، حساب اصلی', title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
   raw_amount: fields.amount * 10,
   raw_unit: 'rial',
   card_tail: '4421',
@@ -216,7 +229,7 @@ const receivedSeed = (): ReceivedRow[] => [
     received_known: true,
     payment_date: minutesAgo(29),
     method: 'card',
-    account: { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
+    account: { id: 1, name: 'ملت، حساب اصلی', title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
     proof: { kind: 'deposit', deposit: 899, occurred_at: minutesAgo(30) },
     receipt_url: null,
   },
@@ -230,7 +243,7 @@ const receivedSeed = (): ReceivedRow[] => [
     received_known: false,
     payment_date: minutesAgo(90),
     method: 'online',
-    account: { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
+    account: { id: 1, name: 'ملت، حساب اصلی', title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
     proof: { kind: 'gateway', ref: '8321940' },
     receipt_url: null,
   },
@@ -244,7 +257,7 @@ const receivedSeed = (): ReceivedRow[] => [
     received_known: false,
     payment_date: minutesAgo(200),
     method: 'card',
-    account: { id: 3, title: 'صندوق دلار دفتر', bank: '', tail: '' },
+    account: { id: 3, name: 'صندوق دلار دفتر', title: 'صندوق دلار دفتر', bank: '', tail: '' },
     proof: { kind: 'receipt', by: 'امیر عابدی', at: minutesAgo(190) },
     receipt_url: '/media/receipts/48100.jpg',
   },
@@ -473,6 +486,25 @@ function readSample(parts: SmsPart[], unit: 'rial' | 'toman', sample: string) {
   };
 }
 
+/** What the signed-in user's review queue holds (null without the review key): `transactions/`. */
+export function reviewState(): { receipts: ReceiptRow[]; deposits: Deposit[] } | null {
+  if (!holds(REVIEW)) return null;
+  const user = storage.get() ?? 0;
+  return {
+    receipts: receipts.map(row),
+    deposits: deposits.map((item) => {
+      const manager = accounts.find((account) => account.id === item.account.id)?.manager;
+      return { ...item, mine: manager?.id === STAFF[user], holder: manager?.name ?? null };
+    }),
+  };
+}
+
+/** The paid payments (null without the reports key). */
+export const receivedState = (): ReceivedRow[] | null => (holds(REPORTS) ? received : null);
+
+/** Every account (null without the accounts key). */
+export const accountState = (): Account[] | null => (holds(ALL) ? accounts : null);
+
 export const financeHandlers = [
   http.get(`${API}/receipts/`, ({ request }) => {
     if (!holds(REVIEW)) return forbidden();
@@ -608,10 +640,13 @@ export const financeHandlers = [
         { card_number: ['Enter a valid 16-digit card number.'] },
         { status: 400 },
       );
+    if (body.title && nameTaken(body.title, body.currency ?? 'toman'))
+      return HttpResponse.json({ title: [NAME_TAKEN] }, { status: 400 });
     const card = body.card_number?.replace(/\D/g, '') ?? null;
     const account: Account = {
       ...(accountsSeed()[1] as Account),
       ...body,
+      name: body.title ?? '',
       id: ++nextId,
       ...(manager ? { manager: { id: manager, name: body.holder_name ?? '' } } : {}),
       card_number: card,
@@ -629,6 +664,8 @@ export const financeHandlers = [
     const account = accounts.find((other) => String(other.id) === params.id);
     if (!account) return notFound();
     const body = (await request.json()) as Partial<Account>;
+    if (body.title && nameTaken(body.title, account.currency, account.id))
+      return HttpResponse.json({ title: [NAME_TAKEN] }, { status: 400 });
     for (const [field, value] of Object.entries(body))
       changes.unshift({
         id: ++nextId,
@@ -639,7 +676,7 @@ export const financeHandlers = [
         at: new Date().toISOString(),
         by: 'امیر عابدی',
       });
-    Object.assign(account, body);
+    Object.assign(account, body, body.title ? { name: body.title } : {});
     return HttpResponse.json(account);
   }),
   http.post<{ id: string }>(`${API}/accounts/:id/deactivate/`, async ({ params, request }) => {

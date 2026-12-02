@@ -22,6 +22,11 @@ export interface NavItem {
    * the management area. The section's routes check it too.
    */
   permission?: string | readonly string[];
+  /**
+   * A count beside the item (finance's «تراکنش‌ها»: what waits for me), read by a hook of its own;
+   * nothing is shown for 0 or before it is known.
+   */
+  useBadge?: () => number | undefined;
 }
 
 /** Colour of a panel's icon tile in the switcher and the chooser. */

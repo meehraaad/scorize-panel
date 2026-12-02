@@ -4,6 +4,7 @@ import { NavLink, useLocation } from 'react-router';
 import { Icon } from '@/components/ui/Icon';
 import { logout } from '@/lib/auth/logout';
 import { panelHref, type PanelDefinition } from '@/panels/types';
+import { NavBadge } from './NavBadge';
 import { usePinToScreenBottom } from './usePinToScreenBottom';
 
 const MAX_TABS = 4; // + "More" = 5, the most a phone bar fits with readable labels
@@ -61,6 +62,7 @@ export function BottomTabs({ panel }: Props) {
                   className={`relative flex h-8 w-14 items-center justify-center rounded-full ${isActive ? 'bg-tint' : ''}`}
                 >
                   <Icon name={item.icon} />
+                  {item.useBadge && <NavBadge use={item.useBadge} corner />}
                 </span>
                 {t(item.tab ?? item.label)}
               </>

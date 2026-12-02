@@ -344,9 +344,7 @@ function PaymentDetail({
                 }
                 options={wallets.map((item) => ({
                   value: String(item.id),
-                  label: item.tail
-                    ? t('payments.walletTail', { name: item.name, tail: f.digits(item.tail) })
-                    : item.name,
+                  label: item.name,
                 }))}
               />
             )}

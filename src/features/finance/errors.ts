@@ -27,6 +27,8 @@ const CODES = [
   'not_enough',
   'handover',
   'no_rate',
+  'already_paid',
+  'recurring_off',
 ] as const;
 type Code = (typeof CODES)[number];
 const KNOWN_CODES: ReadonlySet<string> = new Set(CODES);

@@ -89,7 +89,11 @@ import { gzipSync } from 'node:zlib';
 // Node 24 margin (2026-12-01).
 // JS 205.2 / CSS 24.1: no code change; CI (Node 24) measured the merge of test into the HR/Sales
 // backlog at 205.0 / just over 24.0 on PR #230 (204.7 / 23.9 locally), so the margin covers it (2026-12-01).
-const BUDGET_KB = { js: 205.2, css: 24.1 };
+// JS 205.9: the finance panel redesign: four menu items with their route data (`boardApi`: the
+// month, transactions, receivables and payables, one account and the overview), the menu's count
+// (`NavBadge`, `me/waiting/`) and two arrow icons; the old receipts, received, outgoing and cash
+// routes are gone. 205.2 → 205.7 locally, plus CI's Node 24 margin (2026-12-02).
+const BUDGET_KB = { js: 205.9, css: 24.1 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

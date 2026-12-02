@@ -49,7 +49,13 @@ versions V6/V7 for the applicant panel.
   separators). A signed amount goes through `useFinanceFormat().signed` (sign and digits as one LTR piece),
   never `'+' + amount`; a report's period through `PeriodFilter` (its range calendar is lazy); a decision
   that needs a reason through `components/ReasonDialog`. Gate each page and nav item by its own finance key, like the route guard. A new locale namespace only reaches the tests
-  after `node_modules/.vitest-cache` is cleared.
+  after `node_modules/.vitest-cache` is cleared. An account is shown to staff by its name only
+  (`useFinanceFormat().account`, `components/AccountMark`; bank and last four are `accountDetail`), never
+  «bank •••• 1234»; the customer's payment page keeps bank and card. The redesigned pages (lang
+  docs/finance/redesign): «ماه» `MonthPage`, «تراکنش‌ها» `TransactionsPage` (receipts and deposits open beside
+  the list, `?open=<row key>`), «دریافتنی و پرداختنی» `ObligationsPage`, «دارایی‌ها» `AssetsPage` and one
+  account's `AccountPage`; their queries live under `BOARD_KEY` (`boardApi.ts`), which every money write
+  refreshes. A menu item's count is `NavItem.useBadge`.
 - **A seller's sale** (`features/sales/components/SellDialog`, `SaleHandoff`; lang docs/sales-invoice-flow):
   every number is the server's quote (`quoteQuery`, keyed by basket, agreed total and credit); the sale never
   pays or opens the bank, its handoff shows the one invoice link; the customer picks online or transfer on

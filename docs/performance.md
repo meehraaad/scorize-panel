@@ -129,7 +129,9 @@ downloads are ignored.
   blocks, under 0.1 KB (the lookup and access-tab queries stay in their lazy modules), plus that
   Node 24 margin. JS 197.7 → 197.9 and CSS 22.4 → 22.8 on 2026-11-24 for the customer head's
   quick actions: the hover label under icon-only buttons (`tip`), the dock, the copy and tablet icons
-  and the chat apps' brand colours, +0.2 JS and +0.3 CSS locally; CI's Node 24 measured 197.7 / 22.7. Worth winning back: making the HR,
+  and the chat apps' brand colours, +0.2 JS and +0.3 CSS locally; CI's Node 24 measured 197.7 / 22.7. JS 205.2 → 205.9 on 2026-12-02 for the
+  finance panel redesign: its four menu items' route data (`boardApi`), the menu's waiting count
+  (`NavBadge`) and two icons, +0.5 KB locally with the old finance routes removed, plus the Node 24 margin. Worth winning back: making the HR,
   access, attendance and Executive panels' routes lazy). Raise a
   budget only on purpose, in review.
 - **Real users** (`src/lib/vitals.ts`): LCP, INP, CLS, FCP and TTFB per page pattern, sent with

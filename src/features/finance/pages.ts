@@ -1,5 +1,5 @@
 export interface FinanceSection {
-  id: 'receipts' | 'received' | 'outgoing' | 'accounts' | 'cash' | 'flow' | 'currency' | 'templates';
+  id: 'month' | 'transactions' | 'obligations' | 'accounts' | 'flow' | 'currency' | 'templates';
   /** Relative to the panel root (`/finance`). */
   to: string;
   permission: string | readonly string[];
@@ -12,22 +12,29 @@ const REPORTS = 'can_generate_payment_reports';
 const ALL_ACCOUNTS = 'can_manage_all_wallet';
 const ACCOUNTS = [ALL_ACCOUNTS, 'can_manage_wallet'] as const;
 const EXPENSES = ['can_manage_all_expense', 'can_manage_expense', 'view_expense'] as const;
-/** Who sees each menu item: any of its tabs' keys. */
-export const TRANSACTION_KEYS = [REVIEW, REPORTS, ...EXPENSES] as const;
-export const ASSET_KEYS = [...ACCOUNTS, REPORTS] as const;
-const ANY = [...TRANSACTION_KEYS, ...ACCOUNTS] as const;
+/** Who sees «تراکنش‌ها»: any kind of row in it. */
+export const TRANSACTION_KEYS = [REVIEW, REPORTS, ...ACCOUNTS, ...EXPENSES] as const;
+export const ASSET_KEYS = ACCOUNTS;
+const ANY = [...TRANSACTION_KEYS] as const;
 
-/** «تراکنش‌ها»: what came in and went out, and the receipts waiting. */
-export const TRANSACTION_SECTIONS = [
-  { id: 'receipts', to: '', permission: REVIEW },
-  { id: 'received', to: 'received', permission: REPORTS },
-  { id: 'outgoing', to: 'outgoing', permission: EXPENSES },
+/** «ماه»: the month at a glance (the panel's home). */
+export const MONTH_SECTIONS = [
+  { id: 'month', to: '', permission: REPORTS },
 ] as const satisfies readonly FinanceSection[];
 
-/** «دارایی‌ها»: the accounts, the cash boxes and each account's flow. */
+/** «تراکنش‌ها»: one list of money in and out, and what waits for a decision. */
+export const TRANSACTION_SECTIONS = [
+  { id: 'transactions', to: 'transactions', permission: TRANSACTION_KEYS },
+] as const satisfies readonly FinanceSection[];
+
+/** «دریافتنی و پرداختنی»: instalments to come, pay and recurring payments to go. */
+export const OBLIGATION_SECTIONS = [
+  { id: 'obligations', to: 'obligations', permission: REPORTS },
+] as const satisfies readonly FinanceSection[];
+
+/** «دارایی‌ها»: the accounts and cash boxes, and every account's flow against its bank. */
 export const ASSET_SECTIONS = [
   { id: 'accounts', to: 'accounts', permission: ACCOUNTS },
-  { id: 'cash', to: 'cash', permission: ACCOUNTS },
   { id: 'flow', to: 'flow', permission: REPORTS },
 ] as const satisfies readonly FinanceSection[];
 
@@ -39,7 +46,9 @@ export const SETTINGS_SECTIONS = [
 
 /** Every finance page in menu order: where someone without a page's key is sent instead. */
 export const FINANCE_PAGES: readonly FinanceSection[] = [
+  ...MONTH_SECTIONS,
   ...TRANSACTION_SECTIONS,
+  ...OBLIGATION_SECTIONS,
   ...ASSET_SECTIONS,
   ...SETTINGS_SECTIONS,
 ];

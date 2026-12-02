@@ -440,7 +440,7 @@ export function SellDialog({
               onChange={setAccount}
               options={accounts.map((item) => ({
                 value: String(item.id),
-                label: item.title,
+                label: item.name,
                 hint: t('sell.accountTail', { bank: item.bank, tail: f.digits(item.tail) }),
               }))}
             />

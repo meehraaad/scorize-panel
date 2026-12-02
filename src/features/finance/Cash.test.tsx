@@ -15,7 +15,7 @@ const loginAs = (id: number) => {
   sessionStorage.setItem(`scorize.explanations.seen.${String(id)}`, '1');
 };
 
-describe('cash boxes («صندوق‌ها»)', () => {
+describe('cash boxes, in «حساب‌ها و صندوق‌ها»', () => {
   beforeEach(async () => {
     localStorage.clear();
     sessionStorage.clear();
@@ -24,14 +24,13 @@ describe('cash boxes («صندوق‌ها»)', () => {
 
   it('shows each currency, who holds what, the waiting handover and the history', async () => {
     loginAs(AMIR);
-    renderApp('/finance/cash');
-    expect(await screen.findByRole('heading', { name: 'صندوق‌ها', level: 1 })).toBeInTheDocument();
-    const totals = screen.getByRole('list', { name: 'جمع نقد هر ارز' });
-    expect(within(totals).getByText('دلار نقد، همهٔ صندوق‌ها')).toBeInTheDocument();
-    expect(within(totals).getByText('یورو نقد، همهٔ صندوق‌ها')).toBeInTheDocument();
-    expect(within(totals).getByText(/در راه، منتظر قبول/)).toBeInTheDocument();
-    const holders = screen.getByRole('region', { name: 'چه کسی چه دارد' });
-    expect(within(holders).getByText('مریم صادقی')).toBeInTheDocument();
+    renderApp('/finance/accounts');
+    expect(
+      await screen.findByRole('heading', { name: 'حساب‌ها و صندوق‌ها', level: 1 }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'دلار نقد' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'یورو نقد' })).toBeInTheDocument();
+    expect(screen.getAllByText(/در راه$/).length).toBeGreaterThan(0);
     // Amir handed it, Maryam receives it: he may cancel, not accept.
     const waiting = screen.getByRole('region', { name: 'در راه' });
     expect(within(waiting).getByText('منتظر جواب مریم صادقی')).toBeInTheDocument();
@@ -46,8 +45,8 @@ describe('cash boxes («صندوق‌ها»)', () => {
   it('records a handover, never above what the box can still hand over', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/cash');
-    await user.click(await screen.findByRole('button', { name: 'ثبت تحویل' }));
+    renderApp('/finance/accounts');
+    await user.click(await screen.findByRole('button', { name: 'تحویل نقد' }));
     const dialog = await screen.findByRole('dialog', { name: 'ثبت تحویل' });
     await user.selectOptions(within(dialog).getByLabelText('از صندوق'), 'صندوق دفتر، امیر عابدی');
     // $5,000 in the box, $2,000 already on its way to Maryam.
@@ -69,7 +68,7 @@ describe('cash boxes («صندوق‌ها»)', () => {
   it('cancels a waiting handover', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/cash');
+    renderApp('/finance/accounts');
     await user.click(await screen.findByRole('button', { name: 'لغو تحویل' }));
     // It asks once more first.
     const confirm = screen.getByRole('group', { name: 'این تحویل لغو شود؟' });

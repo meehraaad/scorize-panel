@@ -26,6 +26,7 @@ import {
   type SmsToken,
   type SmsUnit,
 } from './api';
+import { BOARD_KEY, type RecurringPayment } from './boardApi';
 
 /**
  * The writes of `./api`, apart from its queries: the routes' page data imports those, so this code
@@ -40,7 +41,7 @@ const BELL: Keys = [TASKS_KEY, [...ACCOUNT_KEY, 'notifications']];
 /** A payment decided: the finance lists, the bell, and the payment's state on the sales pages. */
 const DECISION: Keys = [FINANCE_KEY, ...BELL, SALES_KEY];
 /** Money out or moved: where it shows, the balances, and the asks it closes. */
-const MONEY: Keys = [OUTGOING_KEY, FLOW_KEY, CASH_KEY, ACCOUNTS_KEY, ...BELL];
+const MONEY: Keys = [OUTGOING_KEY, FLOW_KEY, CASH_KEY, ACCOUNTS_KEY, BOARD_KEY, ...BELL];
 
 function stale(error: unknown) {
   if (!(error instanceof ApiError)) return false;
@@ -220,6 +221,9 @@ export interface ExpenseWrite extends ExpenseFields {
   withdrawal?: number | undefined;
   /** Not the withdrawal Django offered. */
   separate?: boolean | undefined;
+  /** The recurring payment it pays, and for which Persian month (`1405-09`): once a month. */
+  recurring?: number | undefined;
+  period?: string | undefined;
 }
 
 export const useSaveExpense = () =>
@@ -270,4 +274,26 @@ export const useCancelHandover = () =>
     ({ id, reason }: { id: number; reason?: string | undefined }) =>
       post<Handover>(`handovers/${String(id)}/cancel/`, reason ? { reason } : {}),
     MONEY,
+  );
+
+export type RecurringWrite = Omit<RecurringPayment, 'id'>;
+
+/** A recurring payment added or changed (a manager of all expenses). */
+export const useSaveRecurring = () =>
+  useWrite(
+    ({ id, ...body }: Partial<RecurringWrite> & { id?: number | undefined }) =>
+      id === undefined
+        ? post<RecurringPayment>('recurring/', body)
+        : api<RecurringPayment>(`${FINANCE_API}/recurring/${String(id)}/`, {
+            method: 'PATCH',
+            body,
+          }),
+    [BOARD_KEY],
+  );
+
+/** A task for an instalment's seller to follow it up (once a day). */
+export const useRemindInstalment = () =>
+  useWrite(
+    (id: number) => post<{ to: string | null }>(`obligations/receivables/${String(id)}/remind/`),
+    [BOARD_KEY, ...BELL],
   );

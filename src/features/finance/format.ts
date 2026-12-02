@@ -58,14 +58,13 @@ export function useFinanceFormat() {
         ? t('toman', { amount: ltr(`${sign}${f.number(amount)}`) })
         : ltr(`${sign}${money(amount, currency)}`);
     },
-    /** «ملت •••• ۴۴۲۱»: the bank (or the account's title) and the number's last 4 digits. */
-    account: (account: MaskedAccount | null) =>
-      account
-        ? t('accountTail', {
-            name: account.bank || account.title,
-            tail: f.digits(account.tail),
-          })
-        : t('noAccount'),
+    /** An account by its nickname («ملت شرکت»). */
+    account: (account: MaskedAccount | null) => (account ? account.name : t('noAccount')),
+    /** Its details for a hint or hover: «ملت •••• ۴۴۲۱» (a cash box: nothing). */
+    accountDetail: (account: MaskedAccount | null) =>
+      account?.tail
+        ? t('accountTail', { name: account.bank || account.title, tail: f.digits(account.tail) })
+        : '',
     /** A payment's invoice number as people read it: «#۴۸۲۱۷». */
     invoice: (id: number) => `#${f.digits(String(id))}`,
   };

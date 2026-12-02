@@ -34,42 +34,41 @@ describe('finance panel', () => {
   it('sends a reviewer without the accounts key to the first page they may open', async () => {
     loginAs(FATEMEH);
     renderApp('/finance/accounts');
-    expect(
-      await screen.findByRole('heading', { name: 'بررسی رسیدها', level: 1 }),
-    ).toBeInTheDocument();
+    // Fatemeh reads the reports: the month is her first page.
+    expect(await screen.findByRole('button', { name: 'ماه قبل' })).toBeInTheDocument();
     // The menu shows only what her keys open.
-    expect(screen.queryByRole('link', { name: 'حساب‌ها' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'دارایی‌ها' })).toBeNull();
   });
 
   it('confirms a receipt with its matching deposit', async () => {
     const user = userEvent.setup();
     loginAs(AMIR); // holds the Mellat account the money went to
-    renderApp('/finance');
+    renderApp('/finance/transactions?tab=waiting');
     // Phones (the tests' width) open a receipt in a sheet.
-    await user.click(await screen.findByRole('button', { name: 'سارا محمدی' }));
-    const sheet = await screen.findByRole('dialog', { name: 'سارا محمدی' });
+    await user.click(await screen.findByRole('button', { name: /^سارا محمدی/ }));
+    const sheet = await screen.findByRole('dialog', { name: /^سارا محمدی/ });
     // The sheet's title names the customer: the detail doesn't repeat it.
-    expect(within(sheet).getAllByText('سارا محمدی')).toHaveLength(1);
+    expect(within(sheet).queryByText('سارا محمدی')).toBeNull();
     expect(within(sheet).getByText('یک واریز منطبق پیدا شد')).toBeInTheDocument();
     expect(within(sheet).getByText(/مشاورهٔ یک‌ساعتهٔ آلمان · فاکتور/)).toBeInTheDocument();
     expect(within(sheet).getByText(/فروشنده: نیما رستمی/)).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'تأیید و فعال کردن خرید' }));
     expect(await toasts().findByText('تأیید شد و خرید فعال شد.')).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'سارا محمدی' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^سارا محمدی/ })).toBeNull();
     });
   });
 
-  it('compares a receipt with its deposit even when the deposit is not on the list page', async () => {
-    // The deposits tab's first page doesn't have it (older, or past page 1): the row carries it.
+  it('compares a receipt with its deposit even when the deposit is not on the list', async () => {
+    // The deposits list doesn't have it (older, or past its first page): the row carries it.
     server.use(
       http.get('/api/finance/v1/deposits/', () =>
         HttpResponse.json({ count: 0, page_size: 30, results: [] }),
       ),
     );
     loginAs(AMIR);
-    renderApp('/finance?open=48217');
-    const sheet = await screen.findByRole('dialog', { name: 'سارا محمدی' });
+    renderApp('/finance/transactions?tab=waiting&open=r48217');
+    const sheet = await screen.findByRole('dialog', { name: /^سارا محمدی/ });
     const compare = within(sheet).getByRole('table', { name: 'مقایسه با پیام بانک' });
     expect(within(compare).queryByText('نیامده')).toBeNull();
     expect(within(sheet).getByRole('button', { name: 'تأیید و فعال کردن خرید' })).toBeEnabled();
@@ -77,7 +76,7 @@ describe('finance panel', () => {
 
   it('shows another holder’s receipt read only, naming who decides', async () => {
     loginAs(FATEMEH); // holds the Saman account; this money went to Amir's Mellat account
-    renderApp('/finance?open=48220');
+    renderApp('/finance/transactions?tab=waiting&open=r48220');
     const sheet = await screen.findByRole('dialog', { name: 'نگار صادقی' });
     expect(within(sheet).getByText('۲ واریز با همین مبلغ')).toBeInTheDocument();
     expect(
@@ -87,13 +86,15 @@ describe('finance panel', () => {
     ).toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'انتخاب واریز و تأیید' })).toBeDisabled();
     expect(within(sheet).getByRole('button', { name: 'رد با دلیل' })).toBeDisabled();
+    // The list names who it waits for.
+    expect(screen.getAllByText('منتظر امیر عابدی').length).toBeGreaterThan(0);
   });
 
   it('confirms with the deposit the reviewer picks when two have the same amount', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance?open=48220');
-    const sheet = await screen.findByRole('dialog', { name: 'نگار صادقی' });
+    renderApp('/finance/transactions?tab=waiting&open=r48220');
+    const sheet = await screen.findByRole('dialog', { name: /^نگار صادقی/ });
     const confirm = within(sheet).getByRole('button', { name: 'انتخاب واریز و تأیید' });
     expect(confirm).toBeDisabled();
     const picks = within(sheet).getByRole('group', { name: 'کدام واریز مال این فاکتور است' });
@@ -102,50 +103,29 @@ describe('finance panel', () => {
     expect(await toasts().findByText('تأیید شد و خرید فعال شد.')).toBeInTheDocument();
   });
 
-  it('narrows the queue to my accounts and to one account', async () => {
+  it('narrows the list to one account and finds a customer', async () => {
     const user = userEvent.setup();
     loginAs(FATEMEH);
-    renderApp('/finance');
-    expect(await screen.findByRole('button', { name: 'سارا محمدی' })).toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: 'حساب‌های من (۱)' }));
+    renderApp('/finance/transactions?tab=waiting');
+    expect(await screen.findByRole('button', { name: /^سارا محمدی/ })).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'حساب' }), '2');
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'سارا محمدی' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^سارا محمدی/ })).toBeNull();
     });
-    expect(screen.getByRole('button', { name: 'امیر رستمی' })).toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: 'همه' }));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'حساب' }), '1');
+    expect(screen.getByRole('button', { name: /^امیر رستمی/ })).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'حساب' }), '');
+    await user.type(screen.getByRole('searchbox', { name: 'جستجو' }), 'سارا{Enter}');
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'امیر رستمی' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^امیر رستمی/ })).toBeNull();
     });
-    expect(screen.getByRole('button', { name: 'سارا محمدی' })).toBeInTheDocument();
-  });
-
-  it('lists the expenses’ invoice files read only, for those with an expense key', async () => {
-    const user = userEvent.setup();
-    loginAs(AMIR);
-    renderApp('/finance?tab=expenses');
-    await user.click(await screen.findByRole('button', { name: 'اجارهٔ آذر دفتر' }));
-    const sheet = await screen.findByRole('dialog', { name: 'اجارهٔ آذر دفتر' });
-    expect(within(sheet).getByRole('link', { name: 'باز کردن فاکتور' })).toHaveAttribute(
-      'href',
-      '/media/receipt-files/rent-azar.pdf',
-    );
-    // No file, no row.
-    expect(screen.queryByRole('button', { name: 'خرید پذیرایی جلسه' })).toBeNull();
-  });
-
-  it('hides the expense invoices from a reviewer with no expense key', async () => {
-    loginAs(FATEMEH);
-    renderApp('/finance?tab=expenses');
-    expect(await screen.findByRole('button', { name: 'سارا محمدی' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /فاکتورهای هزینه/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^سارا محمدی/ })).toBeInTheDocument();
   });
 
   it('declines a receipt only with a reason', async () => {
     const user = userEvent.setup();
     loginAs(FATEMEH);
-    renderApp('/finance?open=48209');
-    const sheet = await screen.findByRole('dialog', { name: 'امیر رستمی' });
+    renderApp('/finance/transactions?tab=waiting&open=r48209');
+    const sheet = await screen.findByRole('dialog', { name: /^امیر رستمی/ });
     expect(within(sheet).getByText('هنوز پیام بانکی نیامده')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'رد با دلیل' }));
     // A window of its own: the receipt under it doesn't move.
@@ -161,8 +141,8 @@ describe('finance panel', () => {
   it('puts a deposit aside only with a reason, in a window of its own', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance?tab=deposits&open=904');
-    const sheet = await screen.findByRole('dialog', { name: 'واریز ۹۰۴' });
+    renderApp('/finance/transactions?tab=waiting&open=d904');
+    const sheet = await screen.findByRole('dialog', { name: /^واریز ۹۰۴/ });
     await user.click(within(sheet).getByRole('button', { name: 'کنار گذاشتن' }));
     const ask = await screen.findByRole('dialog', { name: 'کنار گذاشتن واریز' });
     await user.click(within(ask).getByRole('button', { name: 'کنار گذاشتن' }));
@@ -174,7 +154,7 @@ describe('finance panel', () => {
 
   it('leaves another holder’s deposit read only, naming who decides', async () => {
     loginAs(FATEMEH);
-    renderApp('/finance?tab=deposits&open=901');
+    renderApp('/finance/transactions?tab=waiting&open=d901');
     const sheet = await screen.findByRole('dialog', { name: 'واریز ۹۰۱' });
     expect(
       within(sheet).getByText(
@@ -188,63 +168,28 @@ describe('finance panel', () => {
   it('links a bank deposit to the invoice it proves', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance?tab=deposits&open=901');
-    const sheet = await screen.findByRole('dialog', { name: 'واریز ۹۰۱' });
+    renderApp('/finance/transactions?tab=waiting&open=d901');
+    const sheet = await screen.findByRole('dialog', { name: /^واریز ۹۰۱/ });
     expect(within(sheet).getByText('سارا محمدی')).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'وصل و تأیید' }));
     expect(await toasts().findByText('واریز به فاکتور وصل و پرداخت تأیید شد.')).toBeInTheDocument();
   });
 
-  it('sums the received money per currency and filters by one', async () => {
-    const user = userEvent.setup();
-    loginAs(FATEMEH);
-    renderApp('/finance/received');
-    const totals = await screen.findByRole('group', { name: 'جمع هر ارز' });
-    const toman = within(totals).getByRole('button', { name: /تومان/ });
-    expect(within(toman).getByText('۵٬۴۹۰٬۰۰۰ تومان')).toBeInTheDocument();
-    expect(within(totals).getAllByRole('button')).toHaveLength(2);
-    expect(screen.getByText('حسین کریمی')).toBeInTheDocument();
-    expect(screen.getByText('کد پیگیری ۸۳۲۱۹۴۰')).toBeInTheDocument();
-    expect(screen.getByText('پرونده‌ی ۲۱۴۳')).toBeInTheDocument();
-    await user.click(toman);
-    await waitFor(() => {
-      expect(screen.queryByText('پرونده‌ی ۲۱۴۳')).toBeNull();
-    });
-    expect(screen.getByRole('button', { name: /تومان/, pressed: true })).toBeInTheDocument();
-  });
-
-  it('opens a received payment from its row', async () => {
+  it('opens a received payment from its row, and sends the old received page to it', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/received');
-    await user.click(await screen.findByRole('button', { name: 'باز کردن دریافت #۴۸۱۹۸' }));
+    await user.click(await screen.findByRole('button', { name: /^مریم توکلی/ }));
     const panel = await screen.findByRole('dialog', { name: 'مریم توکلی' });
     expect(await within(panel).findByText('مشاورهٔ یک‌ساعتهٔ کانادا')).toBeInTheDocument();
     expect(within(panel).getByText('تخفیف «AUTUMN»')).toBeInTheDocument();
     expect(within(panel).getByText(/پیام بانک از «آیفون دفتر»/)).toBeInTheDocument();
   });
 
-  it('picks a range of days in one calendar, without moving the page', async () => {
-    const user = userEvent.setup();
-    loginAs(AMIR);
-    renderApp('/finance/received');
-    await user.click(await screen.findByRole('button', { name: 'بازهٔ دیگر' }));
-    const calendar = await screen.findByRole('dialog', { name: 'انتخاب بازه' });
-    expect(within(calendar).getByText('روز اول بازه را بزنید')).toBeInTheDocument();
-    const days = within(calendar).getAllByRole('gridcell');
-    await user.click(within(days[8] as HTMLElement).getByRole('button'));
-    expect(within(calendar).getByText('حالا روز آخر را بزنید')).toBeInTheDocument();
-    await user.click(within(days[12] as HTMLElement).getByRole('button'));
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'انتخاب بازه' })).toBeNull();
-    });
-    expect(screen.getByRole('button', { name: /تا/, pressed: true })).toBeInTheDocument();
-  });
-
   it('turns auto-settle on for an account and logs who did it', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/accounts');
+    renderApp('/finance/accounts/1');
     expect(
       await screen.findByRole('heading', { name: 'ملت، حساب اصلی', level: 2 }),
     ).toBeInTheDocument();
@@ -288,7 +233,7 @@ describe('finance panel', () => {
   it('moves the open invoices before turning an account off', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/accounts?account=2');
+    renderApp('/finance/accounts/2');
     expect(
       await screen.findByRole('heading', { name: 'سامان، فروش', level: 2 }),
     ).toBeInTheDocument();
@@ -313,8 +258,8 @@ describe('finance panel', () => {
           .json()
           .then((body: unknown) => sent.push(body));
     });
-    renderApp('/finance/accounts?account=1');
-    // The phones are one of the picked account's tabs.
+    renderApp('/finance/accounts/1');
+    // The phones are one of the account's tabs.
     await user.click(await screen.findByRole('button', { name: 'گوشی‌ها' }));
     const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
     expect(within(phones).getByText(/۲ پیام خوانده نشد/)).toBeInTheDocument();
@@ -355,7 +300,7 @@ describe('finance panel', () => {
           .json()
           .then((body: unknown) => sent.push(body));
     });
-    renderApp('/finance/accounts?account=1&section=phones');
+    renderApp('/finance/accounts/1?section=phones');
     const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
     await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
     const more = within(phones).getByRole('button', { name: 'حساب‌های دیگر این گوشی' });
@@ -369,31 +314,34 @@ describe('finance panel', () => {
       within(phones).getByRole('button', { name: /حساب‌های دیگر این گوشی \(۱\)/ }),
     ).toBeInTheDocument();
     await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
-    expect(await within(phones).findByText(/برای ملت •••• ۴۴۲۱ و سامان/)).toBeInTheDocument();
+    expect(
+      await within(phones).findByText(/برای ملت، حساب اصلی و سامان، فروش/),
+    ).toBeInTheDocument();
     await waitFor(() => {
       expect(sent).toEqual([{ wallets: [1, 2] }]);
     });
     server.events.removeAllListeners();
   });
 
-  it('shows only the picked account’s phones and starts over on another account', async () => {
+  it('shows only the account’s own phones', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/accounts?account=1&section=phones');
-    let phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
+    renderApp('/finance/accounts/1?section=phones');
+    const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
     expect(within(phones).getByText('آیفون دفتر')).toBeInTheDocument();
     await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
     await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
     expect(
       await within(phones).findByRole('region', { name: 'کد اتصال گوشی' }),
     ).toBeInTheDocument();
+  });
 
-    // Saman's phones: the Mellat phone isn't one, and Mellat's code is gone.
-    await user.click(screen.getByRole('button', { name: /سامان، فروش/ }));
-    await user.click(await screen.findByRole('button', { name: 'گوشی‌ها' }));
-    phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
+  it('shows another account’s own phones, none of the first one’s', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/accounts/2?section=phones');
+    const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
     expect(within(phones).queryByText('آیفون دفتر')).toBeNull();
-    expect(within(phones).queryByRole('region', { name: 'کد اتصال گوشی' })).toBeNull();
     expect(
       within(phones).getByText('هنوز گوشی‌ای پیامک این حساب را نمی‌فرستد.'),
     ).toBeInTheDocument();
@@ -409,7 +357,7 @@ describe('finance panel', () => {
         HttpResponse.json({ detail: 'x' }, { status: 503 }),
       ),
     );
-    renderApp('/finance/accounts?account=1&section=phones');
+    renderApp('/finance/accounts/1?section=phones');
     const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
     await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
     await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
@@ -420,7 +368,7 @@ describe('finance panel', () => {
 
   it('gives a cash box no phones tab', async () => {
     loginAs(AMIR);
-    renderApp('/finance/accounts?account=3&section=phones');
+    renderApp('/finance/accounts/3?section=phones');
     expect(
       await screen.findByRole('heading', { name: 'صندوق دلار دفتر', level: 2 }),
     ).toBeInTheDocument();

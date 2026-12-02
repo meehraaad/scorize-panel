@@ -21,6 +21,8 @@ export interface Product {
 /** An account a card transfer can go to, without its numbers (`finance.accounts.masked`). */
 export interface SaleAccount {
   id: number;
+  /** Its nickname («ملت شرکت»): how staff name it. */
+  name: string;
   title: string;
   bank: string;
   /** The card's (or IBAN's) last 4 digits. */

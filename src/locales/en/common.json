@@ -121,10 +121,13 @@
     },
     "finance": {
       "name": "Finance",
-      "description": "Receipts, deposits, money received and receiving accounts",
+      "description": "The month at a glance, transactions, receivables and payables, accounts and cash",
       "nav": {
         "label": "Finance menu",
+        "month": "Month",
         "transactions": "Transactions",
+        "obligations": "Receivables & payables",
+        "obligationsTab": "Due",
         "assets": "Assets"
       }
     },
@@ -162,7 +165,8 @@
     "notificationsUnread": "Notifications, {{n}} unread",
     "customerSearch": "Search all customers",
     "tasks": "Tasks and notifications",
-    "tasksWaiting": "Tasks and notifications, {{n}} waiting"
+    "tasksWaiting": "Tasks and notifications, {{n}} waiting",
+    "waiting": "waiting for you"
   },
   "account": {
     "menu": "Account",

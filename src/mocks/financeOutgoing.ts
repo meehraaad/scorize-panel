@@ -9,6 +9,7 @@ import type {
   MoneyAccount,
   OutgoingRow,
 } from '@/features/finance/api';
+import { payRecurring } from './financeBoard';
 import { forbidden, notFound, pageOf, storage } from './session';
 
 /**
@@ -28,10 +29,38 @@ const STAFF: Record<number, number> = { 6: 10, 3: 8, 8: 30, 611: 40, 612: 41 };
 const MAX_AMOUNT = Number.MAX_SAFE_INTEGER;
 
 const ACCOUNTS: Record<number, MoneyAccount> = {
-  1: { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421', currency: 'toman' },
-  2: { id: 2, title: 'سامان، فروش', bank: 'سامان', tail: '9012', currency: 'toman' },
-  3: { id: 3, title: 'صندوق دلار دفتر', bank: '', tail: '', currency: 'usd' },
-  4: { id: 4, title: 'تجارت، تنخواه', bank: 'تجارت', tail: '7310', currency: 'toman' },
+  1: {
+    id: 1,
+    name: 'ملت، حساب اصلی',
+    title: 'ملت، حساب اصلی',
+    bank: 'ملت',
+    tail: '4421',
+    currency: 'toman',
+  },
+  2: {
+    id: 2,
+    name: 'سامان، فروش',
+    title: 'سامان، فروش',
+    bank: 'سامان',
+    tail: '9012',
+    currency: 'toman',
+  },
+  3: {
+    id: 3,
+    name: 'صندوق دلار دفتر',
+    title: 'صندوق دلار دفتر',
+    bank: '',
+    tail: '',
+    currency: 'usd',
+  },
+  4: {
+    id: 4,
+    name: 'تجارت، تنخواه',
+    title: 'تجارت، تنخواه',
+    bank: 'تجارت',
+    tail: '7310',
+    currency: 'toman',
+  },
 };
 const HOLDERS: Record<number, { id: number; name: string }> = {
   1: { id: 40, name: 'مریم صادقی' },
@@ -217,6 +246,42 @@ const log = (
 
 const withChange = (item: Expense) => ({ ...item, may_change: mine(item.account.id) });
 
+/** Every withdrawal to explain and expense this person sees (null without an expense key). */
+export function outgoingState(): OutgoingRow[] | null {
+  if (!seesExpenses()) return null;
+  return [
+    ...open()
+      .filter((item) => mine(item.account))
+      .map((item) => {
+        const account = ACCOUNTS[item.account] as MoneyAccount;
+        return {
+          key: `w${String(item.id)}`,
+          state: 'open' as const,
+          withdrawal: item.id,
+          at: item.occurred_at,
+          amount: item.amount,
+          currency: account.currency,
+          account,
+          ask: ask(item),
+          expense: null,
+        };
+      }),
+    ...expenses
+      .filter((item) => mine(item.account.id))
+      .map((item) => ({
+        key: `e${String(item.id)}`,
+        state: item.withdrawal ? ('explained' as const) : ('manual' as const),
+        withdrawal: item.withdrawal,
+        at: item.at ?? item.created_at,
+        amount: item.amount,
+        currency: item.currency,
+        account: item.account,
+        ask: null,
+        expense: withChange(item),
+      })),
+  ];
+}
+
 export const outgoingHandlers = [
   http.get(`${API}/me/explanations/`, () => {
     const staff = staffOf(me());
@@ -347,6 +412,13 @@ export const outgoingHandlers = [
       return HttpResponse.json({ account: ['Not yours.'] }, { status: 400 });
     if (!Number.isInteger(amount) || amount < 1 || amount > MAX_AMOUNT)
       return HttpResponse.json({ amount: ['Invalid.'] }, { status: 400 });
+    // Paying a recurring payment for a month: once (Django's `unique_recurring_period`).
+    if (body.recurring !== undefined) {
+      const answer = payRecurring(Number(body.recurring));
+      if (answer === 'already_paid') return conflict('already_paid');
+      if (answer === 'missing')
+        return HttpResponse.json({ recurring: ['No such recurring payment.'] }, { status: 400 });
+    }
     const waiting = open().find((item) => item.account === account.id && item.amount === amount);
     if (body.withdrawal && waiting?.id === body.withdrawal) {
       const made = expense({

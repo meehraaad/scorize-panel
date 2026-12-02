@@ -1088,7 +1088,6 @@
       "receipt": "Card transfer with receipt"
     },
     "wallet": "Destination account (for receipts)",
-    "walletTail": "{{name}} •••• {{tail}}",
     "sendFactor": "Text the invoice",
     "copyLink": "Copy payment link",
     "factorOpened": "Invoice last sent {{when}} · the customer opened the link",

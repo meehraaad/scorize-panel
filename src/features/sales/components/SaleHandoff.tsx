@@ -235,10 +235,7 @@ export function SaleHandoff({
       ) : status === 'pending' && currency === TOMAN ? (
         <p className="m-0 text-sm leading-7 text-text-2">
           {transfer
-            ? t('sell.done.onlineFirst', {
-                bank: transfer.bank || transfer.title,
-                tail: f.digits(transfer.tail),
-              })
+            ? t('sell.done.onlineFirst', { name: transfer.name })
             : t('sell.done.onlineOnly')}
         </p>
       ) : null}

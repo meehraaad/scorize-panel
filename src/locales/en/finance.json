@@ -51,7 +51,9 @@
     "not_waiting": "This handover has just been accepted or cancelled; we refreshed the list.",
     "not_enough": "The giver's box doesn't hold this much right now, so it isn't accepted yet. Check with whoever gave it.",
     "handover": "This is one side of a cash handover and doesn't change on its own; if it was recorded wrong, record a handover the other way.",
-    "no_rate": "The main currency has no rate yet; enter its rate first."
+    "no_rate": "The main currency has no rate yet; enter its rate first.",
+    "already_paid": "This month of this payment is already booked.",
+    "recurring_off": "This recurring payment is turned off."
   },
   "match": {
     "short": {
@@ -342,7 +344,7 @@
     "editTitle": "Edit account",
     "subtitle": "The card number and IBAN are checked when you save.",
     "title": "Account name",
-    "titleHint": "For example “Mellat, main account”.",
+    "titleHint": "A short name everyone recognises, like «Company Mellat» or «Office cash». The panel shows the account by this name everywhere.",
     "owner": "Account holder",
     "ownerHint": "Who holds the money and confirms this account's handovers and receipts. Empty: you.",
     "holder": "Holder",
@@ -357,7 +359,7 @@
     "description": "Note",
     "save": "Save",
     "errors": {
-      "title": "Write the name (up to 64 characters).",
+      "title": "Write a name (up to 64 characters). No other active account in this currency may have it.",
       "holder_name": "Write the holder's name.",
       "card_number": "The 16-digit card number is wrong, or another account has it.",
       "iban": "The IBAN (IR and 24 digits) is wrong, or another account has it.",
@@ -691,7 +693,9 @@
     "changedAt": "{{when}}: {{fields}}",
     "historyError": "The history didn't load.",
     "accountsError": "The accounts didn't load.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "payTitle": "Pay “{{title}}”",
+    "paySubtitle": "This month's expense of the recurring payment; booked once a month."
   },
   "flow": {
     "title": "Account flow",
@@ -903,17 +907,15 @@
     "pound": "£"
   },
   "sections": {
-    "transactions": "Transactions sections",
+    "transactions": "Transactions",
     "assets": "Assets sections",
     "settings": "Settings sections",
-    "receipts": "Receipts",
-    "received": "Received",
-    "outgoing": "Money out",
-    "accounts": "Accounts",
-    "cash": "Cash boxes",
-    "flow": "Account flow",
+    "accounts": "Accounts and cash",
+    "flow": "Flow and bank check",
     "currency": "Currency and rates",
-    "templates": "Bank message templates"
+    "templates": "Bank message templates",
+    "month": "Month",
+    "obligations": "Receivables and payables"
   },
   "settings": {
     "link": "Finance settings",
@@ -940,6 +942,253 @@
       "saveAnyway": "Save this rate anyway",
       "saved": "Rate saved.",
       "far": "This rate is far from the last one. If it is right, save it again."
+    },
+    "phones": {
+      "title": "Bank SMS phones",
+      "hint": "Each phone forwards its bank SMS through the “Scorize SMS” Shortcut. Pair a new phone from its account’s page.",
+      "none": "No phone is paired yet.",
+      "last": "Last SMS {{when}}",
+      "never": "No SMS yet",
+      "manage": "Manage →"
     }
+  },
+  "month": {
+    "previous": "Previous month",
+    "next": "Next month",
+    "soFar": "So far, day {{day}} of {{days}}",
+    "whole": "Whole month, {{days}} days",
+    "rates": "Today's rate: {{rates}}",
+    "ratePer": "{{amount}} {{unit}} per {{main}}",
+    "rateIn": "1 {{unit}} = {{amount}} {{main}}",
+    "missingRates": "{{currencies}} has no rate, so that money is left out of the main-currency totals.",
+    "enterRate": "Enter a rate →",
+    "heroLabel": "The month in {{currency}}",
+    "profitLabel": "This month's profit · in {{currency}}",
+    "better": "{{percent}}% better than the first {{days}} days of last month",
+    "worse": "{{percent}}% lower than the first {{days}} days of last month",
+    "kept": "Of every 100 {{currency}} earned, {{kept}} {{currency}} stayed",
+    "inShort": "Income",
+    "outShort": "Costs",
+    "real": "In each real currency",
+    "inOut": "In {{in}} · out {{out}}",
+    "empty": {
+      "title": "No money has moved this month yet",
+      "text": "Money received and expenses booked show here."
+    },
+    "in": "Where money came from",
+    "out": "Where money went",
+    "nothing": "Nothing recorded.",
+    "unexplained": "{{amount}} of costs ({{n}} withdrawals) has no explanation yet",
+    "explain": "Explain →",
+    "highlight": {
+      "topIn": "Top income",
+      "growing": "Fastest growth",
+      "topOut": "Top cost",
+      "share": "{{name}} · {{share}}%",
+      "growth": "{{name}} · {{percent}}% more than last month"
+    },
+    "sources": {
+      "contracts": "Contract instalments",
+      "consultation": "Consultations",
+      "writing": "Writing",
+      "packages": "Packages and courses",
+      "events": "Webinars and events",
+      "lottery": "Lottery",
+      "campaigns": "Campaigns",
+      "other": "Other",
+      "income_commission": "Commission",
+      "income_mortgage": "Deposit",
+      "income_exchange": "Exchange",
+      "income_shareholders_capital": "Shareholders' capital"
+    },
+    "balances": "Account balances",
+    "allAbout": "All ≈",
+    "allAccounts": "All accounts →",
+    "waiting": "Waiting for you",
+    "nothingWaiting": "Nothing is waiting for you.",
+    "waitingRows": {
+      "receipts": "Receipts to confirm",
+      "withdrawals": "Withdrawals to explain",
+      "gaps": "Gaps with the bank",
+      "handovers": "Cash handovers to answer"
+    },
+    "up": "↑ {{percent}}%",
+    "down": "↓ {{percent}}%"
+  },
+  "transactions": {
+    "title": "Transactions",
+    "handover": "Hand over cash",
+    "newExpense": "Book an expense",
+    "net": "Net",
+    "totals": {
+      "in": "In · {{n}}",
+      "out": "Out · {{n}}"
+    },
+    "tabsLabel": "Kind",
+    "tabs": {
+      "all": "All",
+      "in": "In",
+      "out": "Out",
+      "waiting": "Waiting"
+    },
+    "search": "Search",
+    "searchHint": "Customer, invoice number or expense title",
+    "empty": {
+      "all": "No transactions this month",
+      "in": "No money came in this month",
+      "out": "No money went out this month",
+      "waiting": "Nothing is waiting"
+    },
+    "emptyText": "Look at another month, or clear the search.",
+    "receiptStep": "{{name}} · {{n}} of {{total}}",
+    "withdrawalFrom": "Withdrawal from {{account}}",
+    "untitled": "Untitled",
+    "maybe": "maybe “{{title}}”",
+    "hasFile": "Has an attachment",
+    "waitingFor": "Waiting for {{name}}",
+    "kinds": {
+      "payment": "Payment",
+      "receipt": "Card transfer",
+      "income": "Income",
+      "expense": "Expense",
+      "withdrawal": "Bank SMS",
+      "deposit": "Bank deposit"
+    },
+    "status": {
+      "waiting_me": "Waiting for you",
+      "waiting_other": "Waiting for the holder",
+      "confirmed": "Confirmed",
+      "auto": "Auto-confirmed",
+      "online": "Online",
+      "unexplained": "Unexplained",
+      "booked": "Booked",
+      "moved": "Transfer"
+    },
+    "depositTo": "Deposit to {{account}}",
+    "depositWaiting": "Link it or set it aside"
+  },
+  "assets": {
+    "title": "Accounts and cash",
+    "allNow": "All the company's money now:",
+    "counts": "{{accounts}} bank accounts, {{boxes}} cash boxes",
+    "add": "Add an account",
+    "gap": "“{{name}}” is {{amount}} off the bank",
+    "gapShort": "{{amount}} off the bank",
+    "gapWhy": "Usually a bank SMS didn't reach {{holder}}'s phone.",
+    "theHolder": "the holder",
+    "check": {
+      "ok": "Matches the bank",
+      "gap": "Off the bank",
+      "no_sms": "No bank SMS",
+      "no_balance": "This bank’s SMS carry no balance",
+      "look": "Check →"
+    },
+    "okSince": "Matches the bank · last SMS {{when}}",
+    "waitingHandovers": "Handovers waiting for you",
+    "banks": "Bank accounts",
+    "sum": "Total {{amount}}",
+    "noBanks": "No active bank account yet.",
+    "default": "Default",
+    "inThisMonth": "In this month",
+    "outThisMonth": "Out this month",
+    "tags": {
+      "sellable": "In sales",
+      "auto": "Auto-confirm up to {{amount}}",
+      "manual": "Manual confirm",
+      "phones": "{{n}} phones"
+    },
+    "cash": "Cash boxes",
+    "cashRule": "A handover moves no money until its receiver taps “Got it”.",
+    "noCash": "No cash box yet.",
+    "cashOf": "Cash in {{currency}}",
+    "onTheWay": "{{amount}} on its way",
+    "boxes": "{{n}} boxes",
+    "off": "Turned-off accounts",
+    "allMine": "The money in your accounts now:"
+  },
+  "account": {
+    "missing": "Account not found",
+    "missingText": "It may be someone else's account, or removed.",
+    "stats": {
+      "balance": "Our balance",
+      "in": "In this month",
+      "out": "Out this month"
+    },
+    "gapMore": "The bank shows {{amount}} more than we do",
+    "gapLess": "The bank shows {{amount}} less than we do",
+    "explainGap": "Explain it in a sentence",
+    "ledger": "This account's moves",
+    "noLedger": "Nothing is booked on this account yet.",
+    "columns": {
+      "what": "What",
+      "amount": "Amount",
+      "balance": "Balance"
+    },
+    "sources": {
+      "online": "Online gateway",
+      "card": "Receipt confirmed",
+      "auto": "Auto-confirmed",
+      "sms": "Bank SMS",
+      "manual": "Booked by hand",
+      "transfer": "Between our accounts"
+    }
+  },
+  "obligations": {
+    "title": "Receivables and payables",
+    "newRecurring": "New recurring payment",
+    "forecast": {
+      "label": "End-of-month forecast",
+      "until": "To {{date}} · in the main currency",
+      "today": "Money today",
+      "coming": "Still to come",
+      "going": "Still to go",
+      "end": "Left at month end",
+      "ifLate": "If late instalments don't come, about {{amount}} is left at month end.",
+      "about": "≈ {{amount}}"
+    },
+    "receivables": "Receivables",
+    "receivedShare": "Share received",
+    "received": "Received",
+    "lateCount": "Late · {{n}}",
+    "comingCount": "Coming · {{n}}",
+    "noReceivables": "No instalment is due this month.",
+    "daysLate": "{{n}} days late",
+    "daysLeft": "{{n}} days left",
+    "today": "Today",
+    "remind": "Remind",
+    "reminded": "{{name}} was asked to follow it up.",
+    "remindedFinance": "A follow-up task was made for finance.",
+    "payables": "Payables",
+    "payablesHint": "From pay and recurring payments",
+    "payroll": {
+      "payroll": "Base pay",
+      "kpi": "KPI bonus",
+      "addition": "Commission and overtime",
+      "meta": "{{n}} people · with this month's pay",
+      "draft": "Waiting for pay to be final",
+      "final": "Pay is final",
+      "none": "This month's pay isn't made yet.",
+      "open": "Pay page →"
+    },
+    "everyMonth": "Day {{day}} of each month",
+    "paid": "Paid",
+    "pay": "Pay",
+    "noPayables": "No recurring payment yet."
+  },
+  "recurring": {
+    "title": "New recurring payment",
+    "subtitle": "It shows in payables on this day each month until its expense is booked.",
+    "name": "What for",
+    "nameHint": "For example “Office rent” or “Servers”.",
+    "amount": "Amount each month",
+    "currency": "Currency",
+    "day": "Day of the month",
+    "dayHint": "1 to 29, a day every month has.",
+    "dayOption": "Day {{day}}",
+    "account": "From which account",
+    "anyAccount": "I pick each time",
+    "accountWrong": "Pick an account in the same currency.",
+    "save": "Save recurring payment",
+    "created": "Recurring payment saved."
   }
 }

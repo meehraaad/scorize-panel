@@ -23,6 +23,7 @@ import {
   type Expense,
   type ExpenseCategory,
 } from '../api';
+import type { MonthValue, RecurringState } from '../boardApi';
 import { financeError } from '../errors';
 import { useFinanceFormat } from '../format';
 import { useDeleteExpense, useSaveExpense, type ExpenseWrite } from '../mutations';
@@ -47,9 +48,12 @@ function offeredWithdrawal(error: unknown): Explanation | null {
  */
 export default function ExpenseDialog({
   expense,
+  pays,
   onClose,
 }: {
   expense: (Expense & { may_change: boolean }) | null;
+  /** A recurring payment («اجارهٔ دفتر») this expense pays for a Persian month (`1405-09`): once. */
+  pays?: { recurring: RecurringState; period: MonthValue } | undefined;
   onClose: () => void;
 }) {
   const { t } = useTranslation('finance');
@@ -65,11 +69,21 @@ export default function ExpenseDialog({
   });
   const fromSms = Boolean(expense?.withdrawal);
   const readOnly = expense !== null && !expense.may_change;
-  const [title, setTitle] = useState(expense?.title ?? '');
-  const [amount, setAmount] = useState<number | null>(expense?.amount ?? null);
-  const [account, setAccount] = useState(expense ? String(expense.account.id) : '');
+  const [title, setTitle] = useState(expense?.title ?? pays?.recurring.title ?? '');
+  const [amount, setAmount] = useState<number | null>(
+    expense?.amount ?? pays?.recurring.amount ?? null,
+  );
+  const [account, setAccount] = useState(
+    expense
+      ? String(expense.account.id)
+      : pays?.recurring.wallet
+        ? String(pays.recurring.wallet)
+        : '',
+  );
   const [at, setAt] = useState(toValue(expense?.at ? new Date(expense.at) : new Date(), true));
-  const [category, setCategory] = useState<ExpenseCategory | null>(expense?.category ?? null);
+  const [category, setCategory] = useState<ExpenseCategory | null>(
+    expense?.category ?? pays?.recurring.category ?? null,
+  );
   const [note, setNote] = useState(expense?.note ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -103,6 +117,7 @@ export default function ExpenseDialog({
     };
     if (!fromSms) Object.assign(body, { amount, account: picked.id, at: when.toISOString() });
     if (expense) body.id = expense.id;
+    else if (pays) Object.assign(body, { recurring: pays.recurring.id, period: pays.period });
     save.mutate(body, {
       onSuccess: () => {
         toast.success(t(expense ? 'expense.saved' : 'expense.created'));
@@ -141,8 +156,20 @@ export default function ExpenseDialog({
       open
       onClose={onClose}
       guard={dirty || file !== null}
-      title={t(expense ? 'expense.editTitle' : 'expense.newTitle')}
-      subtitle={expense ? m.money(expense.amount, expense.currency) : t('expense.subtitle')}
+      title={
+        expense
+          ? t('expense.editTitle')
+          : pays
+            ? t('expense.payTitle', { title: pays.recurring.title })
+            : t('expense.newTitle')
+      }
+      subtitle={
+        expense
+          ? m.money(expense.amount, expense.currency)
+          : pays
+            ? t('expense.paySubtitle')
+            : t('expense.subtitle')
+      }
       closeLabel={t('close')}
       footer={
         readOnly ? (

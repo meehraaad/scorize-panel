@@ -46,7 +46,14 @@ function base(): FlowAccount[] {
   const none = { expenses: 0, unexplained: 0, unexplained_count: 0, total: 0 };
   return [
     {
-      account: { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421', currency: 'toman' },
+      account: {
+        id: 1,
+        name: 'ملت، حساب اصلی',
+        title: 'ملت، حساب اصلی',
+        bank: 'ملت',
+        tail: '4421',
+        currency: 'toman',
+      },
       kind: 'account',
       active: true,
       holder,
@@ -66,7 +73,14 @@ function base(): FlowAccount[] {
       gaps: [openGap()],
     },
     {
-      account: { id: 2, title: 'سامان، فروش', bank: 'سامان', tail: '9012', currency: 'toman' },
+      account: {
+        id: 2,
+        name: 'سامان، فروش',
+        title: 'سامان، فروش',
+        bank: 'سامان',
+        tail: '9012',
+        currency: 'toman',
+      },
       kind: 'account',
       active: true,
       holder,
@@ -83,6 +97,7 @@ function base(): FlowAccount[] {
     {
       account: {
         id: 4,
+        name: 'پاسارگاد، دفتر',
         title: 'پاسارگاد، دفتر',
         bank: 'پاسارگاد',
         tail: '8810',
@@ -102,7 +117,14 @@ function base(): FlowAccount[] {
       gaps: [],
     },
     {
-      account: { id: 3, title: 'صندوق دلار دفتر', bank: '', tail: '', currency: 'usd' },
+      account: {
+        id: 3,
+        name: 'صندوق دلار دفتر',
+        title: 'صندوق دلار دفتر',
+        bank: '',
+        tail: '',
+        currency: 'usd',
+      },
       kind: 'cash',
       active: true,
       holder: null,

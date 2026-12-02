@@ -1,217 +1,26 @@
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { Suspense, lazy, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
 import { AmountField } from '@/components/ui/AmountField';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Chip } from '@/components/ui/Chip';
 import { SelectField } from '@/components/ui/Choices';
-import { EmptyState } from '@/components/ui/EmptyState';
-import { FilterTabs } from '@/components/ui/Filters';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
-import { PageStack } from '@/components/ui/PageColumns';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { Switch } from '@/components/ui/Switch';
 import { TagList } from '@/components/ui/Tags';
 import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api/client';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
-import { accountChangesQuery, accountsQuery, type Account } from './api';
-import { DevicesCard } from './components/DevicesCard';
-import { financeError } from './errors';
-import { useFinanceFormat } from './format';
-import { useDeactivateAccount, useEditAccount } from './mutations';
+import { accountChangesQuery, type Account } from '../api';
+import { financeError } from '../errors';
+import { useDeactivateAccount, useEditAccount } from '../mutations';
 
-const AccountDialog = lazy(() => import('./components/AccountDialog'));
-
-type Section = 'settings' | 'senders' | 'phones' | 'history';
-const GROUPS = ['banks', 'boxes', 'off'] as const;
-
-/**
- * «حساب‌ها» (canvas board 3): the cards and cash boxes money is paid into, as a calm list beside
- * the one picked (`?account=`): its card on top, then its settings, SMS senders, the SMS phones and
- * its history in tabs (`?section=`). Sellers see only the ones «در فروش». Managers of every account
- * (`can_manage_all_wallet`) add accounts, set the auto-settle switch and its cap and keep the
- * phones; a manager of an account edits its own. Every change is logged (`changes/`, numbers masked).
- */
-export default function AccountsPage() {
-  const { t } = useTranslation('finance');
-  const f = useFormat();
-  const { data } = useSuspenseQuery(accountsQuery);
-  const [params, setParams] = useSearchParams();
-  const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const selected =
-    data.results.find((account) => String(account.id) === params.get('account')) ?? data.results[0];
-  const banks = data.results.filter((item) => item.is_active && item.kind === 'account');
-  const boxes = data.results.filter((item) => item.is_active && item.kind === 'cash');
-  const off = data.results.filter((item) => !item.is_active);
-  // A cash box gets no bank SMS, so it has no senders or phones.
-  const sections: Section[] = [
-    'settings',
-    ...(selected?.kind === 'account' ? (['senders', 'phones'] as const) : []),
-    'history',
-  ];
-  const asked = params.get('section') as Section | null;
-  const section = asked && sections.includes(asked) ? asked : 'settings';
-  const set = (values: Record<string, string | null>) =>
-    setParams(
-      (current) => {
-        for (const [key, value] of Object.entries(values))
-          if (value === null) current.delete(key);
-          else current.set(key, value);
-        return current;
-      },
-      { replace: true },
-    );
-
-  return (
-    <PageStack>
-      <PageHeader
-        title={t('accounts.title')}
-        subtitle={t('accounts.summary', {
-          banks: f.number(banks.length),
-          boxes: f.number(boxes.length),
-        })}
-        actions={
-          data.manages_all && <Button onClick={() => setAdding(true)}>{t('accounts.add')}</Button>
-        }
-      />
-      {adding && (
-        <Suspense fallback={null}>
-          <AccountDialog account={null} manager onClose={() => setAdding(false)} />
-        </Suspense>
-      )}
-      {!selected ? (
-        <EmptyState variant="card" icon="card">
-          {t('accounts.empty')}
-        </EmptyState>
-      ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-7">
-          <Card aria-label={t('accounts.list')} className="min-w-0 overflow-hidden py-2">
-            {GROUPS.map((group) => [group, { banks, boxes, off }[group]] as const).map(
-              ([group, rows]) =>
-                rows.length > 0 && (
-                  <section key={group} aria-labelledby={`accounts-${group}`}>
-                    <h2
-                      id={`accounts-${group}`}
-                      className="m-0 px-5 pt-3 pb-1.5 text-xs font-bold text-text-2"
-                    >
-                      {t(`accounts.group.${group}`)}
-                    </h2>
-                    <ul className="m-0 list-none p-0">
-                      {rows.map((account) => (
-                        <li key={account.id}>
-                          <AccountRow
-                            account={account}
-                            selected={account.id === selected.id}
-                            onPick={() => set({ account: String(account.id), section: null })}
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ),
-            )}
-          </Card>
-          <div className="flex min-w-0 flex-col gap-5">
-            <AccountHero account={selected} onEdit={() => setEditing(true)} />
-            {editing && (
-              <Suspense fallback={null}>
-                <AccountDialog
-                  account={selected}
-                  manager={data.manages_all}
-                  onClose={() => setEditing(false)}
-                />
-              </Suspense>
-            )}
-            <FilterTabs
-              label={t('accounts.sections')}
-              value={section}
-              onChange={(value) => set({ section: value === 'settings' ? null : value })}
-              options={sections.map((value) => ({
-                value,
-                label: t(`accounts.section.${value}`),
-              }))}
-            />
-            {section === 'phones' ? (
-              <DevicesCard
-                key={selected.id}
-                account={selected}
-                accounts={data.results}
-                managesAll={data.manages_all}
-              />
-            ) : (
-              <AccountSettings
-                key={selected.id}
-                section={section}
-                account={selected}
-                accounts={data.results}
-                managesAll={data.manages_all}
-              />
-            )}
-          </div>
-        </div>
-      )}
-    </PageStack>
-  );
-}
-
-/** One account in the list: its bank's first letter, its name, number's end and holder, its state. */
-function AccountRow({
-  account,
-  selected,
-  onPick,
-}: {
-  account: Account;
-  selected: boolean;
-  onPick: () => void;
-}) {
-  const { t } = useTranslation('finance');
-  const m = useFinanceFormat();
-  const state = !account.is_active ? 'off' : account.sellable ? 'selling' : 'receiving';
-  const mark =
-    account.kind === 'cash'
-      ? t(`currencyMark.${account.currency}`)
-      : (account.bank || account.title).slice(0, 1);
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onPick}
-      className={`flex min-h-16 w-full items-center gap-3 px-5 py-2.5 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${
-        selected ? 'bg-row-highlight shadow-[inset_-3px_0_0_var(--primary)]' : 'hover:bg-canvas'
-      } ${account.is_active ? '' : 'opacity-60'}`}
-    >
-      <span
-        aria-hidden="true"
-        className={`flex size-10 flex-none items-center justify-center rounded-xl text-[15px] font-extrabold ${
-          account.kind === 'cash' ? 'bg-track text-text' : 'bg-tint text-primary-text'
-        }`}
-      >
-        {mark}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm font-bold">{account.title}</span>
-        <span className="truncate text-xs text-text-2">
-          {account.kind === 'cash'
-            ? account.manager.name
-            : t('accounts.rowMeta', { number: m.account(account), name: account.manager.name })}
-        </span>
-      </span>
-      {state !== 'receiving' || account.kind === 'account' ? (
-        <Chip tone={state === 'selling' ? 'good' : 'neutral'} small>
-          {t(`accounts.state.${state}`)}
-        </Chip>
-      ) : null}
-    </button>
-  );
-}
+/** An account page's tabs (`?section=`): its settings, bank-SMS senders, phones and history. */
+export type Section = 'settings' | 'senders' | 'phones' | 'history';
 
 /** The picked account as a card: the bank, its name and number, who holds it, and its edit button. */
-function AccountHero({ account, onEdit }: { account: Account; onEdit: () => void }) {
+export function AccountHero({ account, onEdit }: { account: Account; onEdit: () => void }) {
   const { t } = useTranslation('finance');
   const f = useFormat();
   const facts = [
@@ -274,7 +83,7 @@ function AccountHero({ account, onEdit }: { account: Account; onEdit: () => void
 }
 
 /** The picked account's settings, SMS senders or history (`section`), in one card. */
-function AccountSettings({
+export function AccountSettings({
   section,
   account,
   accounts,
