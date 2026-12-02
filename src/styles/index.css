@@ -251,11 +251,19 @@
 @utility bg-money-hero {
   background:
     radial-gradient(circle 240px at 130px 60px, rgb(150 22 92 / 0.6), transparent 70%),
-    radial-gradient(circle 180px at calc(100% - 110px) 100%, rgb(212 166 92 / 0.22), transparent 70%),
+    radial-gradient(
+      circle 180px at calc(100% - 110px) 100%,
+      rgb(212 166 92 / 0.22),
+      transparent 70%
+    ),
     var(--money-hero);
   &:where([dir='ltr'] *) {
     background:
-      radial-gradient(circle 240px at calc(100% - 130px) 60px, rgb(150 22 92 / 0.6), transparent 70%),
+      radial-gradient(
+        circle 240px at calc(100% - 130px) 60px,
+        rgb(150 22 92 / 0.6),
+        transparent 70%
+      ),
       radial-gradient(circle 180px at 110px 100%, rgb(212 166 92 / 0.22), transparent 70%),
       var(--money-hero);
   }
@@ -264,11 +272,19 @@
    and a soft white light from the bottom start corner. */
 @utility bg-account {
   background:
-    radial-gradient(circle 130px at calc(100% - 60px) calc(100% + 10px), rgb(255 255 255 / 0.16), transparent 70%),
+    radial-gradient(
+      circle 130px at calc(100% - 60px) calc(100% + 10px),
+      rgb(255 255 255 / 0.16),
+      transparent 70%
+    ),
     linear-gradient(135deg, var(--tone-from), var(--tone-to));
   &:where([dir='ltr'] *) {
     background:
-      radial-gradient(circle 130px at 60px calc(100% + 10px), rgb(255 255 255 / 0.16), transparent 70%),
+      radial-gradient(
+        circle 130px at 60px calc(100% + 10px),
+        rgb(255 255 255 / 0.16),
+        transparent 70%
+      ),
       linear-gradient(135deg, var(--tone-from), var(--tone-to));
   }
 }
