@@ -803,6 +803,8 @@ const invoice = (id: number, extra: Partial<PaymentData>): PaymentData => {
     activities: [],
     token: `TOKEN${String(id)}`,
     receipt_allowed: true,
+    transfer_extra: 0,
+    transfer_allowed: false,
     contract: null,
     ...extra,
   };
@@ -851,6 +853,7 @@ const services = () => [
 const ownPurchase = (extra: Partial<PaymentData> = {}) => ({
   seller: null,
   editable: true,
+  transfer_allowed: true,
   wallet: SARA_WALLET,
   expires_at: new Date(Date.now() + 18 * 60_000).toISOString(),
   created_at: new Date(Date.now() - 2 * 60_000).toISOString(),
@@ -2623,6 +2626,8 @@ export const applicantHandlers = [
       return HttpResponse.json({ detail: 'Not payable.' }, { status: 409 });
     const now = new Date().toISOString();
     Object.assign(payment, {
+      amount: payment.amount - payment.transfer_extra,
+      transfer_extra: 0,
       status: 'paid',
       method: 'online',
       paid_at: now,
@@ -2635,6 +2640,43 @@ export const applicantHandlers = [
       redirect_url: `${import.meta.env.BASE_URL}payments/${String(payment.id)}`,
       outside_iran: false,
     });
+  }),
+
+  // A card transfer with its own amount: 1–999 tomans at the end, kept on a second call; the price
+  // can't change while it's on. DELETE takes it off.
+  http.post(`${BASE}/payments/:id/transfer/`, ({ params }) => {
+    const state = caseOrError();
+    if (failed(state)) return state;
+    const payment = state.payments.find((row) => row.id === Number(params.id));
+    if (!payment) return notFound();
+    if (!payment.transfer_extra) {
+      if (!payment.transfer_allowed || payment.status !== 'unpaid')
+        return HttpResponse.json({ detail: 'not_payable' }, { status: 409 });
+      const extra = 347;
+      Object.assign(payment, {
+        transfer_extra: extra,
+        amount: payment.amount + extra,
+        method: 'receipt',
+        editable: false,
+        expires_at: new Date(Date.now() + 60 * 60_000).toISOString(),
+      });
+    }
+    return HttpResponse.json(served(payment));
+  }),
+
+  http.delete(`${BASE}/payments/:id/transfer/`, ({ params }) => {
+    const state = caseOrError();
+    if (failed(state)) return state;
+    const payment = state.payments.find((row) => row.id === Number(params.id));
+    if (!payment) return notFound();
+    if (payment.transfer_extra && payment.status === 'unpaid')
+      Object.assign(payment, {
+        amount: payment.amount - payment.transfer_extra,
+        transfer_extra: 0,
+        method: null,
+        editable: payment.seller === null && payment.installment === null,
+      });
+    return HttpResponse.json(served(payment));
   }),
 
   // PAY3: an invoice by its public link, signed out too.

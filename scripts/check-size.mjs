@@ -92,7 +92,9 @@ import { gzipSync } from 'node:zlib';
 // JS 205.5: the finance panel's new shell (two nav groups, one lazy tab layout for all of them, the
 // settings route in the account menu); the settings page and its queries stay lazy. 205.0 → 205.2
 // locally on test, and CI (Node 24) measured 205.4 on PR #234 (2026-12-02).
-const BUDGET_KB = { js: 205.5, css: 24.1 };
+// CSS 24.2: the customer invoice redesign's card-transfer wait (the one spinner, its keyframes);
+// 24.03 → 24.09 locally on test, and CI (Node 24) measured just over 24.1 on PR #235 (2026-12-02).
+const BUDGET_KB = { js: 205.5, css: 24.2 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
