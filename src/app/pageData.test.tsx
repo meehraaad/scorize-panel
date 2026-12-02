@@ -258,8 +258,10 @@ const PAGES: PageCase[] = [
     '/finance/flow?period=last&currency=usd',
     '/finance/cash',
     '/finance/accounts',
-    '/finance/templates',
+    '/finance/settings',
+    '/finance/settings/templates',
   ].map((path) => ({ path, user: AMIR })),
+  { path: '/finance/settings', user: FATEMEH },
   { path: '/finance', user: FATEMEH },
   { path: '/finance/received', user: FATEMEH },
   // The new hire's form (docs/backend-changes.md OB3).
