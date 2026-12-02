@@ -101,6 +101,9 @@ function panelRoutes(panel: PanelDefinition): RouteObject {
       if (!user) return toLogin(request);
       // No role for this panel: go to one the user can open (the API refuses the data anyway).
       if (!canOpen(user, panel)) return redirect(START_PATH);
+      // A retired panel: its pages open in the panel that replaced it.
+      const moved = panel.retiredFor?.(user) ? await panel.movedTo?.(new URL(request.url)) : null;
+      if (moved) return redirect(moved);
       prefetchFrame(panel, user);
       return null;
     },

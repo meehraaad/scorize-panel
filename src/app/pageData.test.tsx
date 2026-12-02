@@ -196,6 +196,9 @@ const PAGES: PageCase[] = [
   // Executive panel.
   ...[
     '/executive/customers',
+    '/executive/today',
+    '/executive/reports',
+    '/executive/services',
     '/executive/customers/1240/desk/124000',
     '/executive/customers/1240/desk/writing',
     '/executive/customers/1240/tasks',
