@@ -12,7 +12,6 @@ const FINANCE_GROUPS = [
   { id: 'settings', sections: SETTINGS_SECTIONS },
 ] as const;
 
-
 /**
  * The tabs of one finance menu item (finance panel redesign, phase 1): «تراکنش‌ها», «دارایی‌ها» and
  * «تنظیمات» gather the pages that were each a menu item, until each becomes one page. The group is

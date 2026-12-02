@@ -21,8 +21,13 @@ const CURRENCIES: readonly Currency[] = ['usd', 'eur', 'cad', 'pound', 'toman'];
 
 /** How a rate reads best: «۱۰۵٬۰۰۰ تومان = ۱ دلار» for a smaller currency, «۱ یورو = ۱٫۰۸ دلار» for a bigger one. */
 const directionOf = (rate: Rate): RateWrite['direction'] =>
-  rate.per_main === null ? (rate.currency === 'toman' ? 'per_main' : 'in_main')
-  : rate.per_main >= 1 ? 'per_main' : 'in_main';
+  rate.per_main === null
+    ? rate.currency === 'toman'
+      ? 'per_main'
+      : 'in_main'
+    : rate.per_main >= 1
+      ? 'per_main'
+      : 'in_main';
 
 /**
  * «تنظیمات مالی › ارز اصلی و نرخ‌ها» (canvas board «تنظیمات»): the currency every total and big
@@ -46,7 +51,10 @@ export default function SettingsPage() {
   return (
     <PageStack>
       <PageHeader title={t('settings.title')} subtitle={t('settings.subtitle')} />
-      <Card aria-labelledby="currency-title" className="flex flex-col gap-5 p-5 lg:max-w-3xl lg:p-7">
+      <Card
+        aria-labelledby="currency-title"
+        className="flex flex-col gap-5 p-5 lg:max-w-3xl lg:p-7"
+      >
         <div className="flex flex-col gap-1">
           <h2 id="currency-title" className="m-0 font-display text-lg font-bold">
             {t('settings.currency.title')}
@@ -76,7 +84,12 @@ export default function SettingsPage() {
         )}
         <ul aria-label={t('settings.rates.list')} className="m-0 flex list-none flex-col p-0">
           {data.rates.map((rate) => (
-            <RateRow key={rate.currency} rate={rate} main={data.main_currency} editable={data.can_edit} />
+            <RateRow
+              key={rate.currency}
+              rate={rate}
+              main={data.main_currency}
+              editable={data.can_edit}
+            />
           ))}
         </ul>
       </Card>
@@ -123,7 +136,10 @@ function RateRow({ rate, main, editable }: { rate: Rate; main: Currency; editabl
           close();
         },
         onError: (error) => {
-          if (error instanceof ApiError && (error.body as { code?: unknown } | null)?.code === 'far')
+          if (
+            error instanceof ApiError &&
+            (error.body as { code?: unknown } | null)?.code === 'far'
+          )
             setFar(true);
           else toast.error(t(financeError(error)));
         },
@@ -143,7 +159,11 @@ function RateRow({ rate, main, editable }: { rate: Rate; main: Currency; editabl
               : f.timeAgo(rate.at)}
           </span>
         )}
-        {rate.source === 'manual' && <Chip tone="info" small>{t('settings.rates.manual')}</Chip>}
+        {rate.source === 'manual' && (
+          <Chip tone="info" small>
+            {t('settings.rates.manual')}
+          </Chip>
+        )}
         {editable && !open && (
           <Button variant="outline" onClick={() => setOpen(true)}>
             {t('settings.rates.enter')}
@@ -182,4 +202,3 @@ function RateRow({ rate, main, editable }: { rate: Rate; main: Currency; editabl
     </li>
   );
 }
-

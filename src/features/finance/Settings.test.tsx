@@ -25,7 +25,9 @@ describe('finance settings («ارز اصلی و نرخ‌ها»)', () => {
   it('shows the main currency and each rate the way it reads best', async () => {
     loginAs(AMIR);
     renderApp('/finance/settings');
-    expect(await screen.findByRole('heading', { name: 'تنظیمات مالی', level: 1 })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'تنظیمات مالی', level: 1 }),
+    ).toBeInTheDocument();
     const rates = screen.getByRole('list', { name: 'نرخ ارزها' });
     expect(within(rates).getByText('۱۰۵٬۰۰۰ تومان = ۱ دلار')).toBeInTheDocument();
     expect(within(rates).getByText('۱ یورو = ۱٫۰۸ دلار')).toBeInTheDocument();

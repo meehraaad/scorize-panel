@@ -1,5 +1,6 @@
 export interface FinanceSection {
-  id: 'receipts' | 'received' | 'outgoing' | 'accounts' | 'cash' | 'flow' | 'currency' | 'templates';
+  id:
+    'receipts' | 'received' | 'outgoing' | 'accounts' | 'cash' | 'flow' | 'currency' | 'templates';
   /** Relative to the panel root (`/finance`). */
   to: string;
   permission: string | readonly string[];

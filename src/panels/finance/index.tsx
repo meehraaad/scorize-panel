@@ -22,12 +22,7 @@ import {
   templatesQuery,
   unreadSmsQuery,
 } from '@/features/finance/api';
-import {
-  ASSET_KEYS,
-  FINANCE_PAGES,
-  TRANSACTION_KEYS,
-  hrefOf,
-} from '@/features/finance/pages';
+import { ASSET_KEYS, FINANCE_PAGES, TRANSACTION_KEYS, hrefOf } from '@/features/finance/pages';
 import { settingsQuery } from '@/features/finance/settingsApi';
 import { SettingsMenu } from '@/features/finance/settingsMenu';
 import { queryClient } from '@/lib/api/queryClient';
@@ -169,7 +164,9 @@ export const financePanel: PanelDefinition = {
           ...lazyPage(() => import('@/features/finance/FlowPage'), ['finance'], {
             guard: holders(REPORTS_PERMISSION),
             data: ({ request }) => [
-              flowQuery(flowFilterOf(new URL(request.url).searchParams, calendarKind(i18n.language))),
+              flowQuery(
+                flowFilterOf(new URL(request.url).searchParams, calendarKind(i18n.language)),
+              ),
             ],
             skeleton: 'list',
           }),
@@ -187,7 +184,11 @@ export const financePanel: PanelDefinition = {
           path: 'settings/templates',
           ...lazyPage(() => import('@/features/finance/SmsTemplatesPage'), ['finance'], {
             guard: holders(ALL_ACCOUNTS_PERMISSION),
-            data: () => [templatesQuery, accountsQuery, holds(BANK_SMS_PERMISSION) && unreadSmsQuery],
+            data: () => [
+              templatesQuery,
+              accountsQuery,
+              holds(BANK_SMS_PERMISSION) && unreadSmsQuery,
+            ],
             skeleton: 'list',
           }),
         },
