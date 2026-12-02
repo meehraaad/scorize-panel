@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
@@ -7,6 +7,7 @@ import { Chip, type ChipTone } from '@/components/ui/Chip';
 import { SelectField } from '@/components/ui/Choices';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterTabs, SearchField } from '@/components/ui/Filters';
+import { Notice } from '@/components/ui/Notice';
 import { Icon } from '@/components/ui/Icon';
 import { PageStack } from '@/components/ui/PageColumns';
 import { Pager } from '@/components/ui/Pager';
@@ -82,19 +83,27 @@ export default function TransactionsPage() {
   const filter = transactionFilterOf(params);
   const { data, isFetching } = useSuspenseQuery(transactionsQuery(filter));
   const seesReports = hasAnyPermission(user, [REPORTS_PERMISSION]);
-  const month = useQuery({ ...monthQuery(filter.month), enabled: seesReports });
+  const month = useQuery({
+    ...monthQuery(filter.month),
+    enabled: seesReports && filter.tab !== 'waiting',
+  });
   const booksExpenses = hasAnyPermission(user, [ALL_EXPENSES_PERMISSION, OWN_EXPENSES_PERMISSION]);
   const handsOver = hasAnyPermission(user, ACCOUNTS_PERMISSIONS);
   // `?open=<row key>` (`r48217`, `w12`): that row opens with the page.
-  const [opened, setOpened] = useState<Opened | null>(() => {
-    const row = data.results.find((item) => item.key === params.get('open'));
-    return row ? openingOf(row) : null;
-  });
+  const [dialog, setDialog] = useState<Opened | null>(null);
+  const filterKey = JSON.stringify(filter);
+  const [selection, setSelection] = useState({ filter: filterKey, key: params.get('open') });
+  const selected =
+    selection.filter === filterKey && data.results.find((row) => row.key === selection.key);
+  const opened = dialog ?? (selected ? openingOf(selected) : null);
+  const select = (key: string | null) => setSelection({ filter: filterKey, key });
   const [search, setSearch] = useState(filter.q);
   const pages = Math.max(1, Math.ceil(data.count / data.page_size));
-  const change = (values: Record<string, string | null>) =>
+  const change = (values: Record<string, string | null>) => {
+    select(null);
     setParams(
       (current) => {
+        if (!('open' in values)) current.delete('open');
         for (const [key, value] of Object.entries(values))
           if (value === null || value === '') current.delete(key);
           else current.set(key, value);
@@ -102,8 +111,15 @@ export default function TransactionsPage() {
       },
       { replace: true },
     );
+  };
   const waitingMine = data.results.filter((row) => row.status === 'waiting_me');
-  const open = (row: Transaction) => setOpened(openingOf(row));
+  const open = (row: Transaction) => {
+    if (openingOf(row)) select(row.key);
+  };
+  const clear = () => {
+    if (dialog) setDialog(null);
+    else select(null);
+  };
   // On a desktop the side pane is never empty while something waits for me: the first one shows.
   const firstMine = waitingMine.find((row) => row.kind === 'receipt' || row.kind === 'deposit');
   const receipt =
@@ -116,7 +132,7 @@ export default function TransactionsPage() {
   const next = () => {
     const index = receipt ? waitingMine.findIndex((row) => row.key === receipt.key) : -1;
     const after = waitingMine[index + 1];
-    setOpened(after ? { kind: 'review', row: after } : null);
+    select(after?.key ?? null);
   };
   /** The sheet names what it holds (the detail doesn't repeat it); on the phone's run of my
    * receipts, which one of how many. */
@@ -140,7 +156,7 @@ export default function TransactionsPage() {
     ) : row.deposit ? (
       <DepositDetail key={row.key} deposit={row.deposit} onDone={next} inSheet={inSheet} />
     ) : null;
-  const days = groupByDay(data.results);
+  const days = useMemo(() => groupByDay(data.results), [data.results]);
 
   return (
     <PageStack>
@@ -158,13 +174,13 @@ export default function TransactionsPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {handsOver && (
-            <Button variant="outline" onClick={() => setOpened({ kind: 'handover' })}>
+            <Button variant="outline" onClick={() => setDialog({ kind: 'handover' })}>
               <Icon name="swap" size={18} />
               {t('transactions.handover')}
             </Button>
           )}
           {booksExpenses && (
-            <Button onClick={() => setOpened({ kind: 'expense', row: null })}>
+            <Button onClick={() => setDialog({ kind: 'expense', row: null })}>
               <Icon name="plus" size={18} />
               {t('transactions.newExpense')}
             </Button>
@@ -172,6 +188,13 @@ export default function TransactionsPage() {
         </div>
       </header>
 
+      {!!month.data?.missing_rates.length && filter.tab !== 'waiting' && (
+        <Notice tone="warn">
+          {t('month.missingRates', {
+            currencies: month.data.missing_rates.map((code) => t(`currency.${code}`)).join('، '),
+          })}
+        </Notice>
+      )}
       {month.data && filter.tab !== 'waiting' && (
         <dl className="m-0 grid grid-cols-3 gap-2 sm:gap-3">
           {TOTALS.map(({ key, icon, tile }) => (
@@ -278,12 +301,7 @@ export default function TransactionsPage() {
                 {review(receipt, false)}
               </div>
             ) : (
-              <Sheet
-                open
-                onClose={() => setOpened(null)}
-                title={sheetTitle(receipt)}
-                closeLabel={t('close')}
-              >
+              <Sheet open onClose={clear} title={sheetTitle(receipt)} closeLabel={t('close')}>
                 {review(receipt, true)}
               </Sheet>
             ))}
@@ -299,18 +317,13 @@ export default function TransactionsPage() {
       )}
       <Suspense fallback={null}>
         {opened?.kind === 'explain' && opened.row.outgoing?.ask && (
-          <ExplainDialog ask={opened.row.outgoing.ask} onClose={() => setOpened(null)} />
+          <ExplainDialog ask={opened.row.outgoing.ask} onClose={clear} />
         )}
         {opened?.kind === 'expense' && (
-          <ExpenseDialog
-            expense={opened.row?.outgoing?.expense ?? null}
-            onClose={() => setOpened(null)}
-          />
+          <ExpenseDialog expense={opened.row?.outgoing?.expense ?? null} onClose={clear} />
         )}
-        {opened?.kind === 'payment' && (
-          <ReceivedDetailDialog id={opened.id} onClose={() => setOpened(null)} />
-        )}
-        {opened?.kind === 'handover' && <HandoverForm onClose={() => setOpened(null)} />}
+        {opened?.kind === 'payment' && <ReceivedDetailDialog id={opened.id} onClose={clear} />}
+        {opened?.kind === 'handover' && <HandoverForm onClose={clear} />}
       </Suspense>
     </PageStack>
   );
@@ -354,11 +367,13 @@ interface Day {
 }
 
 /** The page's rows by the day they happened (Tehran), each day's net per currency. */
+const tehranDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' });
+
 function groupByDay(rows: Transaction[]): Day[] {
   const days = new Map<string, Day>();
   for (const row of rows) {
     const at = row.at ? new Date(row.at) : null;
-    const key = at ? at.toLocaleDateString('en-CA', { timeZone: 'Asia/Tehran' }) : 'none';
+    const key = at ? tehranDay.format(at) : 'none';
     let day = days.get(key);
     if (!day) {
       day = {
@@ -381,10 +396,12 @@ function groupByDay(rows: Transaction[]): Day[] {
 
 function DayNet({ totals }: { totals: Map<Currency, number> }) {
   const m = useFinanceFormat();
+  const { t } = useTranslation('finance');
   const parts = [...totals.entries()].filter(([, amount]) => amount !== 0);
   if (parts.length === 0) return null;
   return (
     <span className="tabular-nums">
+      {t('transactions.pageSubtotal')}{' '}
       {parts
         .map(([currency, amount]) => m.short(amount < 0 ? '−' : '+', Math.abs(amount), currency))
         .join(' · ')}

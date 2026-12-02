@@ -78,6 +78,7 @@ export default function ExpenseDialog({
       ? {
           title: pays.recurring.title,
           amount: pays.recurring.amount,
+          currency: pays.recurring.currency,
           wallet: pays.recurring.wallet,
           category: pays.recurring.category,
         }
@@ -85,6 +86,7 @@ export default function ExpenseDialog({
         ? {
             title: t('expense.writerTitle', { name: pays.writer.writer.name }),
             amount: pays.writer.amount || null,
+            currency: pays.writer.currency,
             wallet: null,
             category: 'writing_staff' as ExpenseCategory,
           }
@@ -106,7 +108,9 @@ export default function ExpenseDialog({
   const offered = offeredWithdrawal(save.error);
   const wrong = fieldErrors(save.error);
   const bookable = (accounts.data?.results ?? []).filter(
-    (item) => item.bookable || item.id === expense?.account.id,
+    (item) =>
+      (item.bookable || item.id === expense?.account.id) &&
+      (!paying || item.currency === paying.currency),
   );
   const picked = bookable.find((item) => String(item.id) === account);
   /** A field changed: the answer to the last try (an offered withdrawal, a refusal) no longer holds. */
@@ -120,7 +124,14 @@ export default function ExpenseDialog({
 
   const send = (extra: Partial<ExpenseWrite> = {}) => {
     setTried(true);
-    if (!category || !picked || !title.trim() || (!fromSms && !amount)) return;
+    if (
+      !category ||
+      !picked ||
+      !title.trim() ||
+      (!fromSms && !amount) ||
+      (paying && amount !== paying.amount)
+    )
+      return;
     const when = parseValue(at) ?? new Date();
     const body: Partial<ExpenseWrite> & { id?: number } = {
       title: title.trim(),
@@ -265,7 +276,7 @@ export default function ExpenseDialog({
               </span>
             }
             value={amount}
-            disabled={fromSms || readOnly}
+            disabled={fromSms || readOnly || paying !== null}
             error={errorOf('amount')}
             onChange={edit(setAmount)}
           />

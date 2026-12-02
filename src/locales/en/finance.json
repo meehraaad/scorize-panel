@@ -61,6 +61,9 @@
     "other_account": "This message is for another card or account.",
     "too_long": "This is longer than a bank message.",
     "sold": "This asset is sold or off; it can't be turned on again.",
+    "missing_rates": "Add the missing exchange rates before closing the month.",
+    "writer_unpriced": "Enter rates for every delivered order before paying the writer.",
+    "obligation_amount": "Use the full amount and currency of the obligation.",
     "month_closed": "This month is closed and its figures locked; reopen it first.",
     "open_items": "Settle every open item first: paid, or moved to next month.",
     "not_over": "A month is closed once it is over.",
@@ -131,7 +134,7 @@
     },
     "pickDeposit": "Which deposit belongs to this invoice",
     "depositFrom": "From {{device}}",
-    "locked": "Only the holder of the account the money went to decides, and never on their own sale.",
+    "locked": "Only the account holder may review a receipt. A seller, payer or uploader must ask someone else.",
     "lockedHolder": "Only {{name}}, who holds the account the money went to, confirms or declines.",
     "confirm": {
       "one": "Confirm and activate",
@@ -1090,6 +1093,7 @@
     "closeAction": "Close {{month}} →"
   },
   "transactions": {
+    "pageSubtotal": "Page subtotal",
     "title": "Transactions",
     "handover": "Hand over cash",
     "newExpense": "Book an expense",
@@ -1404,6 +1408,7 @@
     "itemsHint": "Each payable is either paid or moved to next month; then the month closes",
     "noItems": "Nothing is open.",
     "kind": {
+      "carried": "Carried payable",
       "recurring": "Monthly",
       "writer": "From writing orders",
       "payroll": "Pay",

@@ -294,6 +294,7 @@ export interface Receivable {
 }
 
 export interface RecurringState {
+  period?: string;
   id: number;
   title: string;
   category: ExpenseCategory;
@@ -320,6 +321,7 @@ export interface Payroll {
 
 /** A writer's pay for the orders they delivered in the month (tomans), paid once a month. */
 export interface WriterPayout {
+  period?: string;
   writer: { id: number; name: string };
   orders: number;
   amount: number;

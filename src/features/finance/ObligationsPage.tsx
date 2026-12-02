@@ -114,8 +114,8 @@ export default function ObligationsPage() {
             expense={null}
             pays={
               'writer' in paying
-                ? { writer: paying, period: data.month }
-                : { recurring: paying, period: data.month }
+                ? { writer: paying, period: paying.period ?? data.month }
+                : { recurring: paying, period: paying.period ?? data.month }
             }
             onClose={() => setPaying(null)}
           />
@@ -401,10 +401,16 @@ function Payables({
           </li>
         )}
         {data.recurring.map((row) => (
-          <li key={row.id} className="flex items-center gap-3 border-t border-hair py-3">
+          <li
+            key={`${String(row.id)}-${row.period ?? data.month}`}
+            className="flex items-center gap-3 border-t border-hair py-3"
+          >
             <SourceIcon icon="retry" tone="neutral" />
             <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="truncate font-bold">{row.title}</span>
+              <span className="truncate font-bold">
+                {row.title}
+                {row.period ? ` · ${f.digits(row.period)}` : ''}
+              </span>
               <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-text-2">
                 <span className="rounded-md bg-canvas px-1.5 py-0.5 font-semibold">
                   {t('obligations.source.recurring')}
@@ -433,7 +439,7 @@ function Payables({
         ))}
         {data.writers.map((row) => (
           <li
-            key={`writer-${String(row.writer.id)}`}
+            key={`writer-${String(row.writer.id)}-${row.period ?? data.month}`}
             className="flex items-center gap-3 border-t border-hair py-3"
           >
             <span
@@ -445,6 +451,7 @@ function Payables({
             <span className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="truncate font-bold">
                 {t('obligations.writer.title', { name: row.writer.name })}
+                {row.period ? ` · ${f.digits(row.period)}` : ''}
               </span>
               <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-text-2">
                 <span className="rounded-md bg-canvas px-1.5 py-0.5 font-semibold">
@@ -478,7 +485,7 @@ function Payables({
                     : t('obligations.daysLeft', { n: f.number(row.days) })}
               </Chip>
             </span>
-            {row.state !== 'paid' && onPay && (
+            {row.state !== 'paid' && row.amount > 0 && row.missing.length === 0 && onPay && (
               <Button shape="rounded" onClick={() => onPay(row)}>
                 {t('obligations.pay')}
               </Button>

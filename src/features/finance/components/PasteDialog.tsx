@@ -129,6 +129,7 @@ export default function PasteDialog({
             maxLength={1000}
             dir="auto"
             value={text}
+            disabled={preview.isPending}
             onChange={(event) => setText(event.target.value)}
           />
           <p className="m-0 flex gap-2 text-[12px] leading-6 text-text-2">

@@ -1276,6 +1276,8 @@
     }
   },
   "sell": {
+    "retry": "Try again",
+    "noSlots": "No consultation times are available.",
     "title": "New purchase for {{name}}",
     "subtitle": "The invoice is made in the customer's name; they pay it themselves.",
     "category": "Product type",
@@ -1325,6 +1327,7 @@
     "nothingToPay": "Nothing is left to pay: the purchase is recorded now and no payment link is made.",
     "needsManager": "Only a sales manager can sell for 0. Change the amount, or ask a sales manager to make this sale.",
     "creditChanged": "The customer's wallet credit just changed. Check the amount and submit again.",
+    "quoteChanged": "The price or the customer's wallet credit changed. Check the new amount before submitting.",
     "quoteError": "The amount couldn't be calculated.",
     "quoteRetry": "Calculate again",
     "noAccountsShort": "No account is on sale",
@@ -1334,6 +1337,7 @@
     "inProgress": "This sale is being made; wait a moment.",
     "noWallet": "There is no toman account to sell to yet. Tell finance.",
     "done": {
+      "smsFailed": "The text message could not be sent.",
       "title": "Invoice made",
       "unpaid": "{{name}}, invoice {{id}}. Not paid yet.",
       "lead": "{{name}}, invoice {{id}}.",

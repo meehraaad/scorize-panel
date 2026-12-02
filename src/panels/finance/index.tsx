@@ -25,7 +25,13 @@ import {
   transactionsQuery,
   waitingQuery,
 } from '@/features/finance/boardApi';
-import { ASSET_KEYS, FINANCE_PAGES, TRANSACTION_KEYS, hrefOf } from '@/features/finance/pages';
+import {
+  assetView,
+  ASSET_KEYS,
+  FINANCE_PAGES,
+  TRANSACTION_KEYS,
+  hrefOf,
+} from '@/features/finance/pages';
 import {
   CLOSE_PERMISSION,
   assetsQuery,
@@ -155,7 +161,7 @@ export const financePanel: PanelDefinition = {
               // The month's totals above the list, for those who read the reports.
               return [
                 transactionsQuery(filter),
-                holds(REPORTS_PERMISSION) && monthQuery(filter.month),
+                filter.tab !== 'waiting' && holds(REPORTS_PERMISSION) && monthQuery(filter.month),
               ];
             },
             skeleton: 'list',
@@ -176,20 +182,24 @@ export const financePanel: PanelDefinition = {
         {
           path: 'accounts',
           ...lazyPage(() => import('@/features/finance/AssetsPage'), ['finance'], {
-            guard: holders(ACCOUNTS_PERMISSIONS),
-            // The turned-off accounts, for a manager of every account; the holdings and the net
-            // worth on «همه» and «ذخیره‌ها» (the default view for those who see them).
+            guard: holders(ASSET_KEYS),
             data: ({ request }) => {
-              const view = new URL(request.url).searchParams.get('view');
-              const holdings =
-                view !== 'accounts' && holds([REPORTS_PERMISSION, ALL_ACCOUNTS_PERMISSION]);
+              const accounts = holds(ACCOUNTS_PERMISSIONS);
+              const reports = holds(REPORTS_PERMISSION);
+              const manager = holds(ALL_ACCOUNTS_PERMISSION);
+              const view = assetView(
+                new URL(request.url).searchParams.get('view'),
+                accounts,
+                reports,
+                manager,
+              );
               return [
-                overviewQuery,
-                handoversQuery({ page: 1 }),
-                holds(ALL_ACCOUNTS_PERMISSION) && accountsQuery,
-                holdings && assetsQuery,
-                holdings && view !== 'stores' && holds(REPORTS_PERMISSION) && netWorthQuery,
-                holdings && view === 'stores' && pricesQuery,
+                accounts && view !== 'stores' && overviewQuery,
+                view === 'accounts' && handoversQuery({ page: 1 }),
+                manager && view === 'accounts' && accountsQuery,
+                view !== 'accounts' && assetsQuery,
+                reports && view === 'all' && netWorthQuery,
+                view === 'stores' && pricesQuery,
               ];
             },
             skeleton: 'list',
@@ -228,7 +238,7 @@ export const financePanel: PanelDefinition = {
           path: 'close/:month',
           ...lazyPage(() => import('@/features/finance/CloseMonthPage'), ['finance'], {
             guard: holders(REPORTS_PERMISSION),
-            data: ({ params }) => [closeQuery(params.month ?? ''), accountsQuery],
+            data: ({ params }) => [closeQuery(params.month ?? '')],
             skeleton: 'list',
           }),
         },

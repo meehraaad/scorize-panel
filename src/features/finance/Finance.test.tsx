@@ -31,13 +31,40 @@ describe('finance panel', () => {
     });
   });
 
-  it('sends a reviewer without the accounts key to the first page they may open', async () => {
+  it('shows holdings to reports-only staff without requesting accounts', async () => {
     loginAs(FATEMEH);
-    renderApp('/finance/accounts?view=accounts');
-    // Fatemeh reads the reports: the month is her first page.
-    expect(await screen.findByRole('button', { name: 'ماه قبل' })).toBeInTheDocument();
-    // The menu shows only what her keys open.
-    expect(screen.queryByRole('link', { name: 'دارایی‌ها' })).toBeNull();
+    const paths: string[] = [];
+    const track = ({ request }: { request: Request }) => paths.push(new URL(request.url).pathname);
+    server.events.on('request:start', track);
+    try {
+      renderApp('/finance/accounts?view=accounts');
+      expect(
+        await screen.findByRole('heading', { name: 'دارایی‌ها', level: 1 }),
+      ).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: 'ذخیره‌ها' })).toBeInTheDocument();
+      expect(paths).toContain('/api/finance/v1/assets/');
+      expect(paths).not.toContain('/api/finance/v1/overview/');
+      expect(paths).not.toContain('/api/finance/v1/accounts/');
+    } finally {
+      server.events.removeListener('request:start', track);
+    }
+  });
+
+  it('loads the waiting tab without fetching the month report', async () => {
+    loginAs(AMIR);
+    const paths: string[] = [];
+    const track = ({ request }: { request: Request }) => paths.push(new URL(request.url).pathname);
+    server.events.on('request:start', track);
+    try {
+      renderApp('/finance/transactions?tab=waiting');
+      expect(
+        await screen.findByRole('heading', { name: 'تراکنش‌ها', level: 1 }),
+      ).toBeInTheDocument();
+      expect(paths).toContain('/api/finance/v1/transactions/');
+      expect(paths).not.toContain('/api/finance/v1/month/');
+    } finally {
+      server.events.removeListener('request:start', track);
+    }
   });
 
   it('confirms a receipt with its matching deposit', async () => {

@@ -9,9 +9,11 @@ import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Notice';
 import { PageStack } from '@/components/ui/PageColumns';
 import { TextField } from '@/components/ui/TextField';
+import { useUser } from '@/lib/auth/session';
+import { hasAnyPermission } from '@/lib/auth/roles';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
-import { accountsQuery, type Currency } from './api';
+import { ACCOUNTS_PERMISSIONS, accountsQuery, type Currency } from './api';
 import { splitProfit } from './closeSplit';
 import { middleOf } from './monthValue';
 import { CURRENCY_TINT } from './currencyTint';
@@ -140,6 +142,13 @@ function Balance({ figures, name }: { figures: NonNullable<CloseData['figures']>
             · {t('monthClose.balanceHint')}
           </span>
         </h2>
+        {figures.missing_rates.length > 0 && (
+          <Notice tone="warn">
+            {t('month.missingRates', {
+              currencies: figures.missing_rates.map((code) => t(`currency.${code}`)).join('، '),
+            })}
+          </Notice>
+        )}
         <div className="grid gap-6 sm:grid-cols-2">
           {COLUMNS.map(({ key, tone }) => ({
             key,
@@ -309,7 +318,12 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
   const { t } = useTranslation('finance');
   const f = useFormat();
   const m = useFinanceFormat();
-  const accounts = useQuery(accountsQuery);
+  const user = useUser();
+  const accounts = useQuery({
+    ...accountsQuery,
+    enabled:
+      data.wallets === undefined && data.may_close && hasAnyPermission(user, ACCOUNTS_PERMISSIONS),
+  });
   const settings = useQuery(settingsQuery);
   const close = useCloseMonth(data.month);
   const figures = data.figures;
@@ -323,7 +337,9 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
     const rate = settings.data?.rates.find((row) => row.currency === currency)?.per_main;
     return rate ? Math.round(amount * rate) : null;
   };
-  const wallets = (accounts.data?.results ?? []).filter((account) => account.is_active);
+  const wallets = (data.wallets ?? accounts.data?.results ?? []).filter(
+    (account) => account.is_active,
+  );
   const defaultWallet = (currency: Currency) =>
     String(
       (
@@ -358,7 +374,7 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
         });
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed when the split or rates change
-    [splitKey, settings.data, accounts.data],
+    [splitKey, settings.data, accounts.data, data.wallets],
   );
   const [edits, setEdits] = useState<Record<number, Partial<Leg>>>({});
   const legs = computed.map((leg, index) => ({ ...leg, ...edits[index] }));
@@ -366,7 +382,11 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
   const perAccount = new Map<string, number>();
   for (const leg of legs)
     perAccount.set(leg.wallet, (perAccount.get(leg.wallet) ?? 0) + leg.amount);
-  const ready = open === 0 && data.may_close && legs.every((leg) => leg.wallet && leg.amount > 0);
+  const ready =
+    open === 0 &&
+    !figures?.missing_rates.length &&
+    data.may_close &&
+    legs.every((leg) => leg.wallet && leg.amount > 0);
   const send = () =>
     close.mutate(
       {

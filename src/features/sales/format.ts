@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { TOMAN, useFormat } from '@/lib/i18n/useFormat';
 import { isSystemSource } from '@/lib/leads/api';
 import { scoreBand, type LeadStage } from '@/lib/sales/api';
+import type { PaymentRow } from './api/payments';
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
@@ -28,6 +29,13 @@ export function useSalesFormat() {
   };
 
   return {
+    invoiceSms: (factor: PaymentRow['factor']) => {
+      if (!factor) return null;
+      if (factor.state === 'failed') return t('sell.done.smsFailed');
+      if (factor.state === 'requested' || factor.state === 'submitted')
+        return t('sell.done.smsQueued');
+      return t('payments.invoice.sent', { when: f.timeAgo(factor.sent_at) });
+    },
     /** A lead's source: a system one by the dictionary, a marketing team source by its name. */
     source: ({ source, source_label }: { source: string; source_label?: string | null }) =>
       source_label ?? (isSystemSource(source) ? t(`source.${source}`) : source),

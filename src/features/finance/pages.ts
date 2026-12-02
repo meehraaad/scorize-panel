@@ -23,7 +23,20 @@ const ACCOUNTS = [ALL_ACCOUNTS, 'can_manage_wallet'] as const;
 const EXPENSES = ['can_manage_all_expense', 'can_manage_expense', 'view_expense'] as const;
 /** Who sees «تراکنش‌ها»: any kind of row in it. */
 export const TRANSACTION_KEYS = [REVIEW, REPORTS, ...ACCOUNTS, ...EXPENSES] as const;
-export const ASSET_KEYS = ACCOUNTS;
+export const ASSET_KEYS = [REPORTS, ...ACCOUNTS] as const;
+export const ASSET_VIEWS = ['all', 'accounts', 'stores'] as const;
+
+export function assetView(
+  asked: string | null,
+  accounts: boolean,
+  reports: boolean,
+  managesAll: boolean,
+) {
+  if (asked === 'accounts' && accounts) return 'accounts';
+  if (asked === 'stores' && (reports || managesAll)) return 'stores';
+  if (reports) return 'all';
+  return managesAll ? 'stores' : 'accounts';
+}
 const ANY = [...TRANSACTION_KEYS] as const;
 
 /** «ماه»: the month at a glance (the panel's home). */
@@ -43,7 +56,7 @@ export const OBLIGATION_SECTIONS = [
 
 /** «دارایی‌ها»: the accounts and cash boxes, and every account's flow against its bank. */
 export const ASSET_SECTIONS = [
-  { id: 'accounts', to: 'accounts', permission: ACCOUNTS },
+  { id: 'accounts', to: 'accounts', permission: ASSET_KEYS },
   { id: 'flow', to: 'flow', permission: REPORTS },
 ] as const satisfies readonly FinanceSection[];
 

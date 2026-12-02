@@ -122,7 +122,7 @@ export function CustomerInstalments({ data }: { data: PaymentsData }) {
  */
 function InvoiceLink({ item }: { item: CustomerInstalment }) {
   const { t } = useTranslation('sales');
-  const f = useFormat();
+  const s = useSalesFormat();
   const send = useInstalmentInvoice(useCustomerId());
   const { payment } = item;
   const sms = payment ? payment.sms : item.currency === TOMAN;
@@ -140,11 +140,7 @@ function InvoiceLink({ item }: { item: CustomerInstalment }) {
       </span>
       {payment ? (
         <SellerBar
-          sent={
-            payment.factor
-              ? t('payments.invoice.sent', { when: f.timeAgo(payment.factor.sent_at) })
-              : null
-          }
+          sent={s.invoiceSms(payment.factor)}
           opened={payment.factor?.opened ? t('payments.invoice.opened') : null}
           notSent={t('payments.invoice.notSent')}
           send={

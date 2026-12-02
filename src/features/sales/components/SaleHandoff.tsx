@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { buttonClass } from '@/components/ui/buttonStyles';
@@ -14,13 +14,8 @@ import { CHANNEL_ICON } from '@/lib/sales/api';
 import { messageHref } from '@/lib/sales/messageLink';
 import { toast } from '@/lib/toast';
 import { safeHref } from '@/lib/url';
-import {
-  paymentsQuery,
-  productsQuery,
-  type CustomerData,
-  type PaymentStatus,
-  type SaleResult,
-} from '../api';
+import { type CustomerData, type PaymentStatus, type SaleResult } from '../api';
+import { saleDetailQuery } from '../api/sell';
 import { usePaymentAction } from '../api/paymentsMutations';
 import { useSalesFormat } from '../format';
 import { SaleCard } from './SaleCard';
@@ -64,32 +59,28 @@ export function SaleHandoff({
   const f = useFormat();
   const s = useSalesFormat();
   const named = useDisplayName();
-  const payments = useQuery(paymentsQuery(customer.id));
-  const { data: catalogue } = useQuery(productsQuery);
+  const client = useQueryClient();
+  const detail = saleDetailQuery(customer.id, id);
+  const invoice = useQuery(detail);
   const action = usePaymentAction(customer.id);
-  const row = payments.data?.results.find((item) => item.id === id);
-  const sale = made?.result.payment === id ? made : null;
-
-  if (!row && !sale) {
-    if (payments.isPending) return <HandoffSkeleton />;
-    return (
-      <LoadFailed id={id} retry={() => void payments.refetch()} pending={payments.isFetching} />
-    );
+  const row = invoice.data ?? (made?.result.payment === id ? made.result : null);
+  if (!row) {
+    if (invoice.isPending) return <HandoffSkeleton />;
+    return <LoadFailed id={id} retry={() => void invoice.refetch()} pending={invoice.isFetching} />;
   }
 
-  const status: PaymentStatus = row?.status ?? sale?.result.status ?? 'pending';
-  const amount = row?.amount ?? sale?.result.amount ?? 0;
-  const currency = row?.currency ?? sale?.result.currency ?? TOMAN;
-  const method = row?.method ?? sale?.result.method ?? 'online';
-  const saleLink = sale ? sale.result.link : null;
-  const link = status === 'pending' ? (row ? row.link : saleLink) : null;
+  const {
+    status,
+    amount,
+    currency,
+    method,
+    credit,
+    agreed,
+    standard,
+    assigned_account: transfer,
+  } = row;
+  const link = status === 'pending' ? row.link : null;
   const money = (value: number) => s.exact(value, currency);
-  const accounts = catalogue?.accounts ?? [];
-  // Receipt first: the account the sale went to. Online first: the default sellable account,
-  // which the server kept for a switch to transfer (the same order as `default_sellable`).
-  const transfer =
-    method === 'receipt' ? accounts.find((item) => item.id === row?.wallet) : accounts[0];
-  const credit = sale ? sale.agreed - amount : 0;
   const shareText = link ? t('sell.done.shareText', { url: link }) : '';
 
   return (
@@ -160,9 +151,7 @@ export function SaleHandoff({
       {status === 'pending' && currency === TOMAN && (
         <div className="flex items-center justify-between gap-2 rounded-[14px] py-1 ps-3.5 pe-1.5 text-sm shadow-[inset_0_0_0_1px_var(--hair)]">
           <span className="min-w-0 flex-1 py-2 leading-6 text-text-2">
-            {row?.factor
-              ? t('sell.done.smsSent', { when: f.timeAgo(row.factor.sent_at) })
-              : t('sell.done.smsQueued')}
+            {s.invoiceSms(row.factor) ?? t('sell.done.smsQueued')}
           </span>
           <button
             type="button"
@@ -171,7 +160,10 @@ export function SaleHandoff({
               action.mutate(
                 { payment: id, action: { kind: 'factor' } },
                 {
-                  onSuccess: () => toast.success(t('payments.done.factor')),
+                  onSuccess: () => {
+                    toast.success(t('payments.done.factor'));
+                    void client.invalidateQueries({ queryKey: detail.queryKey });
+                  },
                   onError: () => toast.error(t('error')),
                 },
               )
@@ -184,28 +176,20 @@ export function SaleHandoff({
       )}
 
       <dl className="m-0 flex flex-col gap-2.5 rounded-[20px] bg-canvas p-4 text-sm lg:p-[18px]">
-        {row ? (
-          row.lines.map((line, index) => (
-            <div key={`${String(index)}-${line.label}`} className="flex justify-between gap-3">
-              <dt>{line.label}</dt>
-              <dd className="m-0 tabular-nums">{money(line.amount)}</dd>
-            </div>
-          ))
-        ) : payments.isError ? (
-          <RetryLines retry={() => void payments.refetch()} pending={payments.isFetching} />
-        ) : (
-          <Bone className="h-3.5 w-3/5" />
-        )}
-        {sale && (
-          <div className="flex justify-between gap-3 pt-2.5 shadow-[inset_0_1px_0_var(--hair)]">
-            <dt className="text-text-2">
-              {sale.agreed === sale.standard
-                ? t('sell.done.agreed')
-                : t('sell.done.agreedFrom', { standard: f.number(sale.standard) })}
-            </dt>
-            <dd className="m-0 tabular-nums">{money(sale.agreed)}</dd>
+        {row.lines.map((line, index) => (
+          <div key={`${String(index)}-${line.label}`} className="flex justify-between gap-3">
+            <dt>{line.label}</dt>
+            <dd className="m-0 tabular-nums">{money(line.amount)}</dd>
           </div>
-        )}
+        ))}
+        <div className="flex justify-between gap-3 pt-2.5 shadow-[inset_0_1px_0_var(--hair)]">
+          <dt className="text-text-2">
+            {standard === null || agreed === standard
+              ? t('sell.done.agreed')
+              : t('sell.done.agreedFrom', { standard: f.number(standard) })}
+          </dt>
+          <dd className="m-0 tabular-nums">{money(agreed)}</dd>
+        </div>
         {credit > 0 && (
           <div className="flex justify-between gap-3">
             <dt className="text-text-2">{t('sell.done.credit')}</dt>
@@ -260,18 +244,6 @@ function LoadFailed({ id, retry, pending }: { id: number; retry: () => void; pen
     <div className="flex flex-col gap-3">
       <Notice tone="error">{t('sell.done.loadFailed', { id: f.digits(String(id)) })}</Notice>
       <Button variant="outline" className="self-start" disabled={pending} onClick={retry}>
-        {t('sell.done.retry')}
-      </Button>
-    </div>
-  );
-}
-
-function RetryLines({ retry, pending }: { retry: () => void; pending: boolean }) {
-  const { t } = useTranslation('sales');
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-danger">{t('sell.done.linesFailed')}</span>
-      <Button variant="outline" disabled={pending} onClick={retry}>
         {t('sell.done.retry')}
       </Button>
     </div>

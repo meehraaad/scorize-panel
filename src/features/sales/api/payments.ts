@@ -43,7 +43,11 @@ export interface PaymentRow {
   reference: string | null;
   receipt: { url: string; uploaded_at: string } | null;
   /** Last time the invoice SMS went out, and whether the customer opened the link since. */
-  factor: { sent_at: string; opened: boolean } | null;
+  factor: {
+    sent_at: string;
+    opened: boolean;
+    state?: 'requested' | 'submitted' | 'sent' | 'failed' | null;
+  } | null;
   /** The payment page link to share; empty when there is none (card transfers). */
   pay_url: string;
 }
@@ -64,7 +68,11 @@ export interface CustomerInstalment extends Instalment {
 export interface InstalmentInvoice {
   id: number;
   status: 'pending' | 'pending_receipt' | 'receipt_declined';
-  factor: { sent_at: string; opened: boolean } | null;
+  factor: {
+    sent_at: string;
+    opened: boolean;
+    state?: 'requested' | 'submitted' | 'sent' | 'failed' | null;
+  } | null;
   link: string | null;
   /** It may go by SMS: toman only (the SMS says toman); otherwise the link is copied. */
   sms: boolean;

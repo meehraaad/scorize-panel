@@ -146,7 +146,7 @@ export interface Partner {
 
 export interface CloseItem {
   /** `receipts`: card transfers and deposits of the month waiting for a decision (decided in «تراکنش‌ها»). */
-  kind: 'recurring' | 'writer' | 'payroll' | 'receipts';
+  kind: 'recurring' | 'writer' | 'payroll' | 'receipts' | 'carried';
   ref: number;
   title: string;
   amount: number;
@@ -197,6 +197,13 @@ export interface CloseData {
   /** What an earlier close (before a reopen) already paid each partner, in the main currency. */
   paid?: Record<string, number>;
   legs?: CloseLeg[];
+  wallets?: {
+    id: number;
+    title: string;
+    currency: Currency;
+    is_default: boolean;
+    is_active: boolean;
+  }[];
   snapshot?: CloseFigures & { split: CloseSplit };
   closed_at?: string;
   closed_by?: string | null;

@@ -1,4 +1,4 @@
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
@@ -8,16 +8,23 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Notice';
 import { PageStack } from '@/components/ui/PageColumns';
+import { SkeletonRows } from '@/components/ui/Skeleton';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { hasAnyPermission } from '@/lib/auth/roles';
 import { useUser } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
-import { ALL_ACCOUNTS_PERMISSION, REPORTS_PERMISSION, accountsQuery } from './api';
+import {
+  ACCOUNTS_PERMISSIONS,
+  ALL_ACCOUNTS_PERMISSION,
+  REPORTS_PERMISSION,
+  accountsQuery,
+} from './api';
 import { overviewQuery, type OverviewAccount, type OverviewData } from './boardApi';
 import { HandoverCard } from './components/HandoverCard';
 import { HandoverHistory } from './components/HandoverHistory';
 import { HoldingCard, NetWorthHero, PricesCard } from './components/Holdings';
 import { assetsQuery, netWorthQuery, type Asset } from './nextApi';
+import { assetView, ASSET_VIEWS } from './pages';
 import { TONE_CLASS, cardTones } from './cardTone';
 import { CURRENCY_TINT } from './currencyTint';
 import { useFinanceFormat } from './format';
@@ -32,8 +39,7 @@ const SellDialog = lazy(() =>
 );
 
 /** The board's three views of «دارایی‌ها». */
-const VIEWS = ['all', 'accounts', 'stores'] as const;
-type View = (typeof VIEWS)[number];
+type View = (typeof ASSET_VIEWS)[number];
 
 /**
  * «حساب‌ها و صندوق‌ها» (design boards «حساب‌ها و صندوق‌ها» and «حساب‌ها · موبایل»): all the
@@ -47,30 +53,20 @@ export default function AssetsPage() {
   const f = useFormat();
   const m = useFinanceFormat();
   const user = useUser();
-  const { data } = useSuspenseQuery(overviewQuery);
   const managesAll = hasAnyPermission(user, [ALL_ACCOUNTS_PERMISSION]);
+  const seesAccounts = hasAnyPermission(user, ACCOUNTS_PERMISSIONS);
+  const seesWorth = hasAnyPermission(user, [REPORTS_PERMISSION]);
+  const seesHoldings = seesWorth || managesAll;
+  const [params, setParams] = useSearchParams();
+  const view = assetView(params.get('view'), seesAccounts, seesWorth, managesAll);
+  const overview = useQuery({ ...overviewQuery, enabled: seesAccounts && view !== 'stores' });
+  const data = overview.data;
   const [adding, setAdding] = useState(false);
   const [giving, setGiving] = useState(false);
-  const boxes = data.cash.holders.reduce((sum, holder) => sum + holder.boxes.length, 0);
-  const gaps = data.accounts.filter((row) => row.check === 'gap');
-  const forMe = data.cash.waiting.filter((handover) => handover.may_accept);
-  const onTheWay = data.cash.waiting.filter((handover) => !handover.may_accept);
-  const accounts = useQuery({ ...accountsQuery, enabled: managesAll });
+  const accounts = useQuery({ ...accountsQuery, enabled: managesAll && view === 'accounts' });
   const off = (accounts.data?.results ?? []).filter((account) => !account.is_active);
-  const main = data.main_currency;
-  const tones = cardTones(data.accounts.map((row) => row.account));
-  // «همه» and «ذخیره‌ها» (the net worth, the holdings) for those who see the company's money.
-  const seesHoldings = hasAnyPermission(user, [REPORTS_PERMISSION, ALL_ACCOUNTS_PERMISSION]);
-  const seesWorth = hasAnyPermission(user, [REPORTS_PERMISSION]);
-  const [params, setParams] = useSearchParams();
-  const asked = params.get('view') as View | null;
-  const view: View = !seesHoldings
-    ? 'accounts'
-    : asked && VIEWS.includes(asked)
-      ? asked
-      : seesWorth
-        ? 'all'
-        : 'stores';
+  const main = data?.main_currency ?? 'usd';
+  const boxes = data?.cash.holders.reduce((sum, holder) => sum + holder.boxes.length, 0) ?? 0;
   const holdings = useQuery({ ...assetsQuery, enabled: seesHoldings && view !== 'accounts' });
   const worth = useQuery({ ...netWorthQuery, enabled: seesWorth && view === 'all' });
   const [addingAsset, setAddingAsset] = useState(false);
@@ -89,7 +85,9 @@ export default function AssetsPage() {
       aria-label={t('stores.tabs')}
       className="flex gap-1 rounded-full bg-surface p-1 shadow-[inset_0_0_0_1px_var(--hair)]"
     >
-      {VIEWS.filter((value) => value !== 'all' || seesWorth).map((value) => (
+      {ASSET_VIEWS.filter(
+        (value) => (value !== 'all' || seesWorth) && (value !== 'accounts' || seesAccounts),
+      ).map((value) => (
         <button
           key={value}
           type="button"
@@ -123,7 +121,7 @@ export default function AssetsPage() {
           )}
         </header>
         {view === 'all' && worth.data && <NetWorthHero worth={worth.data} />}
-        {view === 'all' && (
+        {view === 'all' && data && (
           <button
             type="button"
             onClick={() => pick('accounts')}
@@ -152,7 +150,18 @@ export default function AssetsPage() {
             </h2>
             <span className="text-[13px] text-text-2">{t('stores.hint')}</span>
           </div>
-          {holdings.data && holdings.data.results.length === 0 ? (
+          {holdings.data?.missing_rates.length ? (
+            <Notice tone="warn">
+              {t('month.missingRates', {
+                currencies: holdings.data.missing_rates
+                  .map((code) => t(`currency.${code}`))
+                  .join('، '),
+              })}
+            </Notice>
+          ) : null}
+          {holdings.isPending ? (
+            <SkeletonRows rows={3} />
+          ) : holdings.data?.results.length === 0 ? (
             <EmptyState variant="card" icon="folder">
               {t('stores.none')}
             </EmptyState>
@@ -179,6 +188,12 @@ export default function AssetsPage() {
       </PageStack>
     );
 
+  if (overview.isError) throw overview.error;
+  if (!data) return <SkeletonRows rows={3} />;
+  const gaps = data.accounts.filter((row) => row.check === 'gap');
+  const forMe = data.cash.waiting.filter((handover) => handover.may_accept);
+  const onTheWay = data.cash.waiting.filter((handover) => !handover.may_accept);
+  const tones = cardTones(data.accounts.map((row) => row.account));
   return (
     <PageStack>
       {tabs && <div className="flex justify-center">{tabs}</div>}

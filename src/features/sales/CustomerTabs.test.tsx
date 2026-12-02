@@ -305,7 +305,7 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
         calls.sell += 1;
         return HttpResponse.json({}, { status: 500 });
       }),
-      http.get('/api/sales/v1/customers/:id/payments/', async ({ request }) => {
+      http.get('/api/sales/v1/customers/:id/sell/987654/', async ({ request }) => {
         calls.payments += 1;
         return getResponse(handlers, request);
       }),

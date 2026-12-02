@@ -483,6 +483,16 @@ export const salesCustomerHandlers = [
     return failed(data) ? data : HttpResponse.json({ products: products(), accounts: ACCOUNTS });
   }),
 
+  http.get(`${BASE}/products/:id/slots/`, ({ params }) => {
+    const item = products().find((product) => product.id === Number(params.id));
+    return item ? HttpResponse.json(item.slots) : notFound();
+  }),
+
+  http.get(`${BASE}/customers/:id/sell/:payment/`, ({ params }) => {
+    const sale = [...sales.values()].find((value) => value.payment === Number(params.payment));
+    return sale ? HttpResponse.json(sale) : notFound();
+  }),
+
   http.post(`${BASE}/customers/:id/sell/quote/`, async ({ params, request }) => {
     const data = stateOrError();
     if (failed(data)) return data;
@@ -525,6 +535,13 @@ export const salesCustomerHandlers = [
     if (sale.wallet !== undefined && (sale.method !== 'receipt' || !WALLETS.includes(sale.wallet)))
       return HttpResponse.json({ wallet: ['invalid'] }, { status: 400 });
     const quote = quoteOf(item.id, sale.products, sale.agreed_amount, sale.use_credit);
+    if (
+      sale.expected &&
+      (sale.expected.agreed !== quote.agreed ||
+        sale.expected.credit !== quote.credit ||
+        sale.expected.payable !== quote.payable)
+    )
+      return HttpResponse.json({ code: 'quote_changed', quote }, { status: 409 });
     if (givesAway(quote))
       return HttpResponse.json(
         { detail: 'Only a sales manager sells for free.', code: 'agreed_zero' },
@@ -559,6 +576,13 @@ export const salesCustomerHandlers = [
       amount: quote.payable,
       currency: 'IRT',
       method: sale.method,
+      assigned_account:
+        ACCOUNTS.find((account) => account.id === (sale.wallet ?? WALLETS[0])) ?? null,
+      credit: quote.credit,
+      agreed: quote.agreed,
+      standard: quote.standard,
+      lines: chosen.map((product, index) => ({ label: product.title, amount: shares[index] ?? 0 })),
+      factor: null,
     };
     if (key) sales.set(key, answer);
     return HttpResponse.json(answer, { status: 201 });

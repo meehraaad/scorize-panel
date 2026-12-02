@@ -19,6 +19,7 @@ import { useDisplayName } from '@/lib/i18n/useDisplayName';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import {
   productsQuery,
+  productSlotsQuery,
   quoteQuery,
   useSell,
   type CustomerData,
@@ -76,7 +77,8 @@ export function SellDialog({
   const s = useSalesFormat();
   const f = useFormat();
   const client = useQueryClient();
-  const { data } = useQuery({ ...productsQuery, enabled: category !== null });
+  const catalogue = useQuery({ ...productsQuery, enabled: category !== null });
+  const { data } = catalogue;
   const sell = useSell(customer.id);
   const [tab, setTab] = useState<SellStart>(category ?? 'all');
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
@@ -99,7 +101,13 @@ export function SellDialog({
   const accounts = data?.accounts ?? [];
   const wallet = accounts.find((item) => String(item.id) === account) ?? accounts[0];
   const chosen = products.filter((product) => picked.has(product.id));
-  const consultation = chosen.find((product) => product.slots.length > 0);
+  const consultation = chosen.find((product) => product.category === 'consultation');
+  const slots = useQuery({
+    ...productSlotsQuery(consultation?.id ?? 0),
+    enabled: consultation !== undefined,
+  });
+  const availableSlots = slots.data ?? consultation?.slots ?? [];
+  const validSlot = availableSlots.some((option) => String(option.id) === slot);
 
   const settledAgreed = useDebouncedValue(agreed, AGREED_DELAY_MS);
   const blank = edited && agreed === null;
@@ -135,7 +143,15 @@ export function SellDialog({
   const toggle = (id: number) => {
     const next = new Set(picked);
     if (next.has(id)) next.delete(id);
-    else next.add(id);
+    else {
+      if (
+        products.find((product) => product.id === id)?.category === 'consultation' &&
+        consultation
+      )
+        next.delete(consultation.id);
+      next.add(id);
+    }
+    if (products.find((product) => product.id === id)?.category === 'consultation') setSlot('');
     setPicked(next);
     // An amount agreed for another basket never carries over to this one.
     if (edited) {
@@ -165,13 +181,14 @@ export function SellDialog({
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setChecked(true);
-    if (chosen.length === 0 || (consultation && !slot) || !current || needsManager) return;
+    if (chosen.length === 0 || (consultation && !validSlot) || !current || needsManager) return;
     sell.mutate(
       {
         products: ids,
         ...(consultation && slot ? { slot: Number(slot) } : {}),
         ...(edited ? { agreed_amount: price.agreed } : {}),
         use_credit: credit,
+        expected: { agreed: price.agreed, credit: price.credit, payable: price.payable },
         method: chosenMethod,
         ...(chosenMethod === 'receipt' && wallet ? { wallet: wallet.id } : {}),
       },
@@ -197,8 +214,8 @@ export function SellDialog({
             return;
           }
           // The wallet credit changed since the quote: price it again before a new try.
-          if (code === 'credit_changed') {
-            toast.error(t('sell.creditChanged'));
+          if (code === 'credit_changed' || code === 'quote_changed') {
+            toast.error(t(code === 'credit_changed' ? 'sell.creditChanged' : 'sell.quoteChanged'));
             void quote.refetch();
             return;
           }
@@ -283,7 +300,14 @@ export function SellDialog({
             label: t(`sell.categoryOption.${value}`),
           }))}
         />
-        {!data ? (
+        {catalogue.isError ? (
+          <Notice tone="error">
+            {t('error')}{' '}
+            <Button variant="outline" onClick={() => void catalogue.refetch()}>
+              {t('sell.retry')}
+            </Button>
+          </Notice>
+        ) : !data ? (
           <SkeletonRows rows={3} />
         ) : (
           (tab === 'all' ? CATEGORIES : [tab]).map((kind) => {
@@ -323,15 +347,27 @@ export function SellDialog({
         )}
         {checked && chosen.length === 0 && <Notice tone="error">{t('sell.nothingPicked')}</Notice>}
 
-        {consultation && (
-          <SlotPicker
-            key={consultation.id}
-            product={consultation}
-            value={slot}
-            onChange={setSlot}
-            error={checked && !slot}
-          />
-        )}
+        {consultation &&
+          (slots.isError ? (
+            <Notice tone="error">
+              {t('error')}{' '}
+              <Button variant="outline" onClick={() => void slots.refetch()}>
+                {t('sell.retry')}
+              </Button>
+            </Notice>
+          ) : slots.isPending && availableSlots.length === 0 ? (
+            <SkeletonRows rows={2} />
+          ) : availableSlots.length > 0 ? (
+            <SlotPicker
+              key={consultation.id}
+              product={{ ...consultation, slots: availableSlots }}
+              value={validSlot ? slot : ''}
+              onChange={setSlot}
+              error={checked && !validSlot}
+            />
+          ) : (
+            <Notice tone="warn">{t('sell.noSlots')}</Notice>
+          ))}
 
         {chosen.length > 0 && (
           <div className="flex flex-col gap-3.5 rounded-[20px] bg-canvas p-4 lg:p-[18px]">

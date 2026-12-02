@@ -1,3 +1,4 @@
+import { Notice } from '@/components/ui/Notice';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -110,6 +111,13 @@ export function NetWorthHero({ worth }: { worth: NetWorth }) {
           ))}
         </ul>
       </div>
+      {worth.missing_rates.length > 0 && (
+        <Notice tone="warn">
+          {t('month.missingRates', {
+            currencies: worth.missing_rates.map((code) => t(`currency.${code}`)).join('، '),
+          })}
+        </Notice>
+      )}
       {worth.missing_prices.length > 0 && (
         <p className="m-0 text-[13px] text-hero-current">
           {t('stores.missingPrices', { symbols: f.list(worth.missing_prices) })}
@@ -233,7 +241,7 @@ export function AddAssetDialog({ onClose }: { onClose: () => void }) {
       kind,
       title: title.trim(),
       holder: holder.trim(),
-      currency,
+      currency: kind === 'loan' ? 'toman' : currency,
       ...(priced ? { symbol, quantity } : { amount }),
       ...(kind === 'equipment' && day
         ? { starts: day.toLocaleDateString('en-CA'), depreciation: depreciation || '0' }
@@ -335,7 +343,8 @@ export function AddAssetDialog({ onClose }: { onClose: () => void }) {
             />
             <SelectField
               label={t('stores.dialog.currency')}
-              value={currency}
+              value={kind === 'loan' ? 'toman' : currency}
+              disabled={kind === 'loan'}
               onChange={setCurrency}
               options={CURRENCIES.map((value) => ({ value, label: t(`currency.${value}`) }))}
             />

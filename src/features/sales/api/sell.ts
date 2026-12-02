@@ -1,9 +1,10 @@
 import { useRef } from 'react';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
+import { useUser } from '@/lib/auth/session';
 import { SALES_API, SALES_KEY } from '@/lib/sales/api';
 import { customerKey } from './customer';
-import type { PaymentMethod } from './payments';
+import type { PaymentMethod, PaymentRow, PaymentStatus } from './payments';
 import type { ProductCategory } from './purchases';
 
 export interface Product {
@@ -32,9 +33,19 @@ export interface SaleAccount {
 export const productsQuery = queryOptions({
   queryKey: [...SALES_KEY, 'products'],
   queryFn: ({ signal }) =>
-    api<{ products: Product[]; accounts?: SaleAccount[] }>(`${SALES_API}/products/`, { signal }),
+    api<{ products: Product[]; accounts?: SaleAccount[] }>(`${SALES_API}/products/?compact=1`, {
+      signal,
+    }),
   staleTime: 5 * 60_000,
 });
+
+export const productSlotsQuery = (product: number) =>
+  queryOptions({
+    queryKey: [...SALES_KEY, 'products', product, 'slots'],
+    queryFn: ({ signal }) =>
+      api<Product['slots']>(`${SALES_API}/products/${String(product)}/slots/`, { signal }),
+    staleTime: 30_000,
+  });
 
 /**
  * The seller's price for a basket (lang `finance.pricing.agreed_quote`): the standard total `S`, the
@@ -61,20 +72,35 @@ export interface NewSale {
   method: PaymentMethod;
   /** A card transfer's account (`receipt` only); none: the default one. */
   wallet?: number;
+  expected?: Pick<SaleQuote, 'agreed' | 'credit' | 'payable'>;
 }
 
 /** What a sale answers, the first time and on a repeated `Idempotency-Key` alike. */
 export interface SaleResult {
   payment: number;
   /** `paid`: nothing was left to pay (credit or a zero total). */
-  status: 'pending' | 'paid';
+  status: PaymentStatus;
   /** The customer's invoice page (`/panel/pay/<token>`), never the bank's. */
-  link: string;
+  link: string | null;
   amount: number;
   currency: string;
   /** The tab the customer sees first; they can still pick the other one. */
   method: PaymentMethod;
+  assigned_account: SaleAccount | null;
+  credit: number;
+  agreed: number;
+  standard: number | null;
+  lines: PaymentRow['lines'];
+  factor: PaymentRow['factor'];
 }
+
+export const saleDetailQuery = (customer: number, id: number) =>
+  queryOptions({
+    queryKey: [...customerKey(customer), 'sale', id],
+    queryFn: ({ signal }) =>
+      api<SaleResult>(`${SALES_API}/customers/${String(customer)}/sell/${String(id)}/`, { signal }),
+    meta: { persist: false },
+  });
 
 export type QuoteInput = Pick<NewSale, 'products' | 'agreed_amount' | 'use_credit'>;
 
@@ -110,16 +136,35 @@ export const quoteQuery = (customer: number, input: QuoteInput) =>
  */
 export function useSell(customer: number) {
   const client = useQueryClient();
-  const key = useRef(crypto.randomUUID());
+  const seller = useUser();
+  const attempts = useRef(new Map<string, string>());
+  const attempt = (sale: NewSale) =>
+    `scorize.sale.${String(seller.id)}.${String(customer)}.${JSON.stringify(sale)}`;
   return useMutation({
-    mutationFn: (sale: NewSale) =>
-      api<SaleResult>(`${SALES_API}/customers/${String(customer)}/sell/`, {
+    mutationFn: (sale: NewSale) => {
+      const storageKey = attempt(sale);
+      let key = attempts.current.get(storageKey) ?? crypto.randomUUID();
+      try {
+        key = sessionStorage.getItem(storageKey) ?? key;
+        sessionStorage.setItem(storageKey, key);
+      } catch {
+        // A browser may deny session storage.
+      }
+      attempts.current.set(storageKey, key);
+      return api<SaleResult>(`${SALES_API}/customers/${String(customer)}/sell/`, {
         method: 'POST',
         body: sale,
-        headers: { 'Idempotency-Key': key.current },
-      }),
-    onSuccess: () => {
-      key.current = crypto.randomUUID();
+        headers: { 'Idempotency-Key': key },
+      });
+    },
+    onSuccess: (result, sale) => {
+      attempts.current.delete(attempt(sale));
+      try {
+        sessionStorage.removeItem(attempt(sale));
+      } catch {
+        // A browser may deny session storage.
+      }
+      client.setQueryData(saleDetailQuery(customer, result.payment).queryKey, result);
       // The sale changed the payments, the purchases and the customer's credit: nothing else.
       return Promise.all([
         client.invalidateQueries({ queryKey: customerKey(customer), exact: true }),

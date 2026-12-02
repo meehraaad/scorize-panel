@@ -87,6 +87,7 @@ export default function AccountPage() {
       : ledger.data.results.slice(0, FIRST_ROWS)
     : [];
 
+  const mayPaste = account.kind === 'account' && account.is_active && account.currency === 'toman';
   return (
     <PageStack>
       <BackLink to="/finance/accounts?view=accounts">{t('assets.title')}</BackLink>
@@ -128,13 +129,20 @@ export default function AccountPage() {
                     {t('account.explainGap')}
                   </Button>
                 )}
-                {account.kind === 'account' && (
+                {mayPaste && (
                   <Button variant="dark" onClick={() => setPasting(true)}>
                     {t('account.paste')}
                   </Button>
                 )}
               </div>
             </section>
+          )}
+          {mayPaste && row?.check !== 'gap' && (
+            <div className="flex justify-end">
+              <Button variant="outline" onClick={() => setPasting(true)}>
+                {t('account.paste')}
+              </Button>
+            </div>
           )}
           <section
             aria-labelledby="account-ledger"
