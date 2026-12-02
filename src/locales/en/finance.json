@@ -437,7 +437,7 @@
   },
   "templates": {
     "title": "Bank SMS templates",
-    "subtitle": "Each bank words its SMS its own way. Make one template for each bank's money in and one for its money out: paste a sample and show where the amount, card and balance are.",
+    "subtitle": "Each bank words its SMS its own way. Make one template per bank, reading both its money in and its money out: paste a sample and show where the amount, card and balance are.",
     "new": "New template",
     "list": "Templates",
     "empty": "No template yet.",
@@ -496,8 +496,8 @@
     },
     "roleHint": {
       "fixed": "Must be exactly this in every message.",
-      "keyword_in": "The word or sign that says money came in (such as «واریز» or +).",
-      "keyword_out": "The word or sign that says money went out (such as «برداشت» or -).",
+      "keyword_in": "The word or sign that says money came in, in this sample (such as «واریز» or +). Write the money-out word below.",
+      "keyword_out": "The word or sign that says money went out, in this sample (such as «برداشت» or -). Write the money-in word below.",
       "amount": "The amount deposited. Only digits and separators.",
       "card": "The card's last 4 digits find the account.",
       "date": "The bank's Jalali date.",
@@ -510,7 +510,7 @@
     },
     "step3": "3. Try it and activate",
     "missing": "Not complete yet: mark {{list}}.",
-    "compileError": "These marks don't make a valid template. Mark the date and time once, and put “rest of the line” at a line's end.",
+    "compileError": "These marks don’t make a template. Press “Read again” and mark the sample afresh.",
     "trying": "Trying…",
     "reads": "This message reads",
     "noRead": "This message doesn't fit the marks",
@@ -520,7 +520,7 @@
     "bankTime": "Bank time",
     "noTime": "None (manual review only)",
     "others": "Other samples",
-    "othersHint": "Add a withdrawal and another deposit to make sure only deposits are read.",
+    "othersHint": "Add another real message (a deposit or a withdrawal) to try the template on it too.",
     "sampleReads": "Reads: {{amount}}",
     "sampleSkipped": "Skipped",
     "sampleClash": "Another template too",
@@ -543,7 +543,25 @@
     "stale": "The sample changed after it was read. Press “Read again” so the marks fit the new text.",
     "direction": "Direction",
     "in": "Money in",
-    "out": "Money out"
+    "out": "Money out",
+    "otherWord": {
+      "in": "When money comes in, the bank writes instead",
+      "out": "When money goes out, the bank writes instead"
+    },
+    "otherWordHint": "This one template reads both. Left empty, only this direction is read.",
+    "oneWay": {
+      "in": "Only deposits are read: write the withdrawal word beside the mark to read withdrawals too.",
+      "out": "Only withdrawals are read: write the deposit word beside the mark to read deposits too."
+    },
+    "otherWay": "The same message as {{direction}}:",
+    "otherReads": "Reads",
+    "otherNoRead": "Doesn’t read",
+    "replaces": "Activating this template archives {{n}} older template(s) of this bank that read the same messages.",
+    "problem": {
+      "dateTwice": "Mark the date and the time once each. If the bank writes them as one piece (such as 0815-14:23), mark that piece as “Date and time” and don’t mark a date or time apart.",
+      "twice": "Mark the balance and the reference once each. Mark the extra piece as “Changes every time”.",
+      "sameWords": "The money-in and money-out words must differ, and one can’t begin with the other (such as «انتقال» and «انتقال از»)."
+    }
   },
   "unreadSms": {
     "title": "Unread bank SMS",

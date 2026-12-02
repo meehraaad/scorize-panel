@@ -6,7 +6,15 @@ import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
-import { buildParts, missingRoles, rolesFromParts, type Role } from './smsParts';
+import {
+  buildParts,
+  guessOther,
+  missingRoles,
+  otherWordOf,
+  rolesFromParts,
+  templateProblem,
+  type Role,
+} from './smsParts';
 import type { SmsToken } from './api';
 
 const AMIR = 6; // superuser: every finance key (src/mocks/finance.ts)
@@ -423,10 +431,10 @@ describe('finance panel', () => {
     loginAs(AMIR);
     renderApp('/finance/settings/templates');
     const ready = await screen.findByRole('region', { name: 'قالب‌های آمادهٔ بانک‌ها' });
-    expect(within(ready).getByText(/۳ قالب هنوز اضافه نشده/)).toBeInTheDocument();
+    expect(within(ready).getByText(/۲ قالب هنوز اضافه نشده/)).toBeInTheDocument();
     await user.click(within(ready).getByRole('button', { name: 'افزودن قالب‌های آماده' }));
-    expect(await toasts().findByText('۳ قالب پیش‌نویس اضافه شد.')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /بانک سامان · برداشت/ })).toBeInTheDocument();
+    expect(await toasts().findByText('۲ قالب پیش‌نویس اضافه شد.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /بانک پاسارگاد/ })).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.queryByRole('region', { name: 'قالب‌های آمادهٔ بانک‌ها' })).toBeNull();
     });
@@ -442,6 +450,9 @@ describe('finance panel', () => {
     // The saved parts land on the sample's tokens: the amount is marked.
     expect(screen.getByRole('button', { name: '12,000,000، مبلغ' })).toBeInTheDocument();
     expect(await screen.findByText('این پیام خوانده شد')).toBeInTheDocument();
+    // One template reads the bank's withdrawals too: the same message with «برداشت».
+    expect(await screen.findByText('همین پیام به‌صورت برداشت (خروجی):')).toBeInTheDocument();
+    expect(screen.getByText('خوانده می‌شود')).toBeInTheDocument();
     // Activating needs the bank's sender, saved first.
     expect(screen.getByRole('button', { name: 'فعال کردن قالب' })).toBeDisabled();
     await user.type(screen.getByLabelText('شمارهٔ فرستنده'), '+989000001234');
@@ -515,7 +526,7 @@ describe('bank SMS marks', () => {
   it('joins fixed runs and covers the rest of a line', () => {
     expect(buildParts(tokens, roles)).toEqual([
       { kind: 'fixed', text: 'بانک ملت\n' },
-      { kind: 'keyword_in', text: 'واریز' },
+      { kind: 'direction', in: 'واریز' },
       { kind: 'fixed', text: ':' },
       { kind: 'amount' },
       { kind: 'fixed', text: 'ریال\nمانده' },
@@ -537,9 +548,42 @@ describe('bank SMS marks', () => {
 
   it("reads an older template's keyword as money in", () => {
     const parts = buildParts(tokens, roles).map((part) =>
-      part.kind === 'keyword_in' ? { ...part, kind: 'keyword' as const } : part,
+      part.kind === 'direction' ? { kind: 'keyword' as const, text: part.in ?? '' } : part,
     );
     expect(rolesFromParts(tokens, parts)).toEqual(roles);
+  });
+
+  it('keeps both of the bank’s words in one direction part', () => {
+    const parts = buildParts(tokens, roles, 'برداشت');
+    expect(parts[1]).toEqual({ kind: 'direction', in: 'واریز', out: 'برداشت' });
+    expect(rolesFromParts(tokens, parts)).toEqual(roles);
+    expect(otherWordOf(parts, 'keyword_in')).toBe('برداشت');
+    // The same template opened on a withdrawal sample marks its word as money out.
+    const out = tokens.map((item) => (item.text === 'واریز' ? token('word', 'برداشت') : item));
+    const back = rolesFromParts(out, parts);
+    expect(back?.[3]).toBe('keyword_out');
+    expect(otherWordOf(parts, 'keyword_out')).toBe('واریز');
+    expect(guessOther('واریز')).toBe('برداشت');
+    expect(guessOther('-')).toBe('+');
+  });
+
+  it('says which mark to change when the marks make no template', () => {
+    expect(templateProblem(tokens, roles, 'برداشت')).toBeNull();
+    const twoDates = roles.map((role, index) => (index === 12 ? 'date' : role));
+    expect(templateProblem(tokens, twoDates, 'برداشت')).toBe('dateTwice');
+    const twoBalances = roles.map((role, index) => (index === 5 || index === 9 ? 'balance' : role));
+    expect(templateProblem(tokens, twoBalances, '')).toBe('twice');
+    expect(templateProblem(tokens, roles, 'واریز')).toBe('sameWords');
+    expect(templateProblem(tokens, roles, 'واریز از')).toBe('sameWords');
+  });
+
+  it('joins a direction word of several tokens', () => {
+    const words = [token('word', 'انتقال'), token('word', 'به'), token('num', '5,000', ['amount'])];
+    expect(buildParts(words, ['keyword_in', 'keyword_in', 'amount'], 'برداشت از')).toEqual([
+      { kind: 'direction', in: 'انتقال به', out: 'برداشت از' },
+      { kind: 'amount' },
+    ]);
+    expect(missingRoles(['keyword_in', 'keyword_in', 'amount', 'card'])).toEqual([]);
   });
 
   it('asks for exactly one direction word', () => {

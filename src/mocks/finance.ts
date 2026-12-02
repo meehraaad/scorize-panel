@@ -290,12 +290,12 @@ const MELLAT_SAMPLE = 'بانک ملت\nواریز:12,000,000ریال\nحساب:
 const templatesSeed = (): SmsTemplate[] => [
   template({
     id: 1,
-    name: 'سامان، واریز',
+    name: 'بانک سامان',
     status: 'active',
     senders: ['+989000009012'],
     parts: [
       { kind: 'fixed', text: 'بانک سامان\n' },
-      { kind: 'keyword', text: 'واریز' },
+      { kind: 'direction', in: 'واریز', out: 'برداشت' },
       { kind: 'fixed', text: 'به' },
       { kind: 'card' },
       { kind: 'fixed', text: '\nمبلغ' },
@@ -313,7 +313,7 @@ const templatesSeed = (): SmsTemplate[] => [
     preset: 'mellat',
     parts: [
       { kind: 'fixed', text: 'بانک ملت\n' },
-      { kind: 'keyword', text: 'واریز' },
+      { kind: 'direction', in: 'واریز', out: 'برداشت' },
       { kind: 'fixed', text: ':' },
       { kind: 'amount' },
       { kind: 'fixed', text: 'ریال\nحساب:' },
@@ -345,12 +345,12 @@ let receipts = receiptsSeed();
 let deposits = depositsSeed();
 let received = receivedSeed();
 let templates = templatesSeed();
-/** A few of lang's built-in banks (`sms_defaults.py`) by name; Mellat's is in the seed already. */
+/** A few of lang's built-in banks (`sms_defaults.py`, one template each for money in and out) by name;
+ * Mellat's is in the seed already. */
 const PRESETS: Record<string, string> = {
   'بانک ملت': 'mellat',
-  'بانک ملت · برداشت': 'mellat-out',
   'بانک سامان': 'saman',
-  'بانک سامان · برداشت': 'saman-out',
+  'بانک پاسارگاد': 'pasargad',
 };
 const missingPresets = () =>
   Object.entries(PRESETS)
@@ -448,7 +448,15 @@ const FITS: [ValueKind, RegExp][] = [
   ['balance', /^(?:\d{1,3}(?:,\d{3})+|\d{1,16})$/],
   ['reference', /^\d{4,12}$/],
 ];
-const DIRECTION_KINDS = ['keyword', 'keyword_in', 'keyword_out'];
+const DIRECTION_KINDS = ['direction', 'keyword', 'keyword_in', 'keyword_out'];
+
+/** A direction part's words (the older one-way kinds have one). */
+function directionWords(part: SmsPart): { in: string; out: string } {
+  if (part.kind === 'keyword' || part.kind === 'keyword_in')
+    return { in: part.text ?? '', out: '' };
+  if (part.kind === 'keyword_out') return { in: '', out: part.text ?? '' };
+  return { in: part.in ?? '', out: part.out ?? '' };
+}
 
 function tokenise(text: string): SmsToken[] {
   return [...text.replace(/\r\n/g, '\n').matchAll(TOKEN)].flatMap((match): SmsToken[] => {
@@ -469,12 +477,19 @@ function tokenise(text: string): SmsToken[] {
 /** A rough dry run: a sample "reads" when it has every fixed word of the parts and a number for the amount. */
 function readSample(parts: SmsPart[], unit: 'rial' | 'toman', sample: string) {
   const words = parts.flatMap((part) =>
-    part.kind === 'fixed' || DIRECTION_KINDS.includes(part.kind)
-      ? tokenise(part.text ?? '').map((t) => t.text)
-      : [],
+    part.kind === 'fixed' ? tokenise(part.text ?? '').map((t) => t.text) : [],
   );
   const tokens = tokenise(sample).map((token) => token.text);
   if (!words.every((word) => tokens.includes(word))) return null;
+  const said = directionWords(
+    parts.find((part) => DIRECTION_KINDS.includes(part.kind)) ?? {
+      kind: 'fixed',
+    },
+  );
+  const has = (word: string) =>
+    Boolean(word) && tokenise(word).every((token) => tokens.includes(token.text));
+  const direction = has(said.in) ? ('in' as const) : has(said.out) ? ('out' as const) : null;
+  if (!direction) return null;
   const amount = tokenise(sample).find(
     (token) => token.fits.includes('amount') && token.text.includes(','),
   );
@@ -489,9 +504,7 @@ function readSample(parts: SmsPart[], unit: 'rial' | 'toman', sample: string) {
     occurred_at: parts.some((part) => part.kind === 'datetime' || part.kind === 'time')
       ? minutesAgo(10)
       : null,
-    direction: parts.some((part) => part.kind === 'keyword_out')
-      ? ('out' as const)
-      : ('in' as const),
+    direction,
     balance: parts.some((part) => part.kind === 'balance') ? 2_500_000 : null,
     reference: '',
   };
@@ -799,7 +812,7 @@ export const financeHandlers = [
       samples: string[];
     };
     const count = (kind: string) => body.parts.filter((part) => part.kind === kind).length;
-    const directions = count('keyword') + count('keyword_in') + count('keyword_out');
+    const directions = DIRECTION_KINDS.reduce((sum, kind) => sum + count(kind), 0);
     if (count('amount') !== 1 || count('card') !== 1 || directions !== 1)
       return HttpResponse.json({
         error: 'Mark exactly one amount, one card and one money-in or money-out word.',
@@ -807,10 +820,23 @@ export const financeHandlers = [
       });
     return HttpResponse.json({
       error: null,
-      results: body.samples.map((sample) => ({
-        reading: readSample(body.parts, body.unit, sample),
-        clashes: [],
-      })),
+      results: body.samples.map((sample) => {
+        const reading = readSample(body.parts, body.unit, sample);
+        const said = directionWords(
+          body.parts.find((part) => DIRECTION_KINDS.includes(part.kind)) ?? { kind: 'fixed' },
+        );
+        // The same sample with its word swapped (Django swaps the token; the mock its text).
+        const swapped =
+          reading && said.in && said.out
+            ? reading.direction === 'in'
+              ? sample.replace(said.in, said.out)
+              : sample.replace(said.out, said.in)
+            : null;
+        const other = swapped
+          ? { reading: readSample(body.parts, body.unit, swapped), clashes: [], replaces: [] }
+          : null;
+        return { reading, clashes: [], replaces: [], other };
+      }),
     });
   }),
   http.post(`${API}/sms-templates/`, async ({ request }) => {

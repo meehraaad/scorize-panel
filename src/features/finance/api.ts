@@ -310,9 +310,14 @@ export interface Deposit {
   holder: string | null;
 }
 
-/** `keyword` is the older money-in word (read as `keyword_in`); a template has one direction word. */
+/**
+ * `direction` is the one place the bank says which way the money went, with its word for each way
+ * (`in`, `out`; either may be empty): one template reads a bank's money in and out. The older
+ * one-way kinds `keyword` / `keyword_in` (money in) and `keyword_out` still read.
+ */
 export type PartKind =
   | 'fixed'
+  | 'direction'
   | 'keyword'
   | 'keyword_in'
   | 'keyword_out'
@@ -330,6 +335,10 @@ export interface SmsPart {
   kind: PartKind;
   text?: string;
   shape?: PartShape;
+  /** `direction`: the bank's word for money in. */
+  in?: string;
+  /** `direction`: the bank's word for money out. */
+  out?: string;
 }
 
 export type TemplateStatus = 'draft' | 'active' | 'archived';
@@ -380,10 +389,21 @@ export interface SmsReading {
   reference?: string;
 }
 
+export interface DryRunRow {
+  reading: SmsReading | null;
+  /** Active templates that would read it too. */
+  clashes: number[];
+  /** Active templates that read it the same: activating this one archives them (an old in/out half). */
+  replaces: number[];
+}
+
 export interface DryRun {
   /** Why the parts don't compile. */
   error: string | null;
-  results: { reading: SmsReading | null; clashes: number[] }[];
+  results: (DryRunRow & {
+    /** The same message in the other direction (its word swapped), when the template has both words. */
+    other: DryRunRow | null;
+  })[];
 }
 
 const searchOf = (values: Record<string, string | number | undefined>) => {

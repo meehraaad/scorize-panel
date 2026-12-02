@@ -13,6 +13,7 @@ import {
   handoversQuery,
   flowFilterOf,
   flowQuery,
+  presetsQuery,
   templatesQuery,
   unreadSmsQuery,
 } from '@/features/finance/api';
@@ -293,6 +294,7 @@ export const financePanel: PanelDefinition = {
             guard: holders(ALL_ACCOUNTS_PERMISSION),
             data: () => [
               templatesQuery,
+              presetsQuery,
               accountsQuery,
               holds(BANK_SMS_PERMISSION) && unreadSmsQuery,
             ],
