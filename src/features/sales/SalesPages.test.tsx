@@ -196,8 +196,9 @@ describe('sales panel, seller pages', () => {
     await user.click(await screen.findByRole('button', { name: 'دیدن تماس‌نگرفته‌ها' }));
     await waitFor(() => expect(asked.some((url) => url.includes('uncalled=1'))).toBe(true));
     expect(router.state.location.search).toContain('uncalled=1');
+    // The request can start before the pill re-renders from the new address.
     const pill = screen.getByRole('checkbox', { name: /^تماس نگرفته/ });
-    expect(pill).toBeChecked();
+    await waitFor(() => expect(pill).toBeChecked());
     // Already on: the tile no longer offers it.
     expect(screen.queryByRole('button', { name: 'دیدن تماس‌نگرفته‌ها' })).not.toBeInTheDocument();
     await user.click(pill);

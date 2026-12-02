@@ -60,7 +60,7 @@ export interface PanelDefinition {
    * green, `rest` orange) and `Menu` is a block inside the dropdown (the sales panel's phone break).
    */
   account?: {
-    useStatus: () => 'queue' | 'rest' | null;
+    useStatus?: () => 'queue' | 'rest' | null;
     Menu: ComponentType;
   };
 }

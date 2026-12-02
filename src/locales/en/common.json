@@ -124,21 +124,8 @@
       "description": "Receipts, deposits, money received and receiving accounts",
       "nav": {
         "label": "Finance menu",
-        "receipts": "Review receipts",
-        "received": "Received",
-        "outgoing": "Money out",
-        "flow": "Account flow",
-        "cash": "Cash",
-        "accounts": "Accounts",
-        "templates": "Bank SMS templates"
-      },
-      "tabs": {
-        "receipts": "Receipts",
-        "received": "Received",
-        "accounts": "Accounts",
-        "outgoing": "Money out",
-        "flow": "Account flow",
-        "cash": "Cash"
+        "transactions": "Transactions",
+        "assets": "Assets"
       }
     },
     "marketing": {
