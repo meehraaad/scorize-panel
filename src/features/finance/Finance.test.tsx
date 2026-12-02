@@ -431,7 +431,7 @@ describe('finance panel', () => {
   it('shows an unread SMS’s text on demand and starts a template from it', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/templates');
+    renderApp('/finance/settings/templates');
     const unread = await screen.findByRole('region', { name: 'پیامک‌های خوانده‌نشده' });
     expect(within(unread).queryByText(/بانک آینده/)).toBeNull();
     await user.click(await within(unread).findByRole('button', { name: 'دیدن متن' }));
@@ -445,7 +445,7 @@ describe('finance panel', () => {
   it('opens a bank template with its marks, tries it and activates it', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/templates?template=2');
+    renderApp('/finance/settings/templates?template=2');
     expect(
       await screen.findByRole('heading', { name: '۲. روی هر بخش بزنید و بگویید چیست' }),
     ).toBeInTheDocument();
@@ -468,7 +468,7 @@ describe('finance panel', () => {
   it('asks to read the sample again once it is edited', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/templates?template=2');
+    renderApp('/finance/settings/templates?template=2');
     expect(await screen.findByText('این پیام خوانده شد')).toBeInTheDocument();
     await user.type(screen.getByLabelText('نمونهٔ پیامک بانک'), ' تغییر');
     expect(screen.getByText(/نمونه بعد از خواندن عوض شده/)).toBeInTheDocument();

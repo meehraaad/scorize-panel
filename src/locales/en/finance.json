@@ -50,7 +50,8 @@
     "not_open": "This difference has just been closed or explained.",
     "not_waiting": "This handover has just been accepted or cancelled; we refreshed the list.",
     "not_enough": "The giver's box doesn't hold this much right now, so it isn't accepted yet. Check with whoever gave it.",
-    "handover": "This is one side of a cash handover and doesn't change on its own; if it was recorded wrong, record a handover the other way."
+    "handover": "This is one side of a cash handover and doesn't change on its own; if it was recorded wrong, record a handover the other way.",
+    "no_rate": "The main currency has no rate yet; enter its rate first."
   },
   "match": {
     "short": {
@@ -900,5 +901,45 @@
     "eur": "€",
     "cad": "$",
     "pound": "£"
+  },
+  "sections": {
+    "transactions": "Transactions sections",
+    "assets": "Assets sections",
+    "settings": "Settings sections",
+    "receipts": "Receipts",
+    "received": "Received",
+    "outgoing": "Money out",
+    "accounts": "Accounts",
+    "cash": "Cash boxes",
+    "flow": "Account flow",
+    "currency": "Currency and rates",
+    "templates": "Bank message templates"
+  },
+  "settings": {
+    "link": "Finance settings",
+    "title": "Finance settings",
+    "subtitle": "The currency totals are shown in, and exchange rates",
+    "mainSaved": "Main currency changed.",
+    "currency": {
+      "title": "Main currency and rates",
+      "hint": "Totals and big numbers are shown in the main currency; every amount keeps its own currency. Each payment is converted at its own day's rate.",
+      "main": "Main currency",
+      "mainIs": "Main currency: {{currency}}",
+      "save": "Save main currency"
+    },
+    "rates": {
+      "list": "Exchange rates",
+      "none": "No rate yet",
+      "equals": "{{left}} = {{right}}",
+      "whenBy": "{{when}} · {{name}}",
+      "manual": "Manual",
+      "enter": "Enter today's rate",
+      "perMain": "How many {{currency}} = 1 {{main}}",
+      "inMain": "1 {{currency}} = how many {{main}}",
+      "save": "Save rate",
+      "saveAnyway": "Save this rate anyway",
+      "saved": "Rate saved.",
+      "far": "This rate is far from the last one. If it is right, save it again."
+    }
   }
 }
