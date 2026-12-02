@@ -128,7 +128,8 @@
         "transactions": "Transactions",
         "obligations": "Receivables & payables",
         "obligationsTab": "Due",
-        "assets": "Assets"
+        "assets": "Assets",
+        "settings": "Settings"
       }
     },
     "marketing": {

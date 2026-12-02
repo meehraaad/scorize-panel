@@ -657,7 +657,8 @@ function Balances({ data }: { data: OverviewData }) {
 const WAITING_ROWS = [
   { key: 'receipts', to: '/finance/transactions?tab=waiting', tone: 'bg-primary' },
   { key: 'withdrawals', to: '/finance/transactions?tab=waiting', tone: 'bg-warn' },
-  { key: 'gaps', to: '/finance/accounts?view=accounts', tone: 'bg-danger' },
+  // Open gaps are explained on «گردش و مغایرت», whatever its period.
+  { key: 'gaps', to: '/finance/flow', tone: 'bg-danger' },
   { key: 'handovers', to: '/finance/accounts?view=accounts#cash', tone: 'bg-info' },
 ] as const;
 

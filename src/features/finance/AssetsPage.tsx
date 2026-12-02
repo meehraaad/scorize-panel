@@ -122,26 +122,7 @@ export default function AssetsPage() {
         </header>
         {view === 'all' && worth.data && <NetWorthHero worth={worth.data} />}
         {view === 'all' && data && (
-          <button
-            type="button"
-            onClick={() => pick('accounts')}
-            className="flex items-center gap-4 rounded-[22px] border border-hair bg-surface px-5 py-4 text-start hover:shadow-lg"
-          >
-            <span className="flex size-11 flex-none items-center justify-center rounded-[14px] bg-tint text-primary-text">
-              <Icon name="bank" size={20} />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <strong>{t('stores.accountsRow')}</strong>
-              <span className="text-[13px] text-text-2">
-                {t('stores.accountsRowHint', {
-                  accounts: f.number(data.accounts.length),
-                  boxes: f.number(boxes),
-                })}
-              </span>
-            </span>
-            <strong className="text-lg tabular-nums">≈ {m.money(data.total, main)}</strong>
-            <Icon name="chevronEnd" size={18} className="text-primary-text" />
-          </button>
+          <AccountsSummary data={data} boxes={boxes} onAll={() => pick('accounts')} />
         )}
         <section aria-labelledby="holdings" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -353,6 +334,121 @@ export default function AssetsPage() {
         {giving && <HandoverDialog data={data.cash} onClose={() => setGiving(false)} />}
       </Suspense>
     </PageStack>
+  );
+}
+
+/**
+ * «همه»: every bank account and each currency's cash, open like the holdings below them (a tile
+ * each: the account's name and balance on its card colour, the cash total on its currency's tint).
+ * A tile opens the account's page; the cash ones and «همه» open the accounts view.
+ */
+function AccountsSummary({
+  data,
+  boxes,
+  onAll,
+}: {
+  data: OverviewData;
+  boxes: number;
+  onAll: () => void;
+}) {
+  const { t } = useTranslation('finance');
+  const f = useFormat();
+  const m = useFinanceFormat();
+  const main = data.main_currency;
+  const tones = cardTones(data.accounts.map((row) => row.account));
+  return (
+    <section aria-labelledby="assets-summary" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="assets-summary" className="m-0 font-display text-section font-bold">
+          {t('stores.accountsRow')}
+        </h2>
+        <span className="flex items-baseline gap-3 text-[13px] text-text-2">
+          <span>
+            {t('stores.accountsRowHint', {
+              accounts: f.number(data.accounts.length),
+              boxes: f.number(boxes),
+            })}{' '}
+            · <strong className="text-text tabular-nums">≈ {m.money(data.total, main)}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={onAll}
+            className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary-text"
+          >
+            {t('stores.accountsAll')}
+            <Icon name="chevronEnd" size={16} />
+          </button>
+        </span>
+      </div>
+      <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-4">
+        {data.accounts.map((row) => (
+          <li key={row.account.id}>
+            <Link
+              to={`/finance/accounts/${String(row.account.id)}`}
+              className={`flex h-full min-h-[104px] flex-col justify-between gap-2 rounded-[20px] px-4 py-3.5 text-white transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-focus ${TONE_CLASS[tones.get(row.account.id) ?? 'wine']}`}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <strong className="min-w-0 truncate text-sm font-extrabold">
+                  {row.account.name}
+                </strong>
+                {row.check === 'gap' && (
+                  <span className="flex-none">
+                    <Icon name="alert" size={16} />
+                    <span className="sr-only">{t('assets.check.gap')}</span>
+                  </span>
+                )}
+              </span>
+              <span className="flex flex-col">
+                <strong className="text-xl leading-tight font-extrabold tabular-nums">
+                  {m.money(row.balance, row.account.currency)}
+                </strong>
+                <span className="truncate text-[12px] text-white/75">
+                  {[
+                    row.account.currency !== main && row.in_main !== null
+                      ? `≈ ${m.money(row.in_main, main)}`
+                      : null,
+                    row.account.bank || null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+        {data.cash.currencies.map((cash) => (
+          <li key={`cash-${cash.currency}`}>
+            <button
+              type="button"
+              onClick={onAll}
+              className="flex h-full min-h-[104px] w-full flex-col justify-between gap-2 rounded-[20px] border border-hair bg-surface px-4 py-3.5 text-start transition-shadow hover:shadow-lg"
+            >
+              <span className="flex items-center gap-2">
+                <span
+                  className={`flex size-7 flex-none items-center justify-center rounded-lg text-sm font-extrabold ${CURRENCY_TINT[cash.currency]}`}
+                  aria-hidden="true"
+                >
+                  {t(`currencyMark.${cash.currency}`, { defaultValue: '¤' })}
+                </span>
+                <strong className="min-w-0 truncate text-sm">
+                  {t('assets.cashOf', { currency: t(`currency.${cash.currency}`) })}
+                </strong>
+              </span>
+              <span className="flex flex-col">
+                <strong className="text-xl leading-tight font-extrabold tabular-nums">
+                  {m.money(cash.total, cash.currency)}
+                </strong>
+                {cash.currency !== main && cash.in_main != null && (
+                  <span className="text-[12px] text-text-2 tabular-nums">
+                    ≈ {m.money(cash.in_main, main)}
+                  </span>
+                )}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

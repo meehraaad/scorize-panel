@@ -94,6 +94,15 @@ const NAVIGATION = [
     icon: 'card',
     permission: ASSET_KEYS,
   },
+  {
+    // «تنظیمات»: the main currency and rates, the SMS templates, writers' rates, partners. No
+    // bottom tab on a phone: it sits in the «بیشتر» sheet (it is also in the account menu).
+    id: 'settings',
+    to: 'settings',
+    label: 'panels.finance.nav.settings',
+    icon: 'settings',
+    permission: FINANCE_PERMISSIONS,
+  },
 ] as const satisfies readonly NavItem[];
 
 /**

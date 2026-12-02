@@ -102,7 +102,7 @@ describe('the redesigned finance panel', () => {
     expect(within(forecast).getByText(/اگر قسط‌های عقب‌افتاده نیاید/)).toBeInTheDocument();
     const receivables = screen.getByRole('region', { name: 'دریافتنی‌ها' });
     expect(within(receivables).getByText('۶ روز عقب')).toBeInTheDocument();
-    await user.click(within(receivables).getByRole('button', { name: 'یادآوری' }));
+    await user.click(within(receivables).getByRole('button', { name: /^یادآوری قسط / }));
     expect(await toasts().findByText('به نیما رستمی سپرده شد که پیگیری کند.')).toBeInTheDocument();
     // Fatemeh books no expenses and sets no recurring payments.
     const payables = screen.getByRole('region', { name: 'پرداختنی‌ها' });

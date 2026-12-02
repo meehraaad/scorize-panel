@@ -6,22 +6,28 @@ import { middleOf, thisMonth } from '../monthValue';
 
 /**
  * The month as a pill with a calendar (design boards «تراکنش‌ها» and «دریافتنی و پرداختنی»): a
- * native select over it lists this month and the eleven before, newest first.
+ * native select over it lists this month and the eleven before, newest first, after the `ahead`
+ * months to come (receivables and payables look forward).
  */
 export function MonthPill({
   value,
   current = thisMonth(),
+  ahead = 0,
   onChange,
 }: {
   /** The month shown. */
   value: MonthValue;
   /** The month still running: the latest one offered (choosing it clears the filter). */
   current?: MonthValue;
+  /** How many months after `current` are offered too (none by default). */
+  ahead?: number;
   onChange: (value: MonthValue | null) => void;
 }) {
   const { t } = useTranslation('finance');
   const f = useFormat();
-  const months = Array.from({ length: 12 }, (_, index) => stepMonth(current, -index));
+  const months = Array.from({ length: 12 + ahead }, (_, index) =>
+    stepMonth(current, ahead - index),
+  );
   if (!months.includes(value)) months.push(value);
   const label = (month: MonthValue) => f.monthYear(middleOf(month));
   return (

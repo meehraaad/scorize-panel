@@ -113,8 +113,12 @@ export default function TransactionsPage() {
     );
   };
   const waitingMine = data.results.filter((row) => row.status === 'waiting_me');
+  // A receipt or deposit opens in the pane beside the list; anything else opens its dialog over
+  // the page, so the pane keeps what it showed (the receipt waiting for me and its warning).
   const open = (row: Transaction) => {
-    if (openingOf(row)) select(row.key);
+    const opening = openingOf(row);
+    if (opening?.kind === 'review') select(row.key);
+    else if (opening) setDialog(opening);
   };
   const clear = () => {
     if (dialog) setDialog(null);
@@ -122,12 +126,8 @@ export default function TransactionsPage() {
   };
   // On a desktop the side pane is never empty while something waits for me: the first one shows.
   const firstMine = waitingMine.find((row) => row.kind === 'receipt' || row.kind === 'deposit');
-  const receipt =
-    opened?.kind === 'review'
-      ? opened.row
-      : desktop && opened === null
-        ? (firstMine ?? null)
-        : null;
+  const reviewing = selected && openingOf(selected)?.kind === 'review' ? selected : null;
+  const receipt = reviewing || (desktop ? (firstMine ?? null) : null);
   /** A receipt or deposit decided: the next one waiting for me (the phone's «تأیید و بعدی»), or none. */
   const next = () => {
     const index = receipt ? waitingMine.findIndex((row) => row.key === receipt.key) : -1;

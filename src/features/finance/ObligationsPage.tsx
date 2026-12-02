@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Chip, type ChipTone } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { Notice } from '@/components/ui/Notice';
 import { PageStack } from '@/components/ui/PageColumns';
 import { hasAnyPermission } from '@/lib/auth/roles';
@@ -21,6 +22,7 @@ import {
   type WriterPayout,
 } from './boardApi';
 import { MonthPill } from './components/MonthPill';
+import { middleOf, thisMonth } from './monthValue';
 import { financeError } from './errors';
 import { useFinanceFormat } from './format';
 import { useRemindInstalment } from './mutations';
@@ -37,6 +39,8 @@ const FORECAST = [
 ] as const;
 /** The month's pay as HR works it out: base pay, KPI bonuses, commission and overtime. */
 const PAYROLL_PARTS = ['payroll', 'kpi', 'addition'] as const;
+/** The months to come the picker offers (lang `obligations.MONTHS_AHEAD`). */
+const MONTHS_AHEAD = 6;
 
 const RECEIVABLE_TONE: Record<Receivable['state'], ChipTone> = {
   received: 'good',
@@ -62,7 +66,10 @@ export default function ObligationsPage() {
   const [params, setParams] = useSearchParams();
   const month = params.get('month');
   const { data } = useSuspenseQuery(obligationsQuery(month));
-  const books = hasAnyPermission(user, [ALL_EXPENSES_PERMISSION, OWN_EXPENSES_PERMISSION]);
+  // A month to come is only looked at: its payments are booked once it starts.
+  const books =
+    data.month <= thisMonth() &&
+    hasAnyPermission(user, [ALL_EXPENSES_PERMISSION, OWN_EXPENSES_PERMISSION]);
   const managesRecurring = hasAnyPermission(user, [ALL_EXPENSES_PERMISSION]);
   const [paying, setPaying] = useState<RecurringState | WriterPayout | null>(null);
   const [adding, setAdding] = useState(false);
@@ -83,7 +90,7 @@ export default function ObligationsPage() {
           <h1 className="m-0 font-display text-[26px] font-extrabold lg:text-[30px]">
             {t('obligations.title')}
           </h1>
-          <MonthPill value={data.month} onChange={go} />
+          <MonthPill value={data.month} ahead={MONTHS_AHEAD} onChange={go} />
         </div>
         {managesRecurring && (
           <Button variant="outline" onClick={() => setAdding(true)}>
@@ -271,7 +278,7 @@ function Receivables({ data }: { data: ObligationsData }) {
               key={row.id}
               className="flex min-h-[72px] items-center gap-3 border-t border-hair px-5 py-3 lg:px-6"
             >
-              <DayTile date={row.due} carried={row.carried} />
+              <DayTile date={row.due} carried={row.carried} month={data.month} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-bold">{row.name}</span>
                 <span className="truncate text-[12px] text-text-2">{row.title}</span>
@@ -289,14 +296,15 @@ function Receivables({ data }: { data: ObligationsData }) {
                 </Chip>
               </span>
               {row.state === 'late' && (
-                <Button
-                  variant="dark"
+                <IconButton
+                  icon="bell"
                   shape="rounded"
+                  className="bg-canvas"
+                  aria-label={t('obligations.remindOf', { name: row.name })}
+                  tip={t('obligations.remind')}
                   disabled={remind.isPending}
                   onClick={() => send(row)}
-                >
-                  {t('obligations.remind')}
-                </Button>
+                />
               )}
             </li>
           ))}
@@ -306,15 +314,22 @@ function Receivables({ data }: { data: ObligationsData }) {
   );
 }
 
-function DayTile({ date, carried }: { date: string; carried: boolean }) {
+/** The day over its month; a carried one from another year (than the month looked at) names it. */
+function DayTile({ date, carried, month }: { date: string; carried: boolean; month: string }) {
   const f = useFormat();
-  const { day, month } = f.dayMonth(`${date}T12:00:00`);
+  const at = `${date}T12:00:00`;
+  const { day, month: name } = f.dayMonth(at);
+  const yearOf = (value: Date | string) => f.monthYear(value).split(' ').at(-1);
+  const otherYear = yearOf(at) !== yearOf(middleOf(month));
   return (
     <span
-      className={`flex w-11 flex-none flex-col items-center rounded-xl py-1 ${carried ? 'bg-warn-tint text-warn' : ''}`}
+      className={`flex min-w-11 flex-none flex-col items-center rounded-xl px-1 py-1 ${carried ? 'bg-warn-tint text-warn' : ''}`}
     >
       <strong className="text-lg leading-tight font-extrabold tabular-nums">{day}</strong>
-      <span className="text-[11px] text-text-2">{month}</span>
+      <span className="text-[11px] text-text-2">{name}</span>
+      {otherYear && (
+        <span className="text-[10px] leading-tight text-text-2 tabular-nums">{yearOf(at)}</span>
+      )}
     </span>
   );
 }
