@@ -52,6 +52,7 @@ function State({ payment }: { payment: PaymentData }) {
           payment={payment}
           toman={toman}
           initial={firstMethod(payment, toman, params.get('method'))}
+          openReceipt={params.get('method') === 'receipt'}
         />
       );
     case 'declined':
@@ -77,7 +78,7 @@ function firstMethod(payment: PaymentData, toman: boolean, asked: string | null)
   const open = (method: string | null): method is PayMethod =>
     method === 'online'
       ? toman && payment.online_allowed
-      : method === 'receipt' && (payment.receipt_allowed || !toman);
+      : method === 'receipt' && (payment.receipt_allowed || (toman && payment.transfer_allowed));
   if (open(asked)) return asked;
   if (open(payment.preferred_method)) return payment.preferred_method;
   return open('online') ? 'online' : 'receipt';

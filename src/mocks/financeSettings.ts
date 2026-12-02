@@ -76,7 +76,11 @@ export const settingsHandlers = [
     const ratio = known ? inMain / (known.usd / mainUsd) : 1;
     if (!body.confirm && (ratio > 2 || ratio < 0.5))
       return HttpResponse.json({ detail: 'far', code: 'far' }, { status: 409 });
-    rates[body.currency] = { usd: inMain * mainUsd, at: new Date().toISOString(), by: 'امیر عابدی' };
+    rates[body.currency] = {
+      usd: inMain * mainUsd,
+      at: new Date().toISOString(),
+      by: 'امیر عابدی',
+    };
     return HttpResponse.json(settings());
   }),
 ];

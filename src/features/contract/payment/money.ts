@@ -23,7 +23,7 @@ export const itemPrice = (item: PaymentItem) =>
  */
 export function agreedOf(payment: PaymentData) {
   if (!payment.seller || payment.editable || payment.installment !== null) return null;
-  const total = payment.amount + payment.credit_used;
+  const total = payment.amount - payment.transfer_extra + payment.credit_used;
   const lines = payment.items.map((item) => item.amount + item.credit);
   return lines.reduce((sum, line) => sum + line, 0) === total ? { total, lines } : null;
 }

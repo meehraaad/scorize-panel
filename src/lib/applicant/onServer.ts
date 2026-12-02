@@ -53,7 +53,8 @@ export type ServerFeature =
   | 'clientServices'
   | 'clientErrors'
   | 'siteHealth'
-  | 'acquisition';
+  | 'acquisition'
+  | 'supervisorRetired';
 
 const DEFAULTS: Record<ServerFeature, boolean> = {
   /** Voice messages in tickets: Django checks audio attachments (shamrad/lang `common/uploads.py`). */
@@ -66,6 +67,13 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
   clientErrors: false,
   siteHealth: false,
   acquisition: false,
+  /**
+   * The supervisor panel is retired for everyone in the executive panel: it leaves their switcher
+   * and its pages open in the executive panel. Needs lang's one set of supervisor and executive
+   * tasks (`api/staff/v1/panels.py` `SAME_TASKS`), or the system's supervisor tasks would be
+   * missing from the executive lists. Off: both panels, as before.
+   */
+  supervisorRetired: false,
   /**
    * `GET /supervisor/v1/services/mine/`: the services a supervisor or visa expert owns (lang
    * `claude/ecstatic-edison-jzr50i`, docs/client-services.md phase 4), behind Django's
