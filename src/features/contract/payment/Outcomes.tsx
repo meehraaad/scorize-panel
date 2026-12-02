@@ -69,7 +69,7 @@ export function Result({ payment }: { payment: PaymentData }) {
     <>
       <section
         aria-labelledby="payment-result"
-        className="flex flex-col items-center gap-3 rounded-[24px] p-6 text-center text-on-hero shadow-luxe bg-luxe-soft lg:rounded-[28px] lg:p-8"
+        className="flex flex-col items-center gap-3 rounded-[24px] p-6 text-center text-on-hero shadow-luxe bg-luxe-soft lg:rounded-[32px] lg:p-8"
       >
         <span
           aria-hidden="true"

@@ -194,26 +194,24 @@ export function Purchase({
           <Dock>
             <Card className="flex flex-col gap-3 p-3 lg:p-4">
               {toman && canCard && (
-                <div
-                  role="radiogroup"
-                  aria-label={t('payment.buy.method')}
-                  className="grid grid-cols-2 gap-1 rounded-[14px] bg-track p-1"
-                >
+                <fieldset className="m-0 grid grid-cols-2 gap-1 rounded-[14px] border-0 bg-track p-1">
+                  <legend className="sr-only">{t('payment.buy.method')}</legend>
                   {METHODS.map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      role="radio"
-                      aria-checked={method === value}
-                      disabled={busy}
-                      onClick={() => setMethod(value)}
-                      className={`${segment} gap-1.5 aria-checked:bg-surface aria-checked:text-text aria-checked:shadow-panel`}
-                    >
+                    <label key={value} className={`relative ${segment} gap-1.5`}>
+                      <input
+                        type="radio"
+                        name="payment-method"
+                        value={value}
+                        checked={method === value}
+                        disabled={busy}
+                        onChange={() => setMethod(value)}
+                        className="sr-only"
+                      />
                       <Icon name={value === 'online' ? 'shield' : 'card'} size={16} />
                       {t(`payment.buy.${value}`)}
-                    </button>
+                    </label>
                   ))}
-                </div>
+                </fieldset>
               )}
               <Button
                 size="lg"
@@ -257,7 +255,7 @@ function PriceCard({ payment }: { payment: PaymentData }) {
   return (
     <section
       aria-labelledby="payment-final"
-      className="flex flex-col gap-4 rounded-[24px] p-6 text-on-hero shadow-luxe bg-luxe-soft lg:rounded-[28px] lg:p-8"
+      className="flex flex-col gap-4 rounded-[24px] p-6 text-on-hero shadow-luxe bg-luxe-soft lg:rounded-[32px] lg:p-8"
     >
       <span id="payment-final" className="text-small text-on-hero-2">
         {t('payment.buy.final')}
@@ -322,11 +320,9 @@ function CreditToggle({ payment, balance }: { payment: PaymentData; balance: num
       </span>
       <span
         aria-hidden="true"
-        className={`relative h-6 w-10 flex-none rounded-full transition-colors ${on ? 'bg-primary' : 'bg-hero-line'}`}
+        className={`flex h-6 w-10 flex-none items-center rounded-full p-0.5 transition-colors ${on ? 'justify-end bg-primary' : 'bg-hero-line'}`}
       >
-        <span
-          className={`absolute top-0.5 size-5 rounded-full bg-on-hero transition-[inset-inline-start] ${on ? 'start-[18px]' : 'start-0.5'}`}
-        />
+        <span className="size-5 rounded-full bg-on-hero" />
       </span>
     </button>
   );

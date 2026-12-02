@@ -66,7 +66,7 @@ export function CardTransfer({
 
       <Card className="flex flex-col gap-4 p-5 lg:p-7">
         <Step n={1} title={t('payment.transfer.step1')} />
-        <div className="flex flex-col gap-3 rounded-[20px] p-5 text-on-hero shadow-luxe bg-luxe-soft">
+        <div className="flex flex-col gap-3 rounded-[24px] p-5 text-on-hero shadow-luxe bg-luxe-soft">
           <span className="flex items-center justify-between gap-2 text-small text-on-hero-2">
             <span>{bank.bank}</span>
             <span>{t('payment.transfer.holder', { name: bank.holder })}</span>
@@ -74,7 +74,7 @@ export function CardTransfer({
           <span className="flex items-center gap-2">
             <span
               dir="ltr"
-              className="min-w-0 flex-1 text-lead font-bold tracking-[.06em] tabular-nums rtl:text-end"
+              className="min-w-0 flex-1 text-lead font-bold tracking-[.04em] tabular-nums rtl:text-end"
             >
               {f.digits(bank.card)}
             </span>
@@ -86,7 +86,7 @@ export function CardTransfer({
           </span>
         </div>
 
-        <div className="flex flex-col items-center gap-1 rounded-[20px] bg-canvas px-4 pt-4 pb-16">
+        <div className="flex flex-col items-center gap-1 rounded-[24px] bg-canvas px-4 pt-4 pb-16">
           <span className="text-small text-text-2">{t('payment.transfer.amount')}</span>
           <span className="flex items-center gap-2">
             <Amount amount={payment.amount} label={t('payment.transfer.tail')} />
@@ -99,7 +99,7 @@ export function CardTransfer({
 
       <Card className="flex flex-col gap-4 p-5 lg:p-7">
         <Step n={2} title={t('payment.transfer.step2')} />
-        <div role="status" className="flex items-center gap-4 rounded-[20px] bg-tint p-4">
+        <div role="status" className="flex items-center gap-4 rounded-[24px] bg-tint p-4">
           <span
             aria-hidden="true"
             className="size-10 flex-none animate-spin rounded-full border-[3px] border-line-2 border-t-primary motion-reduce:animate-none"
