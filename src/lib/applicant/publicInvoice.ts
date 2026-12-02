@@ -32,6 +32,8 @@ export interface PublicInvoice {
   /** Set for its owner, signed in. */
   payment_id: number | null;
   other_account: boolean;
+  /** Someone else signed in is active staff (a seller checking it): a preview, still read-only. */
+  staff_view?: boolean;
   /** Instalment N of M of a contract (0: the prepayment); null for any other invoice. */
   instalment?: { number: number | null; count: number } | null;
   /** How it can be paid now, after the login: names only, no bank data before it. */

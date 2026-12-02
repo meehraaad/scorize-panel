@@ -338,6 +338,8 @@
       "instalmentOf": "Instalment {{n}} of {{count}}",
       "seller": "Seller: {{name}}",
       "for": "For {{customer}}",
+      "previewTitle": "Preview of {{name}}'s invoice",
+      "previewText": "This is what the customer sees at this link, and where they pay online or by card transfer. You can only view it.",
       "otherTitle": "This invoice belongs to another account",
       "otherText": "You can only view it. It is paid from the account it was made for.",
       "intent": {

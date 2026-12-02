@@ -2675,6 +2675,8 @@ export const applicantHandlers = [
       phone: user ? null : '0912●●●6789',
       payment_id: user === SARA ? payment.id : null,
       other_account: user !== null && user !== SARA,
+      // Every other mock login is staff (handlers.ts): the seller checking their customer's link.
+      staff_view: user !== null && user !== SARA,
       methods: (
         [
           ['online', payment.status === 'unpaid' && payment.online_allowed],

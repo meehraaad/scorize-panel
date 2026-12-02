@@ -495,7 +495,27 @@ describe('an invoice by its public link', () => {
     expect(router.state.location.search).toBe('?from=bank');
   });
 
-  it('shows another account the invoice read-only, never a way to pay it (E04)', async () => {
+  it('shows the seller checking the link a read-only preview, not a wrong-account notice', async () => {
+    loginAs(MARYAM);
+    renderApp('/pay/TOKEN502');
+    expect(await screen.findByText('پیش‌نمایش فاکتور سارا احمدی')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^فاکتور پرداخت/ })).toBeInTheDocument();
+    expect(screen.queryByText('این فاکتور برای حساب دیگری است')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'خروج و ورود با حساب دیگر' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^ورود و/ })).toBeNull();
+    expect(screen.queryByText(/شماره کارت|شماره شبا/)).toBeNull();
+  });
+
+  it('shows another customer the invoice read-only, never a way to pay it (E04)', async () => {
+    server.use(
+      http.get('/api/applicant/v1/invoices/:token/', async ({ request }) => {
+        const answer = (await (await getResponse(handlers, request))?.json()) as Record<
+          string,
+          unknown
+        >;
+        return HttpResponse.json({ ...answer, staff_view: false });
+      }),
+    );
     loginAs(MARYAM);
     renderApp('/pay/TOKEN502');
     expect(await screen.findByText('این فاکتور برای حساب دیگری است')).toBeInTheDocument();

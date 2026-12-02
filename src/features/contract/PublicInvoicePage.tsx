@@ -28,8 +28,22 @@ export default function PublicInvoicePage() {
   const login = loginHref(BASE + pathname + search);
 
   if (!data) return <NotFound otherAccount={false} />;
-  // Signed in as someone else (a seller opening their customer's link, too): the invoice, read
-  // only, and the way to the right account; never a way to pay it from here.
+  // A seller (any active staff) checking the link they sent: the invoice as the customer sees it,
+  // read only; no "wrong account" notice and no logout.
+  if (data.other_account && data.staff_view)
+    return (
+      <div className="flex flex-col gap-4">
+        <Notice tone="info">
+          <span className="flex flex-col gap-1">
+            <b>{t('payment.public.previewTitle', { name: data.customer ?? '' })}</b>
+            <span>{t('payment.public.previewText')}</span>
+          </span>
+        </Notice>
+        <Invoice invoice={data} />
+      </div>
+    );
+  // Signed in as another customer: the invoice, read only, and the way to the right account;
+  // never a way to pay it from here.
   if (data.other_account)
     return (
       <div className="flex flex-col gap-4">
