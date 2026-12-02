@@ -46,7 +46,9 @@ versions V6/V7 for the applicant panel.
   one settle path), and a payment decision also refreshes tasks, the bell and the sales pages; any other
   finance write refreshes only its own lists (`features/finance/mutations.ts`), also when Django refuses
   it because the data moved on. Every amount a person types is an `AmountField` (Persian digits, live
-  separators). Gate each page and nav item by its own finance key, like the route guard. A new locale namespace only reaches the tests
+  separators). A signed amount goes through `useFinanceFormat().signed` (sign and digits as one LTR piece),
+  never `'+' + amount`; a report's period through `PeriodFilter` (its range calendar is lazy); a decision
+  that needs a reason through `components/ReasonDialog`. Gate each page and nav item by its own finance key, like the route guard. A new locale namespace only reaches the tests
   after `node_modules/.vitest-cache` is cleared.
 - **Links from API data** go through `safeHref()` (`src/lib/url.ts`). The CSP (`security-headers.conf`)
   allows no inline scripts except the hashed boot script in `index.html`.

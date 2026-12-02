@@ -196,6 +196,9 @@ const PAGES: PageCase[] = [
   // Executive panel.
   ...[
     '/executive/customers',
+    '/executive/today',
+    '/executive/reports',
+    '/executive/services',
     '/executive/customers/1240/desk/124000',
     '/executive/customers/1240/desk/writing',
     '/executive/customers/1240/tasks',
@@ -258,8 +261,10 @@ const PAGES: PageCase[] = [
     '/finance/flow?period=last&currency=usd',
     '/finance/cash',
     '/finance/accounts',
-    '/finance/templates',
+    '/finance/settings',
+    '/finance/settings/templates',
   ].map((path) => ({ path, user: AMIR })),
+  { path: '/finance/settings', user: FATEMEH },
   { path: '/finance', user: FATEMEH },
   { path: '/finance/received', user: FATEMEH },
   // The new hire's form (docs/backend-changes.md OB3).

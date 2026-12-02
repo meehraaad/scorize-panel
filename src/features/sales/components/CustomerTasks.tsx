@@ -91,9 +91,12 @@ const KIND_LOOK: Record<TaskKind, { icon: IconName; tone: string }> = {
 export function TaskList<T extends TaskSummary>({
   tasks,
   action,
+  onOpen,
 }: {
   tasks: T[];
   action?: (task: T) => ReactNode;
+  /** Makes a row open that task (the shared task window); absent: rows are plain. */
+  onOpen?: (task: T) => void;
 }) {
   const { t } = useTranslation('sales');
   const f = useFormat();
@@ -127,18 +130,42 @@ export function TaskList<T extends TaskSummary>({
             key={task.id}
             className="flex items-center gap-3 px-5 py-3.5 shadow-[inset_0_1px_0_var(--hair)] lg:px-8"
           >
-            <span
-              aria-hidden="true"
-              className={`flex size-[38px] flex-none items-center justify-center rounded-xl ${
-                late ? 'bg-warn-tint text-warn' : KIND_LOOK[task.kind].tone
-              }`}
-            >
-              <Icon name={KIND_LOOK[task.kind].icon} size={18} />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-[15px] leading-7 font-semibold">{task.text}</span>
-              <span className={`text-xs ${late ? 'text-urgent' : 'text-text-2'}`}>{meta}</span>
-            </span>
+            {onOpen ? (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => onOpen(task)}
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-start text-inherit"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex size-[38px] flex-none items-center justify-center rounded-xl ${
+                    late ? 'bg-warn-tint text-warn' : KIND_LOOK[task.kind].tone
+                  }`}
+                >
+                  <Icon name={KIND_LOOK[task.kind].icon} size={18} />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="text-[15px] leading-7 font-semibold">{task.text}</span>
+                  <span className={`text-xs ${late ? 'text-urgent' : 'text-text-2'}`}>{meta}</span>
+                </span>
+              </button>
+            ) : (
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className={`flex size-[38px] flex-none items-center justify-center rounded-xl ${
+                    late ? 'bg-warn-tint text-warn' : KIND_LOOK[task.kind].tone
+                  }`}
+                >
+                  <Icon name={KIND_LOOK[task.kind].icon} size={18} />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="text-[15px] leading-7 font-semibold">{task.text}</span>
+                  <span className={`text-xs ${late ? 'text-urgent' : 'text-text-2'}`}>{meta}</span>
+                </span>
+              </div>
+            )}
             <Chip tone={STATUS_TONE[task.status]} small>
               {t(`customer.tasks.status.${task.status}`)}
             </Chip>

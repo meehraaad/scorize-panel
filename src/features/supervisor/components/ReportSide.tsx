@@ -4,7 +4,8 @@ import { ProgressBar } from '@/components/ui/Progress';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { useFormat } from '@/lib/i18n/useFormat';
 import type { ReportsData } from '../api';
-import { casePath, casesPath } from '../paths';
+import { casePath } from '../paths';
+import { useCaseListPath } from '../useCaseList';
 import { useDuration } from './useDuration';
 
 /** How fast the applicants' tickets got their first reply. */
@@ -92,6 +93,7 @@ export function IdleCases({ idle }: { idle: ReportsData['idle'] }) {
 
 /** The professor-email bot: sent, replies, and cases where it runs or is stopped. */
 export function BotCard({ bot }: { bot: ReportsData['bot'] }) {
+  const casesPath = useCaseListPath();
   const { t } = useTranslation('supervisor');
   const f = useFormat();
   const rate = bot.sent ? Math.round((bot.replied / bot.sent) * 1000) / 10 : 0;

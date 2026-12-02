@@ -12,6 +12,8 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { Pager } from '@/components/ui/Pager';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { pagesOf, useClampPage, type Page } from '@/lib/api/page';
+import { getRoles } from '@/lib/auth/roles';
+import { useUser } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { SEARCH_DELAY_MS } from '@/lib/useDebouncedValue';
 import {
@@ -25,6 +27,7 @@ import {
 } from './customersApi';
 import { CustomerImport } from './CustomerImport';
 import { CustomerRows } from './CustomerRows';
+import { ResultsImport } from './ResultsImport';
 import './customers.css';
 
 const QUEUE_COLOR = {
@@ -63,6 +66,7 @@ function useCustomerListParams() {
 function CustomerList() {
   const { t } = useTranslation(['executive', 'supervisor', 'common', 'writer']);
   const f = useFormat();
+  const supervisor = getRoles(useUser()).includes('supervisor');
   const { params, set, page, setPage } = useCustomerListParams();
   const { data, error, isPlaceholderData } = useQuery(customersQuery(params));
   const search = params.get('search') ?? '';
@@ -94,6 +98,7 @@ function CustomerList() {
               />
             </div>
             <div className="ms-auto flex flex-wrap gap-2">
+              {supervisor && <ResultsImport />}
               {data?.can_import && <CustomerImport />}
               {data?.can_export && !isPlaceholderData && (
                 <a href={customersExportHref(params)} className={buttonClass('outline')} download>

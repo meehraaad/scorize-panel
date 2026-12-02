@@ -163,29 +163,38 @@ export function DatePicker({
   );
 }
 
-function Calendar({
+/**
+ * The calendar card. With `onPickRange` it picks a range of days: the first tap marks one end, the
+ * second the other (either order), and the days between light up as the keyboard or pointer moves.
+ */
+export function Calendar({
   label,
   selected,
-  time,
-  minuteStep,
-  min,
-  max,
+  selectedEnd = null,
+  time = false,
+  minuteStep = 5,
+  min = null,
+  max = null,
   only,
-  openOn,
-  openView,
+  openOn = null,
+  openView = 'days',
   onPick,
+  onPickRange,
   onClose,
 }: {
   label: string;
   selected: Date | null;
-  openOn: Date | null;
-  openView: View;
-  time: boolean;
-  minuteStep: number;
-  min: Date | null;
-  max: Date | null;
-  only: 'future' | 'past' | undefined;
-  onPick: (date: Date) => void;
+  /** A range's last day (with `onPickRange`). */
+  selectedEnd?: Date | null;
+  openOn?: Date | null;
+  openView?: View;
+  time?: boolean;
+  minuteStep?: number;
+  min?: Date | null;
+  max?: Date | null;
+  only?: 'future' | 'past' | undefined;
+  onPick?: (date: Date) => void;
+  onPickRange?: (start: Date, end: Date) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -209,6 +218,10 @@ function Calendar({
   );
   // Starts true: opening the calendar puts the focus on the selected day (or today).
   const [moved, setMoved] = useState(true);
+  // A range's first tap, until the second.
+  const [anchor, setAnchor] = useState<Date | null>(null);
+  const [hovered, setHovered] = useState<Date | null>(null);
+  const ranged = onPickRange !== undefined;
 
   const allowed = (date: Date) =>
     (!from || date >= new Date(from.getFullYear(), from.getMonth(), from.getDate())) &&
@@ -229,8 +242,17 @@ function Calendar({
 
   const choose = (date: Date) => {
     if (!allowed(date)) return;
+    if (ranged) {
+      if (!anchor) {
+        setAnchor(date);
+        setFocus(date);
+        return;
+      }
+      onPickRange(anchor < date ? anchor : date, anchor < date ? date : anchor);
+      return;
+    }
     if (!time) {
-      onPick(date);
+      onPick?.(date);
       return;
     }
     setDay(date);
@@ -267,8 +289,20 @@ function Calendar({
   const weeks = monthGrid(month.year, month.month, cal.kind);
   const firstOfMonth = fromCalendar({ ...month, day: 1 }, cal.kind);
   const title = `${cal.month.format(firstOfMonth)} ${cal.year.format(firstOfMonth)}`;
-  const pickedDay = time ? day : selected;
-  const heading = pickedDay ? f.weekday(pickedDay) : t('datePicker.choose');
+  const pickedDay = time ? day : ranged ? (anchor ?? selected) : selected;
+  // The range lit on screen: the first tap to where the pointer or keyboard is, else the saved one.
+  const other = anchor ? (hovered ?? focus) : selectedEnd;
+  const lit: [Date, Date] | null =
+    pickedDay && other ? (pickedDay < other ? [pickedDay, other] : [other, pickedDay]) : null;
+  const heading = ranged
+    ? anchor
+      ? t('datePicker.pickEnd')
+      : selected && selectedEnd
+        ? t('datePicker.range', { from: f.dateShort(selected), to: f.dateShort(selectedEnd) })
+        : t('datePicker.pickStart')
+    : pickedDay
+      ? f.weekday(pickedDay)
+      : t('datePicker.choose');
   const step = (months: number) => setMonth(addMonths(month, months, cal.kind));
 
   return (
@@ -284,7 +318,7 @@ function Calendar({
               </span>
             )}
           </span>
-          {cal.kind === 'persian' && pickedDay && (
+          {cal.kind === 'persian' && pickedDay && !ranged && (
             // The same day in the Gregorian calendar (universities' deadlines), kept left to right.
             <span className="text-xs text-text-2">{`\u2066${f.gregorian(pickedDay) ?? ''}\u2069`}</span>
           )}
@@ -360,7 +394,10 @@ function Calendar({
             <div key={week[0]?.toDateString()} role="row" className="grid grid-cols-7">
               {week.map((date) => {
                 const inMonth = toCalendar(date, cal.kind).month === month.month;
-                const isSelected = pickedDay !== null && sameDay(date, pickedDay);
+                const isSelected =
+                  (pickedDay !== null && sameDay(date, pickedDay)) ||
+                  (ranged && other !== null && sameDay(date, other));
+                const between = lit !== null && date > lit[0] && date < lit[1];
                 const isToday = sameDay(date, today);
                 const enabled = allowed(date);
                 const friday = cal.kind === 'persian' && date.getDay() === 5;
@@ -368,8 +405,8 @@ function Calendar({
                   <span
                     key={date.toDateString()}
                     role="gridcell"
-                    aria-selected={isSelected}
-                    className="flex items-center justify-center"
+                    aria-selected={isSelected || between}
+                    className={`flex items-center justify-center ${between ? 'bg-tint' : ''}`}
                   >
                     <button
                       type="button"
@@ -378,6 +415,7 @@ function Calendar({
                       aria-current={isToday ? 'date' : undefined}
                       aria-disabled={!enabled || undefined}
                       onClick={() => choose(date)}
+                      onPointerEnter={ranged && anchor ? () => setHovered(date) : undefined}
                       className={`flex size-11 items-center justify-center rounded-full text-[15px] tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${
                         isSelected
                           ? 'bg-primary font-bold text-on-primary'
@@ -470,7 +508,8 @@ function Calendar({
           onClick={() => {
             setView('days');
             go(today);
-            choose(today);
+            if (ranged) onPickRange(anchor && anchor < today ? anchor : today, today);
+            else choose(today);
           }}
           className="min-h-11 rounded-full px-4 text-sm font-semibold text-primary-text hover:bg-tint disabled:opacity-40"
         >
@@ -482,7 +521,7 @@ function Calendar({
             disabled={!day}
             onClick={() => {
               if (!day) return;
-              onPick(new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute));
+              onPick?.(new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute));
             }}
             className="min-h-11 rounded-full bg-primary px-6 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-40"
           >

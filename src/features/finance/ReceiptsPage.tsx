@@ -1,36 +1,59 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
+import { ChoiceGroup, SelectField } from '@/components/ui/Choices';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterTabs } from '@/components/ui/Filters';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pager } from '@/components/ui/Pager';
 import { Sheet } from '@/components/ui/Sheet';
+import { hasAnyPermission } from '@/lib/auth/roles';
+import { useSession } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { DESKTOP_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
-import { depositsQuery, receiptsQuery, type Deposit, type ReceiptRow } from './api';
+import {
+  EXPENSES_PERMISSIONS,
+  expenseAccountsQuery,
+  expenseInvoicesQuery,
+  reviewQueriesOf,
+  type Deposit,
+  type Expense,
+  type MaskedAccount,
+  type ReceiptRow,
+  type Scope,
+} from './api';
 import { DepositDetail } from './components/DepositDetail';
+import { ExpenseInvoiceDetail } from './components/ExpenseInvoiceDetail';
 import { ReceiptDetail } from './components/ReceiptDetail';
 import { DEPOSIT_TONE, MATCH_TONE, useFinanceFormat } from './format';
 
-type Tab = 'receipts' | 'deposits';
-
 /**
- * «بررسی رسیدها» (canvas board 4): card transfers waiting for a decision, oldest first, each with the
- * bank deposits that match it, and the deposits no invoice took («واریزهای بی‌فاکتور»). Wide screens
- * show the list beside the open item; phones open it in a sheet. Django: `receipts/`, `deposits/`.
+ * «بررسی رسیدها» (canvas board 4): every card transfer of the company waiting for a decision,
+ * oldest first, each with the bank deposits that match it; only the holder of the account the
+ * money went to decides, the rest read. «حساب‌های من» and the account filter narrow it. Also the
+ * deposits no invoice took («واریزهای بی‌فاکتور») and, with an expense key, the expenses' invoice
+ * files («فاکتورهای هزینه», read only). Wide screens show the list beside the open item; phones
+ * open it in a sheet. Django: `receipts/`, `deposits/`, `expenses/?file=1`.
  */
 export default function ReceiptsPage() {
   const { t } = useTranslation('finance');
   const f = useFormat();
+  const user = useSession();
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get('tab') === 'deposits' ? 'deposits' : 'receipts';
-  const page = Math.max(1, Number(params.get('page')) || 1);
-  const receipts = useSuspenseQuery(receiptsQuery(tab === 'receipts' ? page : 1)).data;
-  const deposits = useSuspenseQuery(depositsQuery(tab === 'deposits' ? page : 1)).data;
+  const seesExpenses = Boolean(user && hasAnyPermission(user, EXPENSES_PERMISSIONS));
+  const view = reviewQueriesOf(params, seesExpenses);
+  const { tab, page, filter } = view;
+  const receipts = useSuspenseQuery(view.receipts).data;
+  const deposits = useSuspenseQuery(view.deposits).data;
+  // Only on its tab: the other two lists load with the page.
+  const expenses = useQuery({
+    ...expenseInvoicesQuery(view.expenses ? view.paged : filter),
+    enabled: view.expenses !== null,
+  }).data;
+  const expenseAccounts = useQuery({ ...expenseAccountsQuery, enabled: tab === 'expenses' }).data;
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const openId = Number(params.get('open')) || null;
 
@@ -44,8 +67,21 @@ export default function ReceiptsPage() {
       },
       { replace: true },
     );
-  const list = tab === 'receipts' ? receipts : deposits;
-  const pages = Math.max(1, Math.ceil(list.count / list.page_size));
+  const list = tab === 'receipts' ? receipts : tab === 'deposits' ? deposits : expenses;
+  const pages = list ? Math.max(1, Math.ceil(list.count / list.page_size)) : 1;
+  const onOpen = (id: number | null) => change({ open: id === null ? null : String(id) });
+
+  const accountOptions: MaskedAccount[] =
+    tab === 'expenses' ? (expenseAccounts?.results ?? []) : receipts.accounts;
+  const filters = tab !== 'deposits' && (
+    <ReviewFilters
+      accounts={accountOptions}
+      account={filter.account ?? null}
+      scope={filter.scope ?? 'all'}
+      mineCount={tab === 'expenses' ? expenses?.mine_count : receipts.mine_count}
+      onChange={(next) => change({ ...next, page: null, open: null })}
+    />
+  );
 
   return (
     <PageStack>
@@ -54,41 +90,67 @@ export default function ReceiptsPage() {
         label={t('receipts.tabsLabel')}
         value={tab}
         onChange={(value) =>
-          change({ tab: value === 'receipts' ? null : value, page: null, open: null })
+          // Accounts differ per list (expenses include cash boxes): the account filter resets.
+          change({
+            tab: value === 'receipts' ? null : value,
+            page: null,
+            open: null,
+            account: null,
+          })
         }
         options={[
           { value: 'receipts', label: t('receipts.tab'), count: f.number(receipts.count) },
           { value: 'deposits', label: t('deposits.tab'), count: f.number(deposits.count) },
+          ...(seesExpenses
+            ? [{ value: 'expenses' as const, label: t('expenseInvoices.tab') }]
+            : []),
         ]}
       />
+      {filters}
       {tab === 'receipts' ? (
         <MasterDetail
           rows={receipts.results}
           openId={openId}
           desktop={desktop}
-          empty={t('receipts.empty')}
+          empty={t(filter.scope === 'mine' ? 'receipts.emptyMine' : 'receipts.empty')}
           listLabel={t('receipts.list')}
-          onOpen={(id) => change({ open: id === null ? null : String(id) })}
+          onOpen={onOpen}
           renderRow={(row) => <ReceiptLine row={row} />}
           rowLabel={(row) => row.customer?.name ?? t('receipts.noCustomer')}
           renderDetail={(row, done, inSheet) => (
             <ReceiptDetail key={row.id} receipt={row} onDone={done} inSheet={inSheet} />
           )}
         />
-      ) : (
+      ) : tab === 'deposits' ? (
         <MasterDetail
           rows={deposits.results}
           openId={openId}
           desktop={desktop}
           empty={t('deposits.empty')}
           listLabel={t('deposits.list')}
-          onOpen={(id) => change({ open: id === null ? null : String(id) })}
+          onOpen={onOpen}
           renderRow={(row) => <DepositLine deposit={row} />}
           rowLabel={(row) => t('deposits.rowLabel', { id: f.digits(String(row.id)) })}
           renderDetail={(row, done, inSheet) => (
             <DepositDetail key={row.id} deposit={row} onDone={done} inSheet={inSheet} />
           )}
         />
+      ) : expenses ? (
+        <MasterDetail
+          rows={expenses.results}
+          openId={openId}
+          desktop={desktop}
+          empty={t('expenseInvoices.empty')}
+          listLabel={t('expenseInvoices.list')}
+          onOpen={onOpen}
+          renderRow={(row) => <ExpenseLine expense={row} />}
+          rowLabel={(row) => row.title}
+          renderDetail={(row, _done, inSheet) => (
+            <ExpenseInvoiceDetail key={row.id} expense={row} inSheet={inSheet} />
+          )}
+        />
+      ) : (
+        <Card className="h-40 animate-pulse" aria-busy="true" />
       )}
       {pages > 1 && (
         <Pager
@@ -98,6 +160,57 @@ export default function ReceiptsPage() {
         />
       )}
     </PageStack>
+  );
+}
+
+/** The account (at the start) and «همه / حساب‌های من» above the receipts and expense invoices. */
+function ReviewFilters({
+  accounts,
+  account,
+  scope,
+  mineCount,
+  onChange,
+}: {
+  accounts: MaskedAccount[];
+  account: number | null;
+  scope: Scope;
+  mineCount: number | undefined;
+  onChange: (values: Record<string, string | null>) => void;
+}) {
+  const { t } = useTranslation('finance');
+  const f = useFormat();
+  const m = useFinanceFormat();
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <SelectField
+        inline
+        hideLabel
+        label={t('review.account')}
+        value={account === null ? '' : String(account)}
+        onChange={(value) => onChange({ account: value || null })}
+        options={[
+          { value: '', label: t('review.allAccounts') },
+          ...accounts.map((item) => ({ value: String(item.id), label: m.account(item) })),
+        ]}
+      />
+      <ChoiceGroup
+        legend={t('review.scope')}
+        hideLegend
+        look="segmented"
+        value={scope}
+        onChange={(value) => onChange({ scope: value === 'mine' ? 'mine' : null })}
+        options={[
+          { value: 'all', label: t('review.all') },
+          {
+            value: 'mine',
+            label:
+              mineCount === undefined
+                ? t('review.mine')
+                : t('review.mineCount', { n: f.number(mineCount) }),
+          },
+        ]}
+      />
+    </div>
   );
 }
 
@@ -188,7 +301,11 @@ function ReceiptLine({ row }: { row: ReceiptRow }) {
         <span className="shrink-0 text-sm font-semibold tabular-nums">{m.toman(row.amount)}</span>
       </span>
       <span className="flex items-center justify-between gap-3">
-        <span className="truncate text-sm text-text-2">{row.title || m.invoice(row.id)}</span>
+        <span className="truncate text-sm text-text-2">
+          {row.mine || !row.holder
+            ? row.title || m.invoice(row.id)
+            : t('receipts.holderLine', { name: row.holder })}
+        </span>
         <Chip tone={MATCH_TONE[row.match.state]} small>
           {t(`match.short.${row.match.state}`)}
         </Chip>
@@ -216,6 +333,27 @@ function DepositLine({ deposit }: { deposit: Deposit }) {
         <Chip tone={DEPOSIT_TONE[deposit.state]} small>
           {t(`deposits.state.${deposit.state}`)}
         </Chip>
+      </span>
+    </span>
+  );
+}
+
+function ExpenseLine({ expense }: { expense: Expense }) {
+  const f = useFormat();
+  const m = useFinanceFormat();
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="truncate font-semibold">{expense.title}</span>
+        <span className="shrink-0 text-sm font-semibold tabular-nums">
+          {m.money(expense.amount, expense.currency)}
+        </span>
+      </span>
+      <span className="flex items-center justify-between gap-3">
+        <span className="truncate text-sm text-text-2">{m.account(expense.account)}</span>
+        <span className="shrink-0 text-xs text-text-2">
+          {f.dateShort(expense.at ?? expense.created_at)}
+        </span>
       </span>
     </span>
   );

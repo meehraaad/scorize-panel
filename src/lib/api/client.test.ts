@@ -41,6 +41,15 @@ describe('request', () => {
     document.cookie = 'csrftoken=; max-age=0';
   });
 
+  it('waits longer when a call asks for it', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    document.cookie = 'csrftoken=test';
+    await request('/api/slow-server/', { method: 'POST', body: {}, timeoutMs: 60_000 });
+    expect(timeout).toHaveBeenLastCalledWith(60_000);
+    document.cookie = 'csrftoken=; max-age=0';
+  });
+
   it('passes a caller cancel through unchanged', async () => {
     hangingFetch();
     const caller = new AbortController();

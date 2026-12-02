@@ -1,9 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { api } from '@/lib/api/client';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
-import '@/test/server';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 
 const AMIR = 6; // superuser: holds can_manage_support_staff (src/mocks/hr.ts)
@@ -62,6 +64,143 @@ describe('HR panel', () => {
     expect(within(overdue).getAllByText('پیگیری مدارک سفارت')).toHaveLength(2);
     await user.click(screen.getByRole('link', { name: /تیم‌ها/ }));
     expect(await screen.findByRole('list', { name: 'تیم‌ها' })).toBeInTheDocument();
+  });
+
+  const openSalesTeam = async (user: ReturnType<typeof userEvent.setup>) => {
+    loginAs(AMIR);
+    renderApp('/hr/staff/teams/sales');
+    return user.click(
+      await screen.findByRole('button', { name: 'دیدن ۳ کار عقب‌افتاده‌ی علی رضایی' }),
+    );
+  };
+
+  it('opens a person’s overdue tasks from their number, then their open ones', async () => {
+    const user = userEvent.setup();
+    await openSalesTeam(user);
+    const panel = await screen.findByRole('dialog', { name: 'کارهای علی رضایی' });
+    expect(within(panel).getByRole('button', { name: /عقب‌افتاده/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(await within(panel).findAllByRole('listitem')).toHaveLength(3);
+    expect(within(panel).getByText('۹ روز عقب')).toBeInTheDocument();
+    // A customer's task: only its kind.
+    expect(within(panel).getByText('پیگیری لید')).toBeInTheDocument();
+    expect(within(panel).getAllByText('درباره‌ی یک مشتری').length).toBeGreaterThan(0);
+
+    await user.click(within(panel).getByRole('button', { name: /کارهای باز/ }));
+    await waitFor(() => {
+      expect(within(panel).getAllByRole('listitem')).toHaveLength(9);
+    });
+    await user.click(within(panel).getByRole('button', { name: 'بستن' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('heading', { name: 'تیم فروش', level: 1 })).toBeInTheDocument();
+  });
+
+  it('loads a person’s next page of tasks', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('/api/hr/v1/staff/:id/tasks/', ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get('page'));
+        const row = (id: number) => ({
+          id,
+          title: `کار شماره‌ی ${String(id)}`,
+          about_customer: false,
+          kind: 'mine',
+          status: 'open',
+          due_at: '2026-11-20T10:00:00Z',
+          timed: true,
+          panel: 'sales',
+          automatic: false,
+          days_late: 3,
+        });
+        return HttpResponse.json({
+          count: 3,
+          page_size: 2,
+          results: page === 1 ? [row(1), row(2)] : [row(3)],
+        });
+      }),
+    );
+    await openSalesTeam(user);
+    const panel = await screen.findByRole('dialog', { name: 'کارهای علی رضایی' });
+    await user.click(await within(panel).findByRole('button', { name: '۱ کار دیگر' }));
+    expect(await within(panel).findByText('کار شماره‌ی 3')).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: /کار دیگر/ })).not.toBeInTheDocument();
+  });
+
+  it('says when nothing is overdue and when the list didn’t load', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('/api/hr/v1/staff/:id/tasks/', ({ request }) =>
+        new URL(request.url).searchParams.get('filter') === 'overdue'
+          ? HttpResponse.json({ count: 0, page_size: 15, results: [] })
+          : HttpResponse.json(
+              { detail: 'boom' },
+              { status: 500, headers: { 'X-Request-ID': 'abc123' } },
+            ),
+      ),
+    );
+    await openSalesTeam(user);
+    const panel = await screen.findByRole('dialog', { name: 'کارهای علی رضایی' });
+    expect(await within(panel).findByText('کار عقب‌افتاده‌ای ندارد')).toBeInTheDocument();
+    await user.click(within(panel).getByRole('button', { name: 'دیدن کارهای باز' }));
+    expect(
+      await within(panel).findByText('فهرست کارها نیامد', undefined, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText('abc123')).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'دوباره امتحان کنید' })).toBeInTheDocument();
+  });
+
+  /** AMIR as a plain staff member holding only these keys (the hours mock lets user 6 in). */
+  const amirWith = async (...codenames: string[]) => {
+    loginAs(AMIR);
+    const me = await api<Record<string, unknown>>('/profile/auth/v1/whoami/');
+    server.use(
+      http.get('/api/profile/auth/v1/whoami/', () =>
+        HttpResponse.json({
+          ...me,
+          is_superuser: false,
+          permissions: codenames.map((codename) => ({ codename })),
+          group_permissions: [],
+        }),
+      ),
+    );
+  };
+
+  it('sets the office line’s hours from «تلفن», through the same save as Sales', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    const router = renderApp('/hr');
+    const [phone] = await screen.findAllByRole('link', { name: 'تلفن' });
+    if (!phone) throw new Error('no «تلفن» link');
+    await user.click(phone);
+    expect(await screen.findByRole('heading', { name: 'ساعت کاری تلفن' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/hr/phone-hours');
+    const week = screen.getByRole('region', { name: 'ساعت پاسخ‌گویی' });
+    await user.click(within(week).getByRole('switch', { name: /^شنبه/ }));
+    await user.click(screen.getByRole('button', { name: 'ذخیره‌ی ساعت‌ها' }));
+    expect(await toasts().findByText(/^ذخیره شد/)).toBeInTheDocument();
+    const saved = await api<{ week: { day: string }[] }>('/sales/v1/calls/hours/');
+    expect(saved.week.map((row) => row.day)).toContain('sat');
+  });
+
+  it('hides «تلفن» from HR without the hours key', async () => {
+    await amirWith('can_manage_support_staff');
+    renderApp('/hr');
+    expect(await screen.findByRole('heading', { name: 'امروز', level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'تلفن' })).not.toBeInTheDocument();
+  });
+
+  it('opens just the hours page for the hours key alone', async () => {
+    await amirWith('can_manage_office_hours');
+    const router = renderApp('/hr');
+    expect(await screen.findByRole('heading', { name: 'ساعت کاری تلفن' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/hr/phone-hours');
+    // On a phone its one section is a tab of the bottom bar, not a lone «بیشتر».
+    const links = screen.getAllByRole('link', { name: 'تلفن' });
+    expect(links.some((link) => link.closest('nav')?.className.includes('bottom-0'))).toBe(true);
   });
 
   it('keeps people without the key out', async () => {

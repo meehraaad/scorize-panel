@@ -40,6 +40,7 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         // Enabled by the Docker build. Local builds can opt in for preview (docs/PWA.md).
         disable: env.VITE_ENABLE_PWA !== 'true',
+        // The page decides when to switch to a new worker (src/pwa/AutoUpdate.tsx): never mid-typing.
         registerType: 'prompt',
         injectRegister: false,
         manifest: false, // public/manifest.webmanifest is the source of truth

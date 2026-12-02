@@ -130,6 +130,37 @@ it('opens a customer on Work Desk and lets staff see completed tasks separately'
   expect(router.state.location.pathname).toBe('/executive/customers/1240/tasks');
 });
 
+it('opens a customer task in the shared task window', async () => {
+  const user = userEvent.setup();
+  server.use(
+    http.get('/api/staff/v1/tasks/123/', () =>
+      HttpResponse.json({
+        id: 123,
+        from: { name: 'Maryam Kazemi', role: '' },
+        created_at: '2026-11-24T10:00:00Z',
+        text: 'Review the documents',
+        person: null,
+        due_at: '2026-11-24T14:30:00Z',
+        status: 'open',
+        comments: 0,
+        reactions: [],
+        people: [],
+        body: '',
+        kind: 'mine',
+        role: 'owner',
+        origin: 'self',
+        panel: 'executive',
+        penalty: false,
+        watchers: [],
+        thread: [],
+      }),
+    ),
+  );
+  renderApp('/executive/customers/1240/tasks');
+  await user.click(await screen.findByRole('button', { name: /Review the documents/ }));
+  expect(await screen.findByRole('dialog')).toBeVisible();
+});
+
 it('requires a termination reason before changing the contract status in Reports', async () => {
   const user = userEvent.setup();
   renderApp('/executive/customers/1240/reports');

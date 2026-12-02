@@ -244,6 +244,10 @@ export const salesStaffHandlers = [
     const noFollowUp = query.get('no_follow_up') === '1';
     const idle = (row: { stage: string; follow_up_at: string | null }) =>
       ['contacted', 'consulted', 'offer'].includes(row.stage) && row.follow_up_at === null;
+    // Open leads nobody has phoned: here, the new ones with no contact yet.
+    const uncalled = query.get('uncalled') === '1';
+    const waiting = (row: { stage: string; last_contact: unknown }) =>
+      row.stage === 'new' && row.last_contact === null;
     // Each row's customer tags (S49); `?tag=` keeps the customers with it (on this page).
     return answer<LeadsData>(() =>
       fetchLeads(leads).then((data) => {
@@ -259,14 +263,27 @@ export const salesStaffHandlers = [
           }))
           .filter((row) => leads.tag === null || row.tags.includes(leads.tag))
           .filter((row) => consultationMatches(row.customer, consultation, consultationType))
-          .filter((row) => !noFollowUp || idle(row));
+          .filter((row) => !noFollowUp || idle(row))
+          .filter((row) => !uncalled || waiting(row));
         return {
           ...data,
-          supports: { ...data.supports, tags: true, consultations: true, no_follow_up: true },
-          stats: { ...data.stats, no_follow_up: data.results.filter(idle).length },
+          supports: {
+            ...data.supports,
+            tags: true,
+            consultations: true,
+            no_follow_up: true,
+            uncalled: true,
+          },
+          stats: {
+            ...data.stats,
+            no_follow_up: data.results.filter(idle).length,
+            uncalled: data.results.filter(waiting).length,
+          },
           sellers: manager ? MANAGER_TEAM : [],
           consultation_types: CONSULTATION_TYPES,
-          ...(leads.tag === null && !consulted && !noFollowUp ? {} : { count: results.length }),
+          ...(leads.tag === null && !consulted && !noFollowUp && !uncalled
+            ? {}
+            : { count: results.length }),
           results,
         };
       }),

@@ -13,7 +13,7 @@ import { useFormat } from '@/lib/i18n/useFormat';
 import { todayBoardQuery, todayWaitingQuery, todayCountsQuery, type CaseStage } from './api';
 import { DeadlineBoard } from './components/DeadlineBoard';
 import { WaitingList } from './components/WaitingList';
-import { casesPath, supervisorPath } from './paths';
+import { useCaseListPath } from './useCaseList';
 
 /** Stages linked under the list (the busy ones). */
 const STAGE_LINKS: readonly CaseStage[] = ['applying', 'documents', 'writing', 'admitted'];
@@ -26,6 +26,7 @@ export default function TodayPage() {
   const { t } = useTranslation('supervisor');
   const f = useFormat();
   const user = useUser();
+  const casesPath = useCaseListPath();
   const [boardPage, setBoardPage] = useState(1);
   const [waitingPage, setWaitingPage] = useState(1);
   const board = useQuery(todayBoardQuery(boardPage));
@@ -48,7 +49,7 @@ export default function TodayPage() {
         }
         subtitle={t('today.board.window')}
         actions={
-          <Link to={supervisorPath('files')} className={buttonClass('outline')}>
+          <Link to={casesPath()} className={buttonClass('outline')}>
             {t('today.allCases')}
           </Link>
         }

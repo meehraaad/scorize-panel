@@ -12,6 +12,9 @@ import { SectionCard } from '@/components/ui/SectionCard';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { Switch } from '@/components/ui/Switch';
 import CaseActivityPage from '@/features/supervisor/CaseActivityPage';
+import type { CaseData } from '@/features/supervisor/api';
+import { StageChip } from '@/features/supervisor/components/Chips';
+import { StageDialog } from '@/features/supervisor/components/StageDialog';
 import { ServicesCard } from '@/features/supervisor/components/ServicesCard';
 import { toast } from '@/lib/toast';
 import {
@@ -105,6 +108,7 @@ export default function CustomerReportsPage() {
           </Button>
           {history && <CaseActivityPage />}
           {file.services && <ServicesCard caseId={file.id} services={file.services} />}
+          <CaseStage file={file} />
           {contract && (
             <ContractStatus
               key={`${contract.status}:${contract.termination_reason ?? ''}`}
@@ -116,6 +120,32 @@ export default function CustomerReportsPage() {
         </>
       )}
     </PageStack>
+  );
+}
+
+/** The case's stage (documents, writing, applying…), as the supervisor panel's header changed it. */
+function CaseStage({ file }: { file: CaseData }) {
+  const { t } = useTranslation('supervisor');
+  const [open, setOpen] = useState(false);
+  return (
+    <SectionCard
+      id="case-stage"
+      title={t('cases.column.stage')}
+      variant="panel"
+      badge={<StageChip stage={file.stage} />}
+    >
+      <Button variant="outline" className="self-start" onClick={() => setOpen(true)}>
+        {t('case.changeStage')}
+      </Button>
+      <StageDialog
+        key={open ? `stage-${file.stage}` : 'stage-closed'}
+        caseId={file.id}
+        name={file.name}
+        stage={file.stage}
+        open={open}
+        onClose={() => setOpen(false)}
+      />
+    </SectionCard>
   );
 }
 

@@ -251,6 +251,7 @@
       "newWaiting": "لید تازه، بدون تماس",
       "oldest": "قدیمی‌ترین: {{age}}",
       "noneWaiting": "همه تماس گرفته شده‌اند",
+      "showUncalled": "دیدن تماس‌نگرفته‌ها",
       "today": "پیگیری امروز",
       "beforeNoon": "{{n}} تا قبل از ظهر",
       "overdue": "پیگیری عقب‌افتاده",
@@ -275,6 +276,8 @@
     "overdueOnly": "فقط عقب‌افتاده‌ها",
     "noFollowUpOnly": "بدون قدم بعدی",
     "noFollowUpCount": "بدون قدم بعدی ({{n}})",
+    "uncalledOnly": "تماس نگرفته",
+    "uncalledCount": "تماس نگرفته ({{n}})",
     "consultationMode": "حضوری یا غیرحضوری",
     "modeOption": {
       "all": "حضوری و غیرحضوری",
@@ -927,7 +930,8 @@
     "day": "روز",
     "dayReport": {
       "title": "کارهای این روز",
-      "subtitle": "{{sessions}} جلسه و {{contacts}} تماس یا پیام ثبت‌شده",
+      "subtitle": "{{sessions}} جلسه، و {{contacts}} تماس یا پیامی که خودتان در پنل ثبت کرده‌اید، از هر منبعی",
+      "open": "گزارش یک روز",
       "counts": "تعداد هر نوع",
       "count": "{{label}}: {{n}}",
       "empty": "در این روز تماس یا پیامی ثبت نشده.",

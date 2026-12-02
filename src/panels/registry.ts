@@ -47,7 +47,7 @@ const hasPanelRole = (roles: Role[], panel: PanelDefinition) =>
 
 export function panelsFor(user: SessionUser): PanelDefinition[] {
   const roles = getRoles(user);
-  return PANELS.filter((panel) => hasPanelRole(roles, panel));
+  return PANELS.filter((panel) => hasPanelRole(roles, panel) && !panel.retiredFor?.(user));
 }
 
 /**
