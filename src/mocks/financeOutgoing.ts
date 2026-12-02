@@ -9,7 +9,7 @@ import type {
   MoneyAccount,
   OutgoingRow,
 } from '@/features/finance/api';
-import { payRecurring } from './financeBoard';
+import { payRecurring, payWriter } from './financeBoard';
 import { forbidden, notFound, pageOf, storage } from './session';
 
 /**
@@ -419,6 +419,8 @@ export const outgoingHandlers = [
       if (answer === 'missing')
         return HttpResponse.json({ recurring: ['No such recurring payment.'] }, { status: 400 });
     }
+    if (body.writer !== undefined && payWriter(Number(body.writer)) === 'already_paid')
+      return conflict('already_paid');
     const waiting = open().find((item) => item.account === account.id && item.amount === amount);
     if (body.withdrawal && waiting?.id === body.withdrawal) {
       const made = expense({

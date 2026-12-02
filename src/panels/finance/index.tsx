@@ -4,8 +4,10 @@ import {
   ACCOUNTS_PERMISSIONS,
   ALL_ACCOUNTS_PERMISSION,
   BANK_SMS_PERMISSION,
+  EXPENSES_PERMISSIONS as EXPENSE_KEYS,
   FINANCE_PERMISSIONS,
   REPORTS_PERMISSION,
+  accountChangesQuery,
   accountsQuery,
   devicesQuery,
   handoversQuery,
@@ -24,6 +26,15 @@ import {
   waitingQuery,
 } from '@/features/finance/boardApi';
 import { ASSET_KEYS, FINANCE_PAGES, TRANSACTION_KEYS, hrefOf } from '@/features/finance/pages';
+import {
+  CLOSE_PERMISSION,
+  assetsQuery,
+  closeQuery,
+  netWorthQuery,
+  partnersQuery,
+  pricesQuery,
+  writerRatesQuery,
+} from '@/features/finance/nextApi';
 import { settingsQuery } from '@/features/finance/settingsApi';
 import { SettingsMenu } from '@/features/finance/settingsMenu';
 import { queryClient } from '@/lib/api/queryClient';
@@ -166,12 +177,21 @@ export const financePanel: PanelDefinition = {
           path: 'accounts',
           ...lazyPage(() => import('@/features/finance/AssetsPage'), ['finance'], {
             guard: holders(ACCOUNTS_PERMISSIONS),
-            // The turned-off accounts, for a manager of every account.
-            data: () => [
-              overviewQuery,
-              handoversQuery({ page: 1 }),
-              holds(ALL_ACCOUNTS_PERMISSION) && accountsQuery,
-            ],
+            // The turned-off accounts, for a manager of every account; the holdings and the net
+            // worth on «همه» and «ذخیره‌ها» (the default view for those who see them).
+            data: ({ request }) => {
+              const view = new URL(request.url).searchParams.get('view');
+              const holdings =
+                view !== 'accounts' && holds([REPORTS_PERMISSION, ALL_ACCOUNTS_PERMISSION]);
+              return [
+                overviewQuery,
+                handoversQuery({ page: 1 }),
+                holds(ALL_ACCOUNTS_PERMISSION) && accountsQuery,
+                holdings && assetsQuery,
+                holdings && view !== 'stores' && holds(REPORTS_PERMISSION) && netWorthQuery,
+                holdings && view === 'stores' && pricesQuery,
+              ];
+            },
             skeleton: 'list',
           }),
         },
@@ -182,6 +202,8 @@ export const financePanel: PanelDefinition = {
             data: ({ params }) => [
               accountsQuery,
               overviewQuery,
+              devicesQuery,
+              accountChangesQuery(Number(params.id)),
               ledgerQuery(Number(params.id)),
               holds(REPORTS_PERMISSION) &&
                 flowQuery(flowFilterOf(new URLSearchParams(), calendarKind(i18n.language))),
@@ -201,17 +223,48 @@ export const financePanel: PanelDefinition = {
             skeleton: 'list',
           }),
         },
+        // «بستن ماه و تقسیم سود»: a month's balance, open items, the split and the payouts.
+        {
+          path: 'close/:month',
+          ...lazyPage(() => import('@/features/finance/CloseMonthPage'), ['finance'], {
+            guard: holders(REPORTS_PERMISSION),
+            data: ({ params }) => [closeQuery(params.month ?? ''), accountsQuery],
+            skeleton: 'list',
+          }),
+        },
         // The pages the redesign folded into others: their old addresses still open the new place.
         { path: 'received', loader: () => redirect('/finance/transactions?tab=in') },
         { path: 'outgoing', loader: () => redirect('/finance/transactions?tab=out') },
-        { path: 'cash', loader: () => redirect('/finance/accounts#cash') },
+        { path: 'cash', loader: () => redirect('/finance/accounts?view=accounts#cash') },
         { path: 'templates', loader: () => redirect('/finance/settings/templates') },
         // «تنظیمات» (account menu): the main currency and rates, the bank-SMS templates.
         {
           path: 'settings',
           ...lazyPage(() => import('@/features/finance/SettingsPage'), ['finance'], {
             guard: holders(FINANCE_PERMISSIONS),
-            data: () => [settingsQuery, holds(ACCOUNTS_PERMISSIONS) && devicesQuery],
+            data: () => [
+              settingsQuery,
+              holds(ACCOUNTS_PERMISSIONS) && devicesQuery,
+              holds(ACCOUNTS_PERMISSIONS) && accountsQuery,
+              holds(ALL_ACCOUNTS_PERMISSION) && templatesQuery,
+              holds(ALL_ACCOUNTS_PERMISSION) && holds(BANK_SMS_PERMISSION) && unreadSmsQuery,
+            ],
+            skeleton: 'list',
+          }),
+        },
+        {
+          path: 'settings/writers',
+          ...lazyPage(() => import('@/features/finance/WritersPage'), ['finance'], {
+            guard: holders(EXPENSE_KEYS),
+            data: () => [writerRatesQuery],
+            skeleton: 'list',
+          }),
+        },
+        {
+          path: 'settings/partners',
+          ...lazyPage(() => import('@/features/finance/PartnersPage'), ['finance'], {
+            guard: holders([REPORTS_PERMISSION, CLOSE_PERMISSION]),
+            data: () => [partnersQuery],
             skeleton: 'list',
           }),
         },

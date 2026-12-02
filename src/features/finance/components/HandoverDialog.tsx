@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
-import { ChoiceGroup, SelectField, TextAreaField } from '@/components/ui/Choices';
+import { ChoiceGroup, TextAreaField } from '@/components/ui/Choices';
 import { Dialog } from '@/components/ui/Dialog';
 import { AmountField } from '@/components/ui/AmountField';
+import { Icon } from '@/components/ui/Icon';
 import { fieldErrors } from '@/lib/api/fieldErrors';
 import { toast } from '@/lib/toast';
 import type { CashData, Currency, HandoverOption } from '../api';
@@ -113,14 +114,15 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
       subtitle={t('cash.give.subtitle')}
       closeLabel={t('close')}
       footer={
-        <>
-          <Button disabled={give.isPending} onClick={send}>
-            {t('cash.give.save')}
-          </Button>
-          <Button variant="outline" onClick={onClose}>
-            {t('cancel')}
-          </Button>
-        </>
+        <Button
+          size="lg"
+          shape="rounded"
+          className="w-full font-extrabold"
+          disabled={give.isPending}
+          onClick={send}
+        >
+          {t('cash.give.save')}
+        </Button>
       }
     >
       <div className="flex flex-col gap-4">
@@ -128,44 +130,55 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
           <ChoiceGroup
             legend={t('cash.give.currency')}
             hideLegend
-            look="segmented"
+            look="trio"
             value={currency}
             onChange={pickCurrency}
-            options={currencies.map((value) => ({ value, label: t(`currency.${value}`) }))}
+            options={currencies.map((value) => ({
+              value,
+              label: `${t(`currencyMark.${value}`, { defaultValue: '' })} ${t(`currency.${value}`)}`,
+            }))}
           />
         )}
-        <SelectField
-          label={t('cash.give.from')}
-          value={giver ? String(giver.id) : ''}
-          error={tried && !giver ? t('cash.give.pickFrom') : undefined}
-          onChange={(value) => {
-            setFrom(value);
-            setTo('');
-          }}
-          options={[
-            { value: '', label: t('cash.give.pickFrom') },
-            ...sources.map((side) => ({ value: String(side.id), label: label(side) })),
-          ]}
-        />
-        <SelectField
-          label={t('cash.give.to')}
-          value={receiver ? String(receiver.id) : ''}
-          onChange={setTo}
-          disabled={!giver}
-          error={
-            wrong.to
-              ? t('cash.give.toRefused')
-              : tried && giver && !receiver
-                ? t('cash.give.pickTo')
-                : undefined
-          }
-          options={[
-            { value: '', label: t('cash.give.pickTo') },
-            ...receivers.map((side) => ({ value: String(side.id), label: label(side) })),
-          ]}
-        />
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+          <SideSelect
+            caption={t('cash.give.fromShort')}
+            label={t('cash.give.from')}
+            value={giver ? String(giver.id) : ''}
+            placeholder={t('cash.give.pickFrom')}
+            name={giver ? label(giver) : null}
+            detail={giver ? m.money(giver.available, giver.currency) : null}
+            error={tried && !giver}
+            onChange={(value) => {
+              setFrom(value);
+              setTo('');
+            }}
+            options={sources.map((side) => ({ value: String(side.id), label: label(side) }))}
+          />
+          <Icon name="chevronEnd" size={22} className="text-primary-text" />
+          <SideSelect
+            caption={t('cash.give.toShort')}
+            label={t('cash.give.to')}
+            value={receiver ? String(receiver.id) : ''}
+            placeholder={t('cash.give.pickTo')}
+            name={receiver ? label(receiver) : null}
+            detail={null}
+            highlight
+            disabled={!giver}
+            error={Boolean(wrong.to) || (tried && Boolean(giver) && !receiver)}
+            onChange={setTo}
+            options={receivers.map((side) => ({ value: String(side.id), label: label(side) }))}
+          />
+        </div>
+        {wrong.to && <p className="m-0 text-sm text-danger">{t('cash.give.toRefused')}</p>}
         <AmountField
           label={t('cash.give.amount')}
+          size="lg"
+          className="text-end text-[26px] font-extrabold"
+          trailing={
+            currency ? (
+              <span className="px-3 text-sm text-text-2">{t(`currency.${currency}`)}</span>
+            ) : undefined
+          }
           value={amount}
           onChange={setAmount}
           error={amountError}
@@ -199,7 +212,8 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
-        <p className="m-0 text-sm leading-6 text-text-2">
+        <p className="m-0 flex items-start gap-2 rounded-[14px] bg-info-tint px-4 py-3 text-[13px] leading-6 text-info">
+          <Icon name="clock" size={18} className="mt-0.5 flex-none" />
           {receiver
             ? t('cash.give.explain', {
                 name: receiver.holder?.name ?? receiver.title,
@@ -209,5 +223,65 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
         </p>
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * One side of the handover as the board's card («از · صندوق من · $۹٬۱۰۰»): a native select laid
+ * over it picks the box. `highlight`: the receiver, ringed in the brand colour.
+ */
+function SideSelect({
+  caption,
+  label,
+  value,
+  placeholder,
+  name,
+  detail,
+  options,
+  onChange,
+  highlight = false,
+  disabled = false,
+  error = false,
+}: {
+  caption: string;
+  label: string;
+  value: string;
+  placeholder: string;
+  name: string | null;
+  detail: string | null;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+  highlight?: boolean;
+  disabled?: boolean;
+  error?: boolean;
+}) {
+  return (
+    <label
+      className={`relative flex min-h-[84px] min-w-0 flex-col justify-center gap-0.5 rounded-[16px] px-4 py-3 focus-within:outline-2 focus-within:outline-focus ${
+        error
+          ? 'shadow-[inset_0_0_0_1.5px_var(--danger)]'
+          : highlight
+            ? 'shadow-[inset_0_0_0_2px_var(--primary)]'
+            : 'bg-canvas'
+      } ${disabled ? 'opacity-60' : 'cursor-pointer'}`}
+    >
+      <span className="text-[12px] text-text-2">{caption}</span>
+      <strong className="truncate text-[15px]">{name ?? placeholder}</strong>
+      {detail && <span className="text-[12px] text-text-2 tabular-nums">{detail}</span>}
+      <select
+        aria-label={label}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-not-allowed"
+      >
+        <option value="">{placeholder}</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

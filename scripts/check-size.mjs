@@ -93,7 +93,12 @@ import { gzipSync } from 'node:zlib';
 // month, transactions, receivables and payables, one account and the overview), the menu's count
 // (`NavBadge`, `me/waiting/`) and two arrow icons; the old receipts, received, outgoing and cash
 // routes are gone. 205.2 → 205.7 locally, plus CI's Node 24 margin (2026-12-02).
-const BUDGET_KB = { js: 205.9, css: 24.1 };
+// JS 207.6 / CSS 25.2: the finance boards' fidelity and next phases: twenty board icons in the shared
+// icon map (trophy, trend, coin, bank, …), the account card tones and the money hero, and the new
+// routes' data (writers' rates, partners, a month's close, holdings and net worth: `nextApi`, reads
+// only; their writes and pages stay lazy). 205.9 → 207.3 JS and 24.1 → 25.0 CSS locally, plus CI's
+// Node 24 margin (2026-12-02).
+const BUDGET_KB = { js: 207.6, css: 25.2 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

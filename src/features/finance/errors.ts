@@ -29,6 +29,20 @@ const CODES = [
   'no_rate',
   'already_paid',
   'recurring_off',
+  'rate_exists',
+  'used',
+  'duplicate',
+  'unread',
+  'other_account',
+  'too_long',
+  'sold',
+  'month_closed',
+  'open_items',
+  'not_over',
+  'legs',
+  'balance',
+  'currency',
+  'not_closed',
 ] as const;
 type Code = (typeof CODES)[number];
 const KNOWN_CODES: ReadonlySet<string> = new Set(CODES);

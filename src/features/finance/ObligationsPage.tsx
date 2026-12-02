@@ -6,10 +6,8 @@ import { Button } from '@/components/ui/Button';
 import { Chip, type ChipTone } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { IconButton } from '@/components/ui/IconButton';
 import { Notice } from '@/components/ui/Notice';
 import { PageStack } from '@/components/ui/PageColumns';
-import { ProgressBar } from '@/components/ui/Progress';
 import { hasAnyPermission } from '@/lib/auth/roles';
 import { useUser } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
@@ -17,11 +15,12 @@ import { toast } from '@/lib/toast';
 import { ALL_EXPENSES_PERMISSION, OWN_EXPENSES_PERMISSION, type Currency } from './api';
 import {
   obligationsQuery,
-  stepMonth,
   type ObligationsData,
   type Receivable,
   type RecurringState,
+  type WriterPayout,
 } from './boardApi';
+import { MonthPill } from './components/MonthPill';
 import { financeError } from './errors';
 import { useFinanceFormat } from './format';
 import { useRemindInstalment } from './mutations';
@@ -59,19 +58,19 @@ const PAYABLE_TONE: Record<RecurringState['state'], ChipTone> = {
  */
 export default function ObligationsPage() {
   const { t } = useTranslation('finance');
-  const f = useFormat();
   const user = useUser();
   const [params, setParams] = useSearchParams();
   const month = params.get('month');
   const { data } = useSuspenseQuery(obligationsQuery(month));
   const books = hasAnyPermission(user, [ALL_EXPENSES_PERMISSION, OWN_EXPENSES_PERMISSION]);
   const managesRecurring = hasAnyPermission(user, [ALL_EXPENSES_PERMISSION]);
-  const [paying, setPaying] = useState<RecurringState | null>(null);
+  const [paying, setPaying] = useState<RecurringState | WriterPayout | null>(null);
   const [adding, setAdding] = useState(false);
-  const go = (value: string) =>
+  const go = (value: string | null) =>
     setParams(
       (current) => {
-        current.set('month', value);
+        if (value) current.set('month', value);
+        else current.delete('month');
         return current;
       },
       { replace: true },
@@ -80,29 +79,15 @@ export default function ObligationsPage() {
   return (
     <PageStack>
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1">
-          <h1 className="m-0 font-display text-[26px] font-extrabold lg:text-[28px]">
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="m-0 font-display text-[26px] font-extrabold lg:text-[30px]">
             {t('obligations.title')}
           </h1>
-          <span className="ms-2 flex items-center gap-1">
-            <IconButton
-              icon="chevronEnd"
-              aria-label={t('month.previous')}
-              onClick={() => go(stepMonth(data.month, -1))}
-            />
-            <span className="text-sm font-semibold text-text-2">
-              {f.monthYear(`${data.first}T12:00:00`)}
-            </span>
-            <IconButton
-              icon="chevronStart"
-              aria-label={t('month.next')}
-              onClick={() => go(stepMonth(data.month, 1))}
-            />
-          </span>
+          <MonthPill value={data.month} onChange={go} />
         </div>
         {managesRecurring && (
-          <Button onClick={() => setAdding(true)}>
-            <Icon name="plus" size={18} />
+          <Button variant="outline" onClick={() => setAdding(true)}>
+            <Icon name="retry" size={18} />
             {t('obligations.newRecurring')}
           </Button>
         )}
@@ -127,7 +112,11 @@ export default function ObligationsPage() {
         {paying && (
           <ExpenseDialog
             expense={null}
-            pays={{ recurring: paying, period: data.month }}
+            pays={
+              'writer' in paying
+                ? { writer: paying, period: data.month }
+                : { recurring: paying, period: data.month }
+            }
             onClose={() => setPaying(null)}
           />
         )}
@@ -148,25 +137,40 @@ function Forecast({ data }: { data: ObligationsData }) {
   return (
     <section
       aria-label={t('obligations.forecast.label')}
-      className="flex flex-col gap-4 rounded-card bg-hero p-5 text-on-hero lg:p-7"
+      className="flex flex-col gap-5 rounded-[28px] bg-money-hero p-5 text-on-hero lg:px-8 lg:py-7"
     >
       <span className="text-[13px] text-on-hero-2">
         {t('obligations.forecast.until', { date: f.dateShort(`${data.last}T12:00:00`) })}
       </span>
-      <dl className="m-0 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className="m-0 grid grid-cols-2 items-center gap-5 lg:grid-cols-4">
         {FORECAST.map(({ key, sign }) => {
           const amount = forecast[key];
+          const end = key === 'end';
           return (
             <div
               key={key}
-              className={`flex flex-col gap-1 rounded-2xl px-4 py-3 ${key === 'end' ? 'bg-hero-current text-hero' : 'bg-hero-raised'}`}
+              className={`flex flex-col gap-1.5 ${
+                end
+                  ? 'rounded-[18px] border border-[#d4a65c]/55 bg-white/[0.06] px-5 py-4 text-[#f3d79c]'
+                  : ''
+              }`}
             >
-              <dt className={`text-[13px] ${key === 'end' ? '' : 'text-on-hero-2'}`}>
+              <dt
+                className={`text-[13px] ${
+                  key === 'coming'
+                    ? 'text-[#7fd8a6]'
+                    : key === 'going'
+                      ? 'text-hero-danger'
+                      : end
+                        ? ''
+                        : 'text-on-hero-2'
+                }`}
+              >
                 {sign && <span aria-hidden="true">{sign} </span>}
                 {t(`obligations.forecast.${key}`)}
               </dt>
-              <dd className="m-0 text-[22px] font-extrabold tabular-nums">
-                {key === 'end'
+              <dd className="m-0 text-[28px] leading-tight font-extrabold tabular-nums">
+                {end
                   ? t('obligations.forecast.about', { amount: m.money(amount, main) })
                   : m.money(amount, main)}
               </dd>
@@ -175,7 +179,7 @@ function Forecast({ data }: { data: ObligationsData }) {
         })}
       </dl>
       {late > 0 && (
-        <p className="m-0 text-sm text-on-hero-2">
+        <p className="m-0 text-[13px] text-on-hero-2">
           {t('obligations.forecast.ifLate', { amount: m.money(forecast.if_late_stay, main) })}
         </p>
       )}
@@ -205,51 +209,72 @@ function Receivables({ data }: { data: ObligationsData }) {
   return (
     <section
       aria-labelledby="obligations-in"
-      className="flex flex-col gap-4 rounded-card bg-surface p-5 lg:p-6"
+      className="flex flex-col overflow-hidden rounded-[26px] border border-hair bg-surface"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="obligations-in" className="m-0 font-display text-section font-bold">
-          {t('obligations.receivables')}
-        </h2>
-        <span className="text-sm text-text-2 tabular-nums">
-          {m.money(totals.received, data.main_currency)} / {m.money(all, data.main_currency)}
-        </span>
-      </div>
-      <ProgressBar
-        value={all ? (totals.received / all) * 100 : 0}
-        tone="good"
-        label={t('obligations.receivedShare')}
-      />
-      <div className="flex flex-wrap gap-2">
-        <Chip tone="good" dot small>
-          {t('obligations.received')}
-        </Chip>
-        {late > 0 && (
-          <Chip tone="warn" dot small>
-            {t('obligations.lateCount', { n: f.number(late) })}
-          </Chip>
-        )}
-        {coming > 0 && (
-          <Chip tone="neutral" dot small>
-            {t('obligations.comingCount', { n: f.number(coming) })}
-          </Chip>
-        )}
+      <div className="flex flex-col gap-3 px-5 pt-5 pb-4 lg:px-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="obligations-in" className="m-0 font-display text-section font-bold">
+            {t('obligations.receivables')}
+          </h2>
+          <span className="text-[13px] text-text-2">
+            {t('obligations.receivablesOf', { month: f.month(`${data.first}T12:00:00`) })}
+          </span>
+        </div>
+        <div className="flex items-center gap-3">
+          <div
+            role="img"
+            aria-label={t('obligations.receivedShare')}
+            className="flex h-2.5 flex-1 overflow-hidden rounded-full bg-track"
+          >
+            <span
+              className="h-full bg-good"
+              style={{ width: `${String(all ? (totals.received / all) * 100 : 0)}%` }}
+            />
+            <span
+              className="h-full bg-amber"
+              style={{ width: `${String(all ? (totals.late / all) * 100 : 0)}%` }}
+            />
+          </div>
+          <span className="text-[13px] font-bold tabular-nums">
+            {m.money(totals.received, data.main_currency)} / {m.money(all, data.main_currency)}
+          </span>
+        </div>
+        <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-[12px] text-text-2">
+          <li className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-good" aria-hidden="true" />
+            {t('obligations.receivedLegend')}
+          </li>
+          {late > 0 && (
+            <li className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-amber" aria-hidden="true" />
+              {t('obligations.lateLegend', { n: f.number(late) })}
+            </li>
+          )}
+          {coming > 0 && (
+            <li className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-track" aria-hidden="true" />
+              {t('obligations.comingLegend', { n: f.number(coming) })}
+            </li>
+          )}
+        </ul>
       </div>
       {data.receivables.length === 0 ? (
-        <EmptyState variant="inset" icon="check">
-          {t('obligations.noReceivables')}
-        </EmptyState>
+        <div className="px-5 pb-5">
+          <EmptyState variant="inset" icon="check">
+            {t('obligations.noReceivables')}
+          </EmptyState>
+        </div>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {data.receivables.map((row) => (
             <li
               key={row.id}
-              className="flex items-center gap-3 border-t border-hair py-3 first:border-t-0"
+              className="flex min-h-[72px] items-center gap-3 border-t border-hair px-5 py-3 lg:px-6"
             >
               <DayTile date={row.due} carried={row.carried} />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-semibold">{row.name}</span>
-                <span className="truncate text-[13px] text-text-2">{row.title}</span>
+                <span className="truncate font-bold">{row.name}</span>
+                <span className="truncate text-[12px] text-text-2">{row.title}</span>
               </span>
               <span className="flex flex-none flex-col items-end gap-1">
                 <strong className="tabular-nums">{m.money(row.amount, row.currency)}</strong>
@@ -265,8 +290,8 @@ function Receivables({ data }: { data: ObligationsData }) {
               </span>
               {row.state === 'late' && (
                 <Button
-                  variant="outline"
-
+                  variant="dark"
+                  shape="rounded"
                   disabled={remind.isPending}
                   onClick={() => send(row)}
                 >
@@ -286,9 +311,9 @@ function DayTile({ date, carried }: { date: string; carried: boolean }) {
   const { day, month } = f.dayMonth(`${date}T12:00:00`);
   return (
     <span
-      className={`flex w-12 flex-none flex-col items-center rounded-xl py-1.5 ${carried ? 'bg-warn-tint text-warn' : 'bg-canvas'}`}
+      className={`flex w-11 flex-none flex-col items-center rounded-xl py-1 ${carried ? 'bg-warn-tint text-warn' : ''}`}
     >
-      <strong className="text-base leading-tight tabular-nums">{day}</strong>
+      <strong className="text-lg leading-tight font-extrabold tabular-nums">{day}</strong>
       <span className="text-[11px] text-text-2">{month}</span>
     </span>
   );
@@ -306,7 +331,7 @@ function Payables({
   onPay,
 }: {
   data: ObligationsData;
-  onPay: ((row: RecurringState) => void) | null;
+  onPay: ((row: RecurringState | WriterPayout) => void) | null;
 }) {
   const { t } = useTranslation('finance');
   const f = useFormat();
@@ -318,32 +343,42 @@ function Payables({
   return (
     <section
       aria-labelledby="obligations-out"
-      className="flex flex-col gap-4 rounded-card bg-surface p-5 lg:p-6"
+      className="flex flex-col overflow-hidden rounded-[26px] border border-hair bg-surface"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="obligations-out" className="m-0 font-display text-section font-bold">
-          {t('obligations.payables')}
-        </h2>
-        <span className="text-sm text-text-2 tabular-nums">
-          {m.money(totals.paid, data.main_currency)} / {m.money(all, data.main_currency)}
-        </span>
+      <div className="flex flex-col gap-3 px-5 pt-5 pb-4 lg:px-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="obligations-out" className="m-0 font-display text-section font-bold">
+            {t('obligations.payables')}
+          </h2>
+          <span className="text-[13px] text-text-2">{t('obligations.payablesHint')}</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-track" aria-hidden="true">
+            <div
+              className="h-full rounded-full bg-text"
+              style={{ width: `${String(all ? (totals.paid / all) * 100 : 0)}%` }}
+            />
+          </div>
+          <span className="text-[13px] font-bold tabular-nums">
+            {m.money(totals.paid, data.main_currency)} / {m.money(all, data.main_currency)}
+          </span>
+        </div>
       </div>
-      <p className="m-0 text-[13px] text-text-2">{t('obligations.payablesHint')}</p>
-      <ul className="m-0 flex list-none flex-col p-0">
+      <ul className="m-0 flex list-none flex-col p-0 [&>li]:min-h-[72px] [&>li]:px-5 lg:[&>li]:px-6">
         {payroll ? (
           PAYROLL_PARTS.map((key) => {
             const amount =
               key === 'payroll' ? payroll.base : key === 'kpi' ? payroll.kpi : payroll.addition;
             if (key !== 'payroll' && !amount) return null;
             return (
-              <li
-                key={key}
-                className="flex items-center gap-3 border-t border-hair py-3 first:border-t-0"
-              >
+              <li key={key} className="flex items-center gap-3 border-t border-hair py-3">
                 <SourceIcon icon={SOURCE_ICON[key]} tone="info" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-semibold">{t(`obligations.payroll.${key}`)}</span>
-                  <span className="truncate text-[13px] text-text-2">
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="truncate font-bold">{t(`obligations.payroll.${key}`)}</span>
+                  <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-text-2">
+                    <span className="rounded-md bg-canvas px-1.5 py-0.5 font-semibold">
+                      {t('obligations.source.payroll')}
+                    </span>
                     {t('obligations.payroll.meta', { n: f.number(payroll.people) })}
                   </span>
                 </span>
@@ -357,7 +392,7 @@ function Payables({
             );
           })
         ) : (
-          <li className="flex items-center gap-3 border-t border-hair py-3 first:border-t-0">
+          <li className="flex items-center gap-3 border-t border-hair py-3">
             <SourceIcon icon="users" tone="info" />
             <span className="flex-1 text-sm text-text-2">{t('obligations.payroll.none')}</span>
             <Link to="/hr/pay" className="text-sm font-semibold text-primary-text">
@@ -368,9 +403,12 @@ function Payables({
         {data.recurring.map((row) => (
           <li key={row.id} className="flex items-center gap-3 border-t border-hair py-3">
             <SourceIcon icon="retry" tone="neutral" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate font-semibold">{row.title}</span>
-              <span className="truncate text-[13px] text-text-2">
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="truncate font-bold">{row.title}</span>
+              <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-text-2">
+                <span className="rounded-md bg-canvas px-1.5 py-0.5 font-semibold">
+                  {t('obligations.source.recurring')}
+                </span>
                 {t('obligations.everyMonth', { day: f.number(row.day) })}
               </span>
             </span>
@@ -387,13 +425,69 @@ function Payables({
               </Chip>
             </span>
             {row.state !== 'paid' && onPay && row.is_active && (
-              <Button onClick={() => onPay(row)}>{t('obligations.pay')}</Button>
+              <Button shape="rounded" onClick={() => onPay(row)}>
+                {t('obligations.pay')}
+              </Button>
+            )}
+          </li>
+        ))}
+        {data.writers.map((row) => (
+          <li
+            key={`writer-${String(row.writer.id)}`}
+            className="flex items-center gap-3 border-t border-hair py-3"
+          >
+            <span
+              aria-hidden="true"
+              className="flex size-11 flex-none items-center justify-center rounded-[14px] bg-warn-tint text-warn"
+            >
+              <Icon name="pen" size={18} />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="truncate font-bold">
+                {t('obligations.writer.title', { name: row.writer.name })}
+              </span>
+              <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-text-2">
+                <span className="rounded-md bg-canvas px-1.5 py-0.5 font-semibold">
+                  {t('obligations.source.writers')}
+                </span>
+                {t('obligations.writer.meta', { n: f.number(row.orders) })}
+              </span>
+              {row.missing.length > 0 && (
+                <span className="text-[12px] text-warn">
+                  {t('obligations.writer.missing', {
+                    kinds: f.list(
+                      row.missing.map((kind) => t(`writingKind.${kind}`, { defaultValue: kind })),
+                    ),
+                  })}{' '}
+                  <Link
+                    to="/finance/settings/writers"
+                    className="font-bold underline-offset-4 hover:underline"
+                  >
+                    {t('obligations.writer.rates')}
+                  </Link>
+                </span>
+              )}
+            </span>
+            <span className="flex flex-none flex-col items-end gap-1">
+              <strong className="tabular-nums">{m.money(row.amount, row.currency)}</strong>
+              <Chip tone={PAYABLE_TONE[row.state]} small>
+                {row.state === 'paid'
+                  ? t('obligations.paid')
+                  : row.state === 'late'
+                    ? t('obligations.daysLate', { n: f.number(row.days) })
+                    : t('obligations.daysLeft', { n: f.number(row.days) })}
+              </Chip>
+            </span>
+            {row.state !== 'paid' && onPay && (
+              <Button shape="rounded" onClick={() => onPay(row)}>
+                {t('obligations.pay')}
+              </Button>
             )}
           </li>
         ))}
       </ul>
-      {!payroll && data.recurring.length === 0 && (
-        <p className="m-0 text-sm text-text-2">{t('obligations.noPayables')}</p>
+      {!payroll && data.recurring.length === 0 && data.writers.length === 0 && (
+        <p className="m-0 px-5 pb-5 text-sm text-text-2">{t('obligations.noPayables')}</p>
       )}
     </section>
   );
@@ -403,7 +497,7 @@ function SourceIcon({ icon, tone }: { icon: IconName; tone: 'info' | 'neutral' }
   return (
     <span
       aria-hidden="true"
-      className={`flex size-10 flex-none items-center justify-center rounded-xl ${
+      className={`flex size-11 flex-none items-center justify-center rounded-[14px] ${
         tone === 'info' ? 'bg-info-tint text-info' : 'bg-neutral-tint text-neutral'
       }`}
     >

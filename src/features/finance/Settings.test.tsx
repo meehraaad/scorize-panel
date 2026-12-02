@@ -25,7 +25,9 @@ describe('finance settings («ارز اصلی و نرخ‌ها»)', () => {
   it('shows the main currency and each rate the way it reads best', async () => {
     loginAs(AMIR);
     renderApp('/finance/settings');
-    expect(await screen.findByRole('heading', { name: 'تنظیمات مالی', level: 1 })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'تنظیمات مالی', level: 1 }),
+    ).toBeInTheDocument();
     const rates = screen.getByRole('list', { name: 'نرخ ارزها' });
     expect(within(rates).getByText('۱۰۵٬۰۰۰ تومان = ۱ دلار')).toBeInTheDocument();
     expect(within(rates).getByText('۱ یورو = ۱٫۰۸ دلار')).toBeInTheDocument();
@@ -39,7 +41,7 @@ describe('finance settings («ارز اصلی و نرخ‌ها»)', () => {
     renderApp('/finance/settings');
     const rates = await screen.findByRole('list', { name: 'نرخ ارزها' });
     const toman = within(rates).getByText('تومان').closest('li') as HTMLElement;
-    await user.click(within(toman).getByRole('button', { name: 'ثبت نرخ امروز' }));
+    await user.click(within(toman).getByRole('button', { name: 'ثبت نرخ' }));
     await user.type(within(toman).getByLabelText('چند تومان = ۱ دلار'), '1000000');
     await user.click(within(toman).getByRole('button', { name: 'ثبت نرخ' }));
     expect(await within(toman).findByText(/خیلی فرق دارد/)).toBeInTheDocument();
@@ -47,7 +49,7 @@ describe('finance settings («ارز اصلی و نرخ‌ها»)', () => {
     await user.type(within(toman).getByLabelText('چند تومان = ۱ دلار'), '110000');
     await user.click(within(toman).getByRole('button', { name: 'ثبت نرخ' }));
     expect(await within(toman).findByText('۱۱۰٬۰۰۰ تومان = ۱ دلار')).toBeInTheDocument();
-    expect(within(toman).getByText('دستی')).toBeInTheDocument();
+    expect(within(toman).getByText(/دستی/)).toBeInTheDocument();
     expect(toasts().getByText('نرخ ثبت شد.')).toBeInTheDocument();
   });
 
@@ -55,7 +57,8 @@ describe('finance settings («ارز اصلی و نرخ‌ها»)', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/settings');
-    await user.selectOptions(await screen.findByLabelText('ارز اصلی'), 'toman');
+    await user.click(await screen.findByRole('button', { name: 'تغییر' }));
+    await user.selectOptions(screen.getByLabelText('ارز اصلی'), 'toman');
     await user.click(screen.getByRole('button', { name: 'ذخیرهٔ ارز اصلی' }));
     const rates = screen.getByRole('list', { name: 'نرخ ارزها' });
     expect(await within(rates).findByText('۱ دلار = ۱۰۵٬۰۰۰ تومان')).toBeInTheDocument();
@@ -64,8 +67,10 @@ describe('finance settings («ارز اصلی و نرخ‌ها»)', () => {
   it('only reads for someone without the accounts key, and keeps the tabs she may open', async () => {
     loginAs(FATEMEH);
     renderApp('/finance/settings');
-    expect(await screen.findByText('ارز اصلی: دلار')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'ثبت نرخ امروز' })).toBeNull();
+    const currency = await screen.findByRole('region', { name: 'ارز اصلی و نرخ‌ها' });
+    expect(within(currency).getByText('دلار')).toBeInTheDocument();
+    expect(within(currency).queryByRole('button', { name: 'تغییر' })).toBeNull();
+    expect(within(currency).queryByRole('button', { name: 'ثبت نرخ' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'قالب پیام بانک' })).toBeNull();
   });
 });

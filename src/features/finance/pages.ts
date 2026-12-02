@@ -1,5 +1,14 @@
 export interface FinanceSection {
-  id: 'month' | 'transactions' | 'obligations' | 'accounts' | 'flow' | 'currency' | 'templates';
+  id:
+    | 'month'
+    | 'transactions'
+    | 'obligations'
+    | 'accounts'
+    | 'flow'
+    | 'currency'
+    | 'templates'
+    | 'writers'
+    | 'partners';
   /** Relative to the panel root (`/finance`). */
   to: string;
   permission: string | readonly string[];
@@ -38,10 +47,16 @@ export const ASSET_SECTIONS = [
   { id: 'flow', to: 'flow', permission: REPORTS },
 ] as const satisfies readonly FinanceSection[];
 
-/** «تنظیمات» (from the account menu): the main currency and rates, the bank-SMS templates. */
+/** Owners close a month and split its profit (lang `MonthClose`). */
+export const CLOSE_KEY = 'can_close_month';
+
+/** «تنظیمات» (from the account menu): the main currency and rates, the bank-SMS templates, the
+ * writers' rates, and the partners and their shares. */
 export const SETTINGS_SECTIONS = [
   { id: 'currency', to: 'settings', permission: ANY },
   { id: 'templates', to: 'settings/templates', permission: ALL_ACCOUNTS },
+  { id: 'writers', to: 'settings/writers', permission: EXPENSES },
+  { id: 'partners', to: 'settings/partners', permission: [REPORTS, CLOSE_KEY] },
 ] as const satisfies readonly FinanceSection[];
 
 /** Every finance page in menu order: where someone without a page's key is sent instead. */

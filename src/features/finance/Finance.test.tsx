@@ -33,7 +33,7 @@ describe('finance panel', () => {
 
   it('sends a reviewer without the accounts key to the first page they may open', async () => {
     loginAs(FATEMEH);
-    renderApp('/finance/accounts');
+    renderApp('/finance/accounts?view=accounts');
     // Fatemeh reads the reports: the month is her first page.
     expect(await screen.findByRole('button', { name: 'ماه قبل' })).toBeInTheDocument();
     // The menu shows only what her keys open.
@@ -49,7 +49,9 @@ describe('finance panel', () => {
     const sheet = await screen.findByRole('dialog', { name: /^سارا محمدی/ });
     // The sheet's title names the customer: the detail doesn't repeat it.
     expect(within(sheet).queryByText('سارا محمدی')).toBeNull();
-    expect(within(sheet).getByText('یک واریز منطبق پیدا شد')).toBeInTheDocument();
+    expect(
+      within(sheet).getByText(/پیام بانک با همین مبلغ به همین حساب رسیده/),
+    ).toBeInTheDocument();
     expect(within(sheet).getByText(/مشاورهٔ یک‌ساعتهٔ آلمان · فاکتور/)).toBeInTheDocument();
     expect(within(sheet).getByText(/فروشنده: نیما رستمی/)).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'تأیید و فعال کردن خرید' }));
@@ -191,13 +193,14 @@ describe('finance panel', () => {
     loginAs(AMIR);
     renderApp('/finance/accounts/1');
     expect(
-      await screen.findByRole('heading', { name: 'ملت، حساب اصلی', level: 2 }),
+      await screen.findByRole('heading', { name: 'ملت، حساب اصلی', level: 1 }),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('switch', { name: /تأیید خودکار با پیام بانک/ }));
     expect(await toasts().findByText('ذخیره شد.')).toBeInTheDocument();
-    expect(await screen.findByLabelText('حداکثر مبلغ تأیید خودکار (تومان)')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'تاریخچه' }));
-    expect(await screen.findByText(/تأیید خودکار \(امیر عابدی\)/)).toBeInTheDocument();
+    expect(await screen.findByText('سقف تأیید خودکار')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'سابقهٔ تغییرات' }));
+    const history = await screen.findByRole('dialog', { name: /سابقهٔ تغییرات/ });
+    expect(await within(history).findByText(/تأیید خودکار \(امیر عابدی\)/)).toBeInTheDocument();
   });
 
   it('makes a cash box for a colleague with them as its holder', async () => {
@@ -213,7 +216,7 @@ describe('finance panel', () => {
             sent = body;
           });
     });
-    renderApp('/finance/accounts');
+    renderApp('/finance/accounts?view=accounts');
     await user.click(await screen.findByRole('button', { name: 'افزودن حساب' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText('نام حساب'), 'صندوق دلار نیما');
@@ -235,7 +238,7 @@ describe('finance panel', () => {
     loginAs(AMIR);
     renderApp('/finance/accounts/2');
     expect(
-      await screen.findByRole('heading', { name: 'سامان، فروش', level: 2 }),
+      await screen.findByRole('heading', { name: 'سامان، فروش', level: 1 }),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'غیرفعال کردن' }));
     await user.click(screen.getAllByRole('button', { name: 'غیرفعال کردن' }).at(-1) as HTMLElement);
@@ -259,9 +262,8 @@ describe('finance panel', () => {
           .then((body: unknown) => sent.push(body));
     });
     renderApp('/finance/accounts/1');
-    // The phones are one of the account's tabs.
-    await user.click(await screen.findByRole('button', { name: 'گوشی‌ها' }));
-    const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
+    // The phones are in the account's «پیامک بانک» card.
+    const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
     expect(within(phones).getByText(/۲ پیام خوانده نشد/)).toBeInTheDocument();
     await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
     // The account is already chosen: the form names it and can be sent as it is.
@@ -301,7 +303,7 @@ describe('finance panel', () => {
           .then((body: unknown) => sent.push(body));
     });
     renderApp('/finance/accounts/1?section=phones');
-    const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
+    const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
     await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
     const more = within(phones).getByRole('button', { name: 'حساب‌های دیگر این گوشی' });
     expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -327,7 +329,7 @@ describe('finance panel', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/accounts/1?section=phones');
-    const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
+    const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
     expect(within(phones).getByText('آیفون دفتر')).toBeInTheDocument();
     await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
     await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
@@ -340,10 +342,10 @@ describe('finance panel', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/accounts/2?section=phones');
-    const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
+    const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
     expect(within(phones).queryByText('آیفون دفتر')).toBeNull();
     expect(
-      within(phones).getByText('هنوز گوشی‌ای پیامک این حساب را نمی‌فرستد.'),
+      within(phones).getByText(/هنوز گوشی‌ای پیامک این حساب را نمی‌فرستد/),
     ).toBeInTheDocument();
     await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
     expect(within(phones).getByRole('form', { name: /اتصال گوشی به سامان/ })).toBeInTheDocument();
@@ -358,7 +360,7 @@ describe('finance panel', () => {
       ),
     );
     renderApp('/finance/accounts/1?section=phones');
-    const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
+    const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
     await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
     await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
     expect(await toasts().findByText('انجام نشد. دوباره امتحان کنید.')).toBeInTheDocument();
@@ -370,10 +372,9 @@ describe('finance panel', () => {
     loginAs(AMIR);
     renderApp('/finance/accounts/3?section=phones');
     expect(
-      await screen.findByRole('heading', { name: 'صندوق دلار دفتر', level: 2 }),
+      await screen.findByRole('heading', { name: 'صندوق دلار دفتر', level: 1 }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'گوشی‌ها' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'گوشی‌های پیامک بانک' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'پیامک بانک' })).toBeNull();
   });
 
   it('shows an unread SMS’s text on demand and starts a template from it', async () => {

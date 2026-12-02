@@ -47,6 +47,7 @@ const holds = (keys: Set<number>) => {
 
 let recurring: RecurringPayment[] = [];
 let paid = new Set<number>();
+let writersPaid = new Set<number>();
 let reminded: number[] = [];
 let nextId = 5000;
 
@@ -74,6 +75,7 @@ export function resetFinanceBoardMocks() {
     },
   ];
   paid = new Set([1]);
+  writersPaid = new Set();
   reminded = [];
   nextId = 5000;
 }
@@ -470,6 +472,22 @@ export const financeBoardHandlers = [
         net: 860_000_000,
       },
       recurring: states,
+      writers: [
+        {
+          writer: { id: 41, name: 'مینا نویسنده' },
+          orders: 6,
+          amount: 110_000_000,
+          kinds: [
+            { kind: 'sop', orders: 4, amount: 90_000_000 },
+            { kind: 'cv', orders: 2, amount: 20_000_000 },
+          ],
+          missing: [],
+          currency: 'toman',
+          state: writersPaid.has(41) ? 'paid' : 'due',
+          days: writersPaid.has(41) ? 0 : 19,
+          expense: writersPaid.has(41) ? { id: 9001, amount: 110_000_000, at: daysFrom(0) } : null,
+        },
+      ],
       totals,
       forecast: {
         today,
@@ -508,6 +526,13 @@ export function payRecurring(id: number): 'ok' | 'already_paid' | 'missing' {
   if (!recurring.some((item) => item.id === id)) return 'missing';
   if (paid.has(id)) return 'already_paid';
   paid.add(id);
+  return 'ok';
+}
+
+/** A writer's month paid (`expenses/` with `writer`): once a month (`unique_writer_period`). */
+export function payWriter(id: number): 'ok' | 'already_paid' {
+  if (writersPaid.has(id)) return 'already_paid';
+  writersPaid.add(id);
   return 'ok';
 }
 

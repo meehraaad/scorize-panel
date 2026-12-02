@@ -15,6 +15,20 @@ const loginAs = (id: number) => {
   localStorage.setItem('scorize.mock.session', String(id));
 };
 
+/** The expense form's account: cards to tap for a few accounts, a select past four. */
+async function pickAccount(
+  user: ReturnType<typeof userEvent.setup>,
+  dialog: HTMLElement,
+  id: string,
+  name: RegExp,
+) {
+  const select = await within(dialog)
+    .findByRole('combobox', { name: 'از کدام حساب' })
+    .catch(() => null);
+  if (select) await user.selectOptions(select, id);
+  else await user.click(within(dialog).getByRole('radio', { name }));
+}
+
 describe('money out, in «تراکنش‌ها»', () => {
   beforeEach(async () => {
     localStorage.clear();
@@ -45,7 +59,7 @@ describe('money out, in «تراکنش‌ها»', () => {
     expect(within(dialog).getByText('یک دسته انتخاب کنید.')).toBeInTheDocument();
     expect(within(dialog).getByText('یک خط بنویسید که برای چه بود.')).toBeInTheDocument();
     await user.click(within(dialog).getByText('هزینه‌های دفتری'));
-    await user.type(within(dialog).getByLabelText('یک خط توضیح'), 'کاغذ و کارتریج');
+    await user.type(within(dialog).getByLabelText('یک جمله'), 'کاغذ و کارتریج');
     await user.click(save);
     expect(await toasts().findByText(/ممنون، ثبت شد/)).toBeInTheDocument();
     await waitFor(() => {
@@ -59,7 +73,7 @@ describe('money out, in «تراکنش‌ها»', () => {
     renderApp('/finance/transactions?tab=waiting');
     await user.click(await screen.findByRole('button', { name: /شاید «خرید پذیرایی جلسه»/ }));
     const dialog = await screen.findByRole('dialog', { name: 'این پول برای چه بود؟' });
-    expect(within(dialog).getByText('خرید پذیرایی جلسه')).toBeInTheDocument();
+    expect(within(dialog).getByText(/خرید پذیرایی جلسه/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'بله، همین است' }));
     expect(await toasts().findByText(/دوبار شمرده نمی‌شود/)).toBeInTheDocument();
   });
@@ -77,7 +91,7 @@ describe('money out, in «تراکنش‌ها»', () => {
     await user.click(rows.find((row) => !row.textContent.includes('شاید')) as HTMLElement);
     const dialog = await screen.findByRole('dialog', { name: 'این پول برای چه بود؟' });
     await user.click(within(dialog).getByText('اجاره'));
-    await user.type(within(dialog).getByLabelText('یک خط توضیح'), 'اجاره');
+    await user.type(within(dialog).getByLabelText('یک جمله'), 'اجاره');
     await user.click(within(dialog).getByRole('button', { name: 'ثبت توضیح' }));
     expect(await toasts().findByText(/همین حالا توضیح داده شد/)).toBeInTheDocument();
   });
@@ -88,8 +102,8 @@ describe('money out, in «تراکنش‌ها»', () => {
     renderApp('/finance/transactions');
     await user.click(await screen.findByRole('button', { name: 'ثبت هزینه' }));
     const dialog = await screen.findByRole('dialog', { name: 'ثبت هزینه' });
-    await user.type(within(dialog).getByLabelText('عنوان'), 'شیرینی');
-    await user.selectOptions(within(dialog).getByLabelText('از حساب'), '1');
+    await user.type(within(dialog).getByLabelText('برای چه'), 'شیرینی');
+    await pickAccount(user, dialog, '1', /ملت، حساب اصلی/);
     await user.type(within(dialog).getByLabelText('مبلغ'), '250000');
     await user.click(within(dialog).getByText('هزینه‌های دفتری'));
     await user.click(within(dialog).getByRole('button', { name: 'ثبت هزینه' }));
@@ -104,8 +118,8 @@ describe('money out, in «تراکنش‌ها»', () => {
     renderApp('/finance/transactions?tab=out');
     await user.click(await screen.findByRole('button', { name: /^کاغذ و کارتریج/ }));
     const dialog = await screen.findByRole('dialog', { name: 'هزینه' });
-    await user.clear(within(dialog).getByLabelText('عنوان'));
-    await user.type(within(dialog).getByLabelText('عنوان'), 'کارتریج');
+    await user.clear(within(dialog).getByLabelText('برای چه'));
+    await user.type(within(dialog).getByLabelText('برای چه'), 'کارتریج');
     await user.click(within(dialog).getByRole('button', { name: 'ذخیره' }));
     expect(await toasts().findByText('تغییرها ذخیره شد.')).toBeInTheDocument();
   });
@@ -116,13 +130,13 @@ describe('money out, in «تراکنش‌ها»', () => {
     renderApp('/finance/transactions?tab=out');
     await user.click(await screen.findByRole('button', { name: 'ثبت هزینه' }));
     const dialog = await screen.findByRole('dialog', { name: 'ثبت هزینه' });
-    const accounts = within(within(dialog).getByLabelText('از حساب')).getAllByRole('option');
-    expect(accounts.map((option) => option.textContent)).toEqual([
-      'یک حساب انتخاب کنید',
-      expect.stringContaining('تجارت'),
-    ]);
-    await user.type(within(dialog).getByLabelText('عنوان'), 'آب معدنی');
-    await user.selectOptions(within(dialog).getByLabelText('از حساب'), '4');
+    // Only their own account: one card to tap.
+    const group = await within(dialog).findByRole('group', { name: 'از کدام حساب' });
+    const accounts = within(group).getAllByRole('radio');
+    expect(accounts).toHaveLength(1);
+    expect(accounts[0]?.closest('label')?.textContent).toContain('تجارت');
+    await user.type(within(dialog).getByLabelText('برای چه'), 'آب معدنی');
+    await user.click(accounts[0] as HTMLElement);
     // Persian digits, grouped as they are typed.
     await user.type(within(dialog).getByLabelText('مبلغ'), '۱۲۰۰۰۰');
     expect(within(dialog).getByLabelText('مبلغ')).toHaveValue('120,000');

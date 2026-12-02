@@ -24,7 +24,7 @@ describe('cash boxes, in «حساب‌ها و صندوق‌ها»', () => {
 
   it('shows each currency, who holds what, the waiting handover and the history', async () => {
     loginAs(AMIR);
-    renderApp('/finance/accounts');
+    renderApp('/finance/accounts?view=accounts');
     expect(
       await screen.findByRole('heading', { name: 'حساب‌ها و صندوق‌ها', level: 1 }),
     ).toBeInTheDocument();
@@ -45,7 +45,7 @@ describe('cash boxes, in «حساب‌ها و صندوق‌ها»', () => {
   it('records a handover, never above what the box can still hand over', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/accounts');
+    renderApp('/finance/accounts?view=accounts');
     await user.click(await screen.findByRole('button', { name: 'تحویل نقد' }));
     const dialog = await screen.findByRole('dialog', { name: 'ثبت تحویل' });
     await user.selectOptions(within(dialog).getByLabelText('از صندوق'), 'صندوق دفتر، امیر عابدی');
@@ -68,7 +68,7 @@ describe('cash boxes, in «حساب‌ها و صندوق‌ها»', () => {
   it('cancels a waiting handover', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/accounts');
+    renderApp('/finance/accounts?view=accounts');
     await user.click(await screen.findByRole('button', { name: 'لغو تحویل' }));
     // It asks once more first.
     const confirm = screen.getByRole('group', { name: 'این تحویل لغو شود؟' });

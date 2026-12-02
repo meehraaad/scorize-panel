@@ -27,7 +27,7 @@ describe('the withdrawal popup', () => {
     const popup = await screen.findByRole('dialog', { name: 'این پول برای چه بود؟' });
     expect(within(popup).getByText('برداشت ۱ از ۲')).toBeInTheDocument();
     await user.click(within(popup).getByText('هزینه‌های دفتری'));
-    await user.type(within(popup).getByLabelText('یک خط توضیح'), 'کاغذ');
+    await user.type(within(popup).getByLabelText('یک جمله'), 'کاغذ');
     await user.click(within(popup).getByRole('button', { name: 'ثبت توضیح' }));
     expect(await toasts().findByText(/برویم سراغ بعدی/)).toBeInTheDocument();
     // The next one opens in a fresh sheet; it fits a manual expense: «همین هزینه است؟» first.

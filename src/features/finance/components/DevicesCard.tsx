@@ -2,7 +2,6 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { TogglePill } from '@/components/ui/Choices';
 import { ConfirmIconButton } from '@/components/ui/ConfirmIconButton';
 import { CopyButton } from '@/components/ui/CopyButton';
@@ -13,7 +12,8 @@ import { toast } from '@/lib/toast';
 import { devicesQuery, type Account, type Device, type Pairing } from '../api';
 import { financeError } from '../errors';
 import { useFinanceFormat } from '../format';
-import { usePairing, useRevokeDevice } from '../mutations';
+import { useEditAccount, usePairing, useRevokeDevice } from '../mutations';
+import { SideCard } from './AccountParts';
 
 /**
  * «گوشی‌های پیامک بانک» of the picked bank account: the iPhones whose «اسکورایز پیامک» Shortcut
@@ -55,22 +55,22 @@ export function DevicesCard({
     pairing.mutate({ device: device.id }, { onSuccess: setCode, onError: failed });
 
   return (
-    // No flex basis here: in the page's column it became a 20rem height the card's overflow clipped.
-    <Card aria-labelledby="devices-title" className="flex min-w-0 flex-col gap-4 p-5 lg:p-7">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="devices-title" className="m-0 font-display text-lg font-bold">
-          {t('devices.title')}
-        </h2>
-        {!adding && !code && account.is_active && (
-          <Button variant="outline" onClick={() => setAdding(true)}>
+    <SideCard
+      title={t('account.smsCard')}
+      action={
+        !adding &&
+        !code &&
+        account.is_active && (
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="min-h-11 rounded-full px-2 text-[13px] font-bold text-primary-text hover:underline"
+          >
             {t('devices.add')}
-          </Button>
-        )}
-      </div>
-      <p className="m-0 text-sm leading-7 text-text-2">
-        {t('devices.hintFor', { account: m.account(account) })}
-      </p>
-
+          </button>
+        )
+      }
+    >
       {code && <PairingCode pairing={code} onDone={() => setCode(null)} />}
 
       {adding && (
@@ -86,7 +86,9 @@ export function DevicesCard({
       )}
 
       {devices.length === 0 && !adding && !code ? (
-        <span className="text-sm text-text-2">{t('devices.emptyFor')}</span>
+        <p className="m-0 text-sm leading-6 text-text-2">
+          {t('devices.hintFor', { account: m.account(account) })} {t('devices.emptyFor')}
+        </p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
           {devices.map((device) => (
@@ -100,7 +102,100 @@ export function DevicesCard({
           ))}
         </ul>
       )}
-    </Card>
+      <Senders account={account} />
+    </SideCard>
+  );
+}
+
+/** «فرستنده‌های مجاز»: the bank's sender ids, and a dashed «+ افزودن» that opens a small field. */
+function Senders({ account }: { account: Account }) {
+  const { t } = useTranslation('finance');
+  const edit = useEditAccount();
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState('');
+  const save = (sms_senders: string[], then?: () => void) =>
+    edit.mutate(
+      { id: account.id, sms_senders },
+      {
+        onSuccess: () => {
+          toast.success(t('accounts.saved'));
+          then?.();
+        },
+        onError: (error) => toast.error(t(financeError(error))),
+      },
+    );
+  return (
+    <div className="flex flex-col gap-2.5">
+      <span className="text-[13px] text-text-2">{t('account.sendersLabel')}</span>
+      <ul className="m-0 flex list-none flex-wrap items-center gap-2 p-0">
+        {account.sms_senders.map((sender) => (
+          <li
+            key={sender}
+            dir="ltr"
+            className="group flex h-9 items-center gap-1 rounded-full bg-canvas ps-3.5 pe-1.5 text-[13px] font-semibold"
+          >
+            {sender}
+            <button
+              type="button"
+              aria-label={t('accounts.removeSender', { sender })}
+              disabled={edit.isPending}
+              onClick={() => save(account.sms_senders.filter((item) => item !== sender))}
+              className="flex size-6 items-center justify-center rounded-full text-text-3 hover:bg-surface hover:text-danger"
+            >
+              <Icon name="close" size={13} />
+            </button>
+          </li>
+        ))}
+        {account.sms_senders.length < 5 && !open && (
+          <li>
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="flex h-9 items-center gap-1 rounded-full border border-dashed border-line-3 px-3.5 text-[13px] text-text-2 hover:text-text"
+            >
+              <Icon name="plus" size={14} />
+              {t('account.addSender')}
+            </button>
+          </li>
+        )}
+      </ul>
+      {open && (
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const sender = value.trim();
+            if (!/^[A-Za-z0-9+]{1,32}$/.test(sender)) {
+              toast.error(t('accounts.senderInvalid'));
+              return;
+            }
+            save([...new Set([...account.sms_senders, sender])], () => {
+              setValue('');
+              setOpen(false);
+            });
+          }}
+        >
+          <input
+            autoFocus
+            dir="ltr"
+            aria-label={t('accounts.addSender')}
+            maxLength={32}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            className="h-10 min-w-0 flex-1 rounded-full bg-canvas px-4 text-sm outline-none focus-visible:outline-2 focus-visible:outline-focus"
+          />
+          <Button type="submit" disabled={!value.trim() || edit.isPending}>
+            {t('accounts.addSenderAction')}
+          </Button>
+          <IconButton
+            icon="close"
+            tone="muted"
+            aria-label={t('cancel')}
+            onClick={() => setOpen(false)}
+          />
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -124,7 +219,7 @@ function useSecondsLeft(until: string) {
 
 const PAIRING_SECONDS = 15 * 60;
 
-function PairingCode({ pairing, onDone }: { pairing: Pairing; onDone: () => void }) {
+export function PairingCode({ pairing, onDone }: { pairing: Pairing; onDone: () => void }) {
   const { t } = useTranslation('finance');
   const f = useFormat();
   const m = useFinanceFormat();
@@ -134,16 +229,23 @@ function PairingCode({ pairing, onDone }: { pairing: Pairing; onDone: () => void
   return (
     <section
       aria-labelledby="pairing-title"
-      className="flex flex-col gap-3 rounded-2xl bg-canvas p-4 shadow-[inset_0_0_0_1px_var(--line-2)]"
+      className="flex flex-col items-center gap-3 rounded-[18px] border-2 border-dashed border-primary/35 px-4 py-5 text-center"
     >
-      <h3 id="pairing-title" className="m-0 text-base font-bold">
+      <h3 id="pairing-title" className="sr-only">
         {pairing.device ? t('devices.rePairTitle') : t('devices.codeTitle')}
       </h3>
+      {/* Announced once it expires, not on every tick. */}
+      <span
+        aria-live={expired ? 'polite' : 'off'}
+        className={`text-[12px] ${expired ? 'text-warn' : 'text-text-2'}`}
+      >
+        {expired ? t('devices.codeExpired') : t('devices.codeBox', { clock })}
+      </span>
       <div className="flex items-center gap-2">
         <output
           dir="ltr"
           aria-label={t('devices.code')}
-          className={`flex-1 font-display text-3xl font-bold tracking-[0.2em] tabular-nums ${
+          className={`font-display text-[34px] leading-none font-extrabold tracking-[0.18em] tabular-nums ${
             expired ? 'text-text-3 line-through' : ''
           }`}
         >
@@ -151,30 +253,24 @@ function PairingCode({ pairing, onDone }: { pairing: Pairing; onDone: () => void
         </output>
         {!expired && <CopyButton text={pairing.code} label={t('devices.copyCode')} />}
       </div>
-      <div className="h-1 overflow-hidden rounded-full bg-track" aria-hidden="true">
+      <div className="h-1 w-full overflow-hidden rounded-full bg-track" aria-hidden="true">
         <div
           className="h-full rounded-full bg-primary transition-[width] duration-1000 ease-linear"
           style={{ width: `${String(Math.min(100, (left / PAIRING_SECONDS) * 100))}%` }}
         />
       </div>
-      {/* Announced once it expires, not on every tick. */}
-      <span
-        aria-live={expired ? 'polite' : 'off'}
-        className={`text-sm ${expired ? 'text-warn' : 'text-text-2'}`}
-      >
-        {expired ? t('devices.codeExpired') : t('devices.codeLeft', { clock })}
-      </span>
-      <span className="text-sm text-text-2">
+      <span className="text-[13px] text-text-2">
+        {t('devices.once')}{' '}
         {t('devices.codeFor', {
           accounts: f.list(pairing.wallets.map((wallet) => m.account(wallet))),
         })}
       </span>
-      <ol className="m-0 flex list-decimal flex-col gap-1.5 ps-5 text-sm leading-7 [&:lang(fa)]:list-[persian]">
+      <ol className="m-0 flex list-decimal flex-col gap-1 self-stretch ps-5 text-start text-[13px] leading-6 text-text-2 [&:lang(fa)]:list-[persian]">
         <li>{t('devices.step1')}</li>
         <li>{t('devices.step2')}</li>
         <li>{pairing.device ? t('devices.step3Again') : t('devices.step3')}</li>
       </ol>
-      <Button variant="quiet" className="self-start" onClick={onDone}>
+      <Button variant="quiet" onClick={onDone}>
         {expired ? t('devices.close') : t('devices.done')}
       </Button>
     </section>
@@ -199,25 +295,46 @@ function DeviceRow({
   const seen = device.last_seen_at
     ? t('devices.seen', { when: f.timeAgo(device.last_seen_at) })
     : t('devices.neverSeen');
+  // When the row was drawn first: a phone quiet for a day since then is shown in amber.
+  const [now] = useState(() => Date.now());
+  const fresh =
+    device.last_seen_at !== null && now - new Date(device.last_seen_at).getTime() < 86_400_000;
   return (
     <li
-      className={`flex items-center gap-3 rounded-2xl p-3.5 shadow-[inset_0_0_0_1px_var(--line-2)] ${
+      className={`flex items-center gap-3 rounded-[18px] bg-canvas p-3.5 ${
         device.is_active ? '' : 'opacity-70'
       }`}
     >
       <span
         aria-hidden="true"
-        className={`size-2.5 flex-none rounded-full ${device.is_active ? 'bg-good' : 'bg-text-3'}`}
-      />
+        className="flex size-10 flex-none items-center justify-center rounded-xl bg-surface text-text"
+      >
+        <Icon name="tablet" size={18} />
+      </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-semibold">{device.name}</span>
-        <span className="text-xs leading-5 text-text-2">
-          {device.is_active
-            ? `${f.list(device.wallets.map((wallet) => m.account(wallet)))} · ${seen}`
-            : t('devices.revokedAt', { when: f.date(device.revoked_at ?? device.created_at) })}
-        </span>
+        <span className="font-bold">{device.name}</span>
+        {device.is_active ? (
+          <span
+            className={`flex items-center gap-1.5 text-[12px] ${fresh ? 'text-good' : 'text-warn'}`}
+          >
+            <span
+              aria-hidden="true"
+              className={`size-1.5 rounded-full ${fresh ? 'bg-good' : 'bg-warn'}`}
+            />
+            {seen}
+          </span>
+        ) : (
+          <span className="text-[12px] text-text-2">
+            {t('devices.revokedAt', { when: f.date(device.revoked_at ?? device.created_at) })}
+          </span>
+        )}
+        {device.is_active && device.wallets.length > 1 && (
+          <span className="truncate text-[12px] text-text-2">
+            {f.list(device.wallets.map((wallet) => m.account(wallet)))}
+          </span>
+        )}
         {device.unread_count > 0 && (
-          <span className="text-xs leading-5 text-warn">
+          <span className="text-[12px] leading-5 text-warn">
             {t('devices.unread', {
               n: f.number(device.unread_count),
               when: device.last_unread_at ? f.timeAgo(device.last_unread_at) : '',
@@ -226,13 +343,15 @@ function DeviceRow({
         )}
       </span>
       {device.is_active && (
-        <IconButton
-          icon="retry"
-          tone="muted"
+        <button
+          type="button"
           aria-label={t('devices.rePair', { name: device.name })}
           disabled={busy}
           onClick={onRePair}
-        />
+          className="min-h-11 flex-none rounded-full px-2 text-[13px] font-bold text-primary-text hover:underline disabled:opacity-50"
+        >
+          {t('devices.rePairShort')}
+        </button>
       )}
       {device.is_active && managesAll && (
         <ConfirmIconButton

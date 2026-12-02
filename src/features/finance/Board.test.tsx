@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
+import { payWriter } from '@/mocks/financeBoard';
 import { renderApp } from '@/test/renderApp';
 import '@/test/server';
 import { toasts } from '@/test/toasts';
@@ -40,8 +41,20 @@ describe('the redesigned finance panel', () => {
     expect(within(waiting).getByText('برداشت بی‌توضیح')).toBeInTheDocument();
     // The accounts by their names, never their numbers.
     const balances = screen.getByRole('region', { name: 'موجودی حساب‌ها' });
-    expect(within(balances).getByText('ملت، حساب اصلی')).toBeInTheDocument();
+    expect(within(balances).getByText(/^ملت، حساب اصلی/)).toBeInTheDocument();
     expect(within(balances).queryByText(/••••/)).toBeNull();
+  });
+
+  it('puts the earlier month on the start side, pointing to it', async () => {
+    loginAs(AMIR);
+    renderApp('/finance');
+    const previous = await screen.findByRole('button', { name: 'ماه قبل' });
+    const next = screen.getByRole('button', { name: 'ماه بعد' });
+    // Start side first (right in Persian), as the week and date pickers do.
+    expect(previous.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Its chevron is the start-pointing one (mirrored in RTL), never the end one.
+    expect(previous.querySelector('path')?.getAttribute('d')).toBe('m15 18-6-6 6-6');
+    expect(next.querySelector('path')?.getAttribute('d')).toBe('m9 18 6-6-6-6');
   });
 
   it('counts what waits for me on the menu', async () => {
@@ -58,14 +71,14 @@ describe('the redesigned finance panel', () => {
   it('shows the accounts as cards by name, a gap first, and opens one', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/accounts');
+    renderApp('/finance/accounts?view=accounts');
     expect(await screen.findByText(/«سامان، فروش» با بانک/)).toBeInTheDocument();
     const card = screen.getByRole('link', { name: /^ملت، حساب اصلی/ });
     expect(within(card).getByText('در فروش')).toBeInTheDocument();
     expect(within(card).getByText('آمد این ماه')).toBeInTheDocument();
     await user.click(card);
     expect(
-      await screen.findByRole('heading', { name: 'ملت، حساب اصلی', level: 2 }),
+      await screen.findByRole('heading', { name: 'ملت، حساب اصلی', level: 1 }),
     ).toBeInTheDocument();
     const ledger = await screen.findByRole('table');
     expect(within(ledger).getByText('اجارهٔ دفتر')).toBeInTheDocument();
@@ -104,17 +117,42 @@ describe('the redesigned finance panel', () => {
     const payables = await screen.findByRole('region', { name: 'پرداختنی‌ها' });
     // Rent is paid this month; the servers aren't.
     expect(within(payables).getByText('پرداخت شد')).toBeInTheDocument();
-    await user.click(within(payables).getByRole('button', { name: 'پرداخت' }));
+    const servers = within(payables).getByText('سرورها و اینترنت').closest('li') as HTMLElement;
+    await user.click(within(servers).getByRole('button', { name: 'پرداخت' }));
     const dialog = await screen.findByRole('dialog', { name: 'پرداخت «سرورها و اینترنت»' });
     // Filled from the recurring payment.
-    expect(within(dialog).getByLabelText('عنوان')).toHaveValue('سرورها و اینترنت');
-    await within(dialog).findByRole('option', { name: 'صندوق دلار دفتر' });
-    await user.selectOptions(within(dialog).getByLabelText('از حساب'), 'صندوق دلار دفتر');
+    expect(within(dialog).getByLabelText('برای چه')).toHaveValue('سرورها و اینترنت');
+    // A few accounts are cards to tap (a select past four).
+    await user.click(await within(dialog).findByRole('radio', { name: /صندوق دلار دفتر/ }));
     await user.click(within(dialog).getByRole('button', { name: 'ثبت هزینه' }));
     expect(await toasts().findByText('هزینه ثبت شد.')).toBeInTheDocument();
     await waitFor(() => {
-      expect(within(payables).getAllByText('پرداخت شد')).toHaveLength(2);
+      expect(within(servers).getByText('پرداخت شد')).toBeInTheDocument();
     });
+  });
+
+  it('pays a writer for the month’s delivered orders, once', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/obligations');
+    const payables = await screen.findByRole('region', { name: 'پرداختنی‌ها' });
+    const row = within(payables)
+      .getByText('نیروی نگارش · مینا نویسنده')
+      .closest('li') as HTMLElement;
+    expect(within(row).getByText(/۶ سفارش تحویل‌شده/)).toBeInTheDocument();
+    await user.click(within(row).getByRole('button', { name: 'پرداخت' }));
+    const dialog = await screen.findByRole('dialog', { name: /نیروی نگارش · مینا نویسنده/ });
+    // The owed amount and «نیروی نگارش» are filled in; the amount stays editable.
+    expect(within(dialog).getByLabelText('مبلغ')).toHaveValue('110,000,000');
+    await user.click(await within(dialog).findByRole('radio', { name: /ملت، حساب اصلی/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'ثبت هزینه' }));
+    expect(await toasts().findByText('هزینه ثبت شد.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(within(row).getByText('پرداخت شد')).toBeInTheDocument();
+    });
+    expect(within(row).queryByRole('button', { name: 'پرداخت' })).toBeNull();
+    // A second payment for the month (another tab, a double click) is refused.
+    expect(payWriter(41)).toBe('already_paid');
   });
 
   it('adds a recurring payment on a day every month has', async () => {
@@ -143,9 +181,12 @@ describe('the redesigned finance panel', () => {
     const phones = await screen.findByRole('region', { name: 'گوشی‌های پیامک بانک' });
     expect(within(phones).getByText('آیفون دفتر')).toBeInTheDocument();
     expect(within(phones).getByText('ملت، حساب اصلی')).toBeInTheDocument();
-    expect(within(phones).getByRole('link', { name: 'مدیریت ←' })).toHaveAttribute(
+    // A phone opens its account's page, where it is reconnected or revoked.
+    expect(within(phones).getByRole('link', { name: /آیفون دفتر/ })).toHaveAttribute(
       'href',
-      '/finance/accounts/1?section=phones',
+      '/finance/accounts/1',
     );
+    // «اتصال گوشی» makes a code here for a picked account.
+    expect(await within(phones).findByRole('button', { name: 'اتصال گوشی' })).toBeInTheDocument();
   });
 });

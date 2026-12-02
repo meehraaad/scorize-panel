@@ -68,6 +68,8 @@ export interface MonthLine {
 }
 
 export interface MonthData {
+  /** The month before this one while it isn't closed (`1405-08`): the page's banner. */
+  unclosed?: MonthValue | null;
   month: MonthValue;
   first: string;
   last: string;
@@ -316,6 +318,20 @@ export interface Payroll {
   net: number;
 }
 
+/** A writer's pay for the orders they delivered in the month (tomans), paid once a month. */
+export interface WriterPayout {
+  writer: { id: number; name: string };
+  orders: number;
+  amount: number;
+  kinds: { kind: string; orders: number; amount: number }[];
+  /** Kinds with no rate: left out of `amount`, never counted as 0. */
+  missing: string[];
+  currency: Currency;
+  state: 'paid' | 'late' | 'due';
+  days: number;
+  expense: { id: number; amount: number; at: string } | null;
+}
+
 export interface ObligationsData {
   month: MonthValue;
   first: string;
@@ -325,6 +341,7 @@ export interface ObligationsData {
   receivables: Receivable[];
   payroll: Payroll | null;
   recurring: RecurringState[];
+  writers: WriterPayout[];
   totals: {
     receivables: { received: number; late: number; coming: number };
     payables: { paid: number; left: number };

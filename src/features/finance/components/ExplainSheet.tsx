@@ -10,9 +10,8 @@ import { type Explanation, type ExpenseCategory } from '../api';
 import { financeError } from '../errors';
 import { useFinanceFormat } from '../format';
 import { useExplain } from '../mutations';
-import { AmountHeader } from './AmountHeader';
 import { CategoryPicker } from './CategoryPicker';
-import { ExpenseFile } from './ExpenseFile';
+import { AttachButton, ExpenseFile } from './ExpenseFile';
 
 /**
  * «این پول برای چه بود؟» (canvas board 5): one withdrawal, its amount large, a few familiar
@@ -79,68 +78,66 @@ export function ExplainSheet({
       onClose={onLater}
       guard={category !== null || title.trim() !== '' || note.trim() !== '' || file !== null}
       title={t('explain.title')}
-      closeLabel={t('close')}
+      closeLabel={laterLabel}
       footer={
-        <>
-          {!(asking && ask.match) && (
-            <Button disabled={explain.isPending} onClick={submit}>
-              {t('explain.save')}
-            </Button>
-          )}
-          <Button variant="outline" onClick={onLater}>
-            {laterLabel}
+        <div className="flex w-full gap-2.5">
+          <AttachButton file={file} onChange={setFile} disabled={explain.isPending} />
+          <Button
+            variant="dark"
+            size="lg"
+            shape="rounded"
+            className="flex-1 font-extrabold"
+            disabled={explain.isPending}
+            onClick={submit}
+          >
+            {t('explain.save')}
           </Button>
-        </>
+        </div>
       }
     >
       <div className="flex flex-col gap-5">
-        <div className="flex flex-col gap-1">
-          {step && step.count > 1 && (
-            <p className="m-0 text-sm text-text-2">
-              {t('explain.step', { n: f.number(step.n), count: f.number(step.count) })}
-            </p>
-          )}
-          <AmountHeader
-            amount={m.signed('−', ask.amount, ask.currency)}
-            where={t('explain.from', {
+        {step && step.count > 1 && (
+          <p className="m-0 text-sm text-text-2">
+            {t('explain.step', { n: f.number(step.n), count: f.number(step.count) })}
+          </p>
+        )}
+        <div className="flex flex-col items-center gap-1 rounded-[20px] bg-danger-tint px-4 py-5 text-center">
+          <strong className="font-display text-[34px] leading-tight font-extrabold tabular-nums">
+            {m.signed('−', ask.amount, ask.currency)}
+          </strong>
+          <span className="text-[13px] text-text-2">
+            {t('explain.from', {
               account: m.account(ask.account),
               when: t('explain.when', { day: f.dateShort(when), time: f.time(when) }),
             })}
-          >
-            {!ask.holder && <p className="m-0 text-sm text-warn">{t('explain.noHolder')}</p>}
-          </AmountHeader>
+          </span>
+          {!ask.holder && <span className="text-sm text-warn">{t('explain.noHolder')}</span>}
         </div>
 
-        {asking && ask.match ? (
+        {asking && ask.match && (
           <section
             aria-labelledby={`${fileId}-match`}
-            className="flex flex-col gap-4 rounded-3xl bg-tint p-5"
+            className="flex flex-col gap-3 rounded-[20px] border border-primary/20 bg-tint/60 p-4"
           >
-            <h3 id={`${fileId}-match`} className="m-0 text-base font-bold">
-              {t('explain.match.title')}
+            <h3 id={`${fileId}-match`} className="m-0 text-[15px] font-bold">
+              {t('explain.matchQuestion', {
+                title: ask.match.title || t(`category.${ask.match.category}`),
+              })}
             </h3>
-            <div className="flex items-start justify-between gap-3">
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="font-semibold">
-                  {ask.match.title || t(`category.${ask.match.category}`)}
-                </span>
-                <span className="text-sm text-text-2">
-                  {t('explain.match.booked', {
-                    name: ask.match.by?.name ?? '—',
-                    when: f.dateShort(ask.match.at),
-                  })}
-                </span>
-              </span>
-              <span className="text-sm font-semibold tabular-nums">
-                {m.money(ask.match.amount, ask.currency)}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button disabled={explain.isPending} onClick={link}>
+            <span className="text-[13px] text-text-2">
+              {t('explain.match.booked', {
+                name: ask.match.by?.name ?? '—',
+                when: f.dateShort(ask.match.at),
+              })}{' '}
+              · {m.money(ask.match.amount, ask.currency)}
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <Button shape="rounded" disabled={explain.isPending} onClick={link}>
                 {t('explain.match.yes')}
               </Button>
               <Button
                 variant="outline"
+                shape="rounded"
                 disabled={explain.isPending}
                 onClick={() => setAsking(false)}
               >
@@ -148,40 +145,38 @@ export function ExplainSheet({
               </Button>
             </div>
           </section>
-        ) : (
-          <>
-            <CategoryPicker
-              legend={t('explain.category')}
-              value={category}
-              onChange={setCategory}
-              error={tried && !category ? t('explain.categoryNeeded') : undefined}
-            />
-            <TextField
-              label={t('explain.line')}
-              hint={t('explain.lineHint')}
-              maxLength={120}
-              value={title}
-              error={wrong.title || (tried && !title.trim()) ? t('explain.titleNeeded') : undefined}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-            <TextAreaField
-              label={t('explain.note')}
-              rows={2}
-              maxLength={2000}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-            />
-            <div className="flex flex-col gap-2">
-              <span className="text-[15px] font-medium">{t('explain.file')}</span>
-              <ExpenseFile
-                label={t('explain.file')}
-                file={file}
-                onChange={setFile}
-                refused={Boolean(wrong.file)}
-                disabled={explain.isPending}
-              />
-            </div>
-          </>
+        )}
+
+        <CategoryPicker
+          look="icons"
+          legend={asking && ask.match ? t('explain.orPick') : t('explain.category')}
+          value={category}
+          onChange={setCategory}
+          error={tried && !category ? t('explain.categoryNeeded') : undefined}
+        />
+        <TextField
+          label={t('explain.sentence')}
+          placeholder={t('explain.lineHint')}
+          maxLength={120}
+          value={title}
+          error={wrong.title || (tried && !title.trim()) ? t('explain.titleNeeded') : undefined}
+          onChange={(event) => setTitle(event.target.value)}
+        />
+        <TextAreaField
+          label={t('explain.note')}
+          rows={2}
+          maxLength={2000}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
+        {file && (
+          <ExpenseFile
+            label={t('explain.file')}
+            file={file}
+            onChange={setFile}
+            refused={Boolean(wrong.file)}
+            disabled={explain.isPending}
+          />
         )}
 
         {failed && (

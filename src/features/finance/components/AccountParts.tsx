@@ -1,112 +1,288 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AmountField } from '@/components/ui/AmountField';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { SelectField } from '@/components/ui/Choices';
+import { Dialog } from '@/components/ui/Dialog';
+import { Icon } from '@/components/ui/Icon';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
-import { Switch } from '@/components/ui/Switch';
-import { TagList } from '@/components/ui/Tags';
-import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api/client';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
-import { accountChangesQuery, type Account } from '../api';
+import { accountChangesQuery, type Account, type Currency } from '../api';
+import type { OverviewAccount } from '../boardApi';
 import { financeError } from '../errors';
+import { useFinanceFormat } from '../format';
 import { useDeactivateAccount, useEditAccount } from '../mutations';
 
-/** An account page's tabs (`?section=`): its settings, bank-SMS senders, phones and history. */
-export type Section = 'settings' | 'senders' | 'phones' | 'history';
-
-/** The picked account as a card: the bank, its name and number, who holds it, and its edit button. */
-export function AccountHero({ account, onEdit }: { account: Account; onEdit: () => void }) {
-  const { t } = useTranslation('finance');
-  const f = useFormat();
-  const facts = [
-    { key: 'holder', value: account.manager.name },
-    { key: 'name', value: account.holder_name },
-    { key: 'currency', value: t(`currency.${account.currency}`) },
-  ] as const;
+/** A side card of the account page (design board «یک حساب»): a title and its rows. */
+export function SideCard({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const id = useId();
   return (
     <section
-      aria-labelledby="account-title"
-      className={`flex flex-col gap-6 rounded-[24px] p-6 text-on-hero shadow-luxe bg-luxe lg:p-7 ${
-        account.is_active ? '' : 'grayscale'
-      }`}
+      aria-labelledby={id}
+      className="flex min-w-0 flex-col gap-4 rounded-[26px] border border-hair bg-surface p-5 lg:p-6"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-sm text-on-luxe-2">
-            {account.kind === 'cash'
-              ? t('accounts.kind.cash')
-              : account.bank || t('accounts.kind.account')}
-          </span>
-          <h2 id="account-title" className="m-0 font-display text-title font-bold">
-            {account.title}
-          </h2>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {account.is_default && (
-            <span className="text-on-luxe-gold rounded-full px-2.5 py-0.5 text-xs font-bold bg-luxe-gold">
-              {t('accounts.default')}
-            </span>
-          )}
-          <span className="rounded-full bg-on-hero/15 px-2.5 py-0.5 text-xs font-semibold">
-            {t(
-              `accounts.state.${!account.is_active ? 'off' : account.sellable ? 'selling' : 'receiving'}`,
-            )}
-          </span>
-          <Button variant="dark" className="bg-on-hero/15 hover:bg-on-hero/25" onClick={onEdit}>
-            {t('accounts.edit')}
-          </Button>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 id={id} className="m-0 font-display text-[17px] font-extrabold">
+          {title}
+        </h2>
+        {action}
       </div>
-      {account.kind === 'account' && (
-        <span
-          dir="ltr"
-          className="text-end font-display text-2xl font-bold tracking-[0.14em] tabular-nums"
-        >
-          {`•••• •••• •••• ${f.digits(account.tail)}`}
-        </span>
-      )}
-      <dl className="m-0 flex flex-wrap gap-x-10 gap-y-3">
-        {facts.map((fact) => (
-          <div key={fact.key} className="flex flex-col gap-0.5">
-            <dt className="text-xs text-on-luxe-2">{t(`accounts.fact.${fact.key}`)}</dt>
-            <dd className="m-0 font-semibold">{fact.value}</dd>
-          </div>
-        ))}
-      </dl>
+      {children}
     </section>
   );
 }
 
-/** The picked account's settings, SMS senders or history (`section`), in one card. */
-export function AccountSettings({
-  section,
+/**
+ * The account as its card, in its own colour (`tone`, the same as on «حساب‌ها و صندوق‌ها»): its
+ * name and holder, our balance (≈ the main currency), the card's last digits and this month's in
+ * and out. `row`: the overview's figures, when they are loaded.
+ */
+export function AccountHero({
+  account,
+  row,
+  main,
+  tone,
+}: {
+  account: Account;
+  row: OverviewAccount | undefined;
+  main: Currency | undefined;
+  tone: string;
+}) {
+  const { t } = useTranslation('finance');
+  const f = useFormat();
+  const m = useFinanceFormat();
+  const month = f.month(new Date());
+  return (
+    <section
+      aria-labelledby="account-title"
+      className={`flex flex-wrap items-end justify-between gap-5 rounded-[26px] px-6 py-6 text-white lg:px-[26px] ${tone} ${
+        account.is_active ? '' : 'grayscale'
+      }`}
+    >
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1 id="account-title" className="m-0 text-[17px] font-extrabold">
+            {account.title}
+          </h1>
+          <span className="rounded-full bg-white/16 px-2.5 py-0.5 text-[12px]">
+            {t('account.holderPill', { name: account.manager.name })}
+          </span>
+          {account.is_default && (
+            <span className="rounded-full bg-white/16 px-2.5 py-0.5 text-[12px]">
+              {t('accounts.default')}
+            </span>
+          )}
+          {!account.is_active && (
+            <span className="rounded-full bg-white/16 px-2.5 py-0.5 text-[12px]">
+              {t('accounts.state.off')}
+            </span>
+          )}
+        </div>
+        {row && (
+          <>
+            <span className="mt-4 text-[13px] text-white/75">{t('account.ours')}</span>
+            <strong className="text-[38px] leading-tight font-extrabold tabular-nums">
+              {m.money(row.balance, account.currency)}
+            </strong>
+            {main && account.currency !== main && row.in_main !== null && (
+              <span className="text-[13px] text-white/75 tabular-nums">
+                ≈ {m.money(row.in_main, main)}
+              </span>
+            )}
+          </>
+        )}
+      </div>
+      <div className="flex flex-col items-start gap-3 lg:items-end">
+        {account.kind === 'account' && account.tail && (
+          <span className="flex items-center gap-3 text-[15px] text-white/85">
+            <span className="text-[13px] text-white/70">{account.bank}</span>
+            <span dir="ltr" className="tracking-[0.14em] tabular-nums">
+              {`•••• •••• •••• ${account.tail}`}
+            </span>
+          </span>
+        )}
+        {row && (
+          <span className="flex flex-wrap gap-2 text-[13px] font-bold">
+            <span className="rounded-full bg-white/12 px-3 py-1.5 tabular-nums">
+              {t('account.inMonth', { month, amount: m.short('+', row.in, account.currency) })}
+            </span>
+            <span className="rounded-full bg-white/12 px-3 py-1.5 tabular-nums">
+              {t('account.outMonth', { month, amount: m.short('−', row.out, account.currency) })}
+            </span>
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** A setting as the board draws it: its words, and a square box that is ticked when it's on. */
+function CheckRow({
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  const hintId = useId();
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      aria-describedby={hintId}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className="flex w-full items-center gap-4 py-3 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed"
+    >
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-[15px] font-bold">{label}</span>
+        <span id={hintId} className="text-[12px] leading-5 text-text-2">
+          {hint}
+        </span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={`flex size-[26px] flex-none items-center justify-center rounded-[7px] transition-colors ${
+          checked
+            ? 'bg-primary text-on-primary'
+            : 'bg-surface shadow-[inset_0_0_0_1.5px_var(--line-3)]'
+        } ${disabled ? 'opacity-60' : ''}`}
+      >
+        {checked && <Icon name="check" size={18} />}
+      </span>
+    </button>
+  );
+}
+
+/** «فروش و تأیید»: offered in sales, settled by a matching bank message, and up to how much. */
+export function SaleCard({ account, managesAll }: { account: Account; managesAll: boolean }) {
+  const { t } = useTranslation('finance');
+  const m = useFinanceFormat();
+  const edit = useEditAccount();
+  const [cap, setCap] = useState<number | null>(account.auto_settle_max || null);
+  const [editingCap, setEditingCap] = useState(false);
+  const failed = (error: unknown) => toast.error(t(financeError(error)));
+  const save = (body: Parameters<typeof edit.mutate>[0], then?: () => void) =>
+    edit.mutate(body, {
+      onSuccess: () => {
+        toast.success(t('accounts.saved'));
+        then?.();
+      },
+      onError: failed,
+    });
+  const capValue = cap ?? 0;
+  return (
+    <SideCard title={t('account.saleCard')}>
+      <div className="flex flex-col divide-y divide-hair">
+        <CheckRow
+          label={t('accounts.sellable')}
+          hint={t('accounts.sellableHint')}
+          checked={account.sellable}
+          disabled={!account.is_active || edit.isPending}
+          onChange={(sellable) => save({ id: account.id, sellable })}
+        />
+        {account.kind === 'account' && (
+          <CheckRow
+            label={t('accounts.autoSettle')}
+            hint={managesAll ? t('accounts.autoSettleHint') : t('accounts.autoSettleLocked')}
+            checked={account.auto_settle}
+            disabled={!managesAll || !account.is_active || edit.isPending}
+            onChange={(auto_settle) => save({ id: account.id, auto_settle })}
+          />
+        )}
+        {account.kind === 'account' && account.auto_settle && (
+          <div className="flex flex-col gap-3 py-3">
+            {editingCap ? (
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-48 flex-1">
+                  <AmountField label={t('accounts.cap')} value={cap} onChange={setCap} />
+                </div>
+                <Button
+                  disabled={edit.isPending || capValue === account.auto_settle_max}
+                  onClick={() =>
+                    save({ id: account.id, auto_settle_max: capValue }, () => setEditingCap(false))
+                  }
+                >
+                  {t('accounts.saveCap')}
+                </Button>
+                <Button variant="quiet" onClick={() => setEditingCap(false)}>
+                  {t('cancel')}
+                </Button>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[15px] font-bold">{t('account.capLabel')}</span>
+                <button
+                  type="button"
+                  disabled={!managesAll}
+                  aria-label={managesAll ? t('account.capEdit') : undefined}
+                  onClick={() => setEditingCap(true)}
+                  className="rounded-xl bg-canvas px-3 py-2 text-[13px] font-bold tabular-nums enabled:hover:shadow-[inset_0_0_0_1px_var(--line-2)]"
+                >
+                  {account.auto_settle_max
+                    ? m.toman(account.auto_settle_max)
+                    : t('accounts.capZero')}
+                </button>
+              </div>
+            )}
+            <p className="m-0 rounded-xl bg-warn-tint px-3 py-2 text-[12px] leading-6 text-warn">
+              {t('accounts.capNote')}
+            </p>
+          </div>
+        )}
+      </div>
+    </SideCard>
+  );
+}
+
+/** A number shown masked as the board prints it: `IR•• •••• •••• 0981`. */
+const maskedIban = (iban: string) => `IR•• •••• •••• ${iban.slice(-4)}`;
+
+/**
+ * «جزئیات»: the IBAN (masked), currency and the last change, «ویرایش», the change history (a
+ * dialog) and turning the account off (its open card transfers move to another account first).
+ */
+export function DetailsCard({
   account,
   accounts,
   managesAll,
+  onEdit,
 }: {
-  section: Exclude<Section, 'phones'>;
   account: Account;
   accounts: Account[];
   managesAll: boolean;
+  onEdit: () => void;
 }) {
   const { t } = useTranslation('finance');
   const f = useFormat();
   const edit = useEditAccount();
   const deactivate = useDeactivateAccount();
-  const [cap, setCap] = useState<number | null>(account.auto_settle_max || null);
-  const [sender, setSender] = useState('');
+  const changes = useQuery(accountChangesQuery(account.id)).data;
+  const [showHistory, setShowHistory] = useState(false);
   const [closing, setClosing] = useState<null | 'ask' | { open: number }>(null);
   const [moveTo, setMoveTo] = useState('');
-  const history = section === 'history';
-  const changes = useQuery({ ...accountChangesQuery(account.id), enabled: history }).data;
   const failed = (error: unknown) => toast.error(t(financeError(error)));
-  const save = (body: Parameters<typeof edit.mutate>[0]) =>
-    edit.mutate(body, { onSuccess: () => toast.success(t('accounts.saved')), onError: failed });
+  const last = changes?.[0];
+  const fieldName = (field: string) => t(`accounts.field.${field}`, { defaultValue: field });
   const targets = accounts.filter(
     (other) =>
       other.id !== account.id &&
@@ -134,222 +310,161 @@ export function AccountSettings({
         },
       },
     );
-  const capValue = cap ?? 0;
+  const facts = [
+    account.iban && { key: 'iban', value: maskedIban(account.iban), ltr: true },
+    !account.iban &&
+      account.tail && { key: 'cardNumber', value: `•••• ${account.tail}`, ltr: true },
+    { key: 'currency', value: t(`currency.${account.currency}`), ltr: false },
+    {
+      key: 'lastChange',
+      value: last
+        ? t('account.lastChangeValue', {
+            field: fieldName(last.field),
+            name: last.by ?? t('decision.system'),
+            when: f.dateShort(last.at),
+          })
+        : t('account.noChange'),
+      ltr: false,
+    },
+  ].filter(Boolean) as {
+    key: 'iban' | 'cardNumber' | 'currency' | 'lastChange';
+    value: string;
+    ltr: boolean;
+  }[];
 
   return (
-    <Card className="flex min-w-0 flex-col p-5 lg:p-7">
-      <div className="divide-y divide-hair">
-        {section === 'settings' && (
-          <div className="py-2">
-            <Switch
-              label={t('accounts.sellable')}
-              description={t('accounts.sellableHint')}
-              checked={account.sellable}
-              disabled={!account.is_active || edit.isPending}
-              onChange={(sellable) => save({ id: account.id, sellable })}
-            />
+    <SideCard title={t('account.detailsCard')}>
+      <dl className="m-0 flex flex-col gap-3 text-[13px]">
+        {facts.map((fact) => (
+          <div key={fact.key} className="flex items-baseline justify-between gap-3">
+            <dt className="text-text-2">{t(`account.${fact.key}`)}</dt>
+            <dd className="m-0 truncate tabular-nums" dir={fact.ltr ? 'ltr' : undefined}>
+              {fact.value}
+            </dd>
           </div>
-        )}
+        ))}
+      </dl>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="outline" shape="rounded" onClick={onEdit}>
+          {t('accounts.edit')}
+        </Button>
+        <Button
+          variant="outline"
+          shape="rounded"
+          className="text-text-2"
+          onClick={() => setShowHistory(true)}
+        >
+          {t('account.historyButton')}
+        </Button>
+      </div>
 
-        {section === 'settings' && account.kind === 'account' && (
-          <div className="flex flex-col gap-3 py-2">
-            <Switch
-              label={t('accounts.autoSettle')}
-              description={
-                managesAll ? t('accounts.autoSettleHint') : t('accounts.autoSettleLocked')
-              }
-              checked={account.auto_settle}
-              disabled={!managesAll || !account.is_active || edit.isPending}
-              onChange={(auto_settle) => save({ id: account.id, auto_settle })}
-            />
-            {account.auto_settle && (
-              <div className="flex flex-wrap items-end gap-3 rounded-2xl bg-canvas p-4">
-                <div className="min-w-52 flex-1">
-                  <AmountField
-                    label={t('accounts.cap')}
-                    hint={account.auto_settle_max ? undefined : t('accounts.capZero')}
-                    value={cap}
-                    disabled={!managesAll}
-                    onChange={setCap}
+      {account.is_active ? (
+        closing === null ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hair pt-3">
+            <span className="text-[12px] text-text-2">
+              {account.is_default ? t('accounts.defaultStays') : t('accounts.deactivateHint')}
+            </span>
+            <Button
+              variant="danger"
+              disabled={account.is_default}
+              onClick={() => setClosing('ask')}
+            >
+              {t('accounts.deactivate')}
+            </Button>
+          </div>
+        ) : closing === 'ask' ? (
+          <InlineConfirm
+            message={t('accounts.deactivateConfirm')}
+            confirmLabel={t('accounts.deactivate')}
+            cancelLabel={t('cancel')}
+            pending={deactivate.isPending}
+            onCancel={() => setClosing(null)}
+            onConfirm={() => close()}
+          />
+        ) : (
+          <div className="flex flex-col gap-3 rounded-2xl bg-danger-tint p-4">
+            <span className="text-sm leading-6 text-danger">
+              {t('accounts.openPayments', { n: f.number(closing.open) })}
+            </span>
+            {targets.length === 0 ? (
+              <span className="text-sm text-danger">{t('accounts.noTarget')}</span>
+            ) : (
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-48 flex-1">
+                  <SelectField
+                    label={t('accounts.moveTo')}
+                    value={moveTo}
+                    onChange={setMoveTo}
+                    options={[
+                      { value: '', label: t('accounts.pickTarget') },
+                      ...targets.map((other) => ({ value: String(other.id), label: other.title })),
+                    ]}
                   />
                 </div>
-                {managesAll && (
-                  <Button
-                    variant="outline"
-                    disabled={edit.isPending || capValue === account.auto_settle_max}
-                    onClick={() => save({ id: account.id, auto_settle_max: capValue })}
-                  >
-                    {t('accounts.saveCap')}
-                  </Button>
-                )}
-                <p className="m-0 w-full rounded-xl bg-warn-tint px-3 py-2 text-label leading-6 text-warn">
-                  {t('accounts.capNote')}
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {section === 'senders' && account.kind === 'account' && (
-          <div className="flex flex-col gap-3 py-1">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-[15px] font-medium">{t('accounts.senders')}</span>
-              <span className="text-label text-text-2">{t('accounts.sendersHint')}</span>
-            </div>
-            <TagList
-              label={t('accounts.senders')}
-              tags={account.sms_senders}
-              latin
-              removeLabel={(tag) => t('accounts.removeSender', { sender: tag })}
-              onRemove={(tag) =>
-                save({
-                  id: account.id,
-                  sms_senders: account.sms_senders.filter((item) => item !== tag),
-                })
-              }
-              disabled={edit.isPending}
-            />
-            <form
-              className="flex flex-wrap items-end gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const value = sender.trim();
-                if (!/^[A-Za-z0-9+]{1,32}$/.test(value)) {
-                  toast.error(t('accounts.senderInvalid'));
-                  return;
-                }
-                save({
-                  id: account.id,
-                  sms_senders: [...new Set([...account.sms_senders, value])],
-                });
-                setSender('');
-              }}
-            >
-              <div className="min-w-48 flex-1">
-                <TextField
-                  label={t('accounts.addSender')}
-                  dir="ltr"
-                  latinDigits
-                  maxLength={32}
-                  value={sender}
-                  onChange={(event) => setSender(event.target.value)}
-                />
-              </div>
-              <Button variant="outline" type="submit" disabled={!sender.trim() || edit.isPending}>
-                {t('accounts.addSenderAction')}
-              </Button>
-            </form>
-          </div>
-        )}
-
-        {section === 'settings' && (
-          <div className="flex flex-col gap-3 py-4">
-            {account.is_active ? (
-              closing === null ? (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-[15px] font-medium">{t('accounts.deactivate')}</span>
-                    <span className="text-label text-text-2">{t('accounts.deactivateHint')}</span>
-                  </div>
-                  <Button
-                    variant="danger"
-                    disabled={account.is_default}
-                    onClick={() => setClosing('ask')}
-                  >
-                    {t('accounts.deactivate')}
-                  </Button>
-                </div>
-              ) : closing === 'ask' ? (
-                <InlineConfirm
-                  message={t('accounts.deactivateConfirm')}
-                  confirmLabel={t('accounts.deactivate')}
-                  cancelLabel={t('cancel')}
-                  pending={deactivate.isPending}
-                  onCancel={() => setClosing(null)}
-                  onConfirm={() => close()}
-                />
-              ) : (
-                <div className="flex flex-col gap-3 rounded-2xl bg-danger-tint p-4">
-                  <span className="text-sm leading-6 text-danger">
-                    {t('accounts.openPayments', { n: f.number(closing.open) })}
-                  </span>
-                  {targets.length === 0 ? (
-                    <span className="text-sm text-danger">{t('accounts.noTarget')}</span>
-                  ) : (
-                    <div className="flex flex-wrap items-end gap-2">
-                      <div className="min-w-56 flex-1">
-                        <SelectField
-                          label={t('accounts.moveTo')}
-                          value={moveTo}
-                          onChange={setMoveTo}
-                          options={[
-                            { value: '', label: t('accounts.pickTarget') },
-                            ...targets.map((other) => ({
-                              value: String(other.id),
-                              label: other.title,
-                            })),
-                          ]}
-                        />
-                      </div>
-                      <Button
-                        variant="danger"
-                        className="bg-surface"
-                        disabled={!moveTo || deactivate.isPending}
-                        onClick={() => close(Number(moveTo))}
-                      >
-                        {t('accounts.moveAndClose')}
-                      </Button>
-                    </div>
-                  )}
-                  <Button variant="quiet" className="self-start" onClick={() => setClosing(null)}>
-                    {t('cancel')}
-                  </Button>
-                </div>
-              )
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="text-sm text-text-2">{t('accounts.inactive')}</span>
                 <Button
-                  variant="outline"
-                  disabled={edit.isPending}
-                  onClick={() => save({ id: account.id, is_active: true })}
+                  variant="danger"
+                  className="bg-surface"
+                  disabled={!moveTo || deactivate.isPending}
+                  onClick={() => close(Number(moveTo))}
                 >
-                  {t('accounts.reactivate')}
+                  {t('accounts.moveAndClose')}
                 </Button>
               </div>
             )}
-            {account.is_default && account.is_active && (
-              <span className="text-xs text-text-2">{t('accounts.defaultStays')}</span>
-            )}
+            <Button variant="quiet" className="self-start" onClick={() => setClosing(null)}>
+              {t('cancel')}
+            </Button>
           </div>
-        )}
+        )
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hair pt-3">
+          <span className="text-sm text-text-2">{t('accounts.inactive')}</span>
+          {managesAll && (
+            <Button
+              variant="outline"
+              disabled={edit.isPending}
+              onClick={() =>
+                edit.mutate(
+                  { id: account.id, is_active: true },
+                  { onSuccess: () => toast.success(t('accounts.saved')), onError: failed },
+                )
+              }
+            >
+              {t('accounts.reactivate')}
+            </Button>
+          )}
+        </div>
+      )}
 
-        {history && (
-          <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
-            {(changes ?? []).map((change) => (
-              <li key={change.id} className="flex flex-wrap justify-between gap-2">
-                <span>
-                  {t('accounts.change', {
-                    field: t(`accounts.field.${change.field}`, { defaultValue: change.field }),
-                    name: change.by ?? t('decision.system'),
-                  })}
-                  {(change.old || change.new) && (
-                    <span dir="auto" className="text-text-2">
-                      {' '}
-                      {t('accounts.fromTo', {
-                        old: change.old || '–',
-                        next: change.new || '–',
-                      })}
-                    </span>
-                  )}
+      <Dialog
+        open={showHistory}
+        onClose={() => setShowHistory(false)}
+        title={t('account.historyTitle', { name: account.title })}
+        closeLabel={t('close')}
+      >
+        <ul className="m-0 flex list-none flex-col p-0 text-sm">
+          {(changes ?? []).map((change) => (
+            <li
+              key={change.id}
+              className="flex flex-col gap-0.5 border-t border-hair py-3 first:border-t-0"
+            >
+              <span>
+                {t('accounts.change', {
+                  field: fieldName(change.field),
+                  name: change.by ?? t('decision.system'),
+                })}
+              </span>
+              {(change.old || change.new) && (
+                <span dir="auto" className="text-text-2">
+                  {t('accounts.fromTo', { old: change.old || '–', next: change.new || '–' })}
                 </span>
-                <span className="text-text-2 tabular-nums">{f.dateTime(change.at)}</span>
-              </li>
-            ))}
-            {changes?.length === 0 && <li className="text-text-2">{t('accounts.noHistory')}</li>}
-          </ul>
-        )}
-      </div>
-    </Card>
+              )}
+              <span className="text-[12px] text-text-3 tabular-nums">{f.dateTime(change.at)}</span>
+            </li>
+          ))}
+          {changes?.length === 0 && <li className="text-text-2">{t('accounts.noHistory')}</li>}
+        </ul>
+      </Dialog>
+    </SideCard>
   );
 }

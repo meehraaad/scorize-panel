@@ -58,6 +58,18 @@ export function useFinanceFormat() {
         ? t('toman', { amount: ltr(`${sign}${f.number(amount)}`) })
         : ltr(`${sign}${money(amount, currency)}`);
     },
+    /**
+     * A row's amount as the boards print it in lists: tomans from a million up in millions
+     * («+۴٫۵ م»), everything else in full; `''`: no sign (a balance).
+     */
+    short: (sign: Sign | '', amount: number, currency: Currency) =>
+      currency === 'toman' && amount >= 1_000_000
+        ? ltr(
+            `${sign}${t('millionShort', { amount: f.number(Math.round(amount / 100_000) / 10) })}`,
+          )
+        : currency === 'toman'
+          ? t('toman', { amount: ltr(`${sign}${f.number(amount)}`) })
+          : ltr(`${sign}${money(amount, currency)}`),
     /** An account by its nickname («ملت شرکت»). */
     account: (account: MaskedAccount | null) => (account ? account.name : t('noAccount')),
     /** Its details for a hint or hover: «ملت •••• ۴۴۲۱» (a cash box: nothing). */

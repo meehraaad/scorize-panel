@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
+import { Icon } from '@/components/ui/Icon';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
@@ -17,15 +18,18 @@ export type HandoverOutcome = 'accepted' | 'refused' | 'cancelled' | 'conflict';
  * «نگرفتم» calls it off; when the receiver recorded it out of someone's box, that giver confirms
  * («دادم، تأیید» / «ندادم»). For the others: who it waits for, and «لغو». Calling off asks once
  * more first. A colleague who answered first leaves it a `conflict` (the list refreshes). `flat`:
- * inside the popup's own frame.
+ * inside the popup's own frame. `strip`: the boards' dark strip at the top of «دارایی‌ها» (one
+ * waiting for me: «نگرفتم / گرفتم»).
  */
 export function HandoverCard({
   handover,
   flat = false,
+  strip = false,
   onDone,
 }: {
   handover: Handover;
   flat?: boolean;
+  strip?: boolean;
   onDone?: (outcome: HandoverOutcome) => void;
 }) {
   const { t } = useTranslation('finance');
@@ -68,6 +72,36 @@ export function HandoverCard({
         },
         onError: failed,
       },
+    );
+
+  if (strip && forMe && !confirming)
+    return (
+      <article className="flex flex-col gap-4 rounded-[22px] bg-money-hero px-5 py-4 text-on-hero sm:flex-row sm:items-center">
+        <span className="flex size-11 flex-none items-center justify-center rounded-xl bg-white/10 text-hero-info max-sm:hidden">
+          <Icon name="swap" size={20} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <strong className="text-[15px]">
+            {giver
+              ? t('cash.stripTook', { name: handover.created_by.name, amount })
+              : t('cash.stripGave', { name: sideName(handover.from), amount })}
+          </strong>
+          <span className="text-[13px] text-on-hero-2">
+            {t('cash.stripWhen', { when: f.dateTime(handover.created_at) })}
+            {handover.note && ` · ${handover.note}`}
+          </span>
+        </span>
+        <span className="flex gap-2 max-sm:[&>button]:flex-1">
+          {handover.may_cancel && (
+            <Button variant="onDark" disabled={busy} onClick={() => setConfirming(true)}>
+              {t(giver ? 'cash.notGiven' : 'cash.notGot')}
+            </Button>
+          )}
+          <Button variant="light" disabled={busy} onClick={take}>
+            {t(giver ? 'cash.confirmGiven' : 'cash.got')}
+          </Button>
+        </span>
+      </article>
     );
 
   return (

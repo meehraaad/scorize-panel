@@ -14,6 +14,7 @@ import {
   TEMPLATES_KEY,
   type Account,
   type BalanceGap,
+  type CardTone,
   type AccountKind,
   type Currency,
   type DryRun,
@@ -111,6 +112,8 @@ export interface AccountWrite {
   auto_settle_max?: number;
   sms_senders?: string[];
   description?: string;
+  /** Its card's colour; '' goes back to its bank's. */
+  color?: CardTone | '';
   /** The holder's staff id (managers of every account only); left out on a new one: whoever adds it. */
   manager?: number;
 }
@@ -223,6 +226,8 @@ export interface ExpenseWrite extends ExpenseFields {
   separate?: boolean | undefined;
   /** The recurring payment it pays, and for which Persian month (`1405-09`): once a month. */
   recurring?: number | undefined;
+  /** The writer whose month's delivered orders it pays (with `period`): once a month. */
+  writer?: number | undefined;
   period?: string | undefined;
 }
 

@@ -53,7 +53,21 @@
     "handover": "This is one side of a cash handover and doesn't change on its own; if it was recorded wrong, record a handover the other way.",
     "no_rate": "The main currency has no rate yet; enter its rate first.",
     "already_paid": "This month of this payment is already booked.",
-    "recurring_off": "This recurring payment is turned off."
+    "recurring_off": "This recurring payment is turned off.",
+    "rate_exists": "This writer already has a rate for this kind from that day.",
+    "used": "A paid month used this rate; enter a new one from a later day instead.",
+    "duplicate": "This message is here already (the phone sent it).",
+    "unread": "No template of this account reads this text; paste the whole message as the bank sent it.",
+    "other_account": "This message is for another card or account.",
+    "too_long": "This is longer than a bank message.",
+    "sold": "This asset is sold or off; it can't be turned on again.",
+    "month_closed": "This month is closed and its figures locked; reopen it first.",
+    "open_items": "Settle every open item first: paid, or moved to next month.",
+    "not_over": "A month is closed once it is over.",
+    "legs": "Each partner's payments must add up to their share.",
+    "balance": "This account or cash box doesn't hold enough.",
+    "currency": "This currency has no rate; enter today's first.",
+    "not_closed": "This month isn't closed."
   },
   "match": {
     "short": {
@@ -139,7 +153,9 @@
       "amount": "The receipt's amount doesn't match the invoice.",
       "unreadable": "The receipt can't be read.",
       "otherAccount": "The money went to another account."
-    }
+    },
+    "yours": "«{{account}}» is yours; only you decide.",
+    "image": "The customer's receipt"
   },
   "review": {
     "account": "Account",
@@ -313,7 +329,8 @@
       "sms_senders": "Senders",
       "manager_id": "Manager",
       "moved_payment": "Invoice moved",
-      "balance": "Balance corrected"
+      "balance": "Balance corrected",
+      "color": "Card colour"
     },
     "summary": "{{banks}} active bank accounts and {{boxes}} cash boxes. Sellers see only those «for sale».",
     "group": {
@@ -367,6 +384,18 @@
       "sellable": "Only an active toman bank account with a card or IBAN can be offered in sales.",
       "auto_settle": "Only a bank account settles by itself.",
       "other": "This value isn't right."
+    },
+    "color": "Card colour",
+    "colorAuto": "Automatic (the bank's)",
+    "colors": {
+      "wine": "Wine",
+      "navy": "Navy",
+      "bronze": "Bronze",
+      "forest": "Forest",
+      "teal": "Teal",
+      "violet": "Violet",
+      "slate": "Slate",
+      "rust": "Rust"
     }
   },
   "devices": {
@@ -385,7 +414,6 @@
     "rePairTitle": "Code to connect again",
     "code": "Connection code",
     "copyCode": "Copy the connection code",
-    "codeLeft": "Works once. Expires in {{clock}}.",
     "codeExpired": "This code expired. Make a new one.",
     "step1": "On the iPhone, open the «اسکورایز پیامک» shortcut by hand.",
     "step2": "Type this code until it says «✅ وصل شد».",
@@ -399,7 +427,10 @@
     "revokedAt": "Revoked on {{when}}",
     "unread": "{{n}} messages not read (last {{when}}). A template may be missing.",
     "revoke": "Revoke {{name}}",
-    "revoked": "Phone revoked."
+    "revoked": "Phone revoked.",
+    "codeBox": "The code, to type in the Shortcut · {{clock}} left",
+    "rePairShort": "Reconnect",
+    "once": "Works once."
   },
   "templates": {
     "title": "Bank SMS templates",
@@ -628,7 +659,12 @@
     "noHolder": "No one holds this account now; the finance team explains it.",
     "when": "{{day}}, {{time}}",
     "titleNeeded": "Write a line on what it was for.",
-    "categoryNeeded": "Pick a category."
+    "categoryNeeded": "Pick a category.",
+    "matchQuestion": "Is it the “{{title}}” booked by hand?",
+    "orPick": "or pick a category",
+    "sentence": "One sentence",
+    "attach": "Invoice",
+    "attached": "Invoice attached"
   },
   "expense": {
     "newTitle": "Book an expense",
@@ -695,7 +731,11 @@
     "accountsError": "The accounts didn't load.",
     "retry": "Try again",
     "payTitle": "Pay “{{title}}”",
-    "paySubtitle": "This month's expense of the recurring payment; booked once a month."
+    "paySubtitle": "This month's expense of the recurring payment; booked once a month.",
+    "forWhat": "What for",
+    "fromAccount": "From which account",
+    "amountBig": "Amount",
+    "writerTitle": "Writing · {{name}}"
   },
   "flow": {
     "title": "Account flow",
@@ -852,7 +892,9 @@
       "explainPlain": "The money moves when the receiver accepts. Until then either side can cancel it.",
       "save": "Record handover",
       "saved": "Recorded. Waiting for {{name}} to accept.",
-      "amountNeeded": "Enter the amount."
+      "amountNeeded": "Enter the amount.",
+      "fromShort": "From",
+      "toShort": "To"
     },
     "prompt": {
       "title": "Did you get the money?",
@@ -871,7 +913,12 @@
     "confirmNotGiven": "So you didn't give it? The handover is cancelled and nothing moves.",
     "confirmRefuse": "So it didn't reach you? The handover is cancelled and nothing moves.",
     "confirmCancel": "Cancel this handover?",
-    "keep": "No, keep it"
+    "keep": "No, keep it",
+    "stripGave": "{{name}} handed you {{amount}}",
+    "stripTook": "{{name}} recorded taking {{amount}} from your box",
+    "stripWhen": "{{when}} · waiting for your answer",
+    "got": "Got it",
+    "notGot": "Didn't get it"
   },
   "receivedDetail": {
     "title": "Payment",
@@ -915,7 +962,9 @@
     "currency": "Currency and rates",
     "templates": "Bank message templates",
     "month": "Month",
-    "obligations": "Receivables and payables"
+    "obligations": "Receivables and payables",
+    "writers": "Writers' rates",
+    "partners": "Partners and shares"
   },
   "settings": {
     "link": "Finance settings",
@@ -927,7 +976,9 @@
       "hint": "Totals and big numbers are shown in the main currency; every amount keeps its own currency. Each payment is converted at its own day's rate.",
       "main": "Main currency",
       "mainIs": "Main currency: {{currency}}",
-      "save": "Save main currency"
+      "save": "Save main currency",
+      "mainHint": "Totals and big numbers are shown in this currency",
+      "change": "Change"
     },
     "rates": {
       "list": "Exchange rates",
@@ -941,15 +992,30 @@
       "save": "Save rate",
       "saveAnyway": "Save this rate anyway",
       "saved": "Rate saved.",
-      "far": "This rate is far from the last one. If it is right, save it again."
+      "far": "This rate is far from the last one. If it is right, save it again.",
+      "enterShort": "Enter rate"
     },
     "phones": {
       "title": "Bank SMS phones",
-      "hint": "Each phone forwards its bank SMS through the “Scorize SMS” Shortcut. Pair a new phone from its account’s page.",
+      "hint": "The «Scorize SMS» Shortcut sends each bank SMS to the system.",
       "none": "No phone is paired yet.",
       "last": "Last SMS {{when}}",
       "never": "No SMS yet",
-      "manage": "Manage →"
+      "manage": "Manage →",
+      "connect": "Connect a phone",
+      "pickAccount": "For which account?",
+      "make": "Make a code"
+    },
+    "subtitleBoard": "From the account menu · for the finance manager and owners",
+    "templates": {
+      "title": "Bank SMS templates",
+      "new": "New template",
+      "unread": "{{n}} messages no template read",
+      "teach": "Teach it →",
+      "read": "{{n}} read · last {{when}}",
+      "readNone": "{{n}} read",
+      "samples": "{{n}} samples tried",
+      "all": "All templates →"
     }
   },
   "month": {
@@ -1013,7 +1079,15 @@
       "handovers": "Cash handovers to answer"
     },
     "up": "↑ {{percent}}%",
-    "down": "↓ {{percent}}%"
+    "down": "↓ {{percent}}%",
+    "sharePercent": "{{share}}%",
+    "groupAccounts": "{{currency}} · {{n}} accounts",
+    "groupCash": "{{currency}} · {{n}} cash boxes",
+    "cashBox": "cash",
+    "pick": "Which month",
+    "closeBanner": "{{month}} isn't closed yet.",
+    "closeBannerHint": "Balance, open items and the profit split",
+    "closeAction": "Close {{month}} →"
   },
   "transactions": {
     "title": "Transactions",
@@ -1131,6 +1205,36 @@
       "sms": "Bank SMS",
       "manual": "Booked by hand",
       "transfer": "Between our accounts"
+    },
+    "holderPill": "Holder: {{name}}",
+    "ours": "Our balance",
+    "inMonth": "In {{month}} {{amount}}",
+    "outMonth": "Out {{month}} {{amount}}",
+    "saleCard": "Sales and confirming",
+    "capLabel": "Auto-confirm cap",
+    "capEdit": "Change the cap",
+    "smsCard": "Bank SMS",
+    "sendersLabel": "Allowed senders",
+    "addSender": "Add",
+    "detailsCard": "Details",
+    "iban": "IBAN",
+    "cardNumber": "Card number",
+    "currency": "Currency",
+    "lastChange": "Last change",
+    "lastChangeValue": "{{field}} · {{name}} · {{when}}",
+    "noChange": "No changes yet",
+    "historyButton": "Change history",
+    "historyTitle": "Changes to “{{name}}”",
+    "allInTransactions": "All in transactions →",
+    "showAll": "See the whole ledger with balances",
+    "paste": "Paste a missed SMS",
+    "chain": {
+      "matched": "The balance matched the bank",
+      "in": "Deposit",
+      "out": "Withdrawal",
+      "expected": "Our balance should be",
+      "expectedNote": "Our books",
+      "bank": "The bank wrote"
     }
   },
   "obligations": {
@@ -1173,7 +1277,23 @@
     "everyMonth": "Day {{day}} of each month",
     "paid": "Paid",
     "pay": "Pay",
-    "noPayables": "No recurring payment yet."
+    "noPayables": "No recurring payment yet.",
+    "receivablesOf": "Contract instalments in {{month}}",
+    "receivedLegend": "Received",
+    "lateLegend": "{{n}} late",
+    "comingLegend": "{{n}} coming",
+    "source": {
+      "payroll": "From pay",
+      "recurring": "Monthly",
+      "writers": "From writing orders"
+    },
+    "details": "Details",
+    "writer": {
+      "title": "Writing · {{name}}",
+      "meta": "{{n}} orders delivered",
+      "missing": "No rate for {{kinds}}",
+      "rates": "Rates →"
+    }
   },
   "recurring": {
     "title": "New recurring payment",
@@ -1190,5 +1310,247 @@
     "accountWrong": "Pick an account in the same currency.",
     "save": "Save recurring payment",
     "created": "Recurring payment saved."
-  }
+  },
+  "millionShort": "{{amount}}M",
+  "writingKind": {
+    "sop": "SOP",
+    "cv": "CV",
+    "recommendation": "Recommendation",
+    "ps": "Personal statement",
+    "ds": "Diversity statement",
+    "pl": "Professors list"
+  },
+  "writers": {
+    "title": "Writers' rates",
+    "subtitle": "Each delivered order is priced at the rate on its delivery day: the writer's own, else the kind's default.",
+    "rates": "Rates",
+    "perOrder": "Tomans per order",
+    "default": "Default",
+    "noDefault": "No rate",
+    "since": "From {{date}}",
+    "missing": "{{kinds}} has no rate yet: its orders are named in payables without an amount, never as 0.",
+    "new": "New rate",
+    "for": "For",
+    "forAll": "Everyone's default",
+    "forOne": "One writer",
+    "writer": "Writer",
+    "pickWriter": "Pick a writer",
+    "kind": "Kind of order",
+    "amount": "Amount per order",
+    "starts": "From",
+    "startsHint": "A new rate from that day on; past months keep theirs.",
+    "save": "Save the rate",
+    "saved": "Rate saved.",
+    "remove": "Remove the {{kind}} rate of {{name}}",
+    "removed": "Rate removed.",
+    "readOnly": "Only a manager of every expense changes rates."
+  },
+  "partners": {
+    "title": "Partners and shares",
+    "subtitle": "Owners only · each month uses the shares in force that month",
+    "add": "New partner",
+    "role": {
+      "founder": "Founder",
+      "partner": "Partner",
+      "investor": "Investor"
+    },
+    "preference": "Currency preference",
+    "edit": "Edit",
+    "noShare": "No share",
+    "newShares": "New shares from a month on",
+    "from": "From",
+    "sum": "Total",
+    "sumHint": "Closed months keep their shares; the total must be exactly 100.",
+    "saveShares": "Save the shares",
+    "sharesSaved": "Shares saved.",
+    "history": "Share history",
+    "fromMonth": "From {{month}}",
+    "none": "No partners yet.",
+    "dialogNew": "New partner",
+    "dialogEdit": "Edit {{name}}",
+    "name": "Name",
+    "roleLabel": "Role",
+    "legs": "In which currencies they want their share",
+    "addLeg": "Another currency",
+    "legsSum": "The percents must add up to 100.",
+    "save": "Save",
+    "saved": "Saved.",
+    "active": "Active",
+    "readOnly": "Only owners (the close key) change partners and shares."
+  },
+  "monthClose": {
+    "back": "Month",
+    "title": "Close {{month}}",
+    "steps": {
+      "balance": "Balance",
+      "items": "Open items",
+      "split": "Profit split",
+      "pay": "Payouts"
+    },
+    "stepsLabel": "Steps of the close",
+    "balance": "1. {{month}}'s balance",
+    "balanceHint": "In the main currency, each payment at its own day's rate",
+    "income": "Income",
+    "costs": "Costs",
+    "profit": "{{month}}'s profit",
+    "real": "In real currencies: {{list}}",
+    "end": "End of {{month}}",
+    "assets": "Assets",
+    "receivables": "+ late receivables",
+    "payables": "− open payables",
+    "netWorth": "Net worth",
+    "netWorthHint": "Before the split. After: ≈ {{amount}}",
+    "items": "2. Open items",
+    "itemsHint": "Each payable is either paid or moved to next month; then the month closes",
+    "noItems": "Nothing is open.",
+    "kind": {
+      "recurring": "Monthly",
+      "writer": "From writing orders",
+      "payroll": "Pay",
+      "receipts": "Waiting for a decision"
+    },
+    "outcome": {
+      "paid": "Paid",
+      "moved": "Moved to next month"
+    },
+    "paidNow": "I paid it",
+    "move": "Move to next month",
+    "settled": "Saved.",
+    "split": "3. Profit split",
+    "reserve": "Company reserve",
+    "distributable": "To split",
+    "reservePercent": "Reserve percent",
+    "preference": "Prefers: {{list}}",
+    "noShares": "No shares for this month; set them in Partners and shares.",
+    "noProfit": "This month has no profit to split.",
+    "pay": "4. Who gets paid from where, in which currency",
+    "payHint": "Each partner's preferred currencies first, at today's rate. Each line can change.",
+    "from": "From",
+    "legAmount": "Amount",
+    "perAccount": "Taken from each account",
+    "openLeft": "{{n}} open items",
+    "openLeftHint": "Settle each open item first. After closing, this month's figures are locked.",
+    "ready": "Ready to close",
+    "readyHint": "Closing books the payouts and locks this month's figures.",
+    "close": "Close {{month}} and book the payouts",
+    "closed": "{{month}} is closed.",
+    "isClosed": "{{month}} is closed · {{name}} · {{when}}",
+    "payouts": "Payouts booked",
+    "reopen": "Reopen the month",
+    "reopenTitle": "Reopen {{month}}",
+    "reopenHint": "Why? The reason is kept, and the split needs a re-check.",
+    "reopened": "The month is open again.",
+    "needsCheck": "Reopened ({{reason}}). Re-check the split and close it again.",
+    "readOnly": "Only owners close a month.",
+    "decide": "Decide in transactions →"
+  },
+  "paste": {
+    "title": "Paste a missed SMS",
+    "text": "Copy the SMS from the bank app and paste it here",
+    "never": "A pasted text never confirms a purchase by itself: it is recorded, and closes the bank gap if it is the missing message.",
+    "read": "Read it",
+    "readTitle": "This was read",
+    "in": "Deposit · {{account}}",
+    "out": "Withdrawal · {{account}}",
+    "when": "Time in the SMS",
+    "balance": "Balance in the SMS",
+    "noTime": "No time",
+    "noBalance": "No balance",
+    "duplicate": "This message is here already; it won't be saved twice.",
+    "edit": "Edit the text",
+    "save": "Save the SMS",
+    "saved": "The SMS is saved.",
+    "gapClosed": "Saved, and the gap with the bank is closed.",
+    "chip": "Pasted",
+    "after": "It shows in transactions as “Pasted · your name”."
+  },
+  "stores": {
+    "tabs": "Asset views",
+    "tab": {
+      "all": "All",
+      "accounts": "Accounts and cash",
+      "stores": "Holdings"
+    },
+    "pageTitle": "Assets",
+    "add": "Add an asset",
+    "netWorth": "Company net worth · today",
+    "assets": "Assets",
+    "receivables": "Receivables",
+    "payables": "Payables",
+    "mixLabel": "Asset mix",
+    "mix": {
+      "accounts": "Accounts and cash",
+      "deposit": "Property and deposits",
+      "gold": "Gold",
+      "crypto": "Crypto",
+      "foreign_account": "Foreign accounts",
+      "equipment": "Equipment",
+      "loan": "Loans"
+    },
+    "missingPrices": "No price for {{symbols}}: left out of the total, never counted as 0.",
+    "accountsRow": "Accounts and cash boxes",
+    "accountsRowHint": "{{accounts}} bank accounts · {{boxes}} cash boxes",
+    "title": "Holdings",
+    "hint": "Each in its own unit; valued in the main currency at the latest price",
+    "none": "No holdings besides accounts and cash yet.",
+    "kind": {
+      "deposit": "Lease deposit",
+      "gold": "Gold",
+      "crypto": "Crypto",
+      "foreign_account": "Foreign account",
+      "equipment": "Equipment",
+      "loan": "Staff loan"
+    },
+    "value": {
+      "deposit": "Contract amount",
+      "priced": "Price {{when}}",
+      "equipment": "Book value",
+      "foreign_account": "Balance",
+      "loan": "Left to repay"
+    },
+    "fixed": "Fixed",
+    "depreciation": "{{percent}}% a month depreciation",
+    "instalment": "{{amount}} a month from pay",
+    "noPrice": "No price",
+    "units": "{{n}} {{symbol}}",
+    "sell": "Sell",
+    "sold": "Sold.",
+    "sellTitle": "Sell “{{title}}”",
+    "sellTo": "Which account got the money?",
+    "sellAmount": "Sale amount",
+    "sellHint": "One “asset sale” income is booked, not counted as profit, and the asset is turned off.",
+    "dialog": {
+      "title": "Add an asset",
+      "kind": "What kind?",
+      "name": "Title",
+      "holder": "Where / held by",
+      "amount": "Amount",
+      "currency": "Currency",
+      "symbol": "Price symbol",
+      "symbolHint": "For example coin_emami or USDT; its price under Prices",
+      "quantity": "How many",
+      "starts": "Bought on",
+      "depreciation": "Monthly depreciation (%)",
+      "person": "Loan to",
+      "instalment": "Monthly instalment from pay",
+      "paid": "Paid from an account? (optional)",
+      "payFrom": "From",
+      "paidAmount": "Amount paid",
+      "paidHint": "One “asset purchase” expense is booked, not counted in the month's profit.",
+      "save": "Add the asset",
+      "saved": "Asset added."
+    },
+    "prices": "Prices",
+    "pricesHint": "By hand · each symbol's latest",
+    "priceToday": "Today's price",
+    "priceNone": "No price yet",
+    "priceWhen": "{{when}} · {{name}}",
+    "priceLabel": "One {{symbol}}",
+    "priceSave": "Save",
+    "priceSaved": "Price saved."
+  },
+  "percent": "{{n}}%",
+  "cardDigits": "•••• •••• •••• {{tail}}",
+  "currencyShare": "{{currency}} {{n}}%",
+  "mixShare": "{{name}} {{n}}%"
 }

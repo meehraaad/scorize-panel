@@ -72,7 +72,22 @@ export interface MaskedAccount {
   title: string;
   bank: string;
   tail: string;
+  /** Its card's colour, picked by its holder; '' (or missing in older answers): its bank's. */
+  color?: CardTone | '';
 }
+
+/** The account cards' colours (design board «حساب‌ها و صندوق‌ها»), `Wallet.Color` in Django. */
+export const CARD_TONES = [
+  'wine',
+  'navy',
+  'bronze',
+  'forest',
+  'teal',
+  'violet',
+  'slate',
+  'rust',
+] as const;
+export type CardTone = (typeof CARD_TONES)[number];
 
 export type AccountKind = 'account' | 'cash';
 
@@ -266,6 +281,8 @@ export interface SuggestedPayment {
 }
 
 export interface Deposit {
+  /** Pasted by its holder in the panel, not forwarded by a phone (lang `deposits.paste`). */
+  pasted?: boolean;
   id: number;
   account: MaskedAccount;
   /** Tomans. */

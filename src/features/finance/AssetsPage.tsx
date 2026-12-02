@@ -1,7 +1,7 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -12,14 +12,28 @@ import { SectionCard } from '@/components/ui/SectionCard';
 import { hasAnyPermission } from '@/lib/auth/roles';
 import { useUser } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
-import { ALL_ACCOUNTS_PERMISSION, accountsQuery } from './api';
+import { ALL_ACCOUNTS_PERMISSION, REPORTS_PERMISSION, accountsQuery } from './api';
 import { overviewQuery, type OverviewAccount, type OverviewData } from './boardApi';
 import { HandoverCard } from './components/HandoverCard';
 import { HandoverHistory } from './components/HandoverHistory';
+import { HoldingCard, NetWorthHero, PricesCard } from './components/Holdings';
+import { assetsQuery, netWorthQuery, type Asset } from './nextApi';
+import { TONE_CLASS, cardTones } from './cardTone';
+import { CURRENCY_TINT } from './currencyTint';
 import { useFinanceFormat } from './format';
 
 const AccountDialog = lazy(() => import('./components/AccountDialog'));
 const HandoverDialog = lazy(() => import('./components/HandoverDialog'));
+const AddAssetDialog = lazy(() =>
+  import('./components/Holdings').then((module) => ({ default: module.AddAssetDialog })),
+);
+const SellDialog = lazy(() =>
+  import('./components/Holdings').then((module) => ({ default: module.SellDialog })),
+);
+
+/** The board's three views of «دارایی‌ها». */
+const VIEWS = ['all', 'accounts', 'stores'] as const;
+type View = (typeof VIEWS)[number];
 
 /**
  * «حساب‌ها و صندوق‌ها» (design boards «حساب‌ها و صندوق‌ها» and «حساب‌ها · موبایل»): all the
@@ -44,9 +58,130 @@ export default function AssetsPage() {
   const accounts = useQuery({ ...accountsQuery, enabled: managesAll });
   const off = (accounts.data?.results ?? []).filter((account) => !account.is_active);
   const main = data.main_currency;
+  const tones = cardTones(data.accounts.map((row) => row.account));
+  // «همه» and «ذخیره‌ها» (the net worth, the holdings) for those who see the company's money.
+  const seesHoldings = hasAnyPermission(user, [REPORTS_PERMISSION, ALL_ACCOUNTS_PERMISSION]);
+  const seesWorth = hasAnyPermission(user, [REPORTS_PERMISSION]);
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('view') as View | null;
+  const view: View = !seesHoldings
+    ? 'accounts'
+    : asked && VIEWS.includes(asked)
+      ? asked
+      : seesWorth
+        ? 'all'
+        : 'stores';
+  const holdings = useQuery({ ...assetsQuery, enabled: seesHoldings && view !== 'accounts' });
+  const worth = useQuery({ ...netWorthQuery, enabled: seesWorth && view === 'all' });
+  const [addingAsset, setAddingAsset] = useState(false);
+  const [selling, setSelling] = useState<Asset | null>(null);
+  const pick = (value: View) =>
+    setParams(
+      (current) => {
+        current.set('view', value);
+        return current;
+      },
+      { replace: true },
+    );
+  const tabs = seesHoldings && (
+    <div
+      role="group"
+      aria-label={t('stores.tabs')}
+      className="flex gap-1 rounded-full bg-surface p-1 shadow-[inset_0_0_0_1px_var(--hair)]"
+    >
+      {VIEWS.filter((value) => value !== 'all' || seesWorth).map((value) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={view === value}
+          onClick={() => pick(value)}
+          className={`h-10 rounded-full px-4 text-sm font-semibold whitespace-nowrap ${
+            view === value ? 'bg-hero text-on-hero' : 'text-text-2 hover:text-text'
+          }`}
+        >
+          {t(`stores.tab.${value}`)}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (view !== 'accounts')
+    return (
+      <PageStack>
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="m-0 font-display text-[26px] font-extrabold lg:text-[30px]">
+            {t('stores.pageTitle')}
+          </h1>
+          {tabs}
+          {holdings.data?.may_change ? (
+            <Button onClick={() => setAddingAsset(true)}>
+              <Icon name="plus" size={18} />
+              {t('stores.add')}
+            </Button>
+          ) : (
+            <span />
+          )}
+        </header>
+        {view === 'all' && worth.data && <NetWorthHero worth={worth.data} />}
+        {view === 'all' && (
+          <button
+            type="button"
+            onClick={() => pick('accounts')}
+            className="flex items-center gap-4 rounded-[22px] border border-hair bg-surface px-5 py-4 text-start hover:shadow-lg"
+          >
+            <span className="flex size-11 flex-none items-center justify-center rounded-[14px] bg-tint text-primary-text">
+              <Icon name="bank" size={20} />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <strong>{t('stores.accountsRow')}</strong>
+              <span className="text-[13px] text-text-2">
+                {t('stores.accountsRowHint', {
+                  accounts: f.number(data.accounts.length),
+                  boxes: f.number(boxes),
+                })}
+              </span>
+            </span>
+            <strong className="text-lg tabular-nums">≈ {m.money(data.total, main)}</strong>
+            <Icon name="chevronEnd" size={18} className="text-primary-text" />
+          </button>
+        )}
+        <section aria-labelledby="holdings" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="holdings" className="m-0 font-display text-section font-bold">
+              {t('stores.title')}
+            </h2>
+            <span className="text-[13px] text-text-2">{t('stores.hint')}</span>
+          </div>
+          {holdings.data && holdings.data.results.length === 0 ? (
+            <EmptyState variant="card" icon="folder">
+              {t('stores.none')}
+            </EmptyState>
+          ) : (
+            <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-4">
+              {(holdings.data?.results ?? []).map((asset) => (
+                <li key={asset.id}>
+                  <HoldingCard
+                    asset={asset}
+                    main={holdings.data?.main_currency ?? main}
+                    mayChange={holdings.data?.may_change ?? false}
+                    onSell={setSelling}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        {view === 'stores' && <PricesCard mayChange={holdings.data?.may_change ?? false} />}
+        <Suspense fallback={null}>
+          {addingAsset && <AddAssetDialog onClose={() => setAddingAsset(false)} />}
+          {selling && <SellDialog asset={selling} onClose={() => setSelling(null)} />}
+        </Suspense>
+      </PageStack>
+    );
 
   return (
     <PageStack>
+      {tabs && <div className="flex justify-center">{tabs}</div>}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="m-0 font-display text-[26px] font-extrabold lg:text-[28px]">
@@ -92,13 +227,13 @@ export default function AssetsPage() {
         <Link
           key={row.account.id}
           to={`/finance/accounts/${String(row.account.id)}`}
-          className="flex flex-wrap items-center gap-3 rounded-card border border-warn/50 bg-surface px-5 py-3.5"
+          className="flex flex-wrap items-center gap-3 rounded-card border border-warn/40 bg-warn-tint px-5 py-4"
         >
-          <span className="flex size-9 flex-none items-center justify-center rounded-xl bg-warn-tint text-warn">
-            <Icon name="alert" size={18} />
+          <span className="flex size-10 flex-none items-center justify-center rounded-xl bg-surface text-warn">
+            <Icon name="alert" size={20} />
           </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <strong>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <strong className="text-warn">
               {t('assets.gap', {
                 name: row.account.name,
                 amount: m.money(Math.abs(row.difference ?? 0), row.account.currency),
@@ -108,14 +243,14 @@ export default function AssetsPage() {
               {t('assets.gapWhy', { holder: row.holder?.name ?? t('assets.theHolder') })}
             </span>
           </span>
-          <span className="text-sm font-bold text-primary-text">{t('assets.check.look')}</span>
+          <span className="text-sm font-bold text-warn">{t('assets.check.look')}</span>
         </Link>
       ))}
 
       {forMe.length > 0 && (
         <section aria-label={t('assets.waitingHandovers')} className="flex flex-col gap-3">
           {forMe.map((handover) => (
-            <HandoverCard key={handover.id} handover={handover} />
+            <HandoverCard key={handover.id} handover={handover} strip />
           ))}
         </section>
       )}
@@ -135,7 +270,11 @@ export default function AssetsPage() {
           <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2 xl:grid-cols-3">
             {data.accounts.map((row) => (
               <li key={row.account.id}>
-                <BankCard row={row} main={main} />
+                <BankCard
+                  row={row}
+                  main={main}
+                  tone={TONE_CLASS[tones.get(row.account.id) ?? 'wine']}
+                />
               </li>
             ))}
           </ul>
@@ -225,7 +364,15 @@ function BankTotals({ data }: { data: OverviewData }) {
   );
 }
 
-function BankCard({ row, main }: { row: OverviewAccount; main: OverviewData['main_currency'] }) {
+function BankCard({
+  row,
+  main,
+  tone,
+}: {
+  row: OverviewAccount;
+  main: OverviewData['main_currency'];
+  tone: string;
+}) {
   const { t } = useTranslation('finance');
   const f = useFormat();
   const m = useFinanceFormat();
@@ -237,53 +384,70 @@ function BankCard({ row, main }: { row: OverviewAccount; main: OverviewData['mai
         ? t('assets.okSince', { when: f.timeAgo(row.last_sms_at) })
         : t(`assets.check.${row.check}`);
   const tags = [
-    row.sellable && t('assets.tags.sellable'),
+    row.sellable && {
+      key: 'sellable',
+      text: t('assets.tags.sellable'),
+      tone: 'bg-tint text-primary-text',
+    },
     row.auto_settle
-      ? t('assets.tags.auto', { amount: m.toman(row.auto_settle_max) })
-      : t('assets.tags.manual'),
-    row.phones > 0 && t('assets.tags.phones', { n: f.number(row.phones) }),
-  ].filter(Boolean) as string[];
+      ? {
+          key: 'auto',
+          text: t('assets.tags.auto', { amount: m.toman(row.auto_settle_max) }),
+          tone: 'bg-good-tint text-good',
+        }
+      : { key: 'manual', text: t('assets.tags.manual'), tone: 'bg-neutral-tint text-neutral' },
+    row.phones > 0 && {
+      key: 'phones',
+      text: t('assets.tags.phones', { n: f.number(row.phones) }),
+      tone: 'bg-neutral-tint text-neutral',
+    },
+  ].filter(Boolean) as { key: string; text: string; tone: string }[];
+  const dot = row.check === 'gap' ? 'bg-warn' : row.check === 'ok' ? 'bg-good' : 'bg-text-3';
   return (
     <Link
       to={`/finance/accounts/${String(account.id)}`}
-      className="flex h-full flex-col gap-4 rounded-card bg-surface p-3 transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-focus"
+      className="flex h-full flex-col rounded-[26px] border border-hair bg-surface transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-focus"
     >
-      <div className="flex flex-col gap-4 rounded-[20px] p-5 text-on-hero shadow-luxe bg-luxe">
-        <div className="flex items-start justify-between gap-3">
-          <span className="flex min-w-0 flex-col">
-            <strong className="truncate text-lg">{account.name}</strong>
-            <span className="truncate text-[13px] text-on-luxe-2">
-              {[account.bank, row.holder?.name].filter(Boolean).join(' · ')}
-            </span>
+      <div
+        className={`m-2.5 flex min-h-[150px] flex-col justify-between gap-3 rounded-[20px] px-5 py-[18px] text-white ${tone}`}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <strong className="min-w-0 truncate text-[15px] font-extrabold">{account.name}</strong>
+          <span className="flex flex-none gap-1.5">
+            {row.is_default && (
+              <span className="rounded-full bg-white/16 px-2.5 py-0.5 text-[12px] font-semibold">
+                {t('assets.default')}
+              </span>
+            )}
+            {row.holder && (
+              <span className="rounded-full bg-white/16 px-2.5 py-0.5 text-[12px] font-semibold">
+                {row.holder.name}
+              </span>
+            )}
           </span>
-          {row.is_default && (
-            <span className="rounded-full bg-on-hero/15 px-2.5 py-1 text-[12px]">
-              {t('assets.default')}
-            </span>
-          )}
         </div>
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-col">
           <strong className="text-[26px] leading-tight font-extrabold tabular-nums">
             {m.money(row.balance, account.currency)}
           </strong>
           {account.currency !== main && row.in_main !== null && (
-            <span className="text-[13px] text-on-luxe-2 tabular-nums">
+            <span className="text-[12px] text-white/75 tabular-nums">
               ≈ {m.money(row.in_main, main)}
             </span>
           )}
         </div>
-        {account.tail && (
-          <span
-            dir="ltr"
-            className="text-end text-sm tracking-[0.18em] text-on-luxe-2 tabular-nums"
-          >
-            •••• {f.digits(account.tail)}
-          </span>
-        )}
+        <div className="flex items-center justify-between gap-3 text-[13px] text-white/80">
+          <span className="truncate">{account.bank}</span>
+          {account.tail && (
+            <span dir="ltr" className="tracking-[0.12em] tabular-nums">
+              {t('cardDigits', { tail: account.tail })}
+            </span>
+          )}
+        </div>
       </div>
-      <div className="flex flex-col gap-3 px-2 pb-2">
+      <div className="flex flex-1 flex-col gap-3 px-5 pt-1 pb-5">
         <span
-          className={`flex items-center gap-1.5 text-[13px] ${
+          className={`flex items-center gap-2 text-[13px] ${
             row.check === 'gap'
               ? 'font-semibold text-warn'
               : row.check === 'ok'
@@ -291,31 +455,28 @@ function BankCard({ row, main }: { row: OverviewAccount; main: OverviewData['mai
                 : 'text-text-2'
           }`}
         >
-          <Icon
-            name={row.check === 'gap' ? 'alert' : row.check === 'ok' ? 'check' : 'info'}
-            size={15}
-          />
+          <span className={`size-2 flex-none rounded-full ${dot}`} aria-hidden="true" />
           {state}
         </span>
         <dl className="m-0 grid grid-cols-2 gap-2">
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-0.5 rounded-xl bg-canvas px-3 py-2">
             <dt className="text-[12px] text-text-2">{t('assets.inThisMonth')}</dt>
-            <dd className="m-0 font-semibold text-good tabular-nums">
+            <dd className="m-0 font-bold text-good tabular-nums">
               {m.money(row.in, account.currency)}
             </dd>
           </div>
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-0.5 rounded-xl bg-canvas px-3 py-2">
             <dt className="text-[12px] text-text-2">{t('assets.outThisMonth')}</dt>
-            <dd className="m-0 font-semibold tabular-nums">{m.money(row.out, account.currency)}</dd>
+            <dd className="m-0 font-bold tabular-nums">{m.money(row.out, account.currency)}</dd>
           </div>
         </dl>
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
           {tags.map((tag) => (
             <li
-              key={tag}
-              className="rounded-full bg-neutral-tint px-2.5 py-1 text-[12px] text-neutral"
+              key={tag.key}
+              className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${tag.tone}`}
             >
-              {tag}
+              {tag.text}
             </li>
           ))}
         </ul>
@@ -342,27 +503,36 @@ function CashCard({
   return (
     <section
       aria-label={t('assets.cashOf', { currency: t(`currency.${currency}`) })}
-      className="flex h-full flex-col gap-3 rounded-card bg-surface p-5"
+      className="flex h-full flex-col gap-3 rounded-[26px] border border-hair bg-surface p-5"
     >
-      <div className="flex items-center gap-3">
-        <span className="flex size-10 flex-none items-center justify-center rounded-xl bg-good-tint font-bold text-good">
+      <div className="flex items-center gap-3 pb-1">
+        <span
+          className={`flex size-12 flex-none items-center justify-center rounded-2xl text-lg font-extrabold ${CURRENCY_TINT[currency]}`}
+        >
           {t(`currencyMark.${currency}`, { defaultValue: '¤' })}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <strong>{t('assets.cashOf', { currency: t(`currency.${currency}`) })}</strong>
-          {total && total.on_the_way > 0 && (
-            <span className="text-[12px] text-text-2">
-              {t('assets.onTheWay', { amount: m.money(total.on_the_way, currency) })}
+          <span className="text-[13px] text-text-2">
+            {t('assets.cashOf', { currency: t(`currency.${currency}`) })}
+          </span>
+          <strong className="text-[22px] leading-tight font-extrabold tabular-nums">
+            {m.money(total?.total ?? 0, currency)}
+          </strong>
+          {(total?.on_the_way ?? 0) > 0 ||
+          (currency !== data.main_currency && total?.in_main != null) ? (
+            <span className="text-[12px] text-text-2 tabular-nums">
+              {[
+                currency !== data.main_currency && total?.in_main != null
+                  ? `≈ ${m.money(total.in_main, data.main_currency)}`
+                  : null,
+                total && total.on_the_way > 0
+                  ? t('assets.onTheWay', { amount: m.money(total.on_the_way, currency) })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
-          )}
-        </span>
-        <span className="flex flex-col items-end">
-          <strong className="text-lg tabular-nums">{m.money(total?.total ?? 0, currency)}</strong>
-          {currency !== data.main_currency && total?.in_main != null && (
-            <span className="text-[12px] text-text-3 tabular-nums">
-              ≈ {m.money(total.in_main, data.main_currency)}
-            </span>
-          )}
+          ) : null}
         </span>
       </div>
       <ul className="m-0 flex list-none flex-col p-0">
@@ -372,7 +542,9 @@ function CashCard({
             <li key={box.id} className="flex items-center gap-3 border-t border-hair py-2.5">
               <Avatar name={name} size="sm" />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-semibold">{box.name}</span>
+                <span className="truncate text-sm font-semibold">
+                  {box.name === name ? name : `${name} · ${box.name}`}
+                </span>
                 {box.on_the_way > 0 && (
                   <span className="text-[12px] text-text-2">
                     {t('assets.onTheWay', { amount: m.money(box.on_the_way, currency) })}
