@@ -40,6 +40,18 @@ export default function SalesReportPage() {
   const format = useReportFormat();
   const [picking, setPicking] = useState(false);
 
+  const periodLabel =
+    filter.period === 'range' ? t('report.phone.other') : t(`report.periods.${filter.period}`);
+  // The days loaded, else a custom range's own days; a fixed period not loaded yet has its name only.
+  const days = data
+    ? format.range(data.from, data.to)
+    : filter.period === 'range'
+      ? format.range(filter.from, filter.to)
+      : '';
+  const phoneLabel = days
+    ? t('report.phone.button', { label: periodLabel, range: days })
+    : periodLabel;
+
   const change = (next: Partial<ReportFilter>) => {
     const search = reportSearchOf({ ...filter, ...next });
     setParams(
@@ -81,15 +93,7 @@ export default function SalesReportPage() {
               onClick={() => setPicking(true)}
               className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-surface px-4 text-[15px] font-semibold shadow-panel sm:hidden"
             >
-              <span className="truncate">
-                {t('report.phone.button', {
-                  label:
-                    filter.period === 'range'
-                      ? t('report.phone.other')
-                      : t(`report.periods.${filter.period}`),
-                  range: data ? format.range(data.from, data.to) : '',
-                })}
-              </span>
+              <span className="truncate">{phoneLabel}</span>
               <Icon name="chevronDown" size={18} />
             </button>
             {!refused && (
