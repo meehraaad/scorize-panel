@@ -3502,7 +3502,8 @@
       "from": "از",
       "to": "تا",
       "show": "نمایش گزارش",
-      "close": "بستن"
+      "close": "بستن",
+      "days": "، {{range}}"
     },
     "percent": "{{n}}٪",
     "clock": "{{minutes}}:{{seconds}}"

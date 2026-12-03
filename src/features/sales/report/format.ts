@@ -2,7 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { useFormat } from '@/lib/i18n/useFormat';
 import type { ReportPeriod, SalesReport } from './api';
 
-const today = () => {
+/** Today on this device's calendar, `YYYY-MM-DD`. */
+export const today = () => {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;

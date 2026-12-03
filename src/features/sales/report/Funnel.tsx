@@ -293,7 +293,7 @@ function Flow({
   const n = columns.length;
   const { paths } = layout;
   return (
-    <div className="relative" style={{ height: TOP + H + 34 }}>
+    <div className="relative max-sm:mb-5" style={{ height: TOP + H + 34 }}>
       {columns.map((lines, i) => (
         <div
           key={i}
@@ -382,8 +382,13 @@ function Flow({
         <span
           key={i}
           aria-hidden="true"
-          className="absolute -translate-x-1/2 text-center text-[11.5px] font-semibold whitespace-nowrap text-hero-danger sm:text-[13px]"
-          style={{ left: `${String(placeX(item.x, rtl))}%`, top: TOP + H + 6 }}
+          // On a phone each label wraps within its column's width, so neighbours never meet.
+          className="absolute -translate-x-1/2 text-center text-[11.5px] leading-snug font-semibold text-hero-danger sm:w-auto! sm:text-[13px] sm:whitespace-nowrap"
+          style={{
+            left: `${String(placeX(item.x, rtl))}%`,
+            top: TOP + H + 6,
+            width: `${String(100 / n - 4)}%`,
+          }}
         >
           {drop(item)}
         </span>

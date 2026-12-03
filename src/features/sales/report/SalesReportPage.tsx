@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
+import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PageStack } from '@/components/ui/PageColumns';
@@ -15,6 +17,7 @@ import {
 import { useReportFormat } from './format';
 import { Funnel } from './Funnel';
 import { ActivitySection, SalesSection } from './ReportCards';
+import { RangeSheet } from './RangeSheet';
 import { ReportSkeleton } from './ReportSkeleton';
 
 /**
@@ -28,6 +31,7 @@ export default function SalesReportPage() {
   const filter = reportFilterOf(params);
   const { data } = useQuery(salesReportQuery(filter));
   const format = useReportFormat();
+  const [picking, setPicking] = useState(false);
 
   const change = (next: Partial<ReportFilter>) => {
     const search = reportSearchOf({ ...filter, ...next });
@@ -48,19 +52,39 @@ export default function SalesReportPage() {
         title={t('report.title')}
         subtitle={data ? format.rangeText(data, filter.period) : undefined}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <PeriodFilter
-              label={t('report.period')}
-              value={filter.period}
-              options={REPORT_PERIODS.map((value) => ({
-                value,
-                label: t(`report.periods.${value}`),
-              }))}
-              onChange={(period) => change({ period, from: '', to: '' })}
-              from={filter.from}
-              to={filter.to}
-              onRange={(from, to) => change({ period: 'range', from, to })}
-            />
+          <div className="flex w-full items-center gap-2 sm:w-auto sm:flex-wrap">
+            <div className="max-sm:hidden">
+              <PeriodFilter
+                label={t('report.period')}
+                value={filter.period}
+                options={REPORT_PERIODS.map((value) => ({
+                  value,
+                  label: t(`report.periods.${value}`),
+                }))}
+                onChange={(period) => change({ period, from: '', to: '' })}
+                from={filter.from}
+                to={filter.to}
+                onRange={(from, to) => change({ period: 'range', from, to })}
+              />
+            </div>
+            {/* A phone: one button with the range, opening the range sheet. */}
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setPicking(true)}
+              className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 rounded-[14px] bg-surface px-4 text-[15px] font-semibold shadow-panel sm:hidden"
+            >
+              <span className="truncate">
+                {t('report.phone.button', {
+                  label:
+                    filter.period === 'range'
+                      ? t('report.phone.other')
+                      : t(`report.periods.${filter.period}`),
+                  range: data ? format.range(data.from, data.to) : '',
+                })}
+              </span>
+              <Icon name="chevronDown" size={18} />
+            </button>
             {/* The spreadsheet comes with the real view (phase 3). */}
             <IconButton icon="download" aria-label={t('report.export')} tone="muted" disabled />
           </div>
@@ -75,6 +99,12 @@ export default function SalesReportPage() {
           <SalesSection report={data} />
         </>
       )}
+      <RangeSheet
+        open={picking}
+        onClose={() => setPicking(false)}
+        filter={filter}
+        onPick={(next) => change(next)}
+      />
     </PageStack>
   );
 }

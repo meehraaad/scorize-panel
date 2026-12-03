@@ -3502,7 +3502,8 @@
       "from": "From",
       "to": "To",
       "show": "Show the report",
-      "close": "Close"
+      "close": "Close",
+      "days": ", {{range}}"
     },
     "percent": "{{n}}%",
     "clock": "{{minutes}}:{{seconds}}"
