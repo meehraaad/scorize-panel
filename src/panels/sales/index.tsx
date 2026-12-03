@@ -49,7 +49,7 @@ import { calendarKind } from '@/lib/i18n/useCalendar';
 import { ON_SERVER } from '@/lib/applicant/onServer';
 import { hasAnyPermission, hasPermission } from '@/lib/auth/roles';
 import { sessionQuery } from '@/lib/auth/session';
-import { idParam, lazyPage } from '@/lib/router/lazyPage';
+import { idParam, keepOnSearchChange, lazyPage } from '@/lib/router/lazyPage';
 import { salesSourcesQuery } from '@/lib/leads/api';
 import { notebookQuery } from '@/lib/notes/api';
 import { SALES_API } from '@/lib/sales/api';
@@ -174,7 +174,10 @@ export const salesPanel: PanelDefinition = {
           ...lazyPage(() => import('@/features/sales/LeadsPage'), [], {
             data: ({ request }) => [
               leadsQuery(
-                firstLeadQuery(leadFilterOf(new URL(request.url).searchParams.get('stage'))),
+                firstLeadQuery(
+                  leadFilterOf(new URL(request.url).searchParams.get('stage')),
+                  new URL(request.url).searchParams.get('uncalled') === '1',
+                ),
               ),
               ON_SERVER.customerTags && tagsQuery,
               salesSourcesQuery,
@@ -230,10 +233,14 @@ export const salesPanel: PanelDefinition = {
         },
         skeleton: 'customer',
       }),
+      // The page's dialogs live in the search (`?sell=`, `?sold=`, `?payment=`): opening one doesn't
+      // refetch the customer's page under it.
+      shouldRevalidate: keepOnSearchChange,
       // Each tab's data starts with the customer's, not after it.
       children: [
         {
           index: true,
+          shouldRevalidate: keepOnSearchChange,
           // `pathways`: the quiz card names the factors and choices as the quiz words them.
           ...lazyPage(() => import('@/features/sales/CustomerSummaryPage'), ['pathways'], {
             data: (args) => {
@@ -247,6 +254,7 @@ export const salesPanel: PanelDefinition = {
         },
         {
           path: 'money',
+          shouldRevalidate: keepOnSearchChange,
           ...lazyPage(() => import('@/features/sales/CustomerMoneyPage'), [], {
             data: (args) => {
               const id = customerOf(args);
@@ -259,6 +267,7 @@ export const salesPanel: PanelDefinition = {
         { path: 'payments', loader: toMoney },
         {
           path: 'info',
+          shouldRevalidate: keepOnSearchChange,
           ...lazyPage(() => import('@/features/sales/CustomerInfoPage'), [], {
             data: (args) => {
               const id = customerOf(args);
@@ -268,6 +277,7 @@ export const salesPanel: PanelDefinition = {
         },
         {
           path: 'apply',
+          shouldRevalidate: keepOnSearchChange,
           ...lazyPage(() => import('@/features/sales/CustomerApplyPage'), [], {
             data: (args) => {
               const id = customerOf(args);

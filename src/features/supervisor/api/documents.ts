@@ -31,6 +31,8 @@ export interface CaseDocuments {
   /** null: the contract has no writing services. */
   writing: CaseWriting[] | null;
   interests: string[];
+  /** Names asked for before, to offer when asking for a document (an older Django sends none). */
+  types?: string[];
 }
 
 export const documentsQuery = (id: number) =>

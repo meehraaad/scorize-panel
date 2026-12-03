@@ -4,6 +4,7 @@ import { getRoles, type Role } from '@/lib/auth/roles';
 import { sessionQuery, type SessionUser } from '@/lib/auth/session';
 import { applicantPanel } from './applicant';
 import { executivePanel } from './executive';
+import { financePanel } from './finance';
 import { foundersPanel } from './founders';
 import { hrPanel } from './hr';
 import { marketingPanel } from './marketing';
@@ -19,6 +20,7 @@ export const PANELS: readonly PanelDefinition[] = [
   supervisorPanel,
   executivePanel,
   salesPanel,
+  financePanel,
   marketingPanel,
   foundersPanel,
   hrPanel,
@@ -45,7 +47,7 @@ const hasPanelRole = (roles: Role[], panel: PanelDefinition) =>
 
 export function panelsFor(user: SessionUser): PanelDefinition[] {
   const roles = getRoles(user);
-  return PANELS.filter((panel) => hasPanelRole(roles, panel));
+  return PANELS.filter((panel) => hasPanelRole(roles, panel) && !panel.retiredFor?.(user));
 }
 
 /**

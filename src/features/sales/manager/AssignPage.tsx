@@ -103,6 +103,7 @@ export default function AssignPage() {
         sources={sources.data ?? []}
         sellers={data.sellers}
         refresh={REFRESH}
+        canReplace
       />
       <AutoCard
         key={JSON.stringify(data.settings)}

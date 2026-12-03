@@ -5,7 +5,7 @@ const VARIANTS = {
   outline:
     'bg-surface text-text font-medium shadow-[inset_0_0_0_1px_var(--line-2)] hover:shadow-[inset_0_0_0_1px_var(--line-3)]',
   /** A strong action next to a primary one (an offer card that isn't the featured one). */
-  dark: 'bg-hero text-on-hero hover:bg-hero-raised font-semibold',
+  dark: 'bg-hero text-on-hero hover:brightness-125 font-semibold transition-[filter]',
   /** A second or third action under the main one (in a sheet): text only, no frame. */
   quiet: 'bg-transparent text-text font-semibold hover:bg-canvas',
   danger: 'bg-transparent text-danger font-medium hover:bg-danger-tint',
@@ -14,6 +14,11 @@ const VARIANTS = {
   /** The second action on a luxe or forest card: a gold outline. */
   onLuxe:
     'bg-transparent text-on-hero font-semibold shadow-[inset_0_0_0_1px_var(--luxe-rim)] hover:bg-hero-raised',
+  /** The main action on a dark plum strip (finance boards): white, ink text. */
+  light: 'bg-white text-[#1b1020] font-semibold hover:bg-white/90',
+  /** The second action on a dark plum strip: a thin white outline. */
+  onDark:
+    'bg-transparent text-on-hero font-semibold shadow-[inset_0_0_0_1px_rgb(255_255_255/0.3)] hover:bg-white/10',
 } as const;
 
 /**

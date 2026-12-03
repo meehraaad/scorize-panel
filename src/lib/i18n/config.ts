@@ -42,6 +42,7 @@ export const NAMESPACES = [
   'access',
   'attendance',
   'hr',
+  'finance',
   'marketing',
   'voice',
   'notes',

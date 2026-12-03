@@ -1,5 +1,6 @@
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SellerBar } from '@/components/invoice/SellerBar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip, type ChipTone } from '@/components/ui/Chip';
@@ -7,15 +8,17 @@ import { SelectField } from '@/components/ui/Choices';
 import { FileDrop, PickedFile } from '@/components/ui/Files';
 import { Notice } from '@/components/ui/Notice';
 import { checkFile, extensionOf, type FileProblem } from '@/lib/files';
-import { useFormat } from '@/lib/i18n/useFormat';
+import { TOMAN, useFormat } from '@/lib/i18n/useFormat';
+import { toast } from '@/lib/toast';
 import {
   MAX_RECEIPT_BYTES,
   RECEIPT_TYPES,
   type CustomerInstalment,
   type PaymentsData,
 } from '../api';
-import { useInstalmentReceipt } from '../api/paymentsMutations';
+import { useInstalmentInvoice, useInstalmentReceipt } from '../api/paymentsMutations';
 import { useSalesFormat } from '../format';
+import { useCustomerId } from '../useCustomerId';
 
 const RULE = { types: RECEIPT_TYPES, maxBytes: MAX_RECEIPT_BYTES };
 const DEFAULT_WALLET = 'default';
@@ -74,7 +77,9 @@ export function CustomerInstalments({ data }: { data: PaymentsData }) {
                   </span>
                 </span>
                 <span className="text-base font-bold tabular-nums">
-                  {item.amount === null ? (item.amount_text ?? '') : s.toman(item.amount)}
+                  {item.amount === null
+                    ? (item.amount_text ?? '')
+                    : s.exact(item.amount, item.currency)}
                 </span>
                 <Chip tone={TONE[shown]} small>
                   {shown === 'review'
@@ -91,6 +96,9 @@ export function CustomerInstalments({ data }: { data: PaymentsData }) {
                   </Button>
                 )}
               </div>
+              {item.state !== 'paid' &&
+                !item.review &&
+                (item.payment || item.state !== 'waiting') && <InvoiceLink item={item} />}
               {recordable && open === item.id && (
                 <ReceiptForm
                   instalment={item}
@@ -104,6 +112,69 @@ export function CustomerInstalments({ data }: { data: PaymentsData }) {
         })}
       </ul>
     </Card>
+  );
+}
+
+/**
+ * The instalment's invoice for the customer (canvas "Finance phase 2", Contract: the seller's
+ * view): made by the system when it falls due, then texted by the seller (toman) or its link
+ * copied (another currency: the SMS says toman).
+ */
+function InvoiceLink({ item }: { item: CustomerInstalment }) {
+  const { t } = useTranslation('sales');
+  const s = useSalesFormat();
+  const send = useInstalmentInvoice(useCustomerId());
+  const { payment } = item;
+  const sms = payment ? payment.sms : item.currency === TOMAN;
+  const go = () =>
+    send.mutate(item.id, {
+      onSuccess: ({ sent }) =>
+        toast.success(t(sent ? 'payments.instalments.sentDone' : 'payments.instalments.madeDone')),
+      onError: () => toast.error(t('error')),
+    });
+
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl bg-row-highlight px-4 py-3">
+      <span className="text-small">
+        {payment ? t('payments.instalments.made') : t('payments.instalments.notMade')}
+      </span>
+      {payment ? (
+        <SellerBar
+          sent={s.invoiceSms(payment.factor)}
+          opened={payment.factor?.opened ? t('payments.invoice.opened') : null}
+          notSent={t('payments.invoice.notSent')}
+          send={
+            sms
+              ? {
+                  label: t('payments.instalments.sendFor', { title: item.title }),
+                  pending: send.isPending,
+                  onSend: go,
+                }
+              : undefined
+          }
+          link={
+            payment.link
+              ? {
+                  url: payment.link,
+                  label: t('payments.instalments.copyFor', { title: item.title }),
+                }
+              : undefined
+          }
+        />
+      ) : (
+        <Button
+          variant="outline"
+          className="self-start"
+          disabled={send.isPending}
+          aria-label={t(sms ? 'payments.instalments.sendFor' : 'payments.instalments.makeFor', {
+            title: item.title,
+          })}
+          onClick={go}
+        >
+          {t(sms ? 'payments.instalments.send' : 'payments.instalments.make')}
+        </Button>
+      )}
+    </div>
   );
 }
 

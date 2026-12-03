@@ -23,11 +23,26 @@ export const REQUEST_TIMEOUT_MS = 20_000;
  */
 const SLOW_UPLOAD_BYTES_PER_MS = 32;
 
-function timeoutFor(body: unknown) {
-  if (!(body instanceof FormData)) return REQUEST_TIMEOUT_MS;
+function timeoutFor(body: unknown, base = REQUEST_TIMEOUT_MS) {
+  if (!(body instanceof FormData)) return base;
   let bytes = 0;
   for (const value of body.values()) if (value instanceof Blob) bytes += value.size;
-  return REQUEST_TIMEOUT_MS + Math.ceil(bytes / SLOW_UPLOAD_BYTES_PER_MS);
+  return base + Math.ceil(bytes / SLOW_UPLOAD_BYTES_PER_MS);
+}
+
+/** Photos from this size up are made lighter before they are sent (`shrinkImages.ts`). */
+export const SHRINK_FROM_BYTES = 300 * 1024;
+
+const worthShrinking = (value: FormDataEntryValue): value is File =>
+  value instanceof File &&
+  (value.type === 'image/jpeg' || value.type === 'image/png') &&
+  value.size >= SHRINK_FROM_BYTES;
+
+/** The form with its big photos made lighter. The code that does it loads only when one is there. */
+async function lighter(body: FormData): Promise<FormData> {
+  if (!Array.from(body.values()).some(worthShrinking)) return body;
+  const { shrinkImages } = await import('./shrinkImages');
+  return shrinkImages(body, worthShrinking);
 }
 
 /** Django answered with an error status. */
@@ -62,6 +77,13 @@ export interface RequestOptions {
   method?: Method;
   body?: unknown;
   signal?: AbortSignal | undefined;
+  /** Extra headers (an `Idempotency-Key`). */
+  headers?: Record<string, string>;
+  /**
+   * How long to wait before a NetworkError, instead of REQUEST_TIMEOUT_MS: for the few calls the
+   * server answers only after another server has (a new mailbox over SSH, scorize docs/mail-servers.md).
+   */
+  timeoutMs?: number;
 }
 
 export interface RawResponse {
@@ -75,12 +97,17 @@ export interface RawResponse {
 /** Sends a request and returns status + parsed JSON without throwing on HTTP errors. */
 export async function request(
   url: string,
-  { method = 'GET', body, signal }: RequestOptions = {},
+  { method = 'GET', body: sent, signal, headers: extra, timeoutMs }: RequestOptions = {},
 ): Promise<RawResponse> {
-  const headers = new Headers({ Accept: 'application/json', 'Accept-Language': i18n.language });
+  const body = sent instanceof FormData ? await lighter(sent) : sent;
+  const headers = new Headers({
+    ...extra,
+    Accept: 'application/json',
+    'Accept-Language': i18n.language,
+  });
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm) headers.set('Content-Type', 'application/json');
-  const timeout = AbortSignal.timeout(timeoutFor(body));
+  const timeout = AbortSignal.timeout(timeoutFor(body, timeoutMs));
   let response: Response;
   try {
     if (method !== 'GET') {
@@ -134,7 +161,7 @@ export interface UploadOptions {
  */
 export async function uploadApi<T>(
   path: string,
-  body: FormData,
+  form: FormData,
   { method = 'POST', onProgress, signal }: UploadOptions = {},
 ): Promise<T> {
   try {
@@ -142,6 +169,7 @@ export async function uploadApi<T>(
   } catch (error) {
     throw new NetworkError(error);
   }
+  const body = await lighter(form);
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     let stall: ReturnType<typeof setTimeout> | undefined;

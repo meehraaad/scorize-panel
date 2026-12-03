@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { AmountField } from '@/components/ui/AmountField';
 import { Button } from '@/components/ui/Button';
 import { SelectField } from '@/components/ui/Choices';
 import { DatePicker } from '@/components/ui/DatePicker';
@@ -90,18 +91,11 @@ export function ScheduleEditor({
                     }))}
                   />
                 )}
-                <TextField
-                  type="number"
-                  inputMode="numeric"
-                  dir="ltr"
-                  min={0}
-                  step={1000}
+                <AmountField
                   label={t('offer.schedule.amount')}
-                  value={row.amount ? String(row.amount) : ''}
                   hint={row.amount ? money(row.amount) : undefined}
-                  onChange={(event) =>
-                    change(index, { amount: Math.max(0, Math.round(Number(event.target.value))) })
-                  }
+                  value={row.amount || null}
+                  onChange={(amount) => change(index, { amount: amount ?? 0 })}
                 />
                 {row.when === 'date' && (
                   <DatePicker

@@ -9,6 +9,7 @@ import type { CustomerData } from './api';
 import { scheduleComplete, scheduleTotal, spreadRest, suggestedSchedule } from './plan';
 import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
+import { saleWallet } from '@/mocks/salesCustomer';
 
 const NIMA = 3;
 const ERFAN = '/sales/customers/105';
@@ -26,11 +27,13 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
 
   // Django names a payment after its invoices (PaymentViewSet).
   const WRITING = 'نگارش انگیزه‌نامه (ارشد)، نگارش رزومه';
+  /** A payment's detail is named after its invoice: «فاکتور ۴۹۰۱، …». */
+  const invoiceOf = (what: string) => (name: string) => name.endsWith(`، ${what}`);
 
   it('payments: confirms a receipt; a pending online payment has its link', async () => {
     const user = userEvent.setup();
     renderApp(`${ERFAN}/money`);
-    const detail = await screen.findByRole('region', { name: WRITING });
+    const detail = await screen.findByRole('region', { name: invoiceOf(WRITING) });
     await user.click(within(detail).getByRole('button', { name: 'تأیید رسید' }));
     expect(await within(detail).findByText('پرداخت کامل شد.')).toBeInTheDocument();
     expect(await toasts().findByText('رسید تأیید شد.')).toBeInTheDocument();
@@ -38,7 +41,9 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     await user.click(
       screen.getByRole('button', { name: 'پرداخت شماره‌ی ۴۹۰۲، بسته‌ی نمونه انگیزه‌نامه‌ها' }),
     );
-    const pending = await screen.findByRole('region', { name: 'بسته‌ی نمونه انگیزه‌نامه‌ها' });
+    const pending = await screen.findByRole('region', {
+      name: invoiceOf('بسته‌ی نمونه انگیزه‌نامه‌ها'),
+    });
     expect(within(pending).getByRole('button', { name: 'کپی لینک پرداخت' })).toBeInTheDocument();
     await user.click(within(pending).getByRole('button', { name: 'ارسال فاکتور با پیامک' }));
     expect(within(pending).queryByRole('alert')).not.toBeInTheDocument();
@@ -47,7 +52,7 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
   it('payments: declining a receipt asks first and takes an optional reason', async () => {
     const user = userEvent.setup();
     renderApp(`${ERFAN}/money`);
-    const detail = await screen.findByRole('region', { name: WRITING });
+    const detail = await screen.findByRole('region', { name: invoiceOf(WRITING) });
     await user.click(within(detail).getByRole('button', { name: 'رد رسید' }));
     await user.type(within(detail).getByLabelText('علت رد (اختیاری)'), 'مبلغ یکی نیست');
     await user.click(within(detail).getByRole('button', { name: 'رد رسید' }));
@@ -79,33 +84,444 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('sells a product with a discount code and opens its invoice', async () => {
+  it("payments: sends a due instalment's invoice link, made by the system", async () => {
     const user = userEvent.setup();
-    const router = renderApp(ERFAN);
+    renderApp(`${ERFAN}/money`);
+    const card = await screen.findByRole('region', { name: 'قسط‌های قرارداد' });
+    expect(within(card).getByText('فاکتور خودکار ساخته شد')).toBeInTheDocument();
+    expect(within(card).getByText('پیامک فرستاده نشده')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'کپی لینک قسط دوم' })).toBeInTheDocument();
+    // The instalment after admission isn't due: no invoice, nothing to send.
+    expect(
+      within(card).queryByRole('button', { name: 'فرستادن لینک بعد از پذیرش با پیامک' }),
+    ).not.toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'فرستادن لینک قسط دوم با پیامک' }));
+    expect(await toasts().findByText('لینک قسط با پیامک فرستاده شد.')).toBeInTheDocument();
+    expect(await within(card).findByText(/^پیامک .* فرستاده شد$/)).toBeInTheDocument();
+  });
+
+  it('payments: a euro invoice shows euros and goes by its link, not by SMS', async () => {
+    server.use(
+      http.get('/api/sales/v1/customers/:id/payments/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        const data = (await answer?.json()) as { results: { id: number }[] };
+        return HttpResponse.json({
+          ...data,
+          results: data.results.map((row) =>
+            row.id === 4902 ? { ...row, currency: 'EUR', amount: 900 } : row,
+          ),
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${ERFAN}/money`);
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'پرداخت شماره‌ی ۴۹۰۲، بسته‌ی نمونه انگیزه‌نامه‌ها',
+      }),
+    );
+    const pending = await screen.findByRole('region', {
+      name: invoiceOf('بسته‌ی نمونه انگیزه‌نامه‌ها'),
+    });
+    expect(within(pending).getByText('یورو')).toBeInTheDocument();
+    expect(
+      within(pending).queryByRole('button', { name: 'ارسال فاکتور با پیامک' }),
+    ).not.toBeInTheDocument();
+    expect(within(pending).getByRole('button', { name: 'کپی لینک پرداخت' })).toBeInTheDocument();
+    expect(within(pending).getByText(/با پیامک نمی‌روند/)).toBeInTheDocument();
+  });
+
+  it('sends one Idempotency-Key per sale', async () => {
+    const keys: (string | null)[] = [];
+    server.use(
+      http.post('/api/sales/v1/customers/:id/sell/', async ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key'));
+        return getResponse(handlers, request);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(ERFAN);
     await user.click(await screen.findByText('فروش تازه'));
-    await user.click(screen.getByRole('button', { name: /^فروش محصول/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'فروش محصول به عرفان ملکی' });
+    await user.click(screen.getByRole('button', { name: /^خرید جدید/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
     await user.click(await within(dialog).findByRole('button', { name: 'نگارش' }));
     await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
-    await user.type(within(dialog).getByLabelText('کد تخفیف'), 'scorize10');
-    await user.click(within(dialog).getByRole('button', { name: 'اعمال' }));
-    expect(await within(dialog).findByText('تخفیف: ۳۵۰٬۰۰۰ تومان')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'ساختن پرداخت و ارسال فاکتور با پیامک' }));
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
+    await waitFor(() => expect(keys).toHaveLength(1));
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  });
 
-    expect(await screen.findByRole('region', { name: 'نگارش رزومه' })).toBeInTheDocument();
+  it('opens «خرید جدید» on every kind of product from the purchases list', async () => {
+    const user = userEvent.setup();
+    renderApp(`${ERFAN}/money`);
+    const purchases = await screen.findByRole('region', { name: 'خریدها' });
+    await user.click(within(purchases).getByRole('button', { name: 'خرید جدید' }));
+    const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
+    expect(within(dialog).getByRole('button', { name: 'همه' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    // Every kind is offered at once, each under its name.
+    expect(await within(dialog).findByRole('group', { name: 'مشاوره' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('group', { name: 'نگارش' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: /اپلای ارشد/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ })).toBeInTheDocument();
+  });
+
+  it('opens the sale on a filtered kind, which the seller can change', async () => {
+    const user = userEvent.setup();
+    renderApp(`${ERFAN}/money`);
+    const purchases = await screen.findByRole('region', { name: 'خریدها' });
+    await user.click(within(purchases).getByRole('radio', { name: 'نگارش' }));
+    // Same words on a filtered list: a new purchase, not a writing-only sale.
+    await user.click(within(purchases).getByRole('button', { name: 'خرید جدید' }));
+    const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
+    expect(within(dialog).getByRole('button', { name: 'نگارش' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(
+      await within(dialog).findByRole('checkbox', { name: /نگارش رزومه/ }),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole('checkbox', { name: /اپلای ارشد/ })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'مشاوره' }));
+    expect(within(dialog).getByRole('checkbox', { name: /اپلای ارشد/ })).toBeInTheDocument();
+  });
+
+  /** Opens the sale with «نگارش رزومه» (3,500,000 toman) in the basket. */
+  async function saleWithCv(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByText('فروش تازه'));
+    await user.click(screen.getByRole('button', { name: /^خرید جدید/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
+    await user.click(await within(dialog).findByRole('button', { name: 'نگارش' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
+    return dialog;
+  }
+
+  it('sells at an agreed total typed in Persian digits, credit taken after it (C01, C05)', async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post('/api/sales/v1/customers/:id/sell/', async ({ request }) => {
+        bodies.push(await request.clone().json());
+        return getResponse(handlers, request);
+      }),
+    );
+    const user = userEvent.setup();
+    const router = renderApp(ERFAN);
+    const dialog = await saleWithCv(user);
+    // No discount code on a seller's sale: the agreed total starts at the standard price.
+    expect(within(dialog).queryByLabelText('کد تخفیف')).toBeNull();
+    const agreed = within(dialog).getByLabelText('مبلغ توافق‌شده فاکتور');
+    await waitFor(() => expect(agreed).toHaveValue('3,500,000'));
+    await user.clear(agreed);
+    await user.type(agreed, '۳۰۰۰۰۰۰');
+    expect(agreed).toHaveValue('3,000,000');
+    expect(
+      await within(dialog).findByText(
+        '۵۰۰٬۰۰۰ تومان کمتر از قیمت عادی. اعتبار کیف پول بعد از این کم می‌شود.',
+      ),
+    ).toBeInTheDocument();
+    expect(await within(dialog).findByText('۳٬۰۰۰٬۰۰۰ تومان')).toBeInTheDocument();
+    // The credit changes what is left to pay, never the agreed total.
+    await user.click(within(dialog).getByRole('checkbox', { name: /اعتبار کیف پول/ }));
+    expect(await within(dialog).findByText('۲٬۷۵۰٬۰۰۰ تومان')).toBeInTheDocument();
+    expect(agreed).toHaveValue('3,000,000');
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ agreed_amount: 3_000_000, use_credit: true });
+    expect(bodies[0]).not.toHaveProperty('discount_code');
+
+    // The same window turns to the handoff: the link as text to read out, and the numbers.
+    const done = await screen.findByRole('dialog', { name: 'فاکتور ساخته شد' });
+    expect(within(done).getByText(/\/panel\/pay\/TOKEN\d+$/)).toBeInTheDocument();
+    expect(within(done).getByRole('button', { name: 'کپی لینک فاکتور' })).toBeInTheDocument();
+    expect(within(done).getByRole('link', { name: 'باز کردن فاکتور' })).toHaveAttribute(
+      'target',
+      '_blank',
+    );
+    expect(within(done).getByText('منتظر پرداخت مشتری')).toBeInTheDocument();
+    expect(within(done).getByText('مبلغ توافق‌شده (قیمت عادی ۳٬۵۰۰٬۰۰۰)')).toBeInTheDocument();
+    expect(within(done).getByText('−۲۵۰٬۰۰۰')).toBeInTheDocument();
+    expect(
+      await within(done).findByText(/^مشتری اول «پرداخت آنلاین» را می‌بیند/),
+    ).toBeInTheDocument();
+    const sold = new URLSearchParams(router.state.location.search).get('sold');
+    expect(sold).toMatch(/^\d+$/);
+
+    // «بستن» leaves the new payment selected on the money tab.
+    const close = within(done).getAllByRole('button', { name: 'بستن' }).at(-1);
+    if (!close) throw new Error('no close');
+    await user.click(close);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'فاکتور ساخته شد' })).toBeNull(),
+    );
     expect(router.state.location.pathname).toBe(`${ERFAN}/money`);
+    const after = new URLSearchParams(router.state.location.search);
+    expect(after.get('sold')).toBeNull();
+    expect(after.get('payment')).toBe(sold);
+    expect(
+      await screen.findByRole('region', { name: invoiceOf('نگارش رزومه') }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the same key after a lost answer, and a reload shows the handoff again (D04, D07)', async () => {
+    const keys: (string | null)[] = [];
+    let lose = true;
+    server.use(
+      http.post('/api/sales/v1/customers/:id/sell/', async ({ request }) => {
+        keys.push(request.headers.get('Idempotency-Key'));
+        if (lose) {
+          lose = false;
+          return HttpResponse.error();
+        }
+        return getResponse(handlers, request);
+      }),
+    );
+    const user = userEvent.setup();
+    const router = renderApp(ERFAN);
+    await saleWithCv(user);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'ساختن فاکتور' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
+    await waitFor(() => expect(keys).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'ساختن فاکتور' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
+    expect(await screen.findByRole('dialog', { name: 'فاکتور ساخته شد' })).toBeInTheDocument();
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).toBe(keys[0]);
+
+    const { pathname, search } = router.state.location;
+    cleanup();
+    renderApp(`${pathname}${search}`);
+    const again = await screen.findByRole('dialog', { name: 'فاکتور ساخته شد' });
+    expect(await within(again).findByText(/\/panel\/pay\/TOKEN\d+$/)).toBeInTheDocument();
+    expect(within(again).getByText('نگارش رزومه')).toBeInTheDocument();
+    expect(keys).toHaveLength(2);
+  });
+
+  it('reads the payment again, never sells again, when the handoff did not load (D05)', async () => {
+    const calls = { sell: 0, payments: 0 };
+    server.use(
+      http.post('/api/sales/v1/customers/:id/sell/', () => {
+        calls.sell += 1;
+        return HttpResponse.json({}, { status: 500 });
+      }),
+      http.get('/api/sales/v1/customers/:id/sell/987654/', async ({ request }) => {
+        calls.payments += 1;
+        return getResponse(handlers, request);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${ERFAN}/money?sold=987654`);
+    const done = await screen.findByRole('dialog', { name: 'فاکتور ساخته شد' });
+    expect(await within(done).findByText(/فاکتور ۹۸۷۶۵۴ ساخته شده/)).toBeInTheDocument();
+    const before = calls.payments;
+    await user.click(within(done).getByRole('button', { name: 'تلاش دوباره' }));
+    await waitFor(() => expect(calls.payments).toBe(before + 1));
+    expect(calls.sell).toBe(0);
+  });
+
+  it('a sale the credit covers is paid at once, with no link to send', async () => {
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    const dialog = await saleWithCv(user);
+    const agreed = within(dialog).getByLabelText('مبلغ توافق‌شده فاکتور');
+    await waitFor(() => expect(agreed).toHaveValue('3,500,000'));
+    await user.clear(agreed);
+    await user.type(agreed, '200000');
+    await user.click(within(dialog).getByRole('checkbox', { name: /اعتبار کیف پول/ }));
+    await user.click(await screen.findByRole('button', { name: 'ثبت خرید بدون پرداخت' }));
+    const done = await screen.findByRole('dialog', { name: 'فاکتور ساخته شد' });
+    expect(await within(done).findByText(/^لینک و پیامک پرداختی لازم نیست/)).toBeInTheDocument();
+    expect(within(done).queryByRole('button', { name: 'کپی لینک فاکتور' })).toBeNull();
+  });
+
+  it('sends no agreed total while the standard price stands, and asks for one left blank (C04)', async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post('/api/sales/v1/customers/:id/sell/', async ({ request }) => {
+        bodies.push(await request.clone().json());
+        return getResponse(handlers, request);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    const dialog = await saleWithCv(user);
+    const agreed = within(dialog).getByLabelText('مبلغ توافق‌شده فاکتور');
+    await waitFor(() => expect(agreed).toHaveValue('3,500,000'));
+    await user.clear(agreed);
+    // Blank is not zero: nothing is priced or sold until an amount is typed.
+    expect(within(dialog).getByText(/مبلغ فاکتور را بنویسید/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ساختن فاکتور' })).toBeDisabled();
+    await user.click(within(dialog).getByRole('button', { name: 'برگشت به قیمت عادی' }));
+    await waitFor(() => expect(agreed).toHaveValue('3,500,000'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'ساختن فاکتور' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).not.toHaveProperty('agreed_amount');
+  });
+
+  it('puts an agreed total back to the standard price when the basket changes (C09)', async () => {
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    const dialog = await saleWithCv(user);
+    const agreed = within(dialog).getByLabelText('مبلغ توافق‌شده فاکتور');
+    await waitFor(() => expect(agreed).toHaveValue('3,500,000'));
+    await user.clear(agreed);
+    await user.type(agreed, '1000000');
+    await user.click(within(dialog).getByRole('checkbox', { name: /نگارش انگیزه‌نامه/ }));
+    expect(within(dialog).getByText(/سبد عوض شد/)).toBeInTheDocument();
+    await waitFor(() => expect(agreed).not.toHaveValue('1,000,000'));
+    expect(within(dialog).queryByRole('button', { name: 'برگشت به قیمت عادی' })).toBeNull();
+  });
+
+  it('offers only card transfer below the gateway minimum, and nothing to pay at zero', async () => {
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    const dialog = await saleWithCv(user);
+    const agreed = within(dialog).getByLabelText('مبلغ توافق‌شده فاکتور');
+    await waitFor(() => expect(agreed).toHaveValue('3,500,000'));
+    await user.clear(agreed);
+    await user.type(agreed, '5000');
+    const online = await within(dialog).findByRole('radio', { name: /^پرداخت آنلاین/ });
+    await waitFor(() => expect(online).toBeDisabled());
+    expect(within(dialog).getByRole('radio', { name: /^کارت‌به‌کارت/ })).toBeChecked();
+    // A free sale is a sales manager's: a seller is told so and can't submit it.
+    await user.clear(agreed);
+    await user.type(agreed, '0');
+    expect(await within(dialog).findByText(/فقط با مدیر فروش است/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ساختن فاکتور' })).toBeDisabled();
+    expect(within(dialog).queryByRole('radio', { name: /^پرداخت آنلاین/ })).toBeNull();
+  });
+
+  it("opens and closes the sale without loading the customer's page again", async () => {
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    await screen.findByText('فروش تازه');
+    // Everything on the page is stale by now: a revalidation would fetch it all again.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    const gets: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'GET' && request.url.includes('/customers/105/'))
+        gets.push(new URL(request.url).pathname);
+    });
+    try {
+      const dialog = await saleWithCv(user);
+      await user.click(within(dialog).getByRole('button', { name: 'انصراف' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(gets).toEqual([]);
+    } finally {
+      server.events.removeAllListeners('request:start');
+      vi.useRealTimers();
+    }
+  });
+
+  it('lets a sales manager sell for 0, paid at once with no link', async () => {
+    localStorage.setItem('scorize.mock.session', '4');
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    const dialog = await saleWithCv(user);
+    const agreed = within(dialog).getByLabelText('مبلغ توافق‌شده فاکتور');
+    await waitFor(() => expect(agreed).toHaveValue('3,500,000'));
+    await user.clear(agreed);
+    await user.type(agreed, '0');
+    expect(await within(dialog).findByText(/چیزی برای پرداخت نمی‌ماند/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/فقط با مدیر فروش است/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'ثبت خرید بدون پرداخت' })).toBeEnabled();
+  });
+
+  it("says a free sale is a manager's when the server refuses it", async () => {
+    server.use(
+      http.post('/api/sales/v1/customers/:id/sell/', () =>
+        HttpResponse.json(
+          { detail: 'Only a sales manager sells for free.', code: 'agreed_zero' },
+          { status: 403 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    const dialog = await saleWithCv(user);
+    const submit = screen.getByRole('button', { name: 'ساختن فاکتور' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    await user.click(submit);
+    expect(await within(dialog).findByText(/فقط با مدیر فروش است/)).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+  });
+
+  it('prices again when the wallet credit changed under the sale', async () => {
+    server.use(
+      http.post('/api/sales/v1/customers/:id/sell/', () =>
+        HttpResponse.json(
+          { detail: 'The credit changed.', code: 'credit_changed' },
+          { status: 409 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    await saleWithCv(user);
+    const submit = screen.getByRole('button', { name: 'ساختن فاکتور' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    await user.click(submit);
+    expect(
+      await toasts().findByText(/اعتبار کیف پول مشتری همین الان تغییر کرد/),
+    ).toBeInTheDocument();
+  });
+
+  it('sends a card transfer to the account the seller picks, showing what the customer sees', async () => {
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    await user.click(await screen.findByText('فروش تازه'));
+    await user.click(screen.getByRole('button', { name: /^خرید جدید/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
+    await user.click(await within(dialog).findByRole('button', { name: 'نگارش' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
+    // Online needs no account.
+    expect(within(dialog).queryByRole('group', { name: 'به کدام حساب واریز کند' })).toBeNull();
+    await user.click(within(dialog).getByRole('radio', { name: /^کارت‌به‌کارت/ }));
+    const accounts = within(dialog).getByRole('group', { name: 'به کدام حساب واریز کند' });
+    expect(within(dialog).getByText('•••• ۴۴۲۱')).toBeInTheDocument();
+    await user.click(within(accounts).getByRole('radio', { name: /سامان، فروش/ }));
+    // The preview shows the chosen card, masked: sellers never see the whole number.
+    expect(within(dialog).getByText('•••• ۹۰۱۲')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
+    await waitFor(() => expect(saleWallet()).toBe(2));
+  });
+
+  it('says so when the picked account was just turned off', async () => {
+    server.use(
+      http.post('/api/sales/v1/customers/:id/sell/', () =>
+        HttpResponse.json(
+          { detail: 'This account was just turned off: choose another.', code: 'account_closed' },
+          { status: 409 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(ERFAN);
+    await user.click(await screen.findByText('فروش تازه'));
+    await user.click(screen.getByRole('button', { name: /^خرید جدید/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
+    await user.click(await within(dialog).findByRole('button', { name: 'نگارش' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /نگارش رزومه/ }));
+    await user.click(within(dialog).getByRole('radio', { name: /^کارت‌به‌کارت/ }));
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
+    expect(
+      await toasts().findByText('این حساب همین حالا خاموش شد. حساب دیگری انتخاب کنید.'),
+    ).toBeInTheDocument();
   });
 
   it('sells a consultation at a time picked on the schedule', async () => {
     const user = userEvent.setup();
-    const router = renderApp(ERFAN);
+    renderApp(ERFAN);
     await user.click(await screen.findByText('فروش تازه'));
-    await user.click(screen.getByRole('button', { name: /^فروش محصول/ }));
-    const dialog = await screen.findByRole('dialog', { name: 'فروش محصول به عرفان ملکی' });
+    await user.click(screen.getByRole('button', { name: /^خرید جدید/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'خرید جدید برای عرفان ملکی' });
     await user.click(await within(dialog).findByRole('checkbox', { name: /اپلای ارشد/ }));
     // No calendar inside the sale: a chip opens it in its own window.
     expect(within(dialog).queryByRole('region', { name: /^زمان مشاوره‌ی اپلای ارشد/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'ساختن پرداخت و ارسال فاکتور با پیامک' }));
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
     expect(await within(dialog).findByText('زمان مشاوره را انتخاب کنید.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'انتخاب زمان' }));
     const picker = await screen.findByRole('dialog', { name: /^زمان مشاوره‌ی اپلای ارشد/ });
@@ -122,8 +538,8 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
       'aria-pressed',
       'true',
     );
-    await user.click(screen.getByRole('button', { name: 'ساختن پرداخت و ارسال فاکتور با پیامک' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(`${ERFAN}/money`));
+    await user.click(screen.getByRole('button', { name: 'ساختن فاکتور' }));
+    expect(await screen.findByRole('dialog', { name: 'فاکتور ساخته شد' })).toBeInTheDocument();
   });
 
   it('details: automatically saves a section', async () => {
@@ -223,7 +639,7 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
   it('old purchases and payments addresses open the one contract-and-money tab', async () => {
     const router = renderApp(`${ERFAN}/payments?payment=4902`);
     expect(
-      await screen.findByRole('region', { name: 'بسته‌ی نمونه انگیزه‌نامه‌ها' }),
+      await screen.findByRole('region', { name: invoiceOf('بسته‌ی نمونه انگیزه‌نامه‌ها') }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`${ERFAN}/money`);
     expect(screen.getByRole('link', { name: /^قرارداد و پول/ })).toHaveAttribute(

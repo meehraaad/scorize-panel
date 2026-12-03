@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { buttonClass } from '@/components/ui/buttonStyles';
-import { Chip } from '@/components/ui/Chip';
+import { Chip, StatusText } from '@/components/ui/Chip';
 import { SelectField } from '@/components/ui/Choices';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SectionCard } from '@/components/ui/SectionCard';
@@ -11,7 +11,7 @@ import { hasPermission } from '@/lib/auth/roles';
 import { useUser } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
-import { useMapEnrollment, useReadNames } from './actions';
+import { useFetchHistory, useMapEnrollment, useReadNames } from './actions';
 import {
   PHONE_HOURS_PATH,
   PHONE_HOURS_PERMISSION,
@@ -19,6 +19,7 @@ import {
   enrollmentsQuery,
   peopleQuery,
   scheduleQuery,
+  type Device,
   type Employee,
   type Enrollment,
 } from './api';
@@ -63,20 +64,8 @@ export default function SettingsPage() {
       >
         <ul className="m-0 list-none p-0">
           {devices.results.map((device) => (
-            <li
-              key={device.id}
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5 lg:px-8"
-            >
-              <span className="text-[15px] font-semibold">
-                {device.name || device.model || device.sn}
-              </span>
-              <span className="text-[13px] text-text-2">
-                <bdi>{device.sn}</bdi>
-                {' · '}
-                {device.last_seen_at
-                  ? t('settings.lastSeen', { when: f.timeAgo(device.last_seen_at) })
-                  : t('settings.neverSeen')}
-              </span>
+            <li key={device.id}>
+              <DeviceRow device={device} />
             </li>
           ))}
           {devices.results.length === 0 && (
@@ -109,6 +98,74 @@ export default function SettingsPage() {
         )}
       </SectionCard>
     </>
+  );
+}
+
+/**
+ * One terminal: when it last spoke (flagged when it has gone quiet in office hours, the same rule
+ * as HR's task about it), and «دریافت دوباره‌ی ثبت‌ها» with how the last request went.
+ */
+function DeviceRow({ device }: { device: Device }) {
+  const { t } = useTranslation('attendance');
+  const f = useFormat();
+  const fetchHistory = useFetchHistory();
+  const history = device.history;
+  const pending = history?.status === 'pending';
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 lg:px-8">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-[15px] font-semibold">
+            {device.name || device.model || device.sn}
+          </span>
+          {device.silent && (
+            <Chip tone="warn" dot small>
+              {t('settings.silent')}
+            </Chip>
+          )}
+        </div>
+        <span className="text-[13px] text-text-2">
+          <bdi>{device.sn}</bdi>
+          {' · '}
+          {device.last_seen_at
+            ? t('settings.lastSeen', { when: f.timeAgo(device.last_seen_at) })
+            : t('settings.neverSeen')}
+        </span>
+        {history && (
+          <span role="status">
+            {pending ? (
+              <StatusText tone="info">{t('settings.historyPending')}</StatusText>
+            ) : history.status === 'done' ? (
+              <StatusText tone="good">
+                {t('settings.historyDone', {
+                  when: f.timeAgo(history.finished_at ?? history.requested_at),
+                  n: f.number(history.new ?? 0),
+                })}
+              </StatusText>
+            ) : (
+              <StatusText tone="warn">
+                {t('settings.historyFailed', {
+                  when: f.timeAgo(history.finished_at ?? history.requested_at),
+                })}
+              </StatusText>
+            )}
+          </span>
+        )}
+      </div>
+      <Button
+        variant="outline"
+        className="max-lg:w-full"
+        disabled={pending || fetchHistory.isPending}
+        onClick={() =>
+          fetchHistory.mutate(device.id, {
+            onSuccess: () => toast.success(t('settings.fetchHistoryAsked')),
+            onError: () => toast.error(t('settings.error')),
+          })
+        }
+      >
+        {t('settings.fetchHistory')}
+      </Button>
+    </div>
   );
 }
 

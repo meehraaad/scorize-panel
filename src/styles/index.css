@@ -84,6 +84,8 @@
   --color-danger: var(--danger);
   --color-danger-tint: var(--danger-tint);
   --color-warn: var(--warn);
+  --color-amber: var(--amber);
+  --color-money-hero: var(--money-hero);
   --color-warn-tint: var(--warn-tint);
   --color-good: var(--good);
   --color-good-tint: var(--good-tint);
@@ -244,6 +246,80 @@
     radial-gradient(80% 90% at 100% 0%, var(--forest-glow) 0%, transparent 62%),
     radial-gradient(60% 70% at 0% 100%, var(--forest-gold) 0%, transparent 65%), var(--forest);
 }
+/* Finance boards' hero (month, forecast, net worth, «خالص»): deep plum with a wine light from the
+   top end corner and a faint gold one from the bottom start, in both themes. */
+@utility bg-money-hero {
+  background:
+    radial-gradient(circle 240px at 130px 60px, rgb(150 22 92 / 0.6), transparent 70%),
+    radial-gradient(
+      circle 180px at calc(100% - 110px) 100%,
+      rgb(212 166 92 / 0.22),
+      transparent 70%
+    ),
+    var(--money-hero);
+  &:where([dir='ltr'] *) {
+    background:
+      radial-gradient(
+        circle 240px at calc(100% - 130px) 60px,
+        rgb(150 22 92 / 0.6),
+        transparent 70%
+      ),
+      radial-gradient(circle 180px at 110px 100%, rgb(212 166 92 / 0.22), transparent 70%),
+      var(--money-hero);
+  }
+}
+/* An account's card (design board «حساب‌ها و صندوق‌ها»): its tone's two colours (tone-* sets them)
+   and a soft white light from the bottom start corner. */
+@utility bg-account {
+  background:
+    radial-gradient(
+      circle 130px at calc(100% - 60px) calc(100% + 10px),
+      rgb(255 255 255 / 0.16),
+      transparent 70%
+    ),
+    linear-gradient(135deg, var(--tone-from), var(--tone-to));
+  &:where([dir='ltr'] *) {
+    background:
+      radial-gradient(
+        circle 130px at 60px calc(100% + 10px),
+        rgb(255 255 255 / 0.16),
+        transparent 70%
+      ),
+      linear-gradient(135deg, var(--tone-from), var(--tone-to));
+  }
+}
+@utility tone-wine {
+  --tone-from: #951768;
+  --tone-to: #4a0b33;
+}
+@utility tone-navy {
+  --tone-from: #2b3f6e;
+  --tone-to: #141c33;
+}
+@utility tone-bronze {
+  --tone-from: #3d3226;
+  --tone-to: #1b1611;
+}
+@utility tone-forest {
+  --tone-from: #1d5c43;
+  --tone-to: #0a241a;
+}
+@utility tone-teal {
+  --tone-from: #1c5866;
+  --tone-to: #0a2329;
+}
+@utility tone-violet {
+  --tone-from: #4d2c74;
+  --tone-to: #1d0f2e;
+}
+@utility tone-slate {
+  --tone-from: #3c4252;
+  --tone-to: #15181f;
+}
+@utility tone-rust {
+  --tone-from: #8a3b1c;
+  --tone-to: #3a160a;
+}
 /* Gold: the hero's badge and the current step. */
 @utility bg-luxe-gold {
   background: linear-gradient(
@@ -344,6 +420,13 @@
 }
 
 @layer base {
+  /* Scrollbars never show on sideways scrolling rows (tabs, tables, boards): they still scroll. */
+  * {
+    scrollbar-width: none;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+  }
   /* Anything clickable shows the hand (Tailwind v4 leaves buttons at the default arrow). */
   button:not(:disabled),
   [role='button'],

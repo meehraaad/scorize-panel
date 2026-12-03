@@ -1,3 +1,4 @@
+import type { SessionUser } from '@/lib/auth/session';
 import type { ParseKeys } from 'i18next';
 import type { ComponentType } from 'react';
 import type { RouteObject } from 'react-router';
@@ -22,6 +23,11 @@ export interface NavItem {
    * the management area. The section's routes check it too.
    */
   permission?: string | readonly string[];
+  /**
+   * A count beside the item (finance's «تراکنش‌ها»: what waits for me), read by a hook of its own;
+   * nothing is shown for 0 or before it is known.
+   */
+  useBadge?: () => number | undefined;
 }
 
 /** Colour of a panel's icon tile in the switcher and the chooser. */
@@ -60,9 +66,16 @@ export interface PanelDefinition {
    * green, `rest` orange) and `Menu` is a block inside the dropdown (the sales panel's phone break).
    */
   account?: {
-    useStatus: () => 'queue' | 'rest' | null;
+    useStatus?: () => 'queue' | 'rest' | null;
     Menu: ComponentType;
   };
+  /**
+   * A panel being retired: true for people who work in its replacement. It leaves their switcher
+   * and start page, and `movedTo` sends its addresses (`/supervisor/today` …) to the replacement's
+   * page; null keeps the panel's own route, which redirects by itself (case files, tasks).
+   */
+  retiredFor?: (user: SessionUser) => boolean;
+  movedTo?: (url: URL) => Promise<string | null>;
 }
 
 const NONE_HIDDEN: ReadonlySet<string> = new Set();

@@ -68,5 +68,7 @@ export const TASK_CONTEXTS: Record<TasksPanel, TasksConfig> = {
     personPath: (id) => customerWorkspacePath(id),
     person: 'customer',
   },
+  // Finance's asks (a withdrawal to explain) are about accounts, not people: named, not linked.
+  finance: { panel: 'finance', homePath: '/finance', person: 'person' },
   staff: { panel: 'staff', homePath: '/tasks', person: 'person' },
 };

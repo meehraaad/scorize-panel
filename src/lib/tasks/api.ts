@@ -1,3 +1,4 @@
+import { ON_SERVER } from '@/lib/applicant/onServer';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { getRoles } from '@/lib/auth/roles';
@@ -29,7 +30,14 @@ export const TASKS_KEY = ['tasks'] as const;
 export const TASKS_API = '/staff/v1/tasks';
 
 /** The panels with tasks of their own, in the panels' order. */
-const PANELS_WITH_TASKS = ['supervisor', 'executive', 'sales', 'marketing', 'hr'] as const;
+const PANELS_WITH_TASKS = [
+  'supervisor',
+  'executive',
+  'sales',
+  'marketing',
+  'hr',
+  'finance',
+] as const;
 
 /** `staff`: the shared tasks page (`/tasks`) of a staff member outside these panels (no people's pages). */
 export type TasksPanel = (typeof PANELS_WITH_TASKS)[number] | 'staff';
@@ -37,7 +45,11 @@ export type TasksPanel = (typeof PANELS_WITH_TASKS)[number] | 'staff';
 /** The panels whose tasks a user reads (`staff` alone for anyone without one). */
 export function taskPanelsOf(user: SessionUser): TasksPanel[] {
   const roles: readonly string[] = getRoles(user);
-  const own = PANELS_WITH_TASKS.filter((panel) => roles.includes(panel));
+  // The supervisor panel is retired for the executive panel's people: its tasks are the executive's.
+  const retired = ON_SERVER.supervisorRetired && roles.includes('executive');
+  const own = PANELS_WITH_TASKS.filter(
+    (panel) => roles.includes(panel) && !(retired && panel === 'supervisor'),
+  );
   return own.length > 0 ? own : ['staff'];
 }
 

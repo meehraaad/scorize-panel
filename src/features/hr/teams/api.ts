@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import {
   HR_API,
@@ -68,6 +68,48 @@ export const teamQuery = (team: string) =>
     queryKey: [...HR_KEY, 'teams', team],
     queryFn: ({ signal }) =>
       api<TeamDetail>(`${HR_API}/teams/${encodeURIComponent(team)}/`, { signal }),
+  });
+
+/** Which of a person's tasks: still open, or past their due time. */
+export type PersonTaskFilter = 'open' | 'overdue';
+
+/**
+ * One of a person's tasks as HR sees it (lang `PersonTasksView`): read-only, and for a task about
+ * a customer only its kind (`about_customer`), never its text or the customer.
+ */
+export interface PersonTask {
+  id: number;
+  title: string;
+  about_customer: boolean;
+  kind: 'mine' | 'request' | 'team';
+  status: 'open' | 'sent' | 'seen' | 'in_progress' | 'done' | 'rejected' | 'queued';
+  due_at: string;
+  /** False: due by the end of its day, no hour. */
+  timed: boolean;
+  /** The panel it belongs to; null: no panel (older and personal tasks). */
+  panel: 'sales' | 'supervisor' | 'executive' | 'marketing' | 'hr' | 'finance' | null;
+  automatic: boolean;
+  /** Whole days past due; 0 while not late. */
+  days_late: number;
+}
+
+export interface PersonTaskPage {
+  count: number;
+  page_size: number;
+  results: PersonTask[];
+}
+
+export const personTasksQuery = (id: number, filter: PersonTaskFilter) =>
+  infiniteQueryOptions({
+    queryKey: [...HR_KEY, 'person-tasks', id, filter],
+    queryFn: ({ pageParam, signal }) =>
+      api<PersonTaskPage>(
+        `${HR_API}/staff/${String(id)}/tasks/?filter=${filter}&page=${String(pageParam)}`,
+        { signal },
+      ),
+    initialPageParam: 1,
+    getNextPageParam: (last, pages) =>
+      pages.length * last.page_size < last.count ? pages.length + 1 : null,
   });
 
 export const STATE_TONE = { good: 'good', attention: 'warn', behind: 'danger' } as const;

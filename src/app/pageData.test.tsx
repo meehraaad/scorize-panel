@@ -45,6 +45,7 @@ const REZA = 4; // sales manager
 const BAHAR = 5; // a founder (src/mocks/assistant.ts)
 const AMIR = 6; // a superuser: the messages section (src/mocks/messages.ts)
 const ELHAM = 7; // the marketing team (src/mocks/marketing.ts)
+const FATEMEH = 8; // finance reviewer (src/mocks/finance.ts)
 const HIRE = 603; // a new hire with her personal details form open (src/mocks/hr.ts)
 const ERFAN = 105; // a customer with history, purchases and payments (src/mocks/sales.ts)
 
@@ -195,10 +196,12 @@ const PAGES: PageCase[] = [
   // Executive panel.
   ...[
     '/executive/customers',
+    '/executive/today',
+    '/executive/reports',
+    '/executive/services',
     '/executive/customers/1240/desk/124000',
     '/executive/customers/1240/desk/writing',
     '/executive/customers/1240/tasks',
-    '/executive/customers/1240/summary',
     '/executive/customers/1240/contract',
     '/executive/customers/1240/information',
     '/executive/customers/1240/documents',
@@ -246,6 +249,24 @@ const PAGES: PageCase[] = [
     '/hr/access/keys',
     '/hr/access/history',
   ].map((path) => ({ path, user: AMIR })),
+  // Finance panel (src/mocks/finance.ts): Amir holds every key, Fatemeh reviews and reads reports.
+  ...[
+    '/finance',
+    '/finance?month=1405-08',
+    '/finance/transactions',
+    '/finance/transactions?tab=waiting&open=r48217',
+    '/finance/transactions?tab=out&q=اجاره',
+    '/finance/obligations',
+    '/finance/flow',
+    '/finance/flow?period=last&currency=usd',
+    '/finance/accounts',
+    '/finance/accounts/1',
+    '/finance/settings',
+    '/finance/settings/templates',
+  ].map((path) => ({ path, user: AMIR })),
+  { path: '/finance/settings', user: FATEMEH },
+  { path: '/finance', user: FATEMEH },
+  { path: '/finance/transactions', user: FATEMEH },
   // The new hire's form (docs/backend-changes.md OB3).
   { path: '/me/onboarding', user: HIRE },
   {

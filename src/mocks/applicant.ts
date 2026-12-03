@@ -631,6 +631,9 @@ const BANK = {
   card: 'XXXX XXXX XXXX XXXX',
   iban: 'IR00 0000 0000 0000 0000 0000 00',
   holder: 'شرکت اسکورایز',
+  bank: 'ملت',
+  changed_at: null as string | null,
+  code: null as string | null,
 };
 
 function saraContract(): ContractData {
@@ -763,7 +766,16 @@ const item = (label: string, price: number, extra: Partial<PaymentItem> = {}): P
   ...extra,
 });
 
+/** lang `online_allowed`: unpaid, toman, at least the bank's minimum (10,000 toman). */
+const onlineAllowed = (payment: PaymentData) =>
+  payment.status === 'unpaid' && (payment.currency ?? 'IRT') === 'IRT' && payment.amount >= 10_000;
+
 const invoice = (id: number, extra: Partial<PaymentData>): PaymentData => {
+  const made = draftInvoice(id, extra);
+  return { ...made, online_allowed: extra.online_allowed ?? onlineAllowed(made) };
+};
+
+const draftInvoice = (id: number, extra: Partial<PaymentData>): PaymentData => {
   const items = extra.items ?? [];
   const total = items.reduce((sum, row) => sum + row.amount + row.credit, 0);
   return {
@@ -785,7 +797,8 @@ const invoice = (id: number, extra: Partial<PaymentData>): PaymentData => {
     amount: total,
     currency: 'IRT',
     created_at: hoursAgo(26),
-    expires_at: null,
+    // A seller's invoice has three days (Django's HANDLED_PAYMENT_EXPIRY_TIME).
+    expires_at: hoursAgo(26 - 72),
     paid_at: null,
     ref_id: null,
     seller: SELLER,
@@ -799,6 +812,12 @@ const invoice = (id: number, extra: Partial<PaymentData>): PaymentData => {
     renew: null,
     activities: [],
     token: `TOKEN${String(id)}`,
+    receipt_allowed: true,
+    transfer_extra: 0,
+    transfer_allowed: false,
+    contract: null,
+    preferred_method: null,
+    online_allowed: true,
     ...extra,
   };
 };
@@ -846,6 +865,7 @@ const services = () => [
 const ownPurchase = (extra: Partial<PaymentData> = {}) => ({
   seller: null,
   editable: true,
+  transfer_allowed: true,
   wallet: SARA_WALLET,
   expires_at: new Date(Date.now() + 18 * 60_000).toISOString(),
   created_at: new Date(Date.now() - 2 * 60_000).toISOString(),
@@ -945,9 +965,23 @@ function reprice(payment: PaymentData, code: string | null, useCredit: boolean) 
 
 const itemCost = (row: PaymentItem) => (row.discounted_price ?? row.price) - row.code_discount;
 
-/** What Django sends for an invoice: each item of a cart can come out while there are several. */
-const served = (payment: PaymentData): PaymentData => ({
+/**
+ * What Django sends for an invoice: each item of a cart can come out while there are several; an
+ * instalment's carries its contract and every instalment (lang finance phase 2, part 3).
+ */
+const served = (payment: PaymentData, state?: SaraState): PaymentData => ({
   ...payment,
+  contract:
+    payment.installment === null || !state
+      ? payment.contract
+      : {
+          number: state.contract.number,
+          currency: state.contract.currency,
+          total: state.contract.installments.reduce((sum, row) => sum + row.amount, 0),
+          paid_count: state.contract.installments.filter((row) => row.status === 'paid').length,
+          count: state.contract.installments.length,
+          instalments: state.contract.installments,
+        },
   items: payment.items.map((row) => ({
     ...row,
     removable: payment.editable && payment.status === 'unpaid' && payment.items.length > 1,
@@ -2525,7 +2559,7 @@ export const applicantHandlers = [
     const state = caseOrError();
     if (failed(state)) return state;
     const payment = state.payments.find((item) => item.id === Number(params.id));
-    return payment ? HttpResponse.json(served(payment)) : notFound();
+    return payment ? HttpResponse.json(served(payment, state)) : notFound();
   }),
 
   http.get(`${BASE}/payments/`, () => {
@@ -2602,8 +2636,15 @@ export const applicantHandlers = [
     if (!payment) return notFound();
     if (!['unpaid', 'declined'].includes(payment.status))
       return HttpResponse.json({ detail: 'Not payable.' }, { status: 409 });
+    if (payment.amount < 10_000)
+      return HttpResponse.json(
+        { detail: 'Too small for the bank gateway.', code: 'below_minimum' },
+        { status: 409 },
+      );
     const now = new Date().toISOString();
     Object.assign(payment, {
+      amount: payment.amount - payment.transfer_extra,
+      transfer_extra: 0,
       status: 'paid',
       method: 'online',
       paid_at: now,
@@ -2616,6 +2657,43 @@ export const applicantHandlers = [
       redirect_url: `${import.meta.env.BASE_URL}payments/${String(payment.id)}`,
       outside_iran: false,
     });
+  }),
+
+  // A card transfer with its own amount: 1–999 tomans at the end, kept on a second call; the price
+  // can't change while it's on. DELETE takes it off.
+  http.post(`${BASE}/payments/:id/transfer/`, ({ params }) => {
+    const state = caseOrError();
+    if (failed(state)) return state;
+    const payment = state.payments.find((row) => row.id === Number(params.id));
+    if (!payment) return notFound();
+    if (!payment.transfer_extra) {
+      if (!payment.transfer_allowed || payment.status !== 'unpaid')
+        return HttpResponse.json({ detail: 'not_payable' }, { status: 409 });
+      const extra = 347;
+      Object.assign(payment, {
+        transfer_extra: extra,
+        amount: payment.amount + extra,
+        method: 'receipt',
+        editable: false,
+        expires_at: new Date(Date.now() + 60 * 60_000).toISOString(),
+      });
+    }
+    return HttpResponse.json(served(payment));
+  }),
+
+  http.delete(`${BASE}/payments/:id/transfer/`, ({ params }) => {
+    const state = caseOrError();
+    if (failed(state)) return state;
+    const payment = state.payments.find((row) => row.id === Number(params.id));
+    if (!payment) return notFound();
+    if (payment.transfer_extra && payment.status === 'unpaid')
+      Object.assign(payment, {
+        amount: payment.amount - payment.transfer_extra,
+        transfer_extra: 0,
+        method: null,
+        editable: payment.seller === null && payment.installment === null,
+      });
+    return HttpResponse.json(served(payment));
   }),
 
   // PAY3: an invoice by its public link, signed out too.
@@ -2639,6 +2717,24 @@ export const applicantHandlers = [
       phone: user ? null : '0912●●●6789',
       payment_id: user === SARA ? payment.id : null,
       other_account: user !== null && user !== SARA,
+      // Every other mock login is staff (handlers.ts): the seller checking their customer's link.
+      staff_view: user !== null && user !== SARA,
+      methods: (
+        [
+          ['online', payment.status === 'unpaid' && payment.online_allowed],
+          ['receipt', payment.status === 'unpaid' && payment.receipt_allowed],
+        ] as const
+      )
+        .filter(([, open]) => open)
+        .map(([name]) => name),
+      instalment:
+        payment.installment === null
+          ? null
+          : {
+              number: payment.installment,
+              // The prepayment isn't one of the M in «قسط N از M».
+              count: sara.contract.installments.filter((row) => row.number > 0).length,
+            },
     });
   }),
 

@@ -1151,5 +1151,44 @@
       "trial": "Trial until {{day}}",
       "contract": "Contract until {{day}}"
     }
+  },
+  "personTasks": {
+    "title": "{{name}}’s tasks",
+    "close": "Close",
+    "which": "Which tasks",
+    "open": "Open tasks",
+    "overdue": "Overdue",
+    "loading": "Loading tasks",
+    "error": "The tasks didn’t load",
+    "errorHint": "Check the connection and try again.",
+    "code": "Support code:",
+    "retry": "Try again",
+    "noOverdue": "Nothing overdue",
+    "noOverdueHint": "All their open tasks are still on time.",
+    "seeOpen": "See open tasks",
+    "noOpen": "No open tasks",
+    "noOpenHint": "Nothing open is assigned to them.",
+    "oldestFirst": "Oldest first. A customer’s task shows only its kind.",
+    "soonestFirst": "Soonest due first. A customer’s task shows only its kind.",
+    "more": "{{n}} more",
+    "aboutCustomer": "About a customer",
+    "request": "Request from a colleague",
+    "noPanel": "No panel",
+    "automatic": "Automatic",
+    "dueAt": "Due {{day}}, {{time}}",
+    "dueOn": "Due {{day}}",
+    "daysLate": "{{n}} days late",
+    "panel": {
+      "sales": "Sales",
+      "supervisor": "Supervision",
+      "executive": "Executive",
+      "marketing": "Marketing",
+      "hr": "HR",
+      "finance": "Finance"
+    },
+    "show": {
+      "open": "See {{name}}’s {{n}} open tasks",
+      "overdue": "See {{name}}’s {{n}} overdue tasks"
+    }
   }
 }

@@ -4,6 +4,7 @@ import { NavLink, useLocation } from 'react-router';
 import { Icon } from '@/components/ui/Icon';
 import { logout } from '@/lib/auth/logout';
 import { panelHref, type PanelDefinition } from '@/panels/types';
+import { NavBadge } from './NavBadge';
 import { usePinToScreenBottom } from './usePinToScreenBottom';
 
 const MAX_TABS = 4; // + "More" = 5, the most a phone bar fits with readable labels
@@ -25,7 +26,10 @@ export function BottomTabs({ panel }: Props) {
   const { pathname } = useLocation();
   const close = () => sheet.current?.close();
 
-  const tabs = panel.navigation.filter((item) => item.tab).slice(0, MAX_TABS);
+  // Someone who opens only sections without a short label (a single key: attendance, phone hours)
+  // gets those as tabs, not a lone «بیشتر».
+  const tabbed = panel.navigation.filter((item) => item.tab);
+  const tabs = (tabbed.length > 0 ? tabbed : panel.navigation).slice(0, MAX_TABS);
   const rest = panel.navigation.filter((item) => !tabs.includes(item));
   const moreActive =
     rest.some((item) => pathname === panelHref(panel, item.to)) ||
@@ -58,8 +62,9 @@ export function BottomTabs({ panel }: Props) {
                   className={`relative flex h-8 w-14 items-center justify-center rounded-full ${isActive ? 'bg-tint' : ''}`}
                 >
                   <Icon name={item.icon} />
+                  {item.useBadge && <NavBadge use={item.useBadge} corner />}
                 </span>
-                {item.tab && t(item.tab)}
+                {t(item.tab ?? item.label)}
               </>
             )}
           </NavLink>

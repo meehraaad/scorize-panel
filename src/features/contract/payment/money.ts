@@ -15,6 +15,19 @@ export function useMoney(currency: string | null) {
 export const itemPrice = (item: PaymentItem) =>
   (item.discounted_price ?? item.price) - item.code_discount;
 
+/**
+ * A seller's invoice at an agreed price (lang `finance.pricing`): its total before credit is what
+ * the customer pays plus the credit taken, and each line is its share of it (paid + credit), not
+ * the list price. Null when the lines don't add up to it (an old invoice with a seller's price
+ * set after the credit): that one keeps the list-price breakdown.
+ */
+export function agreedOf(payment: PaymentData) {
+  if (!payment.seller || payment.editable || payment.installment !== null) return null;
+  const total = payment.amount - payment.transfer_extra + payment.credit_used;
+  const lines = payment.items.map((item) => item.amount + item.credit);
+  return lines.reduce((sum, line) => sum + line, 0) === total ? { total, lines } : null;
+}
+
 /** A line under an item: a session's time, else nothing. */
 export function useItemNote() {
   const f = useFormat();

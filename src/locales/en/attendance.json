@@ -62,7 +62,13 @@
     "saved": "Saved",
     "error": "That did not work. Try again.",
     "readNames": "Read names from the device",
-    "readNamesAsked": "Requested. The names are read the next time the device connects."
+    "readNamesAsked": "Requested. The names are read the next time the device connects.",
+    "silent": "Connection lost",
+    "fetchHistory": "Fetch punches again",
+    "fetchHistoryAsked": "Requested. Every punch on the device is read again the next time it connects.",
+    "historyPending": "Queued: read the next time the device connects",
+    "historyDone": "Fetched {{when}}: {{n}} new punches",
+    "historyFailed": "Fetching {{when}} did not work. Try again."
   },
   "schedule": {
     "title": "Working hours",

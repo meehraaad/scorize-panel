@@ -22,9 +22,13 @@ const square =
 const card =
   'flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 text-start shadow-[inset_0_0_0_1px_var(--line-2)] hover:shadow-[inset_0_0_0_1px_var(--line-3)] has-checked:bg-tint has-checked:shadow-[inset_0_0_0_2px_var(--primary)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus';
 
-/** One part of a segmented control: raised on the track when checked. */
-const segment =
-  'flex min-h-11 min-w-0 cursor-pointer items-center justify-center rounded-[10px] px-2 py-1.5 text-center text-sm leading-5 font-semibold text-balance text-text-2 sm:px-3 has-checked:bg-surface has-checked:text-text has-checked:shadow-panel has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus';
+/** One part of a segmented control: raised on the track when checked (or pressed, on a button). */
+export const segment =
+  'flex min-h-11 min-w-0 cursor-pointer items-center justify-center rounded-[10px] px-2 py-1.5 text-center text-sm leading-5 font-semibold text-balance text-text-2 sm:px-3 has-checked:bg-surface has-checked:text-text has-checked:shadow-panel aria-pressed:bg-surface aria-pressed:text-text aria-pressed:shadow-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus';
+
+/** The track a segmented control's parts sit on. */
+export const segmentTrack =
+  'grid auto-cols-fr grid-flow-col gap-1 self-start rounded-[14px] bg-track p-1 max-sm:w-full';
 
 const LOOKS = {
   pills: { list: 'flex flex-wrap gap-2', item: pill },
@@ -36,10 +40,7 @@ const LOOKS = {
   duo: { list: 'grid grid-cols-2 gap-2', item: tile },
   squares: { list: 'grid grid-cols-2 gap-2 sm:grid-cols-4', item: square },
   cards: { list: 'grid gap-2.5 sm:grid-cols-2', item: card },
-  segmented: {
-    list: 'grid auto-cols-fr grid-flow-col gap-1 self-start rounded-[14px] bg-track p-1 max-sm:w-full',
-    item: segment,
-  },
+  segmented: { list: segmentTrack, item: segment },
 };
 
 export interface Choice<T extends string> {
@@ -49,6 +50,8 @@ export interface Choice<T extends string> {
   hint?: string | undefined;
   /** `cards`: more under the hint (a kind of contract's services and price). */
   extra?: ReactNode;
+  /** Shown but not pickable now (the hint says why). */
+  disabled?: boolean | undefined;
 }
 
 /**
@@ -89,11 +92,17 @@ export function ChoiceGroup<T extends string>({
       </legend>
       <div className={LOOKS[look].list}>
         {options.map((option) => (
-          <label key={option.value} className={LOOKS[look].item}>
+          // `relative`: the hidden radio stays inside its label, so it never stretches a scrolling
+          // ancestor (a phone sheet scrolled as a whole, its footer left mid-screen).
+          <label
+            key={option.value}
+            className={`relative ${LOOKS[look].item} has-disabled:cursor-not-allowed has-disabled:opacity-50`}
+          >
             <input
               type="radio"
               name={name}
               value={option.value}
+              disabled={option.disabled}
               checked={value === option.value}
               onChange={() => onChange(option.value)}
               className="sr-only"
@@ -152,7 +161,7 @@ export function TogglePill({
 }) {
   return (
     <label
-      className={`${pill} gap-2 bg-surface ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
+      className={`relative ${pill} gap-2 bg-surface ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
     >
       <input
         type="checkbox"

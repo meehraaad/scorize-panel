@@ -9,11 +9,11 @@ import { customerWorkspacePath } from '../executive/customer/paths';
 
 /** A case file's tab and the customer page's tab that shows the same. */
 const TABS: Record<string, string> = {
-  '': 'summary',
+  '': 'desk',
   documents: 'documents',
   applications: 'desk',
   activity: 'reports',
-  tickets: 'summary',
+  tickets: 'desk',
 };
 
 /**
@@ -32,7 +32,7 @@ export async function caseFileToExecutive({ params, request }: LoaderFunctionArg
   const url = new URL(request.url);
   const rest = url.pathname.split(`/files/${String(id)}`)[1]?.replace(/^\/|\/$/g, '') ?? '';
   const [tab = '', ...more] = rest.split('/');
-  let target = TABS[tab] ?? 'summary';
+  let target = TABS[tab] ?? 'desk';
   if (tab === 'services' && idParam(more[0]) !== null) target = `desk/${more[0] ?? ''}`;
   // The old address of a conversation: the chat window opens on it over the customer's page.
   if (tab === 'tickets') openCaseChat(id, file.name, more.length > 0 ? more.join('/') : null);

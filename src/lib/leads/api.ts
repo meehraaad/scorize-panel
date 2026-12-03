@@ -59,6 +59,19 @@ export type LeadImportChange = 'new' | 'existing' | 'skip';
 /** Why a row is left out. */
 export type LeadImportProblem = 'missing_column' | 'bad_phone' | 'duplicate' | 'open_lead';
 
+/** A customer's open lead that keeps a row out (`open_lead`), and that `replace` closes. */
+export interface LeadImportOpenLead {
+  id: number;
+  stage: 'new' | 'contacted' | 'consulted' | 'offer';
+  /** null: waiting in the assignment queue. */
+  seller: string | null;
+  created: string;
+  /** Days since it was opened. */
+  days: number;
+  /** Whether a seller has called the customer on it. */
+  called: boolean;
+}
+
 export interface LeadImportRow {
   /** Line in the file (the header is line 1). */
   line: number;
@@ -68,6 +81,8 @@ export interface LeadImportRow {
   customer: number | null;
   change: LeadImportChange;
   problem: LeadImportProblem | null;
+  /** For `open_lead`: the open leads, newest first. */
+  open_leads: LeadImportOpenLead[];
 }
 
 export interface LeadImportPreview {
@@ -88,11 +103,15 @@ export interface LeadImportOptions {
   seller: number | null;
   /** The welcome SMS for new customers. */
   notify: boolean;
+  /** Lines whose open leads close as lost so the row gets a new lead (sales manager only). */
+  replace?: number[];
 }
 
 export interface LeadImportResult {
   created: number;
   new_customers: number;
+  /** Rows whose old open leads were closed for a new one. */
+  replaced: number;
 }
 
 /** One upload endpoint: `<base>/preview/`, `<base>/` and `<base>/sample/`. */

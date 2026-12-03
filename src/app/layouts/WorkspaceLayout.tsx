@@ -1,17 +1,23 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useCallback, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useState, useSyncExternalStore } from 'react';
 import { Outlet } from 'react-router';
 import { DockTray } from '@/components/ui/DockTray';
 import { sessionQuery, type SessionUser } from '@/lib/auth/session';
 import { getRoles } from '@/lib/auth/roles';
+import { ON_SERVER } from '@/lib/applicant/onServer';
+import { explanationsFlag, handoversFlag } from '../prompts/sessionFlag';
 
 const SalesWorkspace = lazy(() => import('@/features/sales/SalesWorkspace'));
 const CaseChatDock = lazy(() => import('@/features/supervisor/chat/CaseChatDock'));
+const ExplainPrompt = lazy(() => import('../explanations/ExplainPrompt'));
+const HandoverPrompt = lazy(() => import('../handovers/HandoverPrompt'));
 
 /**
  * Outside page boundaries: staff drafts, sellers' live calls and supervisors' chat windows survive
  * navigation, including account and panel switches. Both load after the page, for their role only,
- * and put back this tab's drafts and windows. Minimized ones wait in the bottom tray (DockTray).
+ * and put back this tab's drafts and windows. Minimized ones wait in the bottom tray (DockTray). An
+ * account's holder with unexplained withdrawals gets the finance popup once a session, and someone
+ * handed cash is asked once a session whether they got it.
  */
 export function WorkspaceLayout() {
   const client = useQueryClient();
@@ -35,6 +41,9 @@ export function WorkspaceLayout() {
           <SalesWorkspace key={user.id} owner={user.id} />
         </Suspense>
       )}
+      {user && ON_SERVER.finance && user.staff && (
+        <FinancePrompts key={user.id} owner={user.id} staff={user.staff} />
+      )}
       {user && (roles.includes('supervisor') || roles.includes('writer')) && (
         <Suspense fallback={null}>
           <CaseChatDock key={user.id} owner={user.id} />
@@ -42,4 +51,35 @@ export function WorkspaceLayout() {
       )}
     </DockTray>
   );
+}
+
+/**
+ * The finance popups, once a session in any panel: first an account's holder is asked what the
+ * bank's withdrawals were for, then someone handed cash whether they got it. One at a time.
+ */
+function FinancePrompts({
+  owner,
+  staff,
+}: {
+  owner: number;
+  staff: NonNullable<SessionUser['staff']>;
+}) {
+  // Each one unmounts once closed: nothing keeps fetching for the rest of the session.
+  const [explained, setExplained] = useState(() => explanationsFlag.seen(owner));
+  const [handed, setHanded] = useState(() => handoversFlag.seen(owner));
+  const doneExplaining = useCallback(() => setExplained(true), []);
+  const doneHanding = useCallback(() => setHanded(true), []);
+  if ((staff.explanations ?? 0) > 0 && !explained)
+    return (
+      <Suspense fallback={null}>
+        <ExplainPrompt owner={owner} onClosed={doneExplaining} />
+      </Suspense>
+    );
+  if ((staff.handovers ?? 0) > 0 && !handed)
+    return (
+      <Suspense fallback={null}>
+        <HandoverPrompt owner={owner} onClosed={doneHanding} />
+      </Suspense>
+    );
+  return null;
 }

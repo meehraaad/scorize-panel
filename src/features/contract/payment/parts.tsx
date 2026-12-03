@@ -6,7 +6,7 @@ import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { type PaymentData, type PaymentItem } from '../api';
 import { useRemoveItem } from '../mutations';
-import { itemPrice, useItemNote, useMoney } from './money';
+import { agreedOf, itemPrice, useItemNote, useMoney } from './money';
 
 /** A card that opens to show more: a header row (title, line under it, amount) and its body. */
 export function Collapsible({
@@ -71,11 +71,13 @@ export function ItemRows({ payment }: { payment: PaymentData }) {
   const f = useFormat();
   const money = useMoney(payment.currency);
   const noteOf = useItemNote();
+  // A seller's agreed price: each line is its share of the agreed total, never "off" a list price.
+  const agreed = agreedOf(payment);
 
   return (
     <ol className="m-0 list-none p-0">
       {payment.items.map((item, index) => {
-        const price = itemPrice(item);
+        const price = agreed?.lines[index] ?? itemPrice(item);
         const note = noteOf(item);
         return (
           <li key={`${String(index)}-${item.label}`}>
@@ -90,7 +92,7 @@ export function ItemRows({ payment }: { payment: PaymentData }) {
               <span className="flex items-center gap-1">
                 <span className="flex flex-col items-end text-end">
                   <b className="whitespace-nowrap tabular-nums">{money(price)}</b>
-                  {price < item.price && (
+                  {!agreed && price < item.price && (
                     <span className="text-xs whitespace-nowrap">
                       <span className="font-semibold text-primary-text">
                         {t('payment.buy.percentOff', {

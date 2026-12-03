@@ -251,6 +251,7 @@
       "newWaiting": "New, not called",
       "oldest": "Oldest: {{age}}",
       "noneWaiting": "Everyone has been called",
+      "showUncalled": "See who was not called",
       "today": "Follow up today",
       "beforeNoon": "{{n}} before noon",
       "overdue": "Overdue follow-ups",
@@ -275,6 +276,8 @@
     "overdueOnly": "Overdue only",
     "noFollowUpOnly": "No next step",
     "noFollowUpCount": "No next step ({{n}})",
+    "uncalledOnly": "Not called",
+    "uncalledCount": "Not called ({{n}})",
     "consultationMode": "In person or not",
     "modeOption": {
       "all": "In person and not",
@@ -781,8 +784,8 @@
     },
     "newSale": {
       "label": "New sale",
-      "product": "Sell a product",
-      "productHint": "Consultation, package, writing, webinar; payment link or receipt",
+      "product": "New purchase",
+      "productHint": "Consultation, writing, package, webinar; payment link or card transfer",
       "offer": "Contract offer",
       "offerHint": "Application, visa, writing; a draft for the manager to approve"
     },
@@ -927,7 +930,8 @@
     "day": "Day",
     "dayReport": {
       "title": "The day's work",
-      "subtitle": "{{sessions}} sessions and {{contacts}} logged calls or messages",
+      "subtitle": "{{sessions}} sessions, and {{contacts}} calls or messages you logged in the panel, from every source",
+      "open": "One day's report",
       "counts": "Count of each kind",
       "count": "{{label}}: {{n}}",
       "empty": "No call or message was logged this day.",
@@ -1023,11 +1027,7 @@
       "product": "Products and webinars",
       "all": "All"
     },
-    "add": {
-      "consultation": "Book a consultation",
-      "writing": "Sell writing",
-      "product": "Sell a product"
-    },
+    "add": "New purchase",
     "empty": "No purchases yet.",
     "free": "Free",
     "status": {
@@ -1124,7 +1124,27 @@
       "sending": "Recording…",
       "donePaid": "Receipt recorded and the instalment is paid.",
       "doneReview": "Receipt recorded; waiting for finance to confirm.",
-      "failed": "Receipt not recorded"
+      "failed": "Receipt not recorded",
+      "made": "Invoice made automatically",
+      "notMade": "No invoice yet",
+      "send": "Send the instalment link",
+      "sendFor": "Text the link of {{title}}",
+      "make": "Make the instalment link",
+      "makeFor": "Make the link of {{title}}",
+      "copyFor": "Copy the link of {{title}}",
+      "sentDone": "Instalment link sent by SMS.",
+      "madeDone": "The instalment link is ready: copy and send it."
+    },
+    "invoice": {
+      "caption": "Invoice {{id}}, {{what}}",
+      "instalment": "Invoice {{id}}, instalment {{n}} of {{count}}",
+      "prepayment": "Invoice {{id}}, prepayment",
+      "toman": "toman",
+      "sent": "SMS sent {{when}}",
+      "opened": "Customer opened it",
+      "notSent": "SMS not sent",
+      "resend": "Send the invoice SMS again",
+      "noSms": "Foreign-currency invoices don't go by SMS; copy the link and send it."
     }
   },
   "info": {
@@ -1256,10 +1276,13 @@
     }
   },
   "sell": {
-    "title": "Sell a product to {{name}}",
-    "subtitle": "Without leaving the panel; the payment is made in the customer's name",
+    "retry": "Try again",
+    "noSlots": "No consultation times are available.",
+    "title": "New purchase for {{name}}",
+    "subtitle": "The invoice is made in the customer's name; they pay it themselves.",
     "category": "Product type",
     "categoryOption": {
+      "all": "All",
       "consultation": "Consultation",
       "writing": "Writing",
       "package": "Packages",
@@ -1272,27 +1295,73 @@
     "slotEmpty": "No free times this week.",
     "slotNextFree": "First free week",
     "slotOption": "{{when}} · {{consultant}}",
-    "code": "Discount code",
-    "apply": "Apply",
-    "codeError": {
-      "invalid": "This code isn't valid.",
-      "used_by_user": "The customer has already used this code.",
-      "max_use_exceeded": "This code has run out."
-    },
-    "credit": "Use wallet credit (balance: {{amount}})",
-    "discount": "Discount: {{amount}}",
-    "total": "Total",
-    "method": "How will the customer pay?",
+    "credit": "Use wallet credit (has {{amount}})",
+    "method": "Which should the customer see first?",
     "methodOption": {
-      "online": "Online payment link",
-      "receipt": "Card transfer with receipt"
+      "online": "Online payment",
+      "receipt": "Card transfer"
     },
     "methodHint": {
-      "online": "The gateway link goes by SMS",
-      "receipt": "The customer uploads the receipt in their panel"
+      "online": "Card transfer is on the invoice too",
+      "receipt": "To the account you pick"
     },
-    "submitOnline": "Create the payment and text the invoice",
-    "submitReceipt": "Create the payment and send the account details"
+    "account": "Which account they pay into",
+    "accountHint": "Only active accounts offered in sales",
+    "accountTail": "{{bank}} •••• {{tail}}",
+    "preview": "What the customer sees",
+    "previewCard": "Destination card",
+    "previewAmount": "Exactly {{amount}}",
+    "previewNoItem": "The amount once a product is picked",
+    "accountClosed": "This account was just turned off. Choose another.",
+    "standard": "Standard price of this basket",
+    "agreed": "Agreed invoice total",
+    "backToStandard": "Back to the standard price",
+    "less": "{{amount}} below the standard price.",
+    "more": "{{amount}} above the standard price.",
+    "creditAfter": "Wallet credit is taken off after this.",
+    "agreedRequired": "Enter the invoice total; for the standard price, press \"Back to the standard price\".",
+    "agreedInvalid": "This amount was not accepted. Enter a whole number from zero up.",
+    "belowMinimum": "The gateway can't take this amount; card transfer only.",
+    "basketChanged": "The basket changed, so the amount went back to the standard price. If you agreed another price, enter it again.",
+    "payable": "Amount to pay",
+    "nothingToPay": "Nothing is left to pay: the purchase is recorded now and no payment link is made.",
+    "needsManager": "Only a sales manager can sell for 0. Change the amount, or ask a sales manager to make this sale.",
+    "creditChanged": "The customer's wallet credit just changed. Check the amount and submit again.",
+    "quoteChanged": "The price or the customer's wallet credit changed. Check the new amount before submitting.",
+    "quoteError": "The amount couldn't be calculated.",
+    "quoteRetry": "Calculate again",
+    "noAccountsShort": "No account is on sale",
+    "noAccounts": "No account is on sale, so this invoice can only be paid online. Finance can put an account on sale.",
+    "submit": "Make the invoice",
+    "submitFree": "Record the purchase without payment",
+    "inProgress": "This sale is being made; wait a moment.",
+    "noWallet": "There is no toman account to sell to yet. Tell finance.",
+    "done": {
+      "smsFailed": "The text message could not be sent.",
+      "title": "Invoice made",
+      "unpaid": "{{name}}, invoice {{id}}. Not paid yet.",
+      "lead": "{{name}}, invoice {{id}}.",
+      "waiting": "Waiting for the customer",
+      "link": "Customer's invoice link",
+      "copy": "Copy invoice link",
+      "open": "Open the invoice",
+      "share": "Send the link on {{channel}}",
+      "shareText": "Your Scorize invoice: {{url}}",
+      "smsSent": "Invoice SMS sent {{when}}.",
+      "smsQueued": "The invoice SMS is queued.",
+      "resend": "Send again",
+      "agreed": "Agreed total",
+      "agreedFrom": "Agreed total (standard {{standard}})",
+      "credit": "Wallet credit",
+      "paidByCredit": "No payment link or SMS is needed; the purchase is under Purchases.",
+      "receiptFirst": "The customer sees card transfer first and can pay online too.",
+      "onlineFirst": "The customer sees online payment first. If they pick card transfer, they pay into {{bank}} •••• {{tail}}.",
+      "onlineOnly": "No account is on sale, so the customer can only pay online.",
+      "loadFailed": "Invoice {{id}} was made, but its details didn't load. Loading again makes nothing new.",
+      "linesFailed": "The invoice lines didn't load.",
+      "retry": "Try again"
+    },
+    "agreedHint": "In toman, before wallet credit is taken off."
   },
   "offer": {
     "title": "Offer for {{name}}",

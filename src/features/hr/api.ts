@@ -14,6 +14,11 @@ import type { OnboardingBrief, PersonalInfo } from './onboarding/api';
 export const HR_PERMISSION = 'can_manage_support_staff';
 /** human_resource.manage_pay: «حقوق و پاداش» (KPIs, rules, the month's pay), apart from the rest of HR. */
 export const PAY_PERMISSION = 'manage_pay';
+/**
+ * HR's «تلفن» (the office line's hours, `api/sales/v1/calls/hours/`): HR's hours key, or the
+ * Sales phone key.
+ */
+export const OFFICE_HOURS_PERMISSIONS = ['can_manage_office_hours', 'can_manage_phone'] as const;
 export const HR_API = '/hr/v1';
 export const HR_KEY = ['hr'] as const;
 

@@ -37,6 +37,7 @@ import {
   failed,
   listHolderOf,
   recordInstalmentReceipt,
+  sendInstalmentInvoice,
   stateOrError,
   upcomingVisitOf,
 } from './sales';
@@ -243,6 +244,10 @@ export const salesStaffHandlers = [
     const noFollowUp = query.get('no_follow_up') === '1';
     const idle = (row: { stage: string; follow_up_at: string | null }) =>
       ['contacted', 'consulted', 'offer'].includes(row.stage) && row.follow_up_at === null;
+    // Open leads nobody has phoned: here, the new ones with no contact yet.
+    const uncalled = query.get('uncalled') === '1';
+    const waiting = (row: { stage: string; last_contact: unknown }) =>
+      row.stage === 'new' && row.last_contact === null;
     // Each row's customer tags (S49); `?tag=` keeps the customers with it (on this page).
     return answer<LeadsData>(() =>
       fetchLeads(leads).then((data) => {
@@ -258,14 +263,27 @@ export const salesStaffHandlers = [
           }))
           .filter((row) => leads.tag === null || row.tags.includes(leads.tag))
           .filter((row) => consultationMatches(row.customer, consultation, consultationType))
-          .filter((row) => !noFollowUp || idle(row));
+          .filter((row) => !noFollowUp || idle(row))
+          .filter((row) => !uncalled || waiting(row));
         return {
           ...data,
-          supports: { ...data.supports, tags: true, consultations: true, no_follow_up: true },
-          stats: { ...data.stats, no_follow_up: data.results.filter(idle).length },
+          supports: {
+            ...data.supports,
+            tags: true,
+            consultations: true,
+            no_follow_up: true,
+            uncalled: true,
+          },
+          stats: {
+            ...data.stats,
+            no_follow_up: data.results.filter(idle).length,
+            uncalled: data.results.filter(waiting).length,
+          },
           sellers: manager ? MANAGER_TEAM : [],
           consultation_types: CONSULTATION_TYPES,
-          ...(leads.tag === null && !consulted && !noFollowUp ? {} : { count: results.length }),
+          ...(leads.tag === null && !consulted && !noFollowUp && !uncalled
+            ? {}
+            : { count: results.length }),
           results,
         };
       }),
@@ -526,6 +544,37 @@ export const salesStaffHandlers = [
       // Nima is a plain seller: a receipt he records waits for review.
       confirms_receipts: false,
     }));
+  }),
+  http.post(`${BASE}/instalments/:id/invoice/`, ({ params }) => {
+    const data = stateOrError();
+    if (failed(data)) return data;
+    const row = sendInstalmentInvoice(data, id(params));
+    if (row === 404) return notFound();
+    if (row === 409 || !row.payment)
+      return HttpResponse.json(
+        { detail: 'This instalment is already paid.', code: 'paid' },
+        { status: 409 },
+      );
+    return HttpResponse.json({
+      payment: {
+        id: row.payment.id,
+        what: row.title,
+        amount: row.amount ?? 0,
+        method: 'receipt',
+        status: row.payment.status,
+        created_at: new Date().toISOString(),
+        lines: [],
+        wallet: 1,
+        reference: null,
+        receipt: null,
+        factor: row.payment.factor,
+        pay_url: '',
+        currency: row.currency,
+        link: row.payment.link,
+        instalment: { id: row.id, number: row.number, count: row.count },
+      },
+      sent: row.payment.sms,
+    });
   }),
   http.post(`${BASE}/instalments/:id/receipt/`, async ({ params, request }) => {
     const data = stateOrError();

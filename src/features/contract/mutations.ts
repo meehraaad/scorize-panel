@@ -76,6 +76,18 @@ export function useUseCredit() {
   );
 }
 
+/**
+ * A card transfer with its own amount (`start`: 1–999 tomans at the end, the same on a second call;
+ * `stop`: back to the price). The bank's SMS of that exact amount pays the invoice by itself.
+ */
+export function useCardTransfer() {
+  return usePaymentWrite(({ id, start }: { id: number; start: boolean }) =>
+    api<PaymentData>(`${BASE}/payments/${String(id)}/transfer/`, {
+      method: start ? 'POST' : 'DELETE',
+    }),
+  );
+}
+
 /** Takes one item out of the cart before the bank; the rest is priced again. */
 export function useRemoveItem() {
   const client = useQueryClient();

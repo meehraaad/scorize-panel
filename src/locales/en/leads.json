@@ -66,7 +66,25 @@
       "manual": "Manual"
     },
     "sourceHint": "The marketing team adds new sources on its Leads page.",
-    "queueOnly": "The leads go to the sales team's unassigned queue; the sales manager hands them out."
+    "queueOnly": "The leads go to the sales team's unassigned queue; the sales manager hands them out.",
+    "openLeadHelp": "“Has an open lead” means this customer already has a lead in progress (new, contacted, consulted or offer). So each customer stays with one seller, the file doesn't add another. If the old lead is stale, close it to add a new one.",
+    "replaceAll": "Close all open leads and add new ones ({{n}})",
+    "replaceNone": "Close none",
+    "replaceOne": "Close and add new",
+    "keepOne": "Keep the old lead",
+    "replacing": "Old lead will close",
+    "openLead": "With {{seller}} · {{stage}} · {{days}} days · {{called}}",
+    "inQueue": "in the queue",
+    "called": "called",
+    "notCalled": "never called",
+    "replaceNote": "The chosen open leads become lost and their sellers are told.",
+    "doneReplaced": "{{n}} leads added ({{customers}} new customers, {{replaced}} old leads closed).",
+    "stage": {
+      "new": "new",
+      "contacted": "contacted",
+      "consulted": "consulted",
+      "offer": "offer"
+    }
   },
   "source": {
     "failed_purchase": "Failed purchase (live)",

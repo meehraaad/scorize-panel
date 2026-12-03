@@ -1021,6 +1021,7 @@ export function addPayment(
   user: number,
   lines: { title: string; price: number; category: string }[],
   method: 'online' | 'receipt',
+  options: { paid?: boolean; wallet?: number | undefined } = {},
 ) {
   const type = (category: string) =>
     category === 'consultation'
@@ -1035,12 +1036,18 @@ export function addPayment(
     user,
     data: paymentRow(
       id,
-      0,
+      options.paid ? 1 : 0,
       lines.map((line, index) =>
         invoice(type(line.category), purchasable(index + 1, line.title, line.price)),
       ),
       new Date().toISOString(),
-      method === 'online' ? { authority: `A${String(id).padStart(35, '0')}` } : {},
+      {
+        // The mock's payments tab reads the method from the authority (an old Django row's way).
+        ...(method === 'online' && !options.paid
+          ? { authority: `A${String(id).padStart(35, '0')}` }
+          : {}),
+        ...(options.wallet !== undefined ? { wallet: options.wallet } : {}),
+      },
     ),
   });
   return id;

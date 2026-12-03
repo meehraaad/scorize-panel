@@ -672,7 +672,7 @@ export function LogDialog({
                         ? t('customer.logDialog.saveNoFollow')
                         : asksFollowUp && followAt
                           ? t('customer.logDialog.saveWithFollow', {
-                              day: f.weekdayName(followAt),
+                              day: f.dayOrDate(followAt),
                               time: f.time(followAt),
                             })
                           : t('customer.logDialog.save')}

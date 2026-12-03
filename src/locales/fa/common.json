@@ -109,13 +109,27 @@
         "attendance": "حضور و غیاب",
         "pay": "حقوق و پاداش",
         "access": "دسترسی‌ها",
-        "board": "برد"
+        "board": "برد",
+        "phoneHours": "تلفن"
       },
       "tabs": {
         "today": "امروز",
         "tasks": "کارها",
         "calendar": "تقویم",
         "staff": "کارکنان"
+      }
+    },
+    "finance": {
+      "name": "مالی",
+      "description": "ماه در یک نگاه، تراکنش‌ها، دریافتنی و پرداختنی، حساب‌ها و صندوق‌ها",
+      "nav": {
+        "label": "منوی مالی",
+        "month": "ماه",
+        "transactions": "تراکنش‌ها",
+        "obligations": "دریافتنی و پرداختنی",
+        "obligationsTab": "دریافت و پرداخت",
+        "assets": "دارایی‌ها",
+        "settings": "تنظیمات"
       }
     },
     "marketing": {
@@ -152,7 +166,8 @@
     "notificationsUnread": "اعلان‌ها، {{n}} خوانده‌نشده",
     "customerSearch": "جستجو در همه‌ی مشتری‌ها",
     "tasks": "کارها و اعلان‌ها",
-    "tasksWaiting": "کارها و اعلان‌ها، {{n}} مورد منتظر"
+    "tasksWaiting": "کارها و اعلان‌ها، {{n}} مورد منتظر",
+    "waiting": "منتظر شما"
   },
   "account": {
     "menu": "حساب کاربری",
@@ -205,10 +220,6 @@
     "supportCode": "اگر باز هم تکرار شد، این کد را به پشتیبانی بدهید",
     "copyCode": "کپی کد",
     "codeCopied": "کپی شد"
-  },
-  "update": {
-    "available": "نسخه‌ی جدید پنل آماده است.",
-    "reload": "به‌روزرسانی"
   },
   "auth": {
     "homeLink": "اسکورایز، صفحه‌ی اصلی",
@@ -389,7 +400,11 @@
     "hour": "ساعت",
     "minute": "دقیقه",
     "gregorian": "مطابق با {{date}}",
-    "weekend": "تعطیل"
+    "weekend": "تعطیل",
+    "pickStart": "روز اول بازه را بزنید",
+    "pickEnd": "حالا روز آخر را بزنید",
+    "range": "{{from}} تا {{to}}",
+    "rangeLabel": "انتخاب بازه"
   },
   "weekCalendar": {
     "range": "{{from}} تا {{to}}",
@@ -494,5 +509,8 @@
   "copy": {
     "copied": "کپی شد",
     "failed": "کپی نشد؛ متن را انتخاب و دستی کپی کنید"
+  },
+  "period": {
+    "other": "بازهٔ دیگر"
   }
 }

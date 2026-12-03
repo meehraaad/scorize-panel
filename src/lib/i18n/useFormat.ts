@@ -55,6 +55,15 @@ function makeFormat(locale: Locale) {
     month: 'long',
     day: 'numeric',
   });
+  const weekdayYear = new Intl.DateTimeFormat(tag, {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+  // A date of another year (in the user's calendar) names its year, so «۲ فروردین» a year ahead
+  // isn't read as this year's.
+  const thisYear = (value: Date) => yearOnly.format(value) === yearOnly.format(new Date());
   const weekdayName = new Intl.DateTimeFormat(tag, { weekday: 'long' });
   const list = new Intl.ListFormat(tag, { type: 'conjunction' });
   const gregorian = new Intl.DateTimeFormat('en-GB', {
@@ -65,7 +74,23 @@ function makeFormat(locale: Locale) {
 
   return {
     date: (value: Date | string) => date.format(new Date(value)),
-    dateShort: (value: Date | string) => dateShort.format(new Date(value)),
+    /** "12 Azar", with the year when it isn't this year's. */
+    dateShort: (value: Date | string) => {
+      const day = new Date(value);
+      return (thisYear(day) ? dateShort : date).format(day);
+    },
+    /**
+     * A day people plan around: its weekday within the coming week ("Monday"), else its date
+     * (with the year when it isn't this year's), so a follow-up months ahead isn't just "Monday".
+     */
+    dayOrDate: (value: Date | string) => {
+      const day = new Date(value);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const days = (day.getTime() - today.getTime()) / 86_400_000;
+      if (days >= 0 && days < 7) return weekdayName.format(day);
+      return (thisYear(day) ? dateShort : date).format(day);
+    },
     /** "Monday". */
     weekdayName: (value: Date | string) => weekdayName.format(new Date(value)),
     /** The day and the month name apart, for a calendar tile ("12" over "Aban"). */
@@ -91,7 +116,10 @@ function makeFormat(locale: Locale) {
     dateTime: (value: Date | string) =>
       `${date.format(new Date(value))} · ${time.format(new Date(value))}`,
     /** "Monday 28 Mehr" (day separators in a conversation). */
-    weekday: (value: Date | string) => weekday.format(new Date(value)),
+    weekday: (value: Date | string) => {
+      const day = new Date(value);
+      return (thisYear(day) ? weekday : weekdayYear).format(day);
+    },
     /** "16:48". */
     time: (value: Date | string) => time.format(new Date(value)),
     number: (value: number) => number.format(value),
@@ -135,6 +163,24 @@ function makeFormat(locale: Locale) {
             value,
           )
         : toman(number.format(value)),
+    /**
+     * An amount and its unit apart, for a big number with a smaller unit beside it: the toman
+     * through the page's own word, anything else by the currency's name («۳٬۰۰۰», «یورو»).
+     */
+    amountParts: (value: number, currency: string | null, toman: string) => ({
+      amount: number.format(value),
+      unit:
+        currency && currency !== TOMAN
+          ? (numberFormat(`name-${currency}`, {
+              style: 'currency',
+              currency,
+              currencyDisplay: 'name',
+              maximumFractionDigits: 0,
+            })
+              .formatToParts(value)
+              .find((part) => part.type === 'currency')?.value ?? currency)
+          : toman,
+    }),
     relativeDays: (days: number) => relative.format(days, 'day'),
     /** "2.4 megabytes", "350 kilobytes". */
     fileSize: (bytes: number) => {

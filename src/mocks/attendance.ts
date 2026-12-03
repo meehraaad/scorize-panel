@@ -1,5 +1,12 @@
 import { http, HttpResponse } from 'msw';
-import type { DayRow, Device, Employee, Enrollment, PersonTotals } from '@/features/attendance/api';
+import type {
+  DayRow,
+  Device,
+  Employee,
+  Enrollment,
+  HistoryPull,
+  PersonTotals,
+} from '@/features/attendance/api';
 import { forbidden, notFound, storage } from './session';
 
 /**
@@ -15,6 +22,29 @@ const MARYAM: Employee = { id: 702, name: 'مریم کریمی' };
 const START = '09:00';
 const WEEKEND = [4, 5]; // Python weekdays: Friday, Saturday
 
+const enrollments = (): Enrollment[] => [
+  { id: 1, device: 1, enroll_id: 10, name: 'ali', employee: ALI },
+  { id: 2, device: 1, enroll_id: 11, name: 'maryam', employee: MARYAM },
+  { id: 3, device: 1, enroll_id: 77, name: '', employee: null },
+];
+
+let rows = enrollments();
+let syncs = 0;
+let history: HistoryPull | null = null;
+let silent = false;
+export const attendanceSyncCount = () => syncs;
+/** The terminal quiet in office hours (lang `attendance/alerts.py`), for the settings page's flag. */
+export const setAttendanceSilent = (value: boolean) => {
+  silent = value;
+};
+
+export function resetAttendanceMocks() {
+  rows = enrollments();
+  syncs = 0;
+  history = null;
+  silent = false;
+}
+
 const device = (): Device => ({
   id: 1,
   sn: 'ZYSD28049554',
@@ -24,22 +54,9 @@ const device = (): Device => ({
   last_seen_at: new Date().toISOString(),
   last_ip: '192.168.2.17',
   is_active: true,
+  silent,
+  history,
 });
-
-const enrollments = (): Enrollment[] => [
-  { id: 1, device: 1, enroll_id: 10, name: 'ali', employee: ALI },
-  { id: 2, device: 1, enroll_id: 11, name: 'maryam', employee: MARYAM },
-  { id: 3, device: 1, enroll_id: 77, name: '', employee: null },
-];
-
-let rows = enrollments();
-let syncs = 0;
-export const attendanceSyncCount = () => syncs;
-
-export function resetAttendanceMocks() {
-  rows = enrollments();
-  syncs = 0;
-}
 
 const allowed = () => storage.get() === SUPERUSER;
 
@@ -204,8 +221,20 @@ export const attendanceHandlers = [
     return HttpResponse.json(row);
   }),
 
-  http.post(`${API}/sync/`, () => {
+  http.post(`${API}/sync/`, async ({ request }) => {
     if (!allowed()) return forbidden();
+    const body = (await request.json().catch(() => ({}))) as { history?: boolean };
+    if (body.history) {
+      history ??= {
+        id: 100,
+        status: 'pending',
+        requested_at: new Date().toISOString(),
+        finished_at: null,
+        result: '',
+        new: null,
+      };
+      return HttpResponse.json(history, { status: 202 });
+    }
     syncs += 1;
     return HttpResponse.json({ id: syncs, status: 'pending' }, { status: 202 });
   }),

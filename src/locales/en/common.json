@@ -109,13 +109,27 @@
         "attendance": "Attendance",
         "pay": "Pay and rewards",
         "access": "Access",
-        "board": "Board"
+        "board": "Board",
+        "phoneHours": "Phone"
       },
       "tabs": {
         "today": "Today",
         "tasks": "Tasks",
         "calendar": "Calendar",
         "staff": "Staff"
+      }
+    },
+    "finance": {
+      "name": "Finance",
+      "description": "The month at a glance, transactions, receivables and payables, accounts and cash",
+      "nav": {
+        "label": "Finance menu",
+        "month": "Month",
+        "transactions": "Transactions",
+        "obligations": "Receivables & payables",
+        "obligationsTab": "Due",
+        "assets": "Assets",
+        "settings": "Settings"
       }
     },
     "marketing": {
@@ -152,7 +166,8 @@
     "notificationsUnread": "Notifications, {{n}} unread",
     "customerSearch": "Search all customers",
     "tasks": "Tasks and notifications",
-    "tasksWaiting": "Tasks and notifications, {{n}} waiting"
+    "tasksWaiting": "Tasks and notifications, {{n}} waiting",
+    "waiting": "waiting for you"
   },
   "account": {
     "menu": "Account",
@@ -205,10 +220,6 @@
     "supportCode": "If it happens again, give this code to support",
     "copyCode": "Copy code",
     "codeCopied": "Copied"
-  },
-  "update": {
-    "available": "A new version of the panel is ready.",
-    "reload": "Update"
   },
   "auth": {
     "homeLink": "Scorize home page",
@@ -389,7 +400,11 @@
     "hour": "Hour",
     "minute": "Minute",
     "gregorian": "Same as {{date}}",
-    "weekend": "Weekend"
+    "weekend": "Weekend",
+    "pickStart": "Tap the first day",
+    "pickEnd": "Now tap the last day",
+    "range": "{{from}} to {{to}}",
+    "rangeLabel": "Pick a range"
   },
   "weekCalendar": {
     "range": "{{from}} – {{to}}",
@@ -494,5 +509,8 @@
   "copy": {
     "copied": "Copied",
     "failed": "Couldn't copy; select the text and copy it yourself"
+  },
+  "period": {
+    "other": "Other range"
   }
 }

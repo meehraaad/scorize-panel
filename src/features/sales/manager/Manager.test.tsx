@@ -161,6 +161,12 @@ describe('sales manager section', () => {
     expect(within(dialog).getByText('لید باز دارد')).toBeInTheDocument();
     expect(within(dialog).getByText('شماره نامعتبر')).toBeInTheDocument();
     expect(within(dialog).getByText('شماره تکراری در فایل')).toBeInTheDocument();
+    // An open lead says who holds it, and the manager may close it for a new one.
+    expect(
+      within(dialog).getByText('پیش نادیا فراهانی · تازه · ۷۴۰ روز · هنوز تماسی نگرفته'),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'بستن و لید تازه' }));
+    expect(within(dialog).getByText('لید قبلی بسته می‌شود')).toBeInTheDocument();
 
     // The marketing team's active sources are offered beside campaign and manual; archived aren't.
     const source = within(dialog).getByLabelText('منبع لیدها');
@@ -173,12 +179,14 @@ describe('sales manager section', () => {
       within(dialog).getByLabelText('یادداشت برای همه‌ی لیدها (اختیاری)'),
       'نمایشگاه',
     );
-    await user.click(within(dialog).getByRole('button', { name: 'افزودن ۲ لید' }));
-    expect(await within(dialog).findByText('۲ لید ثبت شد (۱ مشتری تازه).')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'افزودن ۳ لید' }));
+    expect(
+      await within(dialog).findByText('۳ لید ثبت شد (۱ مشتری تازه، ۱ لید قدیمی بسته شد).'),
+    ).toBeInTheDocument();
     await user.click(within(dialog).getAllByRole('button', { name: 'بستن' }).at(-1) as HTMLElement);
 
     // They wait in the queue for a seller.
-    expect(await screen.findByRole('heading', { name: '۶ لید بی‌صاحب است' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '۷ لید بی‌صاحب است' })).toBeInTheDocument();
   });
 
   it('lets the manager choose who gets leads automatically', async () => {
@@ -774,8 +782,10 @@ describe('contract builder and agreement desk (S64)', () => {
     renderApp('/sales/manager/contract/standard');
     const rules = await screen.findByRole('region', { name: '۳. اختیار فروشنده' });
     const prepayment = within(rules).getByLabelText('کمترین پیش‌پرداخت (٪)');
-    await user.clear(prepayment);
-    await user.type(prepayment, '50');
+    // Typed over the selected value: clearing first leaves «۰», and the caret the field puts back
+    // after a frame can land before it on a slow machine, so «50» became «500» (100%).
+    await user.tripleClick(prepayment);
+    await user.keyboard('50');
     await user.click(screen.getByRole('button', { name: 'ذخیره' }));
     expect(await screen.findByText('تنظیمات ذخیره شد.')).toBeInTheDocument();
 

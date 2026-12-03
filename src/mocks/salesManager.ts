@@ -905,8 +905,11 @@ function phoneOf(value: string) {
   return /^09\d{9}$/.test(digits) ? digits : null;
 }
 interface ImportWork {
+  line: number;
   phone: string;
   name: string;
+  /** Kept out unless the manager closes its open lead (`replace`), like Django's. */
+  openLead: boolean;
 }
 const leadImports = new Map<string, ImportWork[]>();
 
@@ -918,8 +921,9 @@ export function takeLeadImport(token: string): ImportWork[] | null {
   const work = leadImports.get(token);
   if (!work) return null;
   leadImports.delete(token);
-  for (const item of work) KNOWN_PHONES.set(item.phone, true);
-  return work;
+  const added = work.filter((item) => !item.openLead);
+  for (const item of added) KNOWN_PHONES.set(item.phone, true);
+  return added;
 }
 /** Contracts the manager moved to another seller in this run (S59). */
 const movedLeads = new Set<number>();
@@ -965,8 +969,22 @@ export function previewLeadImport(name: string, size: number, text: string): Lea
       customer: known ? 500 + index : null,
       change,
       problem,
+      open_leads:
+        problem === 'open_lead'
+          ? [
+              {
+                id: 700 + index,
+                stage: 'new',
+                seller: 'نادیا فراهانی',
+                created: '2024-11-23T09:00:00Z',
+                days: 740,
+                called: false,
+              },
+            ]
+          : [],
     });
-    if (!problem && phone) work.push({ phone, name: person });
+    if ((!problem || problem === 'open_lead') && phone)
+      work.push({ line: index + 2, phone, name: person, openLead: problem === 'open_lead' });
   });
   const count = (change: LeadImportChange) => rows.filter((row) => row.change === change).length;
   const token = `lead-import-${String(leadImports.size + 1)}`;
@@ -1074,14 +1092,19 @@ export const managerHandlers = [
   http.post(`${BASE}/leads/import/`, async ({ request }) => {
     const data = managerOrError();
     if (data instanceof Response) return data;
-    const { token, seller, source } = (await request.json()) as LeadImportOptions;
+    const { token, seller, source, replace = [] } = (await request.json()) as LeadImportOptions;
     if (!uploadSource(source)) return HttpResponse.json({ source: ['invalid'] }, { status: 400 });
     const work = leadImports.get(token);
     if (!work) return HttpResponse.json({ token: ['expired'] }, { status: 400 });
     leadImports.delete(token);
     let created = 0;
     let customers = 0;
+    let replaced = 0;
     for (const item of work) {
+      if (item.openLead) {
+        if (!replace.includes(item.line)) continue;
+        replaced++;
+      }
       const known = KNOWN_PHONES.has(item.phone);
       if (!known) customers++;
       KNOWN_PHONES.set(item.phone, true);
@@ -1100,7 +1123,7 @@ export const managerHandlers = [
           suggested: null,
         });
     }
-    return HttpResponse.json({ created, new_customers: customers });
+    return HttpResponse.json({ created, new_customers: customers, replaced });
   }),
 
   http.get(`${BASE}/contract/`, ({ request }) => {

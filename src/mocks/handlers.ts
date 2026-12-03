@@ -12,6 +12,13 @@ import { assistantHandlers, resetAssistantMocks } from './assistant';
 import { handoffHandlers, resetHandoffMocks } from './handoff';
 import { mailHandlers, resetMailMocks } from './mail';
 import { attendanceHandlers, resetAttendanceMocks } from './attendance';
+import { financeHandlers, resetFinanceMocks } from './finance';
+import { cashHandlers, openHandovers, resetCashMocks } from './financeCash';
+import { flowHandlers, resetFlowMocks } from './financeFlow';
+import { financeBoardHandlers, resetFinanceBoardMocks } from './financeBoard';
+import { financeNextHandlers, resetFinanceNextMocks } from './financeNext';
+import { resetSettingsMocks, settingsHandlers } from './financeSettings';
+import { openExplanations, outgoingHandlers, resetOutgoingMocks } from './financeOutgoing';
 import { hrHandlers, openFormStatus, resetHrMocks } from './hr';
 import { marketingHandlers } from './marketing';
 import { leadSourceHandlers, resetLeadSourceMocks } from './leadSources';
@@ -59,6 +66,12 @@ import { boardHandlers, resetBoardMocks } from './boards';
  *                                               keys and access page (src/mocks/messages.ts); the attendance section
  *                                               (src/mocks/attendance.ts); the HR panel (src/mocks/hr.ts)
  *   09120000006 / elham.nouri@scorize.local    marketing team: the marketing panel (src/mocks/marketing.ts)
+ *   09120000007 / fatemeh.sadeghi@scorize.local finance reviewer: the finance panel's receipts and
+ *                                               received list (src/mocks/finance.ts)
+ *   09120000008 / maryam.sadeghi@scorize.local seller holding two bank accounts, no finance key: two
+ *                                               withdrawals wait for her answer (the popup,
+ *                                               src/mocks/financeOutgoing.ts), and $2,000 handed
+ *                                               to her waits for her to accept (src/mocks/financeCash.ts)
  */
 
 export const MOCK_OTP = '123456';
@@ -202,6 +215,25 @@ const users: MockUser[] = [
     group_permissions: [],
   },
   {
+    // Finance: reviews receipts and reads the received list, no account keys (src/mocks/finance.ts).
+    id: 8,
+    first_name: 'فاطمه',
+    last_name: 'صادقی',
+    email: 'fatemeh.sadeghi@scorize.local',
+    phone_number: '09120000007',
+    password: MOCK_PASSWORD,
+    staff: { id: 30, full_name: 'فاطمه صادقی', team: 3, is_active: true },
+    applicant: null,
+    is_country_supervisor: false,
+    ...workspace(),
+    is_superuser: false,
+    permissions: [
+      { codename: 'can_review_payment_receipt' },
+      { codename: 'can_generate_payment_reports' },
+    ],
+    group_permissions: [],
+  },
+  {
     // A new hire on the support team (src/mocks/hr.ts: Bahar Niko, staff 3, joining today): no
     // work panel yet; her personal details form is open (whoami `staff.onboarding`, OB5).
     id: 603,
@@ -218,6 +250,40 @@ const users: MockUser[] = [
     permissions: [],
     group_permissions: [],
   },
+  {
+    // A seller who holds the office's bank accounts and has no finance key: the withdrawals the
+    // bank texted about wait for her answer (src/mocks/financeOutgoing.ts, the popup).
+    id: 611,
+    first_name: 'مریم',
+    last_name: 'صادقی',
+    email: 'maryam.sadeghi@scorize.local',
+    phone_number: '09120000008',
+    password: MOCK_PASSWORD,
+    staff: { id: 40, full_name: 'مریم صادقی', team: 0, is_active: true },
+    applicant: null,
+    is_country_supervisor: false,
+    ...workspace(),
+    is_superuser: false,
+    permissions: [],
+    group_permissions: [],
+  },
+  {
+    // A seller with the own-expense key who holds the petty-cash account: he books and sees
+    // expenses only on it (src/mocks/financeOutgoing.ts).
+    id: 612,
+    first_name: 'سینا',
+    last_name: 'کاظمی',
+    email: 'sina.kazemi@scorize.local',
+    phone_number: '09120000009',
+    password: MOCK_PASSWORD,
+    staff: { id: 41, full_name: 'سینا کاظمی', team: 0, is_active: true },
+    applicant: null,
+    is_country_supervisor: false,
+    ...workspace(),
+    is_superuser: false,
+    permissions: [{ codename: 'can_manage_expense' }],
+    group_permissions: [],
+  },
 ];
 
 // Server-side login state (Django keeps this in the session).
@@ -228,10 +294,22 @@ const code = (value: number, status = 200, extra: object = {}) =>
 
 const publicUser = ({ password: _password, ...user }: MockUser): SessionUser => user;
 
-/** whoami's `staff.onboarding`: the user's own open new-hire form, from the HR mocks (OB5). */
+/**
+ * whoami's `staff.onboarding` (the user's own open new-hire form, from the HR mocks, OB5) and
+ * `staff.explanations` (withdrawals of the accounts they hold waiting for an answer, finance) and
+ * `staff.handovers` (cash handed to them waiting for them to accept, finance).
+ */
 const withForm = (user: SessionUser): SessionUser =>
   user.staff
-    ? { ...user, staff: { ...user.staff, onboarding: openFormStatus(user.staff.id) } }
+    ? {
+        ...user,
+        staff: {
+          ...user.staff,
+          onboarding: openFormStatus(user.staff.id),
+          explanations: openExplanations(user.staff.id),
+          handovers: openHandovers(user.staff.id),
+        },
+      }
     : user;
 
 const login = (user: MockUser) => {
@@ -446,10 +524,24 @@ export const handlers = [
   ...marketingBoardHandlers,
   ...leadSourceHandlers,
   ...hrPayHandlers,
+  ...financeHandlers,
+  ...outgoingHandlers,
+  ...flowHandlers,
+  ...cashHandlers,
+  ...settingsHandlers,
+  ...financeBoardHandlers,
+  ...financeNextHandlers,
 ];
 
 /** Test helper: forget the mock login session and server-side flow. */
 export function resetMockSession() {
+  resetFinanceMocks();
+  resetOutgoingMocks();
+  resetFlowMocks();
+  resetCashMocks();
+  resetSettingsMocks();
+  resetFinanceBoardMocks();
+  resetFinanceNextMocks();
   resetExecutiveMocks();
   resetAssessmentMocks();
   resetWorkflowMocks();

@@ -59,7 +59,53 @@ import { gzipSync } from 'node:zlib';
 // automation pass; CI (Node 24) measured 201.1, 200.9 locally (2026-11-28).
 // JS 201.5: the executive customer page's case-file links (#212) merged after the budget above;
 // 201.169 → 201.230 locally, CI (Node 24) measures ~0.2 more (2026-11-28).
-const BUDGET_KB = { js: 201.5, css: 23.2 };
+// JS 202.8 / CSS 23.4: the finance panel (finance phase 1): its definition, role, nav strings and the
+// queries its routes start; every page stays lazy. 201.2 → 202.6 JS and 23.0 → 23.3 CSS locally,
+// plus CI's ~0.2 (2026-11-28).
+// JS 203.0 / CSS 23.5: finance phase 2 part 4 (bank SMS): the unread-SMS query and its key that the
+// templates route starts, and the pairing card's classes; every page stays lazy. Both were a few bytes
+// over 202.8 / 23.4 locally (2026-11-29).
+// JS 203.4 / CSS 23.6: finance phase 2 part 5 (money out): the «خروجی‌ها» nav item and route, its two
+// page-data queries and filter, and whoami's open-asks count; the page, its dialogs and the category
+// lists stay lazy. +0.2 KB JS and +0.1 CSS locally, plus CI's Node 24 margin (2026-11-29).
+// JS 203.6: the withdrawal popup's once-a-session check in the workspace and finance in the task
+// panels (bell, dock); the popup and its form stay lazy, +0.2 KB locally (2026-11-29).
+// JS 203.8: «گردش و مغایرت» in the finance nav and its route's page data (the period filter); the
+// page, its gap card and dialog stay lazy, +0.1 KB locally (2026-11-30).
+// JS 204.0 / CSS 23.8: «صندوق‌ها» in the finance nav (its icon and route's page data) and the
+// handover popup's once-a-session check; the page, its dialog and the popup stay lazy. 203.91 /
+// 23.72 KB locally, plus CI's Node 24 margin (2026-11-30).
+// JS 204.2: finance phase 8 (audit): the popups' one session flag the layout reads, and the finance
+// lists' own query keys (each write refreshes only its lists); the popups' queue, the amount field
+// and the dialogs stay lazy. +0.1 KB locally, plus CI's Node 24 margin (2026-11-30).
+// JS 204.4 / CSS 23.9: no code change; CI (Node 24) measured the phase-8 build a few bytes over
+// 204.2 / 23.8 on PR #225, so the margin covers it (2026-11-30).
+// CSS 24.0: test's service stepper and hidden scrollbars (8fd3ee8, cbb85c7) measure 23.925 locally
+// with no other change; the executive customers' merged owner pills add nothing measurable (2026-12-01).
+// JS 204.9: phase 7 of the HR/Sales backlog: the review page's route data (its mine/account filter
+// and the expense-invoice tab's query), the segmented parts' pressed style that the new period bar
+// shares, the bottom bar's tabs for a single-key user and far dates' year (useFormat); the range
+// calendar, the reason and received-detail windows stay lazy. 204.3 → 204.7 locally, plus CI's
+// Node 24 margin (2026-12-01).
+// JS 205.2 / CSS 24.1: no code change; CI (Node 24) measured the merge of test into the HR/Sales
+// backlog at 205.0 / just over 24.0 on PR #230 (204.7 / 23.9 locally), so the margin covers it (2026-12-01).
+// JS 205.5: the finance panel's new shell (two nav groups, one lazy tab layout for all of them, the
+// settings route in the account menu); the settings page and its queries stay lazy. 205.0 → 205.2
+// locally on test, and CI (Node 24) measured 205.4 on PR #234 (2026-12-02).
+// CSS 24.2: the customer invoice redesign's card-transfer wait (the one spinner, its keyframes);
+// 24.03 → 24.09 locally on test, and CI (Node 24) measured just over 24.1 on PR #235 (2026-12-02).
+// JS 205.9: the finance panel redesign: four menu items with their route data (`boardApi`: the
+// month, transactions, receivables and payables, one account and the overview), the menu's count
+// (`NavBadge`, `me/waiting/`) and two arrow icons; the old receipts, received, outgoing and cash
+// routes are gone. 205.2 → 205.7 locally, plus CI's Node 24 margin (2026-12-02).
+// JS 207.6 / CSS 25.2: the finance boards' fidelity and next phases: twenty board icons in the shared
+// icon map (trophy, trend, coin, bank, …), the account card tones and the money hero, and the new
+// routes' data (writers' rates, partners, a month's close, holdings and net worth: `nextApi`, reads
+// only; their writes and pages stay lazy). 205.9 → 207.3 JS and 24.1 → 25.0 CSS locally, plus CI's
+// Node 24 margin (2026-12-02).
+// JS 208.0: no code change; the merge of test (invoice redesign, supervisor pages moved) into the
+// finance redesign is 207.4 locally and CI (Node 24) measured 207.8 on PR #236 (2026-12-02).
+const BUDGET_KB = { js: 208.0, css: 25.2 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

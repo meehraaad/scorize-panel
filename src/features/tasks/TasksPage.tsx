@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { BackLink } from '@/components/ui/BackLink';
@@ -12,8 +12,6 @@ import { parseValue } from '@/lib/calendar';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { pagesOf, useClampPage } from '@/lib/api/page';
-import { requestQuery } from '@/lib/tasks/changes';
-import { toast } from '@/lib/toast';
 import {
   taskListQuery,
   tasksAddressOf,
@@ -28,7 +26,7 @@ import { Orphans } from './components/Orphans';
 import { Requests } from './components/Requests';
 import { NewTaskButton } from '@/components/tasks/NewTask';
 import { AttentionCard } from './components/AttentionCard';
-import { RequestDialog } from './components/RequestDialog';
+import { TaskById } from './components/TaskById';
 import { TeamQueue } from './components/TeamQueue';
 import { ViewTabs, type View } from './components/ViewTabs';
 import type { TasksConfig } from './config';
@@ -95,45 +93,8 @@ export function TasksPage({ config, nav }: { config: TasksConfig; nav?: ReactNod
         overview={data}
         config={config}
       />
-      {task !== null && (
-        <TaskFromAddress id={task} config={config} onClose={() => change('task', null)} />
-      )}
+      {task !== null && <TaskById id={task} config={config} onClose={() => change('task', null)} />}
     </PageStack>
-  );
-}
-
-/**
- * The task a notification links to (`?task=`), open with its conversation: as a request to me, one
- * I sent, or a follow-up of mine. Gone or not mine to see: a note, and the page as it is.
- */
-function TaskFromAddress({
-  id,
-  config,
-  onClose,
-}: {
-  id: number;
-  config: TasksConfig;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation('tasks');
-  const { data, isError } = useQuery({ ...requestQuery(config.panel, id), retry: false });
-  useEffect(() => {
-    if (!isError) return;
-    toast.error(t('requests.gone'));
-    onClose();
-    // Once per failure: `onClose` changes the address.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isError]);
-  if (!data) return null;
-  return (
-    <RequestDialog
-      id={id}
-      config={config}
-      // Only who does it finishes or refuses it: a sent one, or another's, is to follow and talk.
-      sent={data.role === 'creator' || data.role === 'viewer'}
-      followUp={data.kind !== undefined && data.kind !== 'request'}
-      onClose={onClose}
-    />
   );
 }
 

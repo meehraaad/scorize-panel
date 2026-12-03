@@ -45,6 +45,7 @@ export type ServerFeature =
   | 'teamBreaks'
   | 'attendance'
   | 'hr'
+  | 'finance'
   | 'hrOnboarding'
   | 'hrAccountLookup'
   | 'marketing'
@@ -52,7 +53,8 @@ export type ServerFeature =
   | 'clientServices'
   | 'clientErrors'
   | 'siteHealth'
-  | 'acquisition';
+  | 'acquisition'
+  | 'supervisorRetired';
 
 const DEFAULTS: Record<ServerFeature, boolean> = {
   /** Voice messages in tickets: Django checks audio attachments (shamrad/lang `common/uploads.py`). */
@@ -65,6 +67,13 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
   clientErrors: false,
   siteHealth: false,
   acquisition: false,
+  /**
+   * The supervisor panel is retired for everyone in the executive panel: it leaves their switcher
+   * and its pages open in the executive panel. Needs lang's one set of supervisor and executive
+   * tasks (`api/staff/v1/panels.py` `SAME_TASKS`), or the system's supervisor tasks would be
+   * missing from the executive lists. Off: both panels, as before.
+   */
+  supervisorRetired: false,
   /**
    * `GET /supervisor/v1/services/mine/`: the services a supervisor or visa expert owns (lang
    * `claude/ecstatic-edison-jzr50i`, docs/client-services.md phase 4), behind Django's
@@ -84,6 +93,14 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
    * `claude/project-thread-79hhr6`). Tasks: `?panel=hr`.
    */
   hr: true,
+  /**
+   * `api/finance/v1/`: the finance panel's receipt queue, bank deposits, received payments,
+   * receiving accounts with the phones that forward bank SMS, and the bank-SMS templates
+   * (lang `feat/finance-inputs`, finance phase 1). Deploy Django first and run its
+   * `backfill_payment_method`, `mark_sellable_wallets` and `load_sms_templates` once. Off: no
+   * finance panel.
+   */
+  finance: true,
   /**
    * OB1–OB8 `hr/v1/me/onboarding/…` and `hr/v1/staff/<id>/onboarding/…`: the new-hire form
    * (replaces the Porsline «ثبت اطلاعات فردی» link), HR's review of it and the invite to send, plus

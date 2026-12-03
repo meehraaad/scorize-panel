@@ -6,7 +6,9 @@ import { CustomerFace, FaceMark } from '@/components/customers/CustomerFace';
 import { Icon } from '@/components/ui/Icon';
 import { Badge } from '@/components/ui/SectionCard';
 import { useFormat } from '@/lib/i18n/useFormat';
+import { daysUntil, isPast } from '@/lib/dates';
 import { openCaseChat } from '@/lib/supervisor/caseChats';
+import type { Face } from '@/lib/face/api';
 import { caseKey, SUPERVISOR_API, type CaseData } from '../api';
 import { StageChip } from './Chips';
 
@@ -15,7 +17,12 @@ const raised =
 
 type CaseHeroProps = (
   | { data: CaseData; appearance?: 'supervisor' }
-  | { data: CaseData | null; appearance: 'executive'; name: string }
+  | {
+      data: CaseData | null;
+      appearance: 'executive';
+      name: string;
+      onFace?: (face: Face | null) => void;
+    }
 ) & {
   onStage?: () => void;
   children?: ReactNode;
@@ -40,7 +47,6 @@ export function CaseHero(props: CaseHeroProps) {
           contract.kind,
           contract.degree === null ? '' : tc(`degree.${contract.degree}`),
           contract.countries.length ? f.list(contract.countries) : '',
-          executive ? t('overview.contract.end') + ' ' + f.date(contract.ends_at) : '',
         ]
           .filter(Boolean)
           .join(' · ')
@@ -57,7 +63,8 @@ export function CaseHero(props: CaseHeroProps) {
   return (
     <section
       aria-label={t('case.summary')}
-      className={`flex flex-col gap-6 rounded-card-sm p-5 lg:rounded-card lg:px-9 lg:py-8 ${executive ? 'text-text shadow-panel bg-aurora' : 'bg-hero text-on-hero shadow-hero'}`}
+      data-hue={executive ? data?.face?.color || undefined : undefined}
+      className={`flex flex-col gap-6 rounded-card-sm p-5 lg:rounded-card lg:px-9 lg:py-8 ${executive ? 'text-text shadow-aurora bg-aurora' : 'bg-hero text-on-hero shadow-hero'}`}
     >
       <div className="flex min-w-0 items-start gap-4">
         {data ? (
@@ -67,6 +74,7 @@ export function CaseHero(props: CaseHeroProps) {
             face={data.face ?? null}
             url={`${SUPERVISOR_API}/cases/${String(data.id)}/face/`}
             queryKey={caseKey(data.id)}
+            onSaved={props.appearance === 'executive' ? props.onFace : undefined}
             className="size-14 text-xl"
             plain={executive ? 'bg-primary text-on-primary' : 'bg-hero-raised text-on-hero'}
           />
@@ -85,6 +93,25 @@ export function CaseHero(props: CaseHeroProps) {
             {executive && data && (
               <Chip tone="neutral">
                 {t('fileNumber', { n: f.digits(String(data.file_number)) })}
+              </Chip>
+            )}
+            {executive && contract && (
+              <Chip
+                tone={
+                  isPast(contract.ends_at)
+                    ? 'danger'
+                    : daysUntil(contract.ends_at) <= 30
+                      ? 'warn'
+                      : 'info'
+                }
+              >
+                <Icon name="calendar" size={14} />
+                {isPast(contract.ends_at)
+                  ? t('case.contractEnded', { date: f.date(contract.ends_at) })
+                  : t('case.contractEnds', {
+                      date: f.date(contract.ends_at),
+                      n: f.number(daysUntil(contract.ends_at)),
+                    })}
               </Chip>
             )}
           </div>

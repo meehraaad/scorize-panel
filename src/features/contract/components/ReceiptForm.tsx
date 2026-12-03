@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
@@ -5,9 +6,17 @@ import { CopyButton } from '@/components/ui/CopyButton';
 import { FileDrop, PickedFile } from '@/components/ui/Files';
 import { Notice } from '@/components/ui/Notice';
 import { SectionCard } from '@/components/ui/SectionCard';
+import { ApiError } from '@/lib/api/client';
 import { checkFile, extensionOf, type FileProblem } from '@/lib/files';
 import { useFormat } from '@/lib/i18n/useFormat';
-import { MAX_RECEIPT_BYTES, RECEIPT_TYPES, type PaymentData } from '../api';
+import { UploadFailed } from '@/lib/upload';
+import {
+  hasAccount,
+  MAX_RECEIPT_BYTES,
+  paymentQuery,
+  RECEIPT_TYPES,
+  type PaymentData,
+} from '../api';
 import { useUploadReceipt } from '../mutations';
 
 const RULE = { types: RECEIPT_TYPES, maxBytes: MAX_RECEIPT_BYTES };
@@ -29,6 +38,9 @@ export function ReceiptForm({
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState<{ problem: FileProblem; size: number } | null>(null);
   const [pickFirst, setPickFirst] = useState(false);
+  // The account shown was turned off before the receipt came: the invoice now shows another card.
+  const [moved, setMoved] = useState(false);
+  const client = useQueryClient();
 
   const choose = (picked: File | undefined) => {
     setPickFirst(false);
@@ -47,12 +59,47 @@ export function ReceiptForm({
     send(file);
   };
   // On success the invoice turns to "in review" and the page shows that instead of this form.
-  const send = (picked: File) =>
-    upload.mutate({
-      id: payment.id,
-      file: picked,
-      messages: { failed: t('payment.receipt.error'), retry: () => send(picked) },
-    });
+  const send = (picked: File) => {
+    setMoved(false);
+    upload.mutate(
+      {
+        id: payment.id,
+        file: picked,
+        messages: { failed: t('payment.receipt.error'), retry: () => send(picked) },
+      },
+      {
+        onError: (error) => {
+          const closed =
+            error instanceof UploadFailed &&
+            error.errors.some(
+              (item) =>
+                item instanceof ApiError &&
+                (item.body as { code?: unknown } | null)?.code === 'account_closed',
+            );
+          if (!closed) return;
+          setMoved(true);
+          void client.invalidateQueries({ queryKey: paymentQuery(payment.id).queryKey });
+        },
+      },
+    );
+  };
+
+  if (!hasAccount(payment))
+    return (
+      <SectionCard variant="panel" id="payment-receipt-title" title={t('payment.receipt.title')}>
+        <Notice tone="warn">
+          <span className="flex flex-col gap-1">
+            <b>{t('payment.receipt.noAccount')}</b>
+            <span>{t('payment.receipt.noAccountText')}</span>
+          </span>
+        </Notice>
+        {onOnline && (
+          <Button variant="outline" onClick={onOnline}>
+            {t('payment.receipt.toOnline')}
+          </Button>
+        )}
+      </SectionCard>
+    );
 
   return (
     <SectionCard
@@ -61,8 +108,24 @@ export function ReceiptForm({
       title={t('payment.receipt.title')}
       subtitle={t('payment.receipt.subtitle')}
     >
-      <CopyRow label={t('payment.receipt.card')} value={payment.bank.card} />
-      <CopyRow label={t('payment.receipt.iban')} value={payment.bank.iban} />
+      {payment.bank.changed_at && (
+        <Notice tone="info">
+          {t('payment.receipt.changed', { date: f.date(payment.bank.changed_at) })}
+        </Notice>
+      )}
+      {payment.bank.bank && (
+        <p className="m-0 text-sm">
+          {t('payment.receipt.bank')} <b>{payment.bank.bank}</b>
+        </p>
+      )}
+      {payment.bank.card && <CopyRow label={t('payment.receipt.card')} value={payment.bank.card} />}
+      {payment.bank.iban && <CopyRow label={t('payment.receipt.iban')} value={payment.bank.iban} />}
+      {payment.bank.code && (
+        <>
+          <CopyRow label={t('payment.receipt.code')} value={payment.bank.code} />
+          <p className="m-0 text-sm text-text-2">{t('payment.receipt.codeHint')}</p>
+        </>
+      )}
       <p className="m-0 text-sm">
         {t('payment.receipt.holder')} <b>{payment.bank.holder}</b>
       </p>
@@ -108,6 +171,7 @@ export function ReceiptForm({
           </p>
         )}
         {pickFirst && <Notice tone="error">{t('payment.receipt.pickFirst')}</Notice>}
+        {moved && <Notice tone="warn">{t('payment.receipt.accountClosed')}</Notice>}
         <div className="flex flex-wrap gap-2">
           {onOnline && (
             <Button
