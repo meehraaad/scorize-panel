@@ -95,6 +95,7 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
       in_person: sum(inPerson),
       online: sum(online),
       online_avg_minutes: empty ? null : 38,
+      won: { in_person: scaled(27), online: scaled(19) },
       days: days.map((day, n) => ({
         day,
         in_person: inPerson[n] ?? 0,

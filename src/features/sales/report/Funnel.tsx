@@ -2,7 +2,13 @@ import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
-import { rate, type ConsultationKind, type LeadSteps, type ReportFilter, type SalesReport } from './api';
+import {
+  rate,
+  type ConsultationKind,
+  type LeadSteps,
+  type ReportFilter,
+  type SalesReport,
+} from './api';
 import { useReportFormat } from './format';
 import { FunnelFilter } from './FunnelFilter';
 import { H, W, linearLayout, placeX, splitLayout, type FunnelLayout } from './funnelGeometry';
@@ -50,7 +56,10 @@ export function Funnel({
       body = source ? (
         <NoSource name={source.name} />
       ) : (
-        <Empty title={t('report.funnel.empty.lead', { range })} onLastMonth={() => onChange({ period: 'last', from: '', to: '' })} />
+        <Empty
+          title={t('report.funnel.empty.lead', { range })}
+          onLastMonth={() => onChange({ period: 'last', from: '', to: '' })}
+        />
       );
     } else {
       answer = {
@@ -68,7 +77,10 @@ export function Funnel({
     const shown = kind ? funnel[kind].held : held;
     if (!shown) {
       body = (
-        <Empty title={t('report.funnel.empty.consultation', { range })} onLastMonth={() => onChange({ period: 'last', from: '', to: '' })} />
+        <Empty
+          title={t('report.funnel.empty.consultation', { range })}
+          onLastMonth={() => onChange({ period: 'last', from: '', to: '' })}
+        />
       );
     } else if (kind) {
       answer = {
@@ -88,7 +100,7 @@ export function Funnel({
   return (
     <section
       aria-labelledby={headingId}
-      className="relative isolate flex flex-col gap-4 rounded-[24px] bg-funnel-hero px-4 py-5 text-on-hero shadow-hero sm:gap-[22px] sm:rounded-[32px] sm:px-9 sm:pt-8 sm:pb-7"
+      className="relative isolate flex flex-col gap-4 rounded-[24px] px-4 py-5 text-on-hero shadow-hero bg-funnel-hero sm:gap-[22px] sm:rounded-[32px] sm:px-9 sm:pt-8 sm:pb-7"
     >
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-2.5">
@@ -214,8 +226,20 @@ function SplitFlow({
             { key: 'online', name: kind('online'), value: online.held, dot: 'series-2' },
           ],
           [
-            { key: 'in_person', name: t('report.funnel.steps.won'), value: inPerson.won, final: true, dot: 'series-1' },
-            { key: 'online', name: t('report.funnel.steps.won'), value: online.won, final: true, dot: 'series-2' },
+            {
+              key: 'in_person',
+              name: t('report.funnel.steps.won'),
+              value: inPerson.won,
+              final: true,
+              dot: 'series-1',
+            },
+            {
+              key: 'online',
+              name: t('report.funnel.steps.won'),
+              value: online.won,
+              final: true,
+              dot: 'series-2',
+            },
           ],
         ]}
         label={t('report.funnel.aria.both', {
@@ -226,7 +250,10 @@ function SplitFlow({
           onlineWon: format.number(online.won),
         })}
         pill={(pill) =>
-          t('report.funnel.pill', { kind: kind(pill.kind ?? 'in_person'), rate: format.percent(pill.share) })
+          t('report.funnel.pill', {
+            kind: kind(pill.kind ?? 'in_person'),
+            rate: format.percent(pill.share),
+          })
         }
         drop={() =>
           t('report.funnel.drops.split', {
@@ -274,7 +301,10 @@ function Flow({
             lines.length > 1 ? 'flex-row gap-3 sm:gap-[22px]' : 'flex-col'
           }`}
           // Physical left: the chart's own coordinates (mirrored for a left-to-right page).
-          style={{ left: `${String(placeX(layout.columns[i] ?? 0, rtl))}%`, width: `${String(100 / n - 2)}%` }}
+          style={{
+            left: `${String(placeX(layout.columns[i] ?? 0, rtl))}%`,
+            width: `${String(100 / n - 2)}%`,
+          }}
         >
           {lines.map((line) => (
             <div key={line.key} className="flex flex-col items-center">

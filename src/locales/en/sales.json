@@ -3452,12 +3452,12 @@
       "chart": "Consultations per day: {{inPerson}} in person and {{online}} online",
       "day": "{{day}}: {{inPerson}} in person, {{online}} online",
       "rates": "How many reached a contract",
-      "rateLine": "{{rate}} · {{n}} contracts",
-      "average": "An online consultation takes {{minutes}} minutes on average",
-      "noAverage": "No online consultation lengths in this range"
+      "average": "An online consultation takes <b>{{minutes}} minutes</b> on average",
+      "noAverage": "No online consultation lengths in this range",
+      "rateCount": "{{n}} contracts"
     },
     "calls": {
-      "title": "Calls",
+      "title": "Phone calls",
       "subtitle": "Total time in this range, and the average call",
       "incoming": "Incoming",
       "leads": "Calls to leads",
@@ -3475,7 +3475,7 @@
     },
     "contracts": {
       "title": "Contracts",
-      "won": "{{n}} signed",
+      "won": "signed",
       "cancelled": "{{n}} cancelled",
       "chart": "Contracts per day: {{won}} signed and {{cancelled}} cancelled",
       "day": "{{day}}: {{n}} contracts",
@@ -3494,7 +3494,7 @@
     "products": {
       "title": "Product sales",
       "chart": "Product sales per day, {{from}} to {{to}}",
-      "best": "Best day: {{day}}"
+      "best": "Best: {{day}}, {{amount}}"
     },
     "phone": {
       "button": "{{label}}, {{range}}",

@@ -41,10 +41,7 @@ export function FunnelFilter({
       className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 font-display text-[19px] leading-[2] font-semibold sm:text-[28px] sm:leading-[1.9]"
     >
       <span>{t('report.funnel.from')}</span>
-      <Choice
-        label={t('report.funnel.startLabel')}
-        text={t(`report.funnel.start.${filter.start}`)}
-      >
+      <Choice label={t('report.funnel.startLabel')} text={t(`report.funnel.start.${filter.start}`)}>
         <StartOptions
           value={filter.start}
           onPick={(start) => {
@@ -53,9 +50,7 @@ export function FunnelFilter({
         />
       </Choice>
       <Choice
-        label={t(
-          filter.start === 'lead' ? 'report.funnel.sourceLabel' : 'report.funnel.kindLabel',
-        )}
+        label={t(filter.start === 'lead' ? 'report.funnel.sourceLabel' : 'report.funnel.kindLabel')}
         text={second}
         wide={filter.start === 'lead'}
       >
@@ -66,11 +61,7 @@ export function FunnelFilter({
             onPick={(code) => onChange({ source: code })}
           />
         ) : (
-          <KindOptions
-            report={report}
-            value={filter.kind}
-            onPick={(kind) => onChange({ kind })}
-          />
+          <KindOptions report={report} value={filter.kind} onPick={(kind) => onChange({ kind })} />
         )}
       </Choice>
       <span>{t('report.funnel.to')}</span>
@@ -124,7 +115,10 @@ function Choice({
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     const options = [...(panel.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
     const at = options.findIndex((option) => option === document.activeElement);
-    const next = options[event.key === 'ArrowDown' ? Math.min(at + 1, options.length - 1) : Math.max(at - 1, 0)];
+    const next =
+      options[
+        event.key === 'ArrowDown' ? Math.min(at + 1, options.length - 1) : Math.max(at - 1, 0)
+      ];
     if (next) {
       event.preventDefault();
       next.focus();
@@ -181,7 +175,11 @@ function StartOptions({
 }) {
   const { t } = useTranslation('sales');
   return (
-    <div role="listbox" aria-label={t('report.funnel.startLabel')} className="flex flex-col gap-0.5">
+    <div
+      role="listbox"
+      aria-label={t('report.funnel.startLabel')}
+      className="flex flex-col gap-0.5"
+    >
       {STARTS.map((start) => (
         <button
           key={start}
@@ -255,8 +253,16 @@ function SourceOptions({
           const items = rows.filter((row) => row.group === group);
           if (!items.length) return null;
           return (
-            <div key={group} role="group" aria-label={t(`report.funnel.groups.${group}`)} className="flex flex-col gap-0.5 pt-1">
-              <span aria-hidden="true" className="px-3 py-1 text-[12.5px] font-semibold text-text-2">
+            <div
+              key={group}
+              role="group"
+              aria-label={t(`report.funnel.groups.${group}`)}
+              className="flex flex-col gap-0.5 pt-1"
+            >
+              <span
+                aria-hidden="true"
+                className="px-3 py-1 text-[12.5px] font-semibold text-text-2"
+              >
                 {t(`report.funnel.groups.${group}`)}
               </span>
               {items.map((row) => (
@@ -270,7 +276,10 @@ function SourceOptions({
                 >
                   <span className="min-w-0 truncate">{row.name}</span>
                   <span className="flex flex-none items-center gap-2.5">
-                    <span aria-hidden="true" className="flex h-1.5 w-[54px] overflow-hidden rounded-full bg-track">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-1.5 w-[54px] overflow-hidden rounded-full bg-track"
+                    >
                       <span
                         className="rounded-full bg-primary"
                         style={{ width: `${String(Math.round((row.leads / largest) * 100))}%` }}
@@ -306,7 +315,11 @@ function KindOptions({
   const format = useReportFormat();
   const { in_person: inPerson, online } = report.consultations;
   const options: { kind: ConsultationKind | ''; count: number; dot: string }[] = [
-    { kind: '', count: inPerson + online, dot: 'bg-[linear-gradient(90deg,var(--hero-series-1)_50%,var(--hero-series-2)_50%)]' },
+    {
+      kind: '',
+      count: inPerson + online,
+      dot: 'bg-[linear-gradient(90deg,var(--hero-series-1)_50%,var(--hero-series-2)_50%)]',
+    },
     { kind: 'in_person', count: inPerson, dot: 'bg-hero-series-1' },
     { kind: 'online', count: online, dot: 'bg-hero-series-2' },
   ];

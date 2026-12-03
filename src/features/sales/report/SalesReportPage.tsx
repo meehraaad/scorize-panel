@@ -5,7 +5,6 @@ import { IconButton } from '@/components/ui/IconButton';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PeriodFilter } from '@/components/ui/PeriodFilter';
-import { SkeletonRows } from '@/components/ui/Skeleton';
 import {
   REPORT_PERIODS,
   reportFilterOf,
@@ -15,6 +14,8 @@ import {
 } from './api';
 import { useReportFormat } from './format';
 import { Funnel } from './Funnel';
+import { ActivitySection, SalesSection } from './ReportCards';
+import { ReportSkeleton } from './ReportSkeleton';
 
 /**
  * «گزارش فروش» (lang docs/sales-report/PLAN.md): the conversion funnel, the team's activity and
@@ -66,9 +67,13 @@ export default function SalesReportPage() {
         }
       />
       {!data ? (
-        <SkeletonRows rows={6} />
+        <ReportSkeleton />
       ) : (
-        <Funnel filter={filter} report={data} onChange={change} />
+        <>
+          <Funnel filter={filter} report={data} onChange={change} />
+          <ActivitySection report={data} />
+          <SalesSection report={data} />
+        </>
       )}
     </PageStack>
   );

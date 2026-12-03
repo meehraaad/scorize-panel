@@ -111,7 +111,9 @@ export function linearLayout(values: readonly number[], series: 0 | 1 | 2 = 0): 
   const paths = emptyPaths();
   const n = values.length;
   const first = values[0] ?? 0;
-  const heights = values.map((value) => (first > 0 ? Math.max((MAXH * value) / first, MIN_BAR) : MIN_BAR));
+  const heights = values.map((value) =>
+    first > 0 ? Math.max((MAXH * value) / first, MIN_BAR) : MIN_BAR,
+  );
   const columns = values.map((_, i) => colX(i, n));
   const pills: Pill[] = [];
   const drops: Drop[] = [];
@@ -136,7 +138,11 @@ export function linearLayout(values: readonly number[], series: 0 | 1 | 2 = 0): 
     if (h - h1 > 1) paths.drop += dropPath(x1, top + h1, top + h);
     const share = value > 0 ? next / value : 0;
     pills.push({ x: (x1 + x2) / 2, y: MID, share });
-    drops.push({ x: x1 - 34 - Math.max((h - h1) * 0.25, 2), to: i + 1, lost: Math.max(value - next, 0) });
+    drops.push({
+      x: x1 - 34 - Math.max((h - h1) * 0.25, 2),
+      to: i + 1,
+      lost: Math.max(value - next, 0),
+    });
     if (value > 0 && (!worst || 1 - share > worst.share)) worst = { to: i + 1, share: 1 - share };
   });
   return { paths, columns, pills, drops, worst };

@@ -70,6 +70,8 @@ export interface SalesReport {
     in_person: number;
     online: number;
     online_avg_minutes: number | null;
+    /** Contracts from each kind of consultation (C2, C3), whatever funnel is shown. */
+    won: { in_person: number; online: number };
     days: { day: string; in_person: number; online: number }[];
   };
   calls: { incoming: CallTotals; leads: CallTotals };
