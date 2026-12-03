@@ -22,20 +22,20 @@ export function StackedColumns({
     <div
       role="img"
       aria-label={label}
-      className="relative flex items-end gap-0.5 border-b border-line-2 bg-[linear-gradient(var(--hair),var(--hair)),linear-gradient(var(--hair),var(--hair))] bg-[length:100%_1px] bg-[position:0_0,0_50%] bg-no-repeat sm:gap-1.5"
+      className="relative flex items-end gap-0.5 border-b border-line-2 sm:gap-1.5"
       style={{ height }}
     >
+      {/* Two hairlines: the top and the middle. */}
+      <span aria-hidden="true" className="absolute inset-x-0 top-0 border-t border-hair" />
+      <span aria-hidden="true" className="absolute inset-x-0 top-1/2 border-t border-hair" />
       {columns.map((column) => (
         <div
           key={column.key}
           title={column.tip}
           className="flex h-full min-w-0 flex-1 flex-col justify-end gap-0.5"
         >
-          <div
-            className="rounded-t-[4px] rounded-b-[1px] bg-series-2"
-            style={{ height: column.top * unit }}
-          />
-          <div className="rounded-t-[1px] bg-series-1" style={{ height: column.bottom * unit }} />
+          <div className="rounded-t-sm bg-series-2" style={{ height: column.top * unit }} />
+          <div className="bg-series-1" style={{ height: column.bottom * unit }} />
         </div>
       ))}
     </div>
@@ -65,7 +65,7 @@ export function ContractColumns({
           <div
             key={column.key}
             title={column.tip}
-            className="min-w-0 flex-1 rounded-t-[4px] bg-primary"
+            className="min-w-0 flex-1 rounded-t-sm bg-primary"
             style={{ height: (column.won / largest) * 110 }}
           />
         ))}
@@ -76,7 +76,7 @@ export function ContractColumns({
             {column.cancelled > 0 && (
               <span
                 title={column.cancelTip}
-                className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger px-1 text-[11px] font-bold text-surface"
+                className="grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[11px] font-bold text-surface"
               >
                 {column.cancelText}
               </span>

@@ -33,9 +33,9 @@ export function ActivitySection({ report }: { report: SalesReport }) {
       <h2 id={id} className="m-0 font-display text-[19px] font-bold">
         {t('report.sections.activity')}
       </h2>
-      <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="grid items-stretch gap-4 lg:grid-cols-5">
         <ConsultationsCard report={report} />
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
           <CallsCard report={report} />
           {report.incoming_split && <SplitCard split={report.incoming_split} />}
         </div>
@@ -53,7 +53,7 @@ export function SalesSection({ report }: { report: SalesReport }) {
       <h2 id={id} className="m-0 font-display text-[19px] font-bold">
         {t('report.sections.sales')}
       </h2>
-      <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1.05fr)_minmax(0,1fr)]">
+      <div className="grid items-stretch gap-4 lg:grid-cols-3">
         <ContractsCard report={report} />
         <MoneyCard report={report} />
         <ProductsCard report={report} />
@@ -66,22 +66,24 @@ function Panel({
   title,
   subtitle,
   end,
+  className = '',
   children,
 }: {
   title: ReactNode;
   subtitle?: string;
   end?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) {
   const id = useId();
   return (
-    <Card aria-labelledby={id} className="flex min-w-0 flex-col gap-4 p-5 sm:px-[26px] sm:py-6">
+    <Card aria-labelledby={id} className={`flex min-w-0 flex-col gap-4 p-5 sm:p-6 ${className}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h3 id={id} className="m-0 text-base font-bold">
             {title}
           </h3>
-          {subtitle && <span className="text-[13px] text-text-2">{subtitle}</span>}
+          {subtitle && <span className="text-label text-text-2">{subtitle}</span>}
         </div>
         {end}
       </div>
@@ -103,10 +105,10 @@ function Legend({
     <span className="flex items-center gap-2">
       <span
         aria-hidden="true"
-        className={`size-2.5 rounded-[3px] ${tone === 'series-1' ? 'bg-series-1' : 'bg-series-2'}`}
+        className={`size-2.5 rounded-sm ${tone === 'series-1' ? 'bg-series-1' : 'bg-series-2'}`}
       />
       <span className="flex flex-col">
-        <span className="text-[12.5px] text-text-2">{label}</span>
+        <span className="text-caption text-text-2">{label}</span>
         <b className="font-display text-[22px] leading-tight">{value}</b>
       </span>
     </span>
@@ -121,10 +123,11 @@ function ConsultationsCard({ report }: { report: SalesReport }) {
   const days = buckets(consultations.days, KINDS);
   return (
     <Panel
+      className="lg:col-span-3"
       title={t('report.consultations.title')}
       subtitle={t('report.consultations.subtitle')}
       end={
-        <div className="flex gap-[18px]">
+        <div className="flex gap-4">
           <Legend
             tone="series-1"
             label={t('report.funnel.kinds.in_person')}
@@ -158,7 +161,7 @@ function ConsultationsCard({ report }: { report: SalesReport }) {
         <Axis days={days.map((bucket) => bucket.day)} />
       </div>
       <div className="flex flex-col gap-3 border-t border-hair pt-4">
-        <span className="text-[13px] font-semibold text-text-2">
+        <span className="text-label font-semibold text-text-2">
           {t('report.consultations.rates')}
         </span>
         <div className="grid grid-cols-[72px_minmax(0,1fr)_auto] items-center gap-3 sm:grid-cols-[84px_minmax(0,1fr)_auto]">
@@ -177,7 +180,7 @@ function ConsultationsCard({ report }: { report: SalesReport }) {
           })}
         </div>
       </div>
-      <span className="flex items-center gap-2 text-[13.5px] text-text-2 [&_b]:text-text">
+      <span className="flex items-center gap-2 text-label text-text-2 [&_b]:text-text">
         <Icon name="clock" size={16} />
         {consultations.online_avg_minutes === null ? (
           t('report.consultations.noAverage')
@@ -225,7 +228,7 @@ function Axis({ days }: { days: string[] }) {
   return (
     <div aria-hidden="true" className="flex gap-0.5 sm:gap-1.5">
       {days.map((day, i) => (
-        <span key={day} className="min-w-0 flex-1 text-center text-[11.5px] text-text-2">
+        <span key={day} className="min-w-0 flex-1 text-center text-caption text-text-2">
           {i % every === 0 ? format.dayNumber(day) : ''}
         </span>
       ))}
@@ -246,7 +249,7 @@ function CallsCard({ report }: { report: SalesReport }) {
           incoming: format.duration(incoming.seconds),
           leads: format.duration(leads.seconds),
         })}
-        className="flex flex-col gap-[18px]"
+        className="flex flex-col gap-4"
       >
         {CALLS.map((kind) => {
           const row = report.calls[kind];
@@ -256,14 +259,10 @@ function CallsCard({ report }: { report: SalesReport }) {
               className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-[18px] gap-y-1.5"
             >
               <span className="text-sm font-semibold">{t(`report.calls.${kind}`)}</span>
-              <span className="text-end text-[12.5px] text-text-2">
-                {t('report.calls.average')}
-              </span>
+              <span className="text-end text-caption text-text-2">{t('report.calls.average')}</span>
               <div className="flex items-center gap-2.5">
                 <Meter share={row.seconds / longest} tone="neutral" thick />
-                <span className="text-[13.5px] whitespace-nowrap">
-                  {format.duration(row.seconds)}
-                </span>
+                <span className="text-label whitespace-nowrap">{format.duration(row.seconds)}</span>
               </div>
               <span className="text-end font-display text-[22px] leading-tight font-bold">
                 {format.clock(row.seconds, row.count)}
@@ -285,7 +284,7 @@ function SplitCard({ split }: { split: { new: number; old: number } }) {
   return (
     <section
       aria-labelledby={id}
-      className="flex flex-col gap-3 rounded-card-sm border-[1.5px] border-dashed border-warn bg-surface px-5 py-5 sm:px-6 lg:rounded-card"
+      className="flex flex-col gap-3 rounded-card-sm border-2 border-dashed border-warn bg-surface px-5 py-5 sm:px-6 lg:rounded-card"
     >
       <div className="flex items-center justify-between gap-2">
         <h3 id={id} className="m-0 text-[15px] font-bold">
@@ -304,17 +303,14 @@ function SplitCard({ split }: { split: { new: number; old: number } }) {
           })}
           className="flex h-3 gap-0.5"
         >
-          <span
-            className="rounded-full bg-[repeating-linear-gradient(135deg,var(--text-2)_0_3px,transparent_3px_7px)]"
-            style={{ width: `${String(share)}%` }}
-          />
+          <span className="rounded-full bg-text-2" style={{ width: `${String(share)}%` }} />
           <span className="rounded-full bg-line-2" style={{ width: `${String(100 - share)}%` }} />
         </div>
-        <span className="text-[13px]">
+        <span className="text-label">
           {t('report.split.line', { new: format.number(split.new), old: format.number(split.old) })}
         </span>
       </div>
-      <span className="text-[12.5px] leading-[1.75] text-text-2">{t('report.split.note')}</span>
+      <span className="text-caption leading-relaxed text-text-2">{t('report.split.note')}</span>
     </section>
   );
 }
@@ -339,7 +335,7 @@ function ContractsCard({ report }: { report: SalesReport }) {
       }
     >
       <span className="-mt-3 flex items-baseline gap-2">
-        <b className="font-display text-[34px] leading-[1.3]">{format.number(contracts.won)}</b>
+        <b className="font-display text-[32px] leading-tight">{format.number(contracts.won)}</b>
         <span className="text-sm text-text-2">{t('report.contracts.won')}</span>
       </span>
       <ContractColumns
@@ -363,7 +359,7 @@ function ContractsCard({ report }: { report: SalesReport }) {
         })}
       />
       {first && last && (
-        <div className="-mt-2 flex justify-between gap-2 text-[11.5px] text-text-2">
+        <div className="-mt-2 flex justify-between gap-2 text-caption text-text-2">
           <span>{format.dayShort(first)}</span>
           <span className="text-center">{t('report.contracts.legend')}</span>
           <span>{format.dayShort(last)}</span>
@@ -380,7 +376,7 @@ function MoneyCard({ report }: { report: SalesReport }) {
   const share = rate(collected, total);
   return (
     <Panel title={t('report.money.title')}>
-      <div className="flex items-center gap-[22px]">
+      <div className="flex items-center gap-6">
         <MoneyRing
           share={share ?? 0}
           label={t('report.money.chart', { rate: format.percent(share) })}
@@ -426,12 +422,12 @@ function Amount({
 }) {
   return (
     <div className="flex flex-col">
-      <dt className="flex items-center gap-1.5 text-[12.5px] text-text-2">
+      <dt className="flex items-center gap-1.5 text-caption text-text-2">
         {dot && <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />}
         {label}
       </dt>
       <dd className={`m-0 text-lg ${muted ? 'font-semibold text-text-2' : 'font-bold'}`}>
-        {value} {unit && <span className="text-[12.5px] font-normal text-text-2">{unit}</span>}
+        {value} {unit && <span className="text-caption font-normal text-text-2">{unit}</span>}
       </dd>
     </div>
   );
@@ -450,8 +446,8 @@ function ProductsCard({ report }: { report: SalesReport }) {
   return (
     <Panel title={t('report.products.title')}>
       <span className="-mt-2 flex items-baseline gap-1.5">
-        <b className="font-display text-[30px] leading-[1.3]">{format.money(products.total)}</b>
-        <span className="text-[13px] text-text-2">{t('report.toman')}</span>
+        <b className="font-display text-[32px] leading-tight">{format.money(products.total)}</b>
+        <span className="text-label text-text-2">{t('report.toman')}</span>
       </span>
       <Sparkline
         values={products.days.map((day) => day.amount)}
@@ -462,7 +458,7 @@ function ProductsCard({ report }: { report: SalesReport }) {
         })}
       />
       {first && last && (
-        <div className="flex justify-between gap-2 text-[11.5px] text-text-2">
+        <div className="flex justify-between gap-2 text-caption text-text-2">
           <span>{format.dayShort(first.day)}</span>
           {best && best.amount > 0 && (
             <span className="text-center">

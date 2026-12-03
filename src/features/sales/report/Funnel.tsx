@@ -100,11 +100,11 @@ export function Funnel({
   return (
     <section
       aria-labelledby={headingId}
-      className="relative isolate flex flex-col gap-4 rounded-[24px] px-4 py-5 text-on-hero shadow-hero bg-funnel-hero sm:gap-[22px] sm:rounded-[32px] sm:px-9 sm:pt-8 sm:pb-7"
+      className="relative isolate flex flex-col gap-4 rounded-3xl bg-money-hero px-4 py-5 text-on-hero shadow-hero sm:gap-6 sm:rounded-4xl sm:px-9 sm:pt-8 sm:pb-7"
     >
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-2.5">
-          <span className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-on-hero-2">
+          <span className="inline-flex items-center gap-2 text-label font-semibold text-on-hero-2">
             <Icon name="filter" size={16} />
             {t('report.funnel.kicker')}
           </span>
@@ -113,7 +113,7 @@ export function Funnel({
         </div>
         {answer && (
           <div className="flex flex-col items-end gap-0.5 text-end">
-            <span className="font-display text-[34px] leading-[1.15] font-bold text-funnel-gold sm:text-[52px]">
+            <span className="font-display text-display leading-[1.15] font-bold text-funnel-gold">
               {answer.value}
             </span>
             <span className="text-sm text-on-hero-2">{answer.label}</span>
@@ -298,7 +298,7 @@ function Flow({
         <div
           key={i}
           className={`absolute top-0 flex -translate-x-1/2 justify-center text-center ${
-            lines.length > 1 ? 'flex-row gap-3 sm:gap-[22px]' : 'flex-col'
+            lines.length > 1 ? 'flex-row gap-3 sm:gap-6' : 'flex-col'
           }`}
           // Physical left: the chart's own coordinates (mirrored for a left-to-right page).
           style={{
@@ -308,11 +308,11 @@ function Flow({
         >
           {lines.map((line) => (
             <div key={line.key} className="flex flex-col items-center">
-              <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-on-hero-2 sm:text-sm">
+              <span className="inline-flex items-center gap-1.5 text-caption font-medium text-on-hero-2 sm:text-sm">
                 {line.dot && (
                   <span
                     aria-hidden="true"
-                    className={`size-2.5 rounded-[3px] ${line.dot === 'series-1' ? 'bg-hero-series-1' : 'bg-hero-series-2'}`}
+                    className={`size-2.5 rounded-sm ${line.dot === 'series-1' ? 'bg-hero-series-1' : 'bg-hero-series-2'}`}
                   />
                 )}
                 {line.name}
@@ -321,14 +321,14 @@ function Flow({
                     role="img"
                     title={line.flag}
                     aria-label={t('report.funnel.flag', { text: line.flag })}
-                    className="inline-grid size-[18px] place-items-center rounded-full bg-hero-current/20 text-xs font-bold text-hero-current"
+                    className="inline-grid size-5 place-items-center rounded-full bg-hero-raised text-xs font-bold text-hero-current"
                   >
                     {t('report.funnel.flagMark')}
                   </span>
                 )}
               </span>
               <span
-                className={`font-display text-[19px] leading-[1.35] font-bold sm:text-[30px] ${
+                className={`font-display text-[19px] leading-snug font-bold sm:text-[32px] ${
                   line.final ? 'text-funnel-gold' : 'text-on-hero'
                 }`}
               >
@@ -345,8 +345,9 @@ function Flow({
         height={H}
         viewBox={`0 0 ${String(W)} ${String(H)}`}
         preserveAspectRatio="none"
-        className={`absolute start-0 block overflow-visible ${rtl ? '' : '-scale-x-100'}`}
-        style={{ top: TOP }}
+        className="absolute start-0 block overflow-visible"
+        // A left-to-right page mirrors the right-to-left drawing.
+        style={{ top: TOP, ...(!rtl && { transform: 'scaleX(-1)' }) }}
       >
         <defs>
           <linearGradient id={`${id}drop`} x1="0" y1="0" x2="0" y2="1">
@@ -372,7 +373,7 @@ function Flow({
         <span
           key={i}
           aria-hidden="true"
-          className="absolute -translate-x-1/2 rounded-full border border-hero-line bg-money-hero/85 px-2.5 py-0.5 text-[12.5px] font-bold whitespace-nowrap text-on-hero"
+          className="absolute -translate-x-1/2 rounded-full border border-hero-line bg-money-hero px-2.5 py-0.5 text-caption font-bold whitespace-nowrap text-on-hero"
           style={{ left: `${String(placeX(item.x, rtl))}%`, top: TOP + item.y - 14 }}
         >
           {pill(item)}
@@ -383,7 +384,7 @@ function Flow({
           key={i}
           aria-hidden="true"
           // On a phone each label wraps within its column's width, so neighbours never meet.
-          className="absolute -translate-x-1/2 text-center text-[11.5px] leading-snug font-semibold text-hero-danger sm:w-auto! sm:text-[13px] sm:whitespace-nowrap"
+          className="absolute -translate-x-1/2 text-center text-caption leading-snug font-semibold text-hero-danger sm:w-auto! sm:text-label sm:whitespace-nowrap"
           style={{
             left: `${String(placeX(item.x, rtl))}%`,
             top: TOP + H + 6,
@@ -399,11 +400,11 @@ function Flow({
 
 function Insight({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-hero-raised px-4 py-3.5 sm:px-[18px]">
+    <div className="flex items-center gap-3 rounded-2xl bg-hero-raised px-4 py-3.5 sm:px-4">
       <span className="flex-none text-hero-danger">
         <Icon name="arrowDown" size={20} />
       </span>
-      <p className="m-0 text-[14.5px] leading-[1.8]">{children}</p>
+      <p className="m-0 text-small leading-relaxed">{children}</p>
     </div>
   );
 }
@@ -427,7 +428,7 @@ function Empty({ title, onLastMonth }: { title: string; onLastMonth: () => void 
 function NoSource({ name }: { name: string }) {
   const { t } = useTranslation('sales');
   return (
-    <div className="flex min-h-[260px] flex-col items-center justify-center gap-2.5 rounded-[20px] border border-dashed border-on-hero/20 px-4 text-center">
+    <div className="flex min-h-[260px] flex-col items-center justify-center gap-2.5 rounded-card-sm border border-dashed border-hero-line px-4 text-center">
       <p className="m-0 text-base font-semibold">{t('report.funnel.noSource.title', { name })}</p>
       <p className="m-0 text-sm text-on-hero-2">{t('report.funnel.noSource.text')}</p>
     </div>

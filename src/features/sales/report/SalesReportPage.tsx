@@ -72,7 +72,7 @@ export default function SalesReportPage() {
               type="button"
               aria-haspopup="dialog"
               onClick={() => setPicking(true)}
-              className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 rounded-[14px] bg-surface px-4 text-[15px] font-semibold shadow-panel sm:hidden"
+              className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-surface px-4 text-[15px] font-semibold shadow-panel sm:hidden"
             >
               <span className="truncate">
                 {t('report.phone.button', {

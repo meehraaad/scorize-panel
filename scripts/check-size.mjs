@@ -105,7 +105,11 @@ import { gzipSync } from 'node:zlib';
 // Node 24 margin (2026-12-02).
 // JS 208.0: no code change; the merge of test (invoice redesign, supervisor pages moved) into the
 // finance redesign is 207.4 locally and CI (Node 24) measured 207.8 on PR #236 (2026-12-02).
-const BUDGET_KB = { js: 208.0, css: 25.2 };
+// JS 208.4 / CSS 25.8: the sales report (lang docs/sales-report), behind `salesReport`: its two routes'
+// data (the filter parsed from the address, one query) and the founders' menu item; six chart tokens in
+// both themes and the funnel's and cards' classes. The page, its charts and the range sheet stay lazy.
+// 207.3 → 208.0 JS and 25.0 → 25.7 CSS locally, plus CI's Node 24 margin (2026-12-03).
+const BUDGET_KB = { js: 208.4, css: 25.8 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

@@ -38,7 +38,7 @@ export function FunnelFilter({
   return (
     <h2
       id={headingId}
-      className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 font-display text-[19px] leading-[2] font-semibold sm:text-[28px] sm:leading-[1.9]"
+      className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 font-display text-[19px] leading-loose font-semibold sm:text-[28px] sm:leading-loose"
     >
       <span>{t('report.funnel.from')}</span>
       <Choice label={t('report.funnel.startLabel')} text={t(`report.funnel.start.${filter.start}`)}>
@@ -135,8 +135,8 @@ function Choice({
         aria-controls={open ? id : undefined}
         aria-label={`${label}: ${text}`}
         onClick={() => setOpen((value) => !value)}
-        className={`mx-0.5 inline-flex min-h-11 items-center gap-1.5 rounded-[14px] px-2 pt-0.5 pb-1 leading-normal font-bold text-on-hero shadow-[inset_0_-2px_0_var(--funnel-accent)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-hero sm:ps-2.5 sm:pe-3.5 sm:pb-1.5 ${
-          open ? 'bg-on-hero/20' : 'bg-on-hero/10 hover:bg-on-hero/15'
+        className={`mx-0.5 inline-flex min-h-11 items-center gap-1.5 rounded-2xl px-2 pt-0.5 pb-1 leading-normal font-bold text-on-hero border-b-2 border-funnel-accent transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-hero sm:px-3 sm:pb-1.5 ${
+          open ? 'bg-hero-line' : 'bg-hero-raised hover:bg-hero-line'
         }`}
       >
         {text}
@@ -150,7 +150,7 @@ function Choice({
           onClick={(event) => {
             if ((event.target as HTMLElement).closest('[role="option"]')) close();
           }}
-          className={`absolute start-0 top-[calc(100%+10px)] z-20 flex max-w-[calc(100vw-48px)] flex-col gap-0.5 rounded-[20px] bg-surface p-2 font-sans text-[15px] leading-normal font-medium text-text shadow-float ${
+          className={`absolute start-0 top-[calc(100%+10px)] z-20 flex max-w-[85vw] flex-col gap-0.5 rounded-card-sm bg-surface p-2 font-sans text-[15px] leading-normal font-medium text-text shadow-float ${
             wide ? 'w-[320px] gap-1 p-2.5 sm:w-[380px]' : 'w-[280px] sm:w-[300px]'
           }`}
         >
@@ -191,7 +191,7 @@ function StartOptions({
         >
           <span className="flex flex-col gap-0.5">
             <b className="font-semibold">{t(`report.funnel.startOption.${start}`)}</b>
-            <span className="text-[13px] font-normal text-text-2">
+            <span className="text-label font-normal text-text-2">
               {t(`report.funnel.startHint.${start}`)}
             </span>
           </span>
@@ -246,7 +246,7 @@ function SourceOptions({
             className={optionClass(!value)}
           >
             <span>{t('report.funnel.allSources')}</span>
-            <span className="text-[13px] font-normal text-text-2">{count(total)}</span>
+            <span className="text-label font-normal text-text-2">{count(total)}</span>
           </button>
         )}
         {GROUPS.map((group) => {
@@ -259,10 +259,7 @@ function SourceOptions({
               aria-label={t(`report.funnel.groups.${group}`)}
               className="flex flex-col gap-0.5 pt-1"
             >
-              <span
-                aria-hidden="true"
-                className="px-3 py-1 text-[12.5px] font-semibold text-text-2"
-              >
+              <span aria-hidden="true" className="px-3 py-1 text-caption font-semibold text-text-2">
                 {t(`report.funnel.groups.${group}`)}
               </span>
               {items.map((row) => (
@@ -285,7 +282,7 @@ function SourceOptions({
                         style={{ width: `${String(Math.round((row.leads / largest) * 100))}%` }}
                       />
                     </span>
-                    <span className="min-w-12 text-end text-[13px] font-normal text-text-2">
+                    <span className="min-w-12 text-end text-label font-normal text-text-2">
                       {count(row.leads)}
                     </span>
                   </span>
@@ -318,7 +315,8 @@ function KindOptions({
     {
       kind: '',
       count: inPerson + online,
-      dot: 'bg-[linear-gradient(90deg,var(--hero-series-1)_50%,var(--hero-series-2)_50%)]',
+      // Both: half of each kind's colour.
+      dot: 'border-s-[5px] border-hero-series-1 bg-hero-series-2',
     },
     { kind: 'in_person', count: inPerson, dot: 'bg-hero-series-1' },
     { kind: 'online', count: online, dot: 'bg-hero-series-2' },
@@ -335,10 +333,10 @@ function KindOptions({
           className={optionClass(value === option.kind)}
         >
           <span className="flex items-center gap-2.5">
-            <span aria-hidden="true" className={`size-2.5 flex-none rounded-[3px] ${option.dot}`} />
+            <span aria-hidden="true" className={`size-2.5 flex-none rounded-sm ${option.dot}`} />
             <b className="font-semibold">{t(`report.funnel.kinds.${option.kind || 'both'}`)}</b>
           </span>
-          <span className="text-[13px] font-normal text-text-2">{format.number(option.count)}</span>
+          <span className="text-label font-normal text-text-2">{format.number(option.count)}</span>
         </button>
       ))}
     </div>

@@ -65,12 +65,12 @@ function RangeForm({
   const ranged = period === 'range';
   const ready = !ranged || (from !== '' && to !== '' && from <= to);
   const row = (on: boolean) =>
-    `flex min-h-[52px] cursor-pointer items-center justify-between gap-3 rounded-2xl border-[1.5px] px-4 text-[15px] ${
+    `flex min-h-row cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 px-4 text-[15px] ${
       on ? 'border-primary bg-row-highlight' : 'border-hair'
     }`;
   return (
     <form
-      className="flex flex-col gap-[18px]"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (ready) onPick(ranged ? { period, from, to } : { period, from: '', to: '' });
