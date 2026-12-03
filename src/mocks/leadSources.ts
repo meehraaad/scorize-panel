@@ -143,6 +143,6 @@ export const leadSourceHandlers = [
     if (!work) return HttpResponse.json({ token: ['expired'] }, { status: 400 });
     const team = state.sources.find((item) => `c${String(item.id)}` === source);
     if (team) team.leads += work.length;
-    return HttpResponse.json({ created: work.length, new_customers: work.length });
+    return HttpResponse.json({ created: work.length, new_customers: work.length, replaced: 0 });
   }),
 ];

@@ -41,6 +41,8 @@ interface FlowProps {
   sellers?: readonly { id: number; name: string }[];
   /** Query keys to refresh once the leads are added. */
   refresh: readonly (readonly string[])[];
+  /** Whether rows with an open lead may close it for a new one (the sales manager's upload). */
+  canReplace?: boolean;
   onClose: () => void;
 }
 
@@ -64,7 +66,7 @@ export function LeadImportDialog({ open, ...flow }: FlowProps & { open: boolean 
   );
 }
 
-function ImportFlow({ base, sources, sellers, refresh, onClose }: FlowProps) {
+function ImportFlow({ base, sources, sellers, refresh, canReplace = false, onClose }: FlowProps) {
   const { t } = useTranslation('leads');
   const f = useFormat();
   const client = useQueryClient();
@@ -78,6 +80,8 @@ function ImportFlow({ base, sources, sellers, refresh, onClose }: FlowProps) {
   const [note, setNote] = useState('');
   const [seller, setSeller] = useState<string>(QUEUE);
   const [notify, setNotify] = useState(false);
+  // Lines whose open lead closes for a new one.
+  const [replace, setReplace] = useState<ReadonlySet<number>>(new Set());
   const data = preview.data;
   const step = apply.isSuccess ? 2 : data ? 1 : 0;
 
@@ -90,8 +94,9 @@ function ImportFlow({ base, sources, sellers, refresh, onClose }: FlowProps) {
   const again = () => {
     preview.reset();
     apply.reset();
+    setReplace(new Set());
   };
-  const adding = data ? data.counts.new + data.counts.existing : 0;
+  const adding = data ? data.counts.new + data.counts.existing + replace.size : 0;
   const to = seller === QUEUE ? null : Number(seller);
 
   return (
@@ -132,7 +137,12 @@ function ImportFlow({ base, sources, sellers, refresh, onClose }: FlowProps) {
 
       {step === 1 && data && (
         <div className="flex flex-col gap-4">
-          <Review data={data} onAgain={again} />
+          <Review
+            data={data}
+            onAgain={again}
+            replace={canReplace ? replace : null}
+            onReplace={setReplace}
+          />
           <SelectField
             label={t('import.source')}
             hint={t('import.sourceHint')}
@@ -189,9 +199,10 @@ function ImportFlow({ base, sources, sellers, refresh, onClose }: FlowProps) {
 
       {step === 2 && apply.data && (
         <Notice tone="success">
-          {t('import.done', {
+          {t(apply.data.replaced ? 'import.doneReplaced' : 'import.done', {
             n: f.number(apply.data.created),
             customers: f.number(apply.data.new_customers),
+            replaced: f.number(apply.data.replaced),
           })}
         </Notice>
       )}
@@ -204,7 +215,14 @@ function ImportFlow({ base, sources, sellers, refresh, onClose }: FlowProps) {
               disabled={adding === 0 || apply.isPending}
               onClick={() =>
                 apply.mutate(
-                  { token: data.token, source, note: note.trim(), seller: to, notify },
+                  {
+                    token: data.token,
+                    source,
+                    note: note.trim(),
+                    seller: to,
+                    notify,
+                    ...(canReplace ? { replace: [...replace] } : {}),
+                  },
                   { onError: () => toast.error(t('import.applyError')) },
                 )
               }
@@ -224,10 +242,26 @@ function ImportFlow({ base, sources, sellers, refresh, onClose }: FlowProps) {
   );
 }
 
-function Review({ data, onAgain }: { data: LeadImportPreview; onAgain: () => void }) {
+interface ReviewProps {
+  data: LeadImportPreview;
+  onAgain: () => void;
+  /** Lines whose open lead closes; null when this upload can't close leads. */
+  replace: ReadonlySet<number> | null;
+  onReplace: (lines: ReadonlySet<number>) => void;
+}
+
+function Review({ data, onAgain, replace, onReplace }: ReviewProps) {
   const { t } = useTranslation('leads');
   const f = useFormat();
   const [all, setAll] = useState(false);
+  const open = data.rows.filter((row) => row.problem === 'open_lead').map((row) => row.line);
+  const toggle = (line: number) => {
+    if (!replace) return;
+    const next = new Set(replace);
+    if (next.has(line)) next.delete(line);
+    else next.add(line);
+    onReplace(next);
+  };
   // Left-out rows first: they are what the manager may want to fix in the file.
   const rows = [...data.rows].sort(
     (a, b) => Number(b.change === 'skip') - Number(a.change === 'skip') || a.line - b.line,
@@ -256,6 +290,27 @@ function Review({ data, onAgain }: { data: LeadImportPreview; onAgain: () => voi
         ))}
       </ul>
       {data.rows.length === 0 && <Notice tone="warn">{t('import.empty')}</Notice>}
+      {open.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-[18px] bg-canvas p-4">
+          <p className="m-0 text-small leading-7 text-text-2">{t('import.openLeadHelp')}</p>
+          {replace && (
+            <div className="flex flex-wrap gap-2">
+              {replace.size < open.length ? (
+                <Button variant="outline" onClick={() => onReplace(new Set(open))}>
+                  {t('import.replaceAll', { n: f.number(open.length) })}
+                </Button>
+              ) : (
+                <Button variant="outline" onClick={() => onReplace(new Set())}>
+                  {t('import.replaceNone')}
+                </Button>
+              )}
+            </div>
+          )}
+          {replace && replace.size > 0 && (
+            <p className="m-0 text-label leading-6 text-text-2">{t('import.replaceNote')}</p>
+          )}
+        </div>
+      )}
       {data.rows.length > 0 && (
         <section aria-labelledby="lead-import-rows" className="flex flex-col gap-2">
           <h3 id="lead-import-rows" className="m-0 text-base font-bold">
@@ -263,7 +318,12 @@ function Review({ data, onAgain }: { data: LeadImportPreview; onAgain: () => voi
           </h3>
           <ul className="m-0 flex list-none flex-col rounded-[18px] p-0 shadow-[inset_0_0_0_1px_var(--hair)]">
             {shown.map((row) => (
-              <ImportRow key={row.line} row={row} />
+              <ImportRow
+                key={row.line}
+                row={row}
+                replacing={replace?.has(row.line) ?? false}
+                onToggle={replace && row.problem === 'open_lead' ? () => toggle(row.line) : null}
+              />
             ))}
           </ul>
           {!all && rows.length > FIRST_ROWS && (
@@ -277,28 +337,56 @@ function Review({ data, onAgain }: { data: LeadImportPreview; onAgain: () => voi
   );
 }
 
-function ImportRow({ row }: { row: LeadImportRow }) {
+interface RowProps {
+  row: LeadImportRow;
+  /** The row's open lead closes for a new one. */
+  replacing: boolean;
+  /** Closes or keeps the open lead; null when the row can't. */
+  onToggle: (() => void) | null;
+}
+
+function ImportRow({ row, replacing, onToggle }: RowProps) {
   const { t } = useTranslation('leads');
   const f = useFormat();
+  const skipped = row.change === 'skip' && !replacing;
   return (
     <li
-      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-3 not-first:shadow-[inset_0_1px_0_var(--hair)] ${
-        row.change === 'skip' ? 'bg-danger-tint' : ''
+      className={`flex flex-col gap-2 px-4 py-3 not-first:shadow-[inset_0_1px_0_var(--hair)] ${
+        skipped ? 'bg-danger-tint' : ''
       }`}
     >
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <bdi className="truncate text-[15px] font-semibold">{row.name || t('import.noName')}</bdi>
-        <span className="text-[13px] text-text-2">
-          <bdi dir="ltr">{row.phone ? f.digits(row.phone) : t('import.noPhone')}</bdi>
-          {' · '}
-          {t('import.line', { n: f.number(row.line) })}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <bdi className="truncate text-[15px] font-semibold">{row.name || t('import.noName')}</bdi>
+          <span className="text-[13px] text-text-2">
+            <bdi dir="ltr">{row.phone ? f.digits(row.phone) : t('import.noPhone')}</bdi>
+            {' · '}
+            {t('import.line', { n: f.number(row.line) })}
+          </span>
         </span>
-      </span>
-      <Chip tone={TONE[row.change]} small>
-        {row.change === 'skip'
-          ? t(`import.skip.${row.problem ?? 'bad_phone'}`)
-          : t(`import.change.${row.change}`)}
-      </Chip>
+        <Chip tone={replacing ? 'info' : TONE[row.change]} small>
+          {replacing
+            ? t('import.replacing')
+            : row.change === 'skip'
+              ? t(`import.skip.${row.problem ?? 'bad_phone'}`)
+              : t(`import.change.${row.change}`)}
+        </Chip>
+      </div>
+      {row.open_leads.map((lead) => (
+        <span key={lead.id} className="text-label leading-6 text-text-2">
+          {t('import.openLead', {
+            seller: lead.seller ?? t('import.inQueue'),
+            stage: t(`import.stage.${lead.stage}`),
+            days: f.number(lead.days),
+            called: lead.called ? t('import.called') : t('import.notCalled'),
+          })}
+        </span>
+      ))}
+      {onToggle && (
+        <Button variant="outline" className="self-start" onClick={onToggle}>
+          {replacing ? t('import.keepOne') : t('import.replaceOne')}
+        </Button>
+      )}
     </li>
   );
 }
