@@ -1,0 +1,70 @@
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
+import { IconButton } from '@/components/ui/IconButton';
+import { PageHeader } from '@/components/ui/PageHeader';
+import { PageStack } from '@/components/ui/PageColumns';
+import { PeriodFilter } from '@/components/ui/PeriodFilter';
+import { SkeletonRows } from '@/components/ui/Skeleton';
+import {
+  REPORT_PERIODS,
+  reportFilterOf,
+  reportSearchOf,
+  salesReportQuery,
+  type ReportFilter,
+} from './api';
+import { useReportFormat } from './format';
+
+/**
+ * «گزارش فروش» (lang docs/sales-report/PLAN.md): the conversion funnel, the team's activity and
+ * its sales over one range. The same page opens from the sales manager's tabs and the founders'
+ * menu; everything it shows lives in the address, so a copied link opens the same view.
+ */
+export default function SalesReportPage() {
+  const { t } = useTranslation('sales');
+  const [params, setParams] = useSearchParams();
+  const filter = reportFilterOf(params);
+  const { data } = useQuery(salesReportQuery(filter));
+  const format = useReportFormat();
+
+  const change = (next: Partial<ReportFilter>) => {
+    const search = reportSearchOf({ ...filter, ...next });
+    setParams(
+      (current) => {
+        for (const [key, value] of Object.entries(search))
+          if (value === null) current.delete(key);
+          else current.set(key, value);
+        return current;
+      },
+      { replace: true },
+    );
+  };
+
+  return (
+    <PageStack spacing="wide">
+      <PageHeader
+        title={t('report.title')}
+        subtitle={data ? format.rangeText(data, filter.period) : undefined}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <PeriodFilter
+              label={t('report.period')}
+              value={filter.period}
+              options={REPORT_PERIODS.map((value) => ({
+                value,
+                label: t(`report.periods.${value}`),
+              }))}
+              onChange={(period) => change({ period, from: '', to: '' })}
+              from={filter.from}
+              to={filter.to}
+              onRange={(from, to) => change({ period: 'range', from, to })}
+            />
+            {/* The spreadsheet comes with the real view (phase 3). */}
+            <IconButton icon="download" aria-label={t('report.export')} tone="muted" disabled />
+          </div>
+        }
+      />
+      {!data ? <SkeletonRows rows={6} /> : null}
+    </PageStack>
+  );
+}

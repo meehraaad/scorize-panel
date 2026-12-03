@@ -52,13 +52,15 @@
         "assistant": "Analysis assistant",
         "messages": "Messages",
         "access": "Access",
-        "siteHealth": "Site Health"
+        "siteHealth": "Site Health",
+        "salesReport": "Sales report"
       },
       "tabs": {
         "assistant": "Assistant",
         "messages": "Messages",
         "access": "Access",
-        "siteHealth": "Site Health"
+        "siteHealth": "Site Health",
+        "salesReport": "Sales report"
       },
       "description": "Analysis assistant, messages and access"
     },

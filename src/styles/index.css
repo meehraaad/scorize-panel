@@ -74,6 +74,11 @@
   --color-hero-current: var(--hero-current);
   --color-hero-info: var(--hero-info);
   --color-hero-danger: var(--hero-danger);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-hero-series-1: var(--hero-series-1);
+  --color-hero-series-2: var(--hero-series-2);
+  --color-funnel-gold: var(--funnel-gold);
   --color-toast: var(--toast);
   --color-brand-whatsapp: var(--brand-whatsapp);
   --color-brand-telegram: var(--brand-telegram);

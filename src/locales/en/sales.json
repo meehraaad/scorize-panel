@@ -1521,7 +1521,8 @@
       "commission": "Commission",
       "contract": "Contract",
       "phone": "Phone",
-      "consultations": "Consultations"
+      "consultations": "Consultations",
+      "report": "Report"
     },
     "assign": {
       "title": "{{n}} leads have no owner",
@@ -3340,5 +3341,169 @@
   "phoneLog": {
     "open": "Log a call with {{name}}, {{phone}}",
     "hint": "Open the call log, with the full number"
+  },
+  "report": {
+    "title": "Sales report",
+    "period": "Report range",
+    "periods": {
+      "month": "This month",
+      "last": "Last month",
+      "quarter": "Three months"
+    },
+    "range": "{{from}} to {{to}}",
+    "untilToday": "{{range}}, up to today",
+    "export": "Download the report as Excel",
+    "sections": {
+      "activity": "Activity",
+      "sales": "Sales and contracts"
+    },
+    "noRate": "—",
+    "billions": "{{n}} billion",
+    "millions": "{{n}} million",
+    "toman": "toman",
+    "funnel": {
+      "title": "Conversion funnel",
+      "kicker": "Conversion funnel · tap a part of the sentence to change it",
+      "from": "From",
+      "to": "to contract",
+      "start": {
+        "lead": "leads",
+        "consultation": "consultations"
+      },
+      "startOption": {
+        "lead": "Leads",
+        "consultation": "Consultations"
+      },
+      "startHint": {
+        "lead": "From assigning a lead to a contract",
+        "consultation": "From a consultation session to a contract"
+      },
+      "startLabel": "Funnel start",
+      "sourceLabel": "Lead source",
+      "kindLabel": "Consultation kind",
+      "allSources": "all sources",
+      "search": "Search campaigns or sources",
+      "noMatch": "No source has this name.",
+      "groups": {
+        "campaign": "Campaigns",
+        "ads": "Ads",
+        "site": "The site"
+      },
+      "leads": "{{count}} leads",
+      "kinds": {
+        "both": "in person and online",
+        "in_person": "in person",
+        "online": "online"
+      },
+      "steps": {
+        "assigned": "Leads assigned",
+        "called": "Called",
+        "consulted": "Became consultations",
+        "won": "Contract",
+        "all": "All consultations",
+        "in_person": "In-person consultation",
+        "online": "Online consultation"
+      },
+      "drops": {
+        "called": "{{count}} not answered",
+        "consulted": "{{count}} never consulted",
+        "won": "{{count}} didn't sign",
+        "split": "{{inPerson}} and {{online}} didn't sign"
+      },
+      "flags": {
+        "called": "The voice note says “answered”, the list says “called”. Are they the same?",
+        "consulted": "Does “became a consultation” mean booked or held?"
+      },
+      "flag": "Open question: {{text}}",
+      "headline": {
+        "lead": "{{won}} contracts from {{total}} leads",
+        "in_person": "In-person consultation to contract",
+        "online": "Online consultation to contract",
+        "both": "contracts from {{total}} consultations"
+      },
+      "pill": "{{kind}} {{rate}}",
+      "insight": {
+        "lead": "The biggest drop is between “{{from}}” and “{{to}}”: {{rate}} didn't reach the next step.",
+        "in_person": "{{won}} contracts came from {{held}} in-person consultations; {{lost}} people didn't sign after the session.",
+        "online": "{{won}} contracts came from {{held}} online consultations; {{lost}} people didn't sign after the session.",
+        "both": "In-person consultations reached a contract {{inPerson}} of the time, online ones {{online}}."
+      },
+      "aria": {
+        "lead": "Lead funnel: {{assigned}} leads, {{called}} called, {{consulted}} consultations, {{won}} contracts",
+        "kind": "{{kind}} funnel: {{held}} sessions, {{won}} contracts",
+        "both": "Consultation funnel: {{total}} consultations, {{inPerson}} in person with {{inPersonWon}} contracts and {{online}} online with {{onlineWon}} contracts"
+      },
+      "empty": {
+        "lead": "No leads were assigned in {{range}}",
+        "consultation": "No consultations were held in {{range}}",
+        "text": "This range has nothing to show yet.",
+        "action": "See last month"
+      },
+      "noSource": {
+        "title": "No leads came from “{{name}}” in this range",
+        "text": "Pick a longer range or another source."
+      },
+      "loading": "Loading the funnel"
+    },
+    "consultations": {
+      "title": "Consultations",
+      "subtitle": "Each day, in person and online",
+      "chart": "Consultations per day: {{inPerson}} in person and {{online}} online",
+      "day": "{{day}}: {{inPerson}} in person, {{online}} online",
+      "rates": "How many reached a contract",
+      "rateLine": "{{rate}} · {{count}} contracts",
+      "average": "An online consultation takes {{minutes}} minutes on average",
+      "noAverage": "No online consultation lengths in this range"
+    },
+    "calls": {
+      "title": "Calls",
+      "subtitle": "Total time in this range, and the average call",
+      "incoming": "Incoming",
+      "leads": "Calls to leads",
+      "average": "Average call",
+      "hours": "{{hours}} h {{minutes}} min",
+      "minutes": "{{minutes}} min",
+      "chart": "Total call time: incoming {{incoming}}, to leads {{leads}}"
+    },
+    "split": {
+      "title": "Incoming calls: new and existing customers",
+      "chip": "Awaiting a decision",
+      "line": "New {{new}} · existing {{old}}",
+      "aria": "{{new}} new customers and {{old}} existing customers",
+      "note": "The sales manager called this split meaningless; it stays faded until decided."
+    },
+    "contracts": {
+      "title": "Contracts",
+      "won": "{{count}} signed",
+      "cancelled": "{{count}} cancelled",
+      "chart": "Contracts per day: {{won}} signed and {{cancelled}} cancelled",
+      "day": "{{day}}: {{count}} contracts",
+      "cancelDay": "{{day}}: {{count}} cancelled",
+      "legend": "Red mark: cancelled that day",
+      "week": "Week of {{day}}"
+    },
+    "money": {
+      "title": "Contract amounts",
+      "collectedShare": "collected",
+      "total": "Total",
+      "collected": "Collected",
+      "left": "Left",
+      "chart": "{{rate}} of the contract amounts collected"
+    },
+    "products": {
+      "title": "Product sales",
+      "chart": "Product sales per day, {{from}} to {{to}}",
+      "best": "Best day: {{day}}"
+    },
+    "phone": {
+      "button": "{{label}}, {{range}}",
+      "other": "Another range",
+      "from": "From",
+      "to": "To",
+      "show": "Show the report",
+      "close": "Close"
+    },
+    "percent": "{{n}}%",
+    "clock": "{{minutes}}:{{seconds}}"
   }
 }

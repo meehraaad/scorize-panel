@@ -54,6 +54,7 @@ export type ServerFeature =
   | 'clientErrors'
   | 'siteHealth'
   | 'acquisition'
+  | 'salesReport'
   | 'supervisorRetired';
 
 const DEFAULTS: Record<ServerFeature, boolean> = {
@@ -67,6 +68,12 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
   clientErrors: false,
   siteHealth: false,
   acquisition: false,
+  /**
+   * «گزارش فروش» (lang docs/sales-report/PLAN.md): the manager's «گزارش» tab and the founders'
+   * menu item, on `GET /sales/v1/manager/report/`. Phase 2 serves a stub; on per build
+   * (`VITE_SERVER_FEATURES=salesReport`) until phase 4.
+   */
+  salesReport: false,
   /**
    * The supervisor panel is retired for everyone in the executive panel: it leaves their switcher
    * and its pages open in the executive panel. Needs lang's one set of supervisor and executive

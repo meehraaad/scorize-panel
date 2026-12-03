@@ -24,6 +24,7 @@ vi.mock('@/lib/applicant/onServer', async (original) => {
       turkey: true,
       foundersAssistant: true,
       siteHealth: true,
+      salesReport: true,
       acquisition: true,
       customerTags: true,
       mailServers: true,
@@ -150,6 +151,8 @@ const PAGES: PageCase[] = [
     // An offer's contract before approval, to print (S68): lead 11's draft (src/mocks/sales.ts).
     '/sales/manager/approvals/11/contract',
     '/sales/manager/team',
+    '/sales/manager/report',
+    '/sales/manager/report?start=consultation&kind=online',
     // A seller's month from the leaderboard (S75): Mahdi (src/mocks/salesManager.ts).
     '/sales/manager/team/31',
     '/sales/manager/commission',
@@ -214,7 +217,13 @@ const PAGES: PageCase[] = [
     user: MARYAM,
   })),
   // Founders panel.
-  ...['/founders', '/founders/conversations/900', '/founders/site-health'].map((path) => ({
+  ...[
+    '/founders',
+    '/founders/conversations/900',
+    '/founders/site-health',
+    '/founders/sales-report',
+    '/founders/sales-report?period=range&from=2026-11-01&to=2026-11-30&source=c1',
+  ].map((path) => ({
     path,
     user: BAHAR,
   })),
