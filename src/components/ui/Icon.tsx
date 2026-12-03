@@ -145,6 +145,8 @@ const PATHS = {
       <path d="M11 18h2" />
     </>
   ),
+  // A funnel (the sales report's conversion funnel).
+  filter: <path d="M3.5 5h17l-6.5 8v5.5l-4 1.5v-7Z" />,
   search: (
     <>
       <circle cx="11" cy="11" r="7" />

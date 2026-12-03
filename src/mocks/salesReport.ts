@@ -26,6 +26,7 @@ const SOURCES: (Omit<ReportSource, 'leads'> & { steps: readonly number[] })[] = 
   { code: 'chance_estimate', name: 'تخمین شانس پذیرش', group: 'site', steps: [220, 198, 90, 17] },
   { code: 'call_request', name: 'درخواست تماس', group: 'site', steps: [175, 170, 63, 11] },
   { code: 'failed_purchase', name: 'خرید ناموفق', group: 'site', steps: [48, 44, 12, 3] },
+  { code: 'manual', name: 'ثبت دستی', group: 'site', steps: [18, 14, 0, 0] },
 ];
 const DAYS = {
   in_person: [6, 9, 8, 7, 10, 9, 0, 8, 7, 11, 9, 8],

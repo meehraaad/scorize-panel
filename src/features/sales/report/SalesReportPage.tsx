@@ -14,6 +14,7 @@ import {
   type ReportFilter,
 } from './api';
 import { useReportFormat } from './format';
+import { Funnel } from './Funnel';
 
 /**
  * «گزارش فروش» (lang docs/sales-report/PLAN.md): the conversion funnel, the team's activity and
@@ -64,7 +65,11 @@ export default function SalesReportPage() {
           </div>
         }
       />
-      {!data ? <SkeletonRows rows={6} /> : null}
+      {!data ? (
+        <SkeletonRows rows={6} />
+      ) : (
+        <Funnel filter={filter} report={data} onChange={change} />
+      )}
     </PageStack>
   );
 }

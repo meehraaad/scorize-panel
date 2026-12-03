@@ -3389,7 +3389,7 @@
         "ads": "Ads",
         "site": "The site"
       },
-      "leads": "{{count}} leads",
+      "leads": "{{n}} leads",
       "kinds": {
         "both": "in person and online",
         "in_person": "in person",
@@ -3405,9 +3405,9 @@
         "online": "Online consultation"
       },
       "drops": {
-        "called": "{{count}} not answered",
-        "consulted": "{{count}} never consulted",
-        "won": "{{count}} didn't sign",
+        "called": "{{n}} not answered",
+        "consulted": "{{n}} never consulted",
+        "won": "{{n}} didn't sign",
         "split": "{{inPerson}} and {{online}} didn't sign"
       },
       "flags": {
@@ -3443,7 +3443,8 @@
         "title": "No leads came from “{{name}}” in this range",
         "text": "Pick a longer range or another source."
       },
-      "loading": "Loading the funnel"
+      "loading": "Loading the funnel",
+      "flagMark": "?"
     },
     "consultations": {
       "title": "Consultations",
@@ -3451,7 +3452,7 @@
       "chart": "Consultations per day: {{inPerson}} in person and {{online}} online",
       "day": "{{day}}: {{inPerson}} in person, {{online}} online",
       "rates": "How many reached a contract",
-      "rateLine": "{{rate}} · {{count}} contracts",
+      "rateLine": "{{rate}} · {{n}} contracts",
       "average": "An online consultation takes {{minutes}} minutes on average",
       "noAverage": "No online consultation lengths in this range"
     },
@@ -3474,11 +3475,11 @@
     },
     "contracts": {
       "title": "Contracts",
-      "won": "{{count}} signed",
-      "cancelled": "{{count}} cancelled",
+      "won": "{{n}} signed",
+      "cancelled": "{{n}} cancelled",
       "chart": "Contracts per day: {{won}} signed and {{cancelled}} cancelled",
-      "day": "{{day}}: {{count}} contracts",
-      "cancelDay": "{{day}}: {{count}} cancelled",
+      "day": "{{day}}: {{n}} contracts",
+      "cancelDay": "{{day}}: {{n}} cancelled",
       "legend": "Red mark: cancelled that day",
       "week": "Week of {{day}}"
     },

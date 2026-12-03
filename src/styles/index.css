@@ -79,6 +79,7 @@
   --color-hero-series-1: var(--hero-series-1);
   --color-hero-series-2: var(--hero-series-2);
   --color-funnel-gold: var(--funnel-gold);
+  --color-funnel-accent: var(--funnel-accent);
   --color-toast: var(--toast);
   --color-brand-whatsapp: var(--brand-whatsapp);
   --color-brand-telegram: var(--brand-telegram);
@@ -250,6 +251,19 @@
     linear-gradient(180deg, rgb(255 255 255 / 0.06) 0%, transparent 24%),
     radial-gradient(80% 90% at 100% 0%, var(--forest-glow) 0%, transparent 62%),
     radial-gradient(60% 70% at 0% 100%, var(--forest-gold) 0%, transparent 65%), var(--forest);
+}
+/* The sales report's funnel (lang docs/sales-report): the finance hero's plum with a wide wine light
+   from the top start corner and a faint gold one from the bottom end. */
+@utility bg-funnel-hero {
+  background:
+    radial-gradient(60% 80% at 100% 0%, rgb(150 22 92 / 0.34), transparent 70%),
+    radial-gradient(40% 60% at 0% 100%, rgb(212 166 92 / 0.12), transparent 70%), var(--money-hero);
+  &:where([dir='ltr'] *) {
+    background:
+      radial-gradient(60% 80% at 0% 0%, rgb(150 22 92 / 0.34), transparent 70%),
+      radial-gradient(40% 60% at 100% 100%, rgb(212 166 92 / 0.12), transparent 70%),
+      var(--money-hero);
+  }
 }
 /* Finance boards' hero (month, forecast, net worth, «خالص»): deep plum with a wine light from the
    top end corner and a faint gold one from the bottom start, in both themes. */

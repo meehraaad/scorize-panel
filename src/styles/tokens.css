@@ -53,6 +53,7 @@
   --hero-series-1: #d0559f;
   --hero-series-2: #4f86e8;
   --funnel-gold: #e3b86c;
+  --funnel-accent: #f2a9d6; /* the funnel's stages and ribbons: pink in both themes */
   --toast: #1b1020; /* toasts: ink in both themes, so they stand out from the page */
 
   /* The premium hero (contract and documents, canvas "Scorize New User Dashboard v2"): deep plum
@@ -205,6 +206,7 @@
   --hero-series-1: #d0559f;
   --hero-series-2: #4f86e8;
   --funnel-gold: #e3b86c;
+  --funnel-accent: #f2a9d6; /* the funnel's stages and ribbons: pink in both themes */
   --toast: #2a2a30;
 
   --luxe: #14060f;
