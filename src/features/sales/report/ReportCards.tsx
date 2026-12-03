@@ -11,6 +11,10 @@ import { useReportFormat, type ReportFormat } from './format';
 const KINDS = ['in_person', 'online'] as const;
 const CALLS = ['incoming', 'leads'] as const;
 const CONTRACT_KEYS = ['won', 'cancelled'] as const;
+/** lang's `CurrencyUnit` codes other than the toman. */
+const CURRENCIES = ['e', 'u', 'c', 'p'] as const;
+const isCurrency = (code: string): code is (typeof CURRENCIES)[number] =>
+  (CURRENCIES as readonly string[]).includes(code);
 
 /** A column's day: «۱۲»; a week of a long range: «هفتهٔ ۳ آذر». */
 function columnName(
@@ -239,7 +243,23 @@ function Axis({ days }: { days: string[] }) {
 function CallsCard({ report }: { report: SalesReport }) {
   const { t } = useTranslation('sales');
   const format = useReportFormat();
-  const { incoming, leads } = report.calls;
+  const { calls } = report;
+  if (!calls)
+    return (
+      <Panel
+        title={t('report.calls.title')}
+        end={
+          <Chip tone="neutral" small>
+            {t('report.notRecorded')}
+          </Chip>
+        }
+      >
+        <p className="m-0 text-label leading-relaxed text-text-2">
+          {t('report.calls.notRecorded')}
+        </p>
+      </Panel>
+    );
+  const { incoming, leads } = calls;
   const longest = Math.max(1, incoming.seconds, leads.seconds);
   return (
     <Panel title={t('report.calls.title')} subtitle={t('report.calls.subtitle')}>
@@ -252,7 +272,7 @@ function CallsCard({ report }: { report: SalesReport }) {
         className="flex flex-col gap-4"
       >
         {CALLS.map((kind) => {
-          const row = report.calls[kind];
+          const row = calls[kind];
           return (
             <div
               key={kind}
@@ -403,6 +423,16 @@ function MoneyCard({ report }: { report: SalesReport }) {
           />
         </dl>
       </div>
+      {report.missing_rates.length > 0 && (
+        <p className="m-0 flex items-start gap-2 text-caption leading-relaxed text-warn">
+          <Icon name="alert" size={16} className="mt-0.5 flex-none" />
+          {t('report.money.missingRates', {
+            currencies: report.missing_rates
+              .map((code) => (isCurrency(code) ? t(`report.currencies.${code}`) : code))
+              .join(t('report.listJoin')),
+          })}
+        </p>
+      )}
     </Panel>
   );
 }

@@ -5,7 +5,13 @@ import { LazyDatePicker } from '@/components/ui/LazyDatePicker';
 import { Sheet } from '@/components/ui/Sheet';
 import { monthRange } from '@/lib/calendar';
 import { calendarKind } from '@/lib/i18n/useCalendar';
-import { REPORT_PERIODS, type ReportFilter, type ReportPeriod } from './api';
+import {
+  MAX_RANGE_DAYS,
+  REPORT_PERIODS,
+  tooLong,
+  type ReportFilter,
+  type ReportPeriod,
+} from './api';
 import { today, useReportFormat } from './format';
 
 /** The days each fixed period covers, as the radio rows show them («این ماه، ۱ تا ۱۲ آذر»). */
@@ -63,7 +69,9 @@ function RangeForm({
   const [from, setFrom] = useState(filter.from);
   const [to, setTo] = useState(filter.to);
   const ranged = period === 'range';
-  const ready = !ranged || (from !== '' && to !== '' && from <= to);
+  const chosen = from !== '' && to !== '' && from <= to;
+  const long = ranged && chosen && tooLong({ period, from, to });
+  const ready = !ranged || (chosen && !long);
   const row = (on: boolean) =>
     `flex min-h-row cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 px-4 text-[15px] ${
       on ? 'border-primary bg-row-highlight' : 'border-hair'
@@ -116,6 +124,9 @@ function RangeForm({
                 value={from}
                 onChange={setFrom}
                 max={to || today()}
+                error={
+                  long ? t('report.phone.tooLong', { n: format.number(MAX_RANGE_DAYS) }) : undefined
+                }
               />
               <LazyDatePicker
                 label={t('report.phone.to')}

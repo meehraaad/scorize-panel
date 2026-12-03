@@ -3408,13 +3408,14 @@
         "called": "{{n}} not answered",
         "consulted": "{{n}} never consulted",
         "won": "{{n}} didn't sign",
-        "split": "{{inPerson}} and {{online}} didn't sign"
+        "split": "{{inPerson}} and {{online}} didn't sign",
+        "calledSplit": "{{notCalled}} never called · {{unanswered}} not answered"
       },
       "flags": {
-        "called": "The voice note says “answered”, the list says “called”. Are they the same?",
-        "consulted": "Does “became a consultation” mean booked or held?"
+        "called": "Leads with at least one answered call (or a later step).",
+        "consulted": "Leads who paid for a consultation after they came in (or signed)."
       },
-      "flag": "Open question: {{text}}",
+      "flag": "Help: {{text}}",
       "headline": {
         "lead": "{{won}} contracts from {{total}} leads",
         "in_person": "In-person consultation to contract",
@@ -3453,7 +3454,7 @@
       "day": "{{day}}: {{inPerson}} in person, {{online}} online",
       "rates": "How many reached a contract",
       "average": "An online consultation takes <b>{{minutes}} minutes</b> on average",
-      "noAverage": "No online consultation lengths in this range",
+      "noAverage": "Online consultations' length isn't recorded yet",
       "rateCount": "{{n}} contracts"
     },
     "calls": {
@@ -3464,7 +3465,8 @@
       "average": "Average call",
       "hours": "{{hours}} h {{minutes}} min",
       "minutes": "{{minutes}} min",
-      "chart": "Total call time: incoming {{incoming}}, to leads {{leads}}"
+      "chart": "Total call time: incoming {{incoming}}, to leads {{leads}}",
+      "notRecorded": "Call counts and times don't come from the phone system yet; this fills in once it's connected."
     },
     "split": {
       "title": "Incoming calls: new and existing customers",
@@ -3489,7 +3491,8 @@
       "total": "Total",
       "collected": "Collected",
       "left": "Left",
-      "chart": "{{rate}} of the contract amounts collected"
+      "chart": "{{rate}} of the contract amounts collected",
+      "missingRates": "{{currencies}} amounts have no exchange rate and are left out of this section."
     },
     "products": {
       "title": "Product sales",
@@ -3503,9 +3506,19 @@
       "to": "To",
       "show": "Show the report",
       "close": "Close",
-      "days": ", {{range}}"
+      "days": ", {{range}}",
+      "tooLong": "At most {{n}} days"
     },
     "percent": "{{n}}%",
-    "clock": "{{minutes}}:{{seconds}}"
+    "clock": "{{minutes}}:{{seconds}}",
+    "notRecorded": "Not recorded yet",
+    "listJoin": ", ",
+    "tooLong": "A report covers at most {{n}} days. Choose a shorter range.",
+    "currencies": {
+      "e": "euro",
+      "u": "US dollar",
+      "c": "Canadian dollar",
+      "p": "pound"
+    }
   }
 }

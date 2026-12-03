@@ -3,15 +3,19 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { Icon } from '@/components/ui/Icon';
-import { IconButton } from '@/components/ui/IconButton';
+import { IconLink } from '@/components/ui/IconButton';
+import { Notice } from '@/components/ui/Notice';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PeriodFilter } from '@/components/ui/PeriodFilter';
 import {
+  MAX_RANGE_DAYS,
   REPORT_PERIODS,
+  reportExportHref,
   reportFilterOf,
   reportSearchOf,
   salesReportQuery,
+  tooLong,
   type ReportFilter,
 } from './api';
 import { useReportFormat } from './format';
@@ -29,7 +33,10 @@ export default function SalesReportPage() {
   const { t } = useTranslation('sales');
   const [params, setParams] = useSearchParams();
   const filter = reportFilterOf(params);
-  const { data } = useQuery(salesReportQuery(filter));
+  const refused = tooLong(filter);
+  // A range lang refuses isn't asked; the last view's numbers don't stand in for it.
+  const loaded = useQuery(salesReportQuery(filter)).data;
+  const data = refused ? undefined : loaded;
   const format = useReportFormat();
   const [picking, setPicking] = useState(false);
 
@@ -85,12 +92,19 @@ export default function SalesReportPage() {
               </span>
               <Icon name="chevronDown" size={18} />
             </button>
-            {/* The spreadsheet comes with the real view (phase 3). */}
-            <IconButton icon="download" aria-label={t('report.export')} tone="muted" disabled />
+            {!refused && (
+              <IconLink
+                icon="download"
+                href={reportExportHref(filter)}
+                aria-label={t('report.export')}
+              />
+            )}
           </div>
         }
       />
-      {!data ? (
+      {refused ? (
+        <Notice tone="error">{t('report.tooLong', { n: format.number(MAX_RANGE_DAYS) })}</Notice>
+      ) : !data ? (
         <ReportSkeleton />
       ) : (
         <>

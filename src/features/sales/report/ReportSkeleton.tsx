@@ -21,8 +21,8 @@ export function ReportSkeleton() {
             <span className="h-3 w-40 rounded-md bg-hero-raised" />
             <div className="flex items-center gap-2">
               <span className="h-5 w-7 rounded-md bg-hero-raised" />
-              <span className="h-9 w-24 rounded-xl bg-hero-line border-b-2 border-funnel-accent" />
-              <span className="h-9 w-32 rounded-xl bg-hero-line border-b-2 border-funnel-accent" />
+              <span className="h-9 w-24 rounded-xl border-b-2 border-funnel-accent bg-hero-line" />
+              <span className="h-9 w-32 rounded-xl border-b-2 border-funnel-accent bg-hero-line" />
               <span className="h-5 w-20 rounded-md bg-hero-raised max-sm:hidden" />
             </div>
           </div>

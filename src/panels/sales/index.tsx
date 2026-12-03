@@ -51,7 +51,7 @@ import { hasAnyPermission, hasPermission } from '@/lib/auth/roles';
 import { sessionQuery } from '@/lib/auth/session';
 import { idParam, keepOnSearchChange, lazyPage } from '@/lib/router/lazyPage';
 import { salesSourcesQuery } from '@/lib/leads/api';
-import { reportFilterOf, salesReportQuery } from '@/features/sales/report/api';
+import { reportPageQuery } from '@/features/sales/report/api';
 import { notebookQuery } from '@/lib/notes/api';
 import { SALES_API } from '@/lib/sales/api';
 import { callRatingsQuery } from '@/lib/sales/callRatings';
@@ -377,9 +377,7 @@ export const salesPanel: PanelDefinition = {
                 path: 'report',
                 shouldRevalidate: keepOnSearchChange,
                 ...lazyPage(() => import('@/features/sales/report/SalesReportPage'), [], {
-                  data: ({ request }) => [
-                    salesReportQuery(reportFilterOf(new URL(request.url).searchParams)),
-                  ],
+                  data: ({ request }) => [reportPageQuery(new URL(request.url).searchParams)],
                   skeleton: 'dashboard',
                 }),
               },

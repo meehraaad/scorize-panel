@@ -5,7 +5,7 @@ import { MANAGER_API, MANAGER_KEY } from '../api/manager';
 /*
  * «گزارش فروش» (lang docs/sales-report/PLAN.md): activity, sales and the conversion funnel over a
  * range. One request per view; rates and averages are worked out here from the counts.
- * Phase 2: lang serves a stub (`api/sales/v1/report_stub.py`) with this shape.
+ * lang `api/sales/v1/report.py` serves it; definitions in lang docs/sales-report/BACKEND.md.
  */
 
 export const REPORT_PERIODS = ['month', 'last', 'quarter'] as const;
@@ -20,7 +20,7 @@ export interface ReportFilter {
   from: string;
   to: string;
   start: FunnelStart;
-  /** A lead source's code (`c12`, `call_request`); '' all sources. Lead path only. */
+  /** A lead source's code (campaign `k3`, team source `c12`, `call_request`); '' all sources. Lead path only. */
   source: string;
   /** '' both kinds. Consultation path only. */
   kind: ConsultationKind | '';
@@ -28,9 +28,12 @@ export interface ReportFilter {
 
 export interface LeadSteps {
   assigned: number;
+  /** Reached an answered call (or a later step). */
   called: number;
   consulted: number;
   won: number;
+  /** Of those not called: no call was ever logged. The rest were called and never answered. */
+  not_called: number;
 }
 
 export interface HeldWon {
@@ -74,8 +77,9 @@ export interface SalesReport {
     won: { in_person: number; online: number };
     days: { day: string; in_person: number; online: number }[];
   };
-  calls: { incoming: CallTotals; leads: CallTotals };
-  /** New and old customers' incoming calls; null while the manager decides whether it stays. */
+  /** Null while calls aren't stored in lang (BACKEND.md, owner decision 1). */
+  calls: { incoming: CallTotals; leads: CallTotals } | null;
+  /** New and old customers' incoming calls; null while calls aren't stored. */
   incoming_split: { new: number; old: number } | null;
   contracts: {
     won: number;
@@ -86,11 +90,13 @@ export interface SalesReport {
     days: { day: string; won: number; cancelled: number }[];
   };
   products: { total: number; days: { day: string; amount: number }[] };
+  /** Currencies left out of the money above for want of an exchange rate. */
+  missing_rates: string[];
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const KINDS: readonly ConsultationKind[] = ['in_person', 'online'];
-// A source code as Django makes them: `c<id>` or a system source's name.
+// A source code as Django makes them: `k<id>`, `c<id>` or a system source's name.
 const SOURCE = /^[a-z][a-z0-9_]{0,63}$/;
 
 export const DEFAULT_FILTER: ReportFilter = {
@@ -101,6 +107,17 @@ export const DEFAULT_FILTER: ReportFilter = {
   source: '',
   kind: '',
 };
+
+/** The longest custom range lang answers (`range_too_long` past it). */
+export const MAX_RANGE_DAYS = 366;
+
+/** Days from `from` to `to`, both counted. */
+export const daysIn = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+
+/** A custom range longer than lang serves: the page asks for a shorter one instead of loading. */
+export const tooLong = (filter: Pick<ReportFilter, 'period' | 'from' | 'to'>) =>
+  filter.period === 'range' && daysIn(filter.from, filter.to) > MAX_RANGE_DAYS;
 
 /** The view from the page address; anything unknown falls back to the default. */
 export function reportFilterOf(params: URLSearchParams): ReportFilter {
@@ -150,9 +167,16 @@ export const salesReportQuery = (filter: ReportFilter) =>
     queryKey: [...MANAGER_KEY, 'report', filter],
     queryFn: ({ signal }) => api<SalesReport>(`${REPORT_API}?${queryString(filter)}`, { signal }),
     placeholderData: keepPreviousData,
+    enabled: !tooLong(filter),
   });
 
-/** The same view as a spreadsheet (phase 3), built from the parsed filter only. */
+/** The routes' data: the address's view, none for a range lang refuses. */
+export function reportPageQuery(search: URLSearchParams) {
+  const filter = reportFilterOf(search);
+  return !tooLong(filter) && salesReportQuery(filter);
+}
+
+/** The same view as a spreadsheet (lang `manager/report/export/`), built from the parsed filter only. */
 export const reportExportHref = (filter: ReportFilter) =>
   `/api${MANAGER_API}/report/export/?${queryString(filter)}`;
 

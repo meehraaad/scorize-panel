@@ -222,7 +222,7 @@ const PAGES: PageCase[] = [
     '/founders/conversations/900',
     '/founders/site-health',
     '/founders/sales-report',
-    '/founders/sales-report?period=range&from=2026-11-01&to=2026-11-30&source=c1',
+    '/founders/sales-report?period=range&from=2026-11-01&to=2026-11-30&source=k1',
   ].map((path) => ({
     path,
     user: BAHAR,

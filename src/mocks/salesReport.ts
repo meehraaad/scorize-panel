@@ -1,32 +1,35 @@
 import { http, HttpResponse } from 'msw';
-import type {
-  ReportFunnel,
-  ReportSource,
-  SalesReport,
-} from '@/features/sales/report/api';
+import type { ReportFunnel, ReportSource, SalesReport } from '@/features/sales/report/api';
 import { forbidden, storage } from './session';
 
 /*
- * «گزارش فروش»: the same numbers as lang's phase-2 stub (`api/sales/fixtures/sales_report.json`,
- * the approved mockup's 12 days). A custom range of three days or fewer is empty, and «کمپین
- * بورسیهٔ هلند» (`c6`) has no leads, as there.
+ * «گزارش فروش» in the shape lang's `api/sales/v1/report.py` answers, on the approved mockup's 12
+ * days. A custom range of three days or fewer is empty, «کمپین بورسیهٔ هلند» (`k6`) has no leads,
+ * and a range over 366 days is refused as there (`range_too_long`). Calls aren't stored in lang
+ * yet, so `calls`, `incoming_split` and `online_avg_minutes` are null; a dollar contract has no rate.
  */
 
 // Reza (sales manager), Bahar (founder, no staff record), Amir (superuser).
 const READERS = new Set([4, 5, 6]);
 const FIRST_DAY = '2026-11-22';
-const LEAD_STEPS = [1248, 1036, 384, 61] as const;
+// Assigned, called (answered), consulted, won, never called.
+const LEAD_STEPS = [1248, 1036, 384, 61, 140] as const;
 const SOURCES: (Omit<ReportSource, 'leads'> & { steps: readonly number[] })[] = [
-  { code: 'c1', name: 'کمپین وبینار آلمان', group: 'campaign', steps: [180, 151, 58, 9] },
-  { code: 'c2', name: 'کمپین جشنوارهٔ پاییز', group: 'campaign', steps: [94, 80, 22, 4] },
-  { code: 'c3', name: 'کمپین اپلای کانادا', group: 'campaign', steps: [61, 49, 15, 3] },
-  { code: 'c6', name: 'کمپین بورسیهٔ هلند', group: 'campaign', steps: [0, 0, 0, 0] },
-  { code: 'c4', name: 'اینستاگرام', group: 'ads', steps: [312, 250, 71, 10] },
-  { code: 'c5', name: 'گوگل ادز', group: 'ads', steps: [140, 121, 40, 6] },
-  { code: 'chance_estimate', name: 'تخمین شانس پذیرش', group: 'site', steps: [220, 198, 90, 17] },
-  { code: 'call_request', name: 'درخواست تماس', group: 'site', steps: [175, 170, 63, 11] },
-  { code: 'failed_purchase', name: 'خرید ناموفق', group: 'site', steps: [48, 44, 12, 3] },
-  { code: 'manual', name: 'ثبت دستی', group: 'site', steps: [18, 14, 0, 0] },
+  { code: 'k1', name: 'کمپین وبینار آلمان', group: 'campaign', steps: [180, 151, 58, 9, 20] },
+  { code: 'k2', name: 'کمپین جشنوارهٔ پاییز', group: 'campaign', steps: [94, 80, 22, 4, 9] },
+  { code: 'k3', name: 'کمپین اپلای کانادا', group: 'campaign', steps: [61, 49, 15, 3, 7] },
+  { code: 'k6', name: 'کمپین بورسیهٔ هلند', group: 'campaign', steps: [0, 0, 0, 0, 0] },
+  { code: 'c1', name: 'اینستاگرام', group: 'ads', steps: [312, 250, 71, 10, 38] },
+  { code: 'c2', name: 'گوگل ادز', group: 'ads', steps: [140, 121, 40, 6, 12] },
+  {
+    code: 'chance_estimate',
+    name: 'تخمین شانس پذیرش',
+    group: 'site',
+    steps: [220, 198, 90, 17, 15],
+  },
+  { code: 'call_request', name: 'درخواست تماس', group: 'site', steps: [175, 170, 63, 11, 3] },
+  { code: 'failed_purchase', name: 'خرید ناموفق', group: 'site', steps: [48, 44, 12, 3, 2] },
+  { code: 'manual', name: 'ثبت دستی', group: 'site', steps: [18, 14, 0, 0, 4] },
 ];
 const DAYS = {
   in_person: [6, 9, 8, 7, 10, 9, 0, 8, 7, 11, 9, 8],
@@ -74,7 +77,7 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
   } else {
     const code = search.get('source') || null;
     const row = SOURCES.find((source) => source.code === code);
-    const steps = (row ? row.steps : code ? [0, 0, 0, 0] : LEAD_STEPS).map(scaled);
+    const steps = (row ? row.steps : code ? [0, 0, 0, 0, 0] : LEAD_STEPS).map(scaled);
     funnel = {
       start: 'lead',
       source: code,
@@ -83,6 +86,7 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
         called: steps[1] ?? 0,
         consulted: steps[2] ?? 0,
         won: steps[3] ?? 0,
+        not_called: steps[4] ?? 0,
       },
     };
   }
@@ -94,7 +98,7 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
     consultations: {
       in_person: sum(inPerson),
       online: sum(online),
-      online_avg_minutes: empty ? null : 38,
+      online_avg_minutes: null,
       won: { in_person: scaled(27), online: scaled(19) },
       days: days.map((day, n) => ({
         day,
@@ -102,11 +106,8 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
         online: online[n] ?? 0,
       })),
     },
-    calls: {
-      incoming: { count: scaled(1062), seconds: scaled(267_600) },
-      leads: { count: scaled(2297), seconds: scaled(425_100) },
-    },
-    incoming_split: empty ? null : { new: scaled(340), old: scaled(180) },
+    calls: null,
+    incoming_split: null,
     contracts: {
       won: sum(won),
       cancelled: sum(cancelled),
@@ -118,6 +119,7 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
       total: sum(products),
       days: days.map((day, n) => ({ day, amount: products[n] ?? 0 })),
     },
+    missing_rates: empty ? [] : ['u'],
   };
 }
 
@@ -125,6 +127,11 @@ export const salesReportHandlers = [
   http.get('/api/sales/v1/manager/report/', ({ request }) => {
     const user = storage.get();
     if (!user || !READERS.has(user)) return forbidden();
-    return HttpResponse.json(salesReportOf(new URL(request.url).searchParams));
+    const search = new URL(request.url).searchParams;
+    const from = search.get('from') ?? '';
+    const to = search.get('to') ?? '';
+    if (search.get('period') === 'range' && from && to && daysBetween(from, to) > 366)
+      return HttpResponse.json({ to: ['Choose at most a year.'] }, { status: 400 });
+    return HttpResponse.json(salesReportOf(search));
   }),
 ];

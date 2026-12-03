@@ -13,7 +13,12 @@ import { useReportFormat } from './format';
 import { FunnelFilter } from './FunnelFilter';
 import { H, W, linearLayout, placeX, splitLayout, type FunnelLayout } from './funnelGeometry';
 
-const STEPS: readonly (keyof LeadSteps)[] = ['assigned', 'called', 'consulted', 'won'];
+const STEPS = [
+  'assigned',
+  'called',
+  'consulted',
+  'won',
+] as const satisfies readonly (keyof LeadSteps)[];
 /** Who didn't reach each step after the first. */
 const DROPS = ['called', 'consulted', 'won'] as const;
 /** The stage labels' band above the chart (px). */
@@ -137,7 +142,7 @@ function LeadFlow({ steps }: { steps: LeadSteps }) {
       name: name(i),
       value: values[i] ?? 0,
       final: i === STEPS.length - 1,
-      // The steps whose meaning the manager hasn't settled yet (PLAN.md, open questions).
+      // What these two steps count (lang docs/sales-report/BACKEND.md, «Definitions»).
       ...(step === 'called' && { flag: t('report.funnel.flags.called') }),
       ...(step === 'consulted' && { flag: t('report.funnel.flags.consulted') }),
     },
@@ -155,9 +160,16 @@ function LeadFlow({ steps }: { steps: LeadSteps }) {
           won: format.number(steps.won),
         })}
         pill={(pill) => format.percent(pill.share)}
-        drop={(drop) =>
-          t(`report.funnel.drops.${DROPS[drop.to - 1] ?? 'won'}`, { n: format.number(drop.lost) })
-        }
+        drop={(drop) => {
+          const step = DROPS[drop.to - 1] ?? 'won';
+          // Who wasn't reached: never called, or called and never answered.
+          return step === 'called'
+            ? t('report.funnel.drops.calledSplit', {
+                notCalled: format.number(steps.not_called),
+                unanswered: format.number(Math.max(drop.lost - steps.not_called, 0)),
+              })
+            : t(`report.funnel.drops.${step}`, { n: format.number(drop.lost) });
+        }}
       />
       {worst && (
         <Insight>

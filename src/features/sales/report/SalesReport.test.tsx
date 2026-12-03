@@ -5,7 +5,6 @@ import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
 import '@/test/server';
 
-// The report isn't on the server yet (onServer.ts): checked as it will be once it is.
 vi.mock('@/lib/applicant/onServer', async (original) => {
   const { ON_SERVER } = await original<{ ON_SERVER: Record<string, boolean> }>();
   return { ON_SERVER: { ...ON_SERVER, salesReport: true, foundersAssistant: true } };
@@ -36,8 +35,18 @@ describe('sales report', () => {
     expect(
       screen.getByRole('img', { name: /^قیف لید: ۱٬۲۴۸ لید، ۱٬۰۳۶ تماس/ }),
     ).toBeInTheDocument();
-    // The open questions ride on their steps.
-    expect(screen.getAllByRole('img', { name: /^سؤال باز:/ })).toHaveLength(2);
+    // What the two settled steps count rides on them.
+    expect(screen.getAllByRole('img', { name: /^راهنما:/ })).toHaveLength(2);
+    // «بدون پاسخ» in two: never called, and called but never answered.
+    expect(screen.getByText('۱۴۰ تماس نگرفته · ۷۲ جواب نداد')).toBeInTheDocument();
+    // Calls aren't stored in lang yet; money in a currency without a rate is named, not counted.
+    expect(screen.getByText(/از مرکز تلفن به سیستم نمی‌آید/)).toBeInTheDocument();
+    expect(screen.getByText('مدت مشاورهٔ غیرحضوری هنوز ثبت نمی‌شود')).toBeInTheDocument();
+    expect(screen.getByText(/^مبلغ‌های دلار آمریکا نرخ تبدیل ندارند/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'دریافت فایل اکسل گزارش' })).toHaveAttribute(
+      'href',
+      '/api/sales/v1/manager/report/export/?period=month',
+    );
     expect(screen.getByRole('region', { name: 'فعالیت‌ها' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'فروش و قرارداد' })).toBeInTheDocument();
   });
@@ -66,7 +75,7 @@ describe('sales report', () => {
     await user.click(screen.getByRole('button', { name: /^منبع لید:/ }));
     const sources = screen.getByRole('listbox', { name: 'منبع لید' });
     await user.click(within(sources).getByRole('option', { name: /کمپین وبینار آلمان/ }));
-    expect(router.state.location.search).toBe('?source=c1');
+    expect(router.state.location.search).toBe('?source=k1');
     expect(await screen.findByText('۹ قرارداد از ۱۸۰ لید')).toBeInTheDocument();
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     // Escape closes a popover and gives the keyboard back to its pill.
@@ -80,7 +89,7 @@ describe('sales report', () => {
   it('splits the consultation funnel into in person and online', async () => {
     const user = userEvent.setup();
     loginAs(REZA);
-    const router = renderApp('/sales/manager/report?source=c1');
+    const router = renderApp('/sales/manager/report?source=k1');
     await screen.findByText('۹ قرارداد از ۱۸۰ لید');
     await user.click(screen.getByRole('button', { name: /^نقطهٔ شروع قیف:/ }));
     await user.click(screen.getByRole('option', { name: /مشاوره‌ها/ }));
@@ -102,9 +111,18 @@ describe('sales report', () => {
     const router = renderApp('/sales/manager/report?period=range&from=2026-11-22&to=2026-11-24');
     await user.click(await screen.findByRole('button', { name: 'ماه قبل را ببینید' }));
     expect(router.state.location.search).toBe('?period=last');
-    await router.navigate('/sales/manager/report?source=c6');
+    await router.navigate('/sales/manager/report?source=k6');
     expect(
       await screen.findByText('در این بازه از «کمپین بورسیهٔ هلند» لیدی نیامده'),
     ).toBeInTheDocument();
+  });
+
+  it('asks for a shorter range than lang serves', async () => {
+    loginAs(REZA);
+    renderApp('/sales/manager/report?period=range&from=2025-01-01&to=2026-11-30');
+    expect(
+      await screen.findByText('بازهٔ گزارش حداکثر ۳۶۶ روز است. بازهٔ کوتاه‌تری انتخاب کنید.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'دریافت فایل اکسل گزارش' })).not.toBeInTheDocument();
   });
 });

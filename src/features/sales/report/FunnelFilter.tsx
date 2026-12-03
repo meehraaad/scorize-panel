@@ -135,7 +135,7 @@ function Choice({
         aria-controls={open ? id : undefined}
         aria-label={`${label}: ${text}`}
         onClick={() => setOpen((value) => !value)}
-        className={`mx-0.5 inline-flex min-h-11 items-center gap-1.5 rounded-2xl px-2 pt-0.5 pb-1 leading-normal font-bold text-on-hero border-b-2 border-funnel-accent transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-hero sm:px-3 sm:pb-1.5 ${
+        className={`mx-0.5 inline-flex min-h-11 items-center gap-1.5 rounded-2xl border-b-2 border-funnel-accent px-2 pt-0.5 pb-1 leading-normal font-bold text-on-hero transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-hero sm:px-3 sm:pb-1.5 ${
           open ? 'bg-hero-line' : 'bg-hero-raised hover:bg-hero-line'
         }`}
       >
