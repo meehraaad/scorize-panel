@@ -58,14 +58,25 @@ export function useFinanceFormat() {
         ? t('toman', { amount: ltr(`${sign}${f.number(amount)}`) })
         : ltr(`${sign}${money(amount, currency)}`);
     },
-    /** «ملت •••• ۴۴۲۱»: the bank (or the account's title) and the number's last 4 digits. */
-    account: (account: MaskedAccount | null) =>
-      account
-        ? t('accountTail', {
-            name: account.bank || account.title,
-            tail: f.digits(account.tail),
-          })
-        : t('noAccount'),
+    /**
+     * A row's amount as the boards print it in lists: tomans from a million up in millions
+     * («+۴٫۵ م»), everything else in full; `''`: no sign (a balance).
+     */
+    short: (sign: Sign | '', amount: number, currency: Currency) =>
+      currency === 'toman' && amount >= 1_000_000
+        ? ltr(
+            `${sign}${t('millionShort', { amount: f.number(Math.round(amount / 100_000) / 10) })}`,
+          )
+        : currency === 'toman'
+          ? t('toman', { amount: ltr(`${sign}${f.number(amount)}`) })
+          : ltr(`${sign}${money(amount, currency)}`),
+    /** An account by its nickname («ملت شرکت»). */
+    account: (account: MaskedAccount | null) => (account ? account.name : t('noAccount')),
+    /** Its details for a hint or hover: «ملت •••• ۴۴۲۱» (a cash box: nothing). */
+    accountDetail: (account: MaskedAccount | null) =>
+      account?.tail
+        ? t('accountTail', { name: account.bank || account.title, tail: f.digits(account.tail) })
+        : '',
     /** A payment's invoice number as people read it: «#۴۸۲۱۷». */
     invoice: (id: number) => `#${f.digits(String(id))}`,
   };

@@ -22,9 +22,13 @@ import {
 import {
   buildParts,
   coveredBy,
+  guessOther,
+  isDirection as isDirectionRole,
   missingRoles,
+  otherWordOf,
   rolesFor,
   rolesFromParts,
+  templateProblem,
   type Role,
 } from '../smsParts';
 
@@ -82,6 +86,8 @@ export function TemplateBuilder({
   // The sample text the tokens (and so the marks) came from.
   const [readText, setReadText] = useState<string | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
+  // The bank's word for the other way than the marked one (one template reads both).
+  const [other, setOther] = useState('');
   const [current, setCurrent] = useState<number | null>(null);
   const [unmapped, setUnmapped] = useState(false);
   const [result, setResult] = useState<DryRun | null>(null);
@@ -95,10 +101,13 @@ export function TemplateBuilder({
     tokenise.mutate(text, {
       onSuccess: ({ tokens: found }) => {
         const mapped = fromTemplate && template ? rolesFromParts(found, template.parts) : null;
+        const marked = mapped?.find(isDirectionRole);
+        const saved = template && marked ? otherWordOf(template.parts, marked) : '';
         setTokens(found);
         setReadText(text);
         setRoles(mapped ?? found.map(() => 'fixed'));
-        if (mapped) setBaseline(buildParts(found, mapped));
+        setOther(mapped ? saved : '');
+        if (mapped) setBaseline(buildParts(found, mapped, saved));
         setUnmapped(fromTemplate && mapped === null);
         setCurrent(found.findIndex((token) => token.kind === 'num'));
         setResult(null);
@@ -113,15 +122,23 @@ export function TemplateBuilder({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const parts = useMemo(() => (tokens ? buildParts(tokens, roles) : []), [tokens, roles]);
+  const parts = useMemo(
+    () => (tokens ? buildParts(tokens, roles, other) : []),
+    [tokens, roles, other],
+  );
+  const marked = roles.find(isDirectionRole);
   const missing = useMemo(() => (tokens ? missingRoles(roles) : []), [tokens, roles]);
+  const problem = useMemo(
+    () => (tokens ? templateProblem(tokens, roles, other) : null),
+    [tokens, roles, other],
+  );
   const samples = useMemo(
     () => [sample, ...extras].filter((text) => text.trim()),
     [sample, extras],
   );
   // The sample was edited after it was read: the marks belong to the old text, so nothing is tried or saved.
   const stale = tokens !== null && readText !== null && sample !== readText;
-  const ready = tokens !== null && missing.length === 0 && !stale;
+  const ready = tokens !== null && missing.length === 0 && !problem && !stale;
   const body = { name: name.trim(), unit, senders, parts, samples };
   const dirty =
     !template ||
@@ -154,7 +171,11 @@ export function TemplateBuilder({
   const covered = useMemo(() => (tokens ? coveredBy(tokens, roles) : []), [tokens, roles]);
   const token = current !== null && current >= 0 ? tokens?.[current] : undefined;
   const first = result?.results[0];
-  const reads = Boolean(first?.reading) && (first?.clashes.length ?? 0) === 0 && !result?.error;
+  const clashes = (first?.clashes.length ?? 0) + (first?.other?.clashes.length ?? 0) > 0;
+  const replaces = new Set(
+    (result?.results ?? []).flatMap((row) => [...row.replaces, ...(row.other?.replaces ?? [])]),
+  ).size;
+  const reads = Boolean(first?.reading) && !clashes && !result?.error;
   const lines = useMemo(() => (tokens ? splitLines(tokens) : []), [tokens]);
 
   const submit = () =>
@@ -277,9 +298,15 @@ export function TemplateBuilder({
                   legend={t('templates.isWhat', { text: token.text })}
                   look="pills"
                   value={roles[current] ?? 'fixed'}
-                  onChange={(role) =>
-                    setRoles((all) => all.map((value, index) => (index === current ? role : value)))
-                  }
+                  onChange={(role) => {
+                    if (isDirectionRole(role)) {
+                      const guess = guessOther(token.text);
+                      if (guess) setOther(guess);
+                    }
+                    setRoles((all) =>
+                      all.map((value, index) => (index === current ? role : value)),
+                    );
+                  }}
                   options={rolesFor(token).map((role) => ({
                     value: role,
                     label: t(`templates.roles.${role}`),
@@ -288,6 +315,21 @@ export function TemplateBuilder({
                 <p className="m-0 text-sm leading-7 text-text-2">
                   {t(`templates.roleHint.${roles[current] ?? 'fixed'}`)}
                 </p>
+                {isDirectionRole(roles[current]) && (
+                  <TextField
+                    label={t(
+                      roles[current] === 'keyword_in'
+                        ? 'templates.otherWord.out'
+                        : 'templates.otherWord.in',
+                    )}
+                    hint={t('templates.otherWordHint')}
+                    dir="auto"
+                    maxLength={64}
+                    value={other}
+                    disabled={archived}
+                    onChange={(event) => setOther(event.target.value)}
+                  />
+                )}
               </div>
             )}
           </div>
@@ -305,6 +347,8 @@ export function TemplateBuilder({
                 list: f.list(missing.map((role) => t(`templates.roles.${role}`))),
               })}
             </Notice>
+          ) : problem ? (
+            <Notice tone="warn">{t(`templates.problem.${problem}`)}</Notice>
           ) : result?.error ? (
             <Notice tone="error">{t('templates.compileError')}</Notice>
           ) : (
@@ -315,7 +359,7 @@ export function TemplateBuilder({
               <span className={`font-semibold ${reads ? 'text-good' : 'text-warn'}`}>
                 {!first
                   ? t('templates.trying')
-                  : first.clashes.length > 0
+                  : clashes
                     ? t('templates.clash')
                     : first.reading
                       ? t('templates.reads')
@@ -359,6 +403,37 @@ export function TemplateBuilder({
                 </dl>
               )}
             </div>
+          )}
+
+          {missing.length === 0 && !result?.error && first?.reading && marked && (
+            <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-text-2">
+              {!other.trim() ? (
+                t(marked === 'keyword_in' ? 'templates.oneWay.in' : 'templates.oneWay.out')
+              ) : first.other ? (
+                <>
+                  {t('templates.otherWay', {
+                    direction: t(
+                      first.reading.direction === 'in' ? 'templates.out' : 'templates.in',
+                    ),
+                  })}
+                  <Chip
+                    tone={
+                      first.other.clashes.length ? 'info' : first.other.reading ? 'good' : 'neutral'
+                    }
+                    small
+                  >
+                    {first.other.clashes.length
+                      ? t('templates.sampleClash')
+                      : first.other.reading
+                        ? t('templates.otherReads')
+                        : t('templates.otherNoRead')}
+                  </Chip>
+                </>
+              ) : null}
+            </p>
+          )}
+          {replaces > 0 && reads && (
+            <Notice tone="info">{t('templates.replaces', { n: f.number(replaces) })}</Notice>
           )}
 
           <div className="flex flex-col gap-2">

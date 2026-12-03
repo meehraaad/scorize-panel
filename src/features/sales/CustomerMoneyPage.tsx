@@ -41,7 +41,7 @@ export default function CustomerMoneyPage() {
               onClick={() =>
                 setParams(
                   (current) => {
-                    current.set('sell', 'consultation');
+                    current.set('sell', 'all');
                     return current;
                   },
                   { replace: true },

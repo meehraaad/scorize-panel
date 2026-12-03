@@ -4,20 +4,28 @@ import { Icon } from '@/components/ui/Icon';
 import { SectionNav } from '@/components/ui/SectionNav';
 import { hasAnyPermission } from '@/lib/auth/roles';
 import { useSession } from '@/lib/auth/session';
-import { ASSET_SECTIONS, SETTINGS_SECTIONS, TRANSACTION_SECTIONS, hrefOf } from './pages';
+import {
+  ASSET_SECTIONS,
+  MONTH_SECTIONS,
+  OBLIGATION_SECTIONS,
+  SETTINGS_SECTIONS,
+  TRANSACTION_SECTIONS,
+  hrefOf,
+} from './pages';
 
 const FINANCE_GROUPS = [
+  { id: 'month', sections: MONTH_SECTIONS },
   { id: 'transactions', sections: TRANSACTION_SECTIONS },
+  { id: 'obligations', sections: OBLIGATION_SECTIONS },
   { id: 'assets', sections: ASSET_SECTIONS },
   { id: 'settings', sections: SETTINGS_SECTIONS },
 ] as const;
 
 /**
- * The tabs of one finance menu item (finance panel redesign, phase 1): «تراکنش‌ها», «دارایی‌ها» and
- * «تنظیمات» gather the pages that were each a menu item, until each becomes one page. The group is
- * the one holding the page open; only the tabs the person may open are shown, and none when one is
- * left. The page under them keeps its own header. One chunk for every group (each chunk costs the
- * panel's first load a little).
+ * The tabs of one finance menu item (finance panel redesign): «دارایی‌ها» (accounts and cash, and
+ * the flow against the banks) and «تنظیمات» (currency and rates, SMS templates); the other items are
+ * one page each. The group is the one holding the page open; only the tabs the person may open are
+ * shown, and none when one is left. One account's own page (`accounts/<id>`) has none.
  */
 export default function FinanceLayout() {
   const { t } = useTranslation('finance');

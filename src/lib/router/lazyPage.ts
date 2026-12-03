@@ -4,7 +4,12 @@ import type {
   QueryKey,
 } from '@tanstack/react-query';
 import type { ComponentType } from 'react';
-import { useMatches, type LoaderFunctionArgs, type RouteObject } from 'react-router';
+import {
+  useMatches,
+  type LoaderFunctionArgs,
+  type RouteObject,
+  type ShouldRevalidateFunction,
+} from 'react-router';
 import { queryClient } from '@/lib/api/queryClient';
 import i18n from '@/lib/i18n';
 import type { Namespace } from '@/lib/i18n/config';
@@ -101,6 +106,22 @@ export function lazyPage(
     },
   };
 }
+
+/**
+ * For routes whose data comes from the path alone: a change of only the search (a dialog's
+ * `?sell=`, `?sold=`, `?payment=`) doesn't load the page's data again. React Router's default
+ * would, refetching every stale query of the page for a dialog that opens over it. Anything else
+ * (another path, the same address again, a form action) keeps the default.
+ */
+export const keepOnSearchChange: ShouldRevalidateFunction = ({
+  currentUrl,
+  nextUrl,
+  formMethod,
+  defaultShouldRevalidate,
+}) =>
+  currentUrl.pathname === nextUrl.pathname && currentUrl.search !== nextUrl.search && !formMethod
+    ? false
+    : defaultShouldRevalidate;
 
 /** A route's positive whole-number id param (`/customers/:id`), or null: the page says it's wrong. */
 export function idParam(value: string | undefined) {

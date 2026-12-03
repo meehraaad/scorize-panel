@@ -35,6 +35,7 @@
   --focus: #951768;
 
   --hero: #1b1020;
+  --money-hero: #1b1020; /* the finance boards' hero: plum in both themes */
   --on-hero: #ffffff;
   --on-hero-2: #bdb4c3;
   --hero-raised: rgb(255 255 255 / 0.08);
@@ -86,6 +87,7 @@
   --danger: #b42318;
   --danger-tint: #fdecea;
   --warn: #8a5a00;
+  --amber: #c98a3a; /* the finance boards' cost bars */
   --warn-tint: #fff3d6;
   --good: #11683d;
   --good-tint: #e3f6ec;
@@ -180,6 +182,7 @@
   --focus: #ffffff;
 
   --hero: #232328;
+  --money-hero: #1a0f1e;
   --on-hero: #ffffff;
   --on-hero-2: #b4b4bc;
   --hero-raised: rgb(255 255 255 / 0.06);
@@ -225,6 +228,7 @@
   --danger: #ff9b9b;
   --danger-tint: rgb(255 120 120 / 0.13);
   --warn: #f0bc5e;
+  --amber: #d6a05a;
   --warn-tint: rgb(240 188 94 / 0.14);
   --good: #74d6a2;
   --good-tint: rgb(90 200 140 / 0.14);

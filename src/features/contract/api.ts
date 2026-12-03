@@ -192,6 +192,10 @@ export interface PaymentData {
   };
   /** A transfer receipt can be sent now (an invoice started online, on an account with a card, too). */
   receipt_allowed: boolean;
+  /** The bank gateway can take it now (`online/`): toman, unpaid, at least the bank's minimum. */
+  online_allowed: boolean;
+  /** The tab the seller chose to show first; null: the person's own purchase. Both stay open. */
+  preferred_method: 'online' | 'receipt' | null;
   /**
    * The card transfer's own tail (1–999 tomans), already in `amount`; 0: none. The person transfers
    * exactly `amount` and the bank's SMS settles it, no receipt needed (lang `finance/card_transfer.py`).

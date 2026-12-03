@@ -31,11 +31,22 @@ const ALL = new Set([AMIR]);
 const STAFF: Record<number, number> = { [AMIR]: 16, [FATEMEH]: 30 };
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
-const masked = ({ id, title, bank, tail }: Account) => ({ id, title, bank, tail });
+const NAME_TAKEN = 'Another active account in this currency has this name.';
+/** Django's `unique_active_wallet_title`: one active account per name in a currency. */
+const nameTaken = (title: string, currency: string, except?: number) =>
+  accounts.some(
+    (other) =>
+      other.id !== except &&
+      other.is_active &&
+      other.currency === currency &&
+      other.title.trim().toLowerCase() === title.trim().toLowerCase(),
+  );
+const masked = ({ id, title, bank, tail }: Account) => ({ id, name: title, title, bank, tail });
 
 const accountsSeed = (): Account[] => [
   {
     id: 1,
+    name: 'ملت، حساب اصلی',
     title: 'ملت، حساب اصلی',
     bank: 'ملت',
     tail: '4421',
@@ -55,6 +66,7 @@ const accountsSeed = (): Account[] => [
   },
   {
     id: 2,
+    name: 'سامان، فروش',
     title: 'سامان، فروش',
     bank: 'سامان',
     tail: '9012',
@@ -74,6 +86,7 @@ const accountsSeed = (): Account[] => [
   },
   {
     id: 3,
+    name: 'صندوق دلار دفتر',
     title: 'صندوق دلار دفتر',
     bank: '',
     tail: '',
@@ -117,7 +130,7 @@ const receiptsSeed = (): QueueRow[] => [
     status: 'receipt',
     customer: { id: 501, name: 'سارا محمدی' },
     amount: 1_200_000,
-    account: { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
+    account: { id: 1, name: 'ملت، حساب اصلی', title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
     created_at: minutesAgo(180),
     uploaded_at: minutesAgo(40),
     receipt_url: '/media/receipts/48217.jpg',
@@ -135,7 +148,7 @@ const receiptsSeed = (): QueueRow[] => [
     status: 'receipt',
     customer: { id: 502, name: 'امیر رستمی' },
     amount: 3_450_000,
-    account: { id: 2, title: 'سامان، فروش', bank: 'سامان', tail: '9012' },
+    account: { id: 2, name: 'سامان، فروش', title: 'سامان، فروش', bank: 'سامان', tail: '9012' },
     created_at: minutesAgo(1200),
     uploaded_at: minutesAgo(300),
     receipt_url: '/media/receipts/48209.jpg',
@@ -153,7 +166,7 @@ const receiptsSeed = (): QueueRow[] => [
     status: 'receipt',
     customer: { id: 503, name: 'نگار صادقی' },
     amount: 690_000,
-    account: { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
+    account: { id: 1, name: 'ملت، حساب اصلی', title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
     created_at: minutesAgo(100),
     uploaded_at: minutesAgo(80),
     receipt_url: '/media/receipts/48220.jpg',
@@ -165,7 +178,7 @@ const receiptsSeed = (): QueueRow[] => [
 ];
 
 const deposit = (fields: Partial<Deposit> & Pick<Deposit, 'id' | 'amount'>): Deposit => ({
-  account: { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
+  account: { id: 1, name: 'ملت، حساب اصلی', title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
   raw_amount: fields.amount * 10,
   raw_unit: 'rial',
   card_tail: '4421',
@@ -216,7 +229,7 @@ const receivedSeed = (): ReceivedRow[] => [
     received_known: true,
     payment_date: minutesAgo(29),
     method: 'card',
-    account: { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
+    account: { id: 1, name: 'ملت، حساب اصلی', title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
     proof: { kind: 'deposit', deposit: 899, occurred_at: minutesAgo(30) },
     receipt_url: null,
   },
@@ -230,7 +243,7 @@ const receivedSeed = (): ReceivedRow[] => [
     received_known: false,
     payment_date: minutesAgo(90),
     method: 'online',
-    account: { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
+    account: { id: 1, name: 'ملت، حساب اصلی', title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
     proof: { kind: 'gateway', ref: '8321940' },
     receipt_url: null,
   },
@@ -244,7 +257,7 @@ const receivedSeed = (): ReceivedRow[] => [
     received_known: false,
     payment_date: minutesAgo(200),
     method: 'card',
-    account: { id: 3, title: 'صندوق دلار دفتر', bank: '', tail: '' },
+    account: { id: 3, name: 'صندوق دلار دفتر', title: 'صندوق دلار دفتر', bank: '', tail: '' },
     proof: { kind: 'receipt', by: 'امیر عابدی', at: minutesAgo(190) },
     receipt_url: '/media/receipts/48100.jpg',
   },
@@ -277,12 +290,12 @@ const MELLAT_SAMPLE = 'بانک ملت\nواریز:12,000,000ریال\nحساب:
 const templatesSeed = (): SmsTemplate[] => [
   template({
     id: 1,
-    name: 'سامان، واریز',
+    name: 'بانک سامان',
     status: 'active',
     senders: ['+989000009012'],
     parts: [
       { kind: 'fixed', text: 'بانک سامان\n' },
-      { kind: 'keyword', text: 'واریز' },
+      { kind: 'direction', in: 'واریز', out: 'برداشت' },
       { kind: 'fixed', text: 'به' },
       { kind: 'card' },
       { kind: 'fixed', text: '\nمبلغ' },
@@ -300,7 +313,7 @@ const templatesSeed = (): SmsTemplate[] => [
     preset: 'mellat',
     parts: [
       { kind: 'fixed', text: 'بانک ملت\n' },
-      { kind: 'keyword', text: 'واریز' },
+      { kind: 'direction', in: 'واریز', out: 'برداشت' },
       { kind: 'fixed', text: ':' },
       { kind: 'amount' },
       { kind: 'fixed', text: 'ریال\nحساب:' },
@@ -332,6 +345,17 @@ let receipts = receiptsSeed();
 let deposits = depositsSeed();
 let received = receivedSeed();
 let templates = templatesSeed();
+/** A few of lang's built-in banks (`sms_defaults.py`, one template each for money in and out) by name;
+ * Mellat's is in the seed already. */
+const PRESETS: Record<string, string> = {
+  'بانک ملت': 'mellat',
+  'بانک سامان': 'saman',
+  'بانک پاسارگاد': 'pasargad',
+};
+const missingPresets = () =>
+  Object.entries(PRESETS)
+    .filter(([, preset]) => !templates.some((item) => item.preset === preset))
+    .map(([name]) => name);
 let devices: Device[] = [];
 let changes: (AccountChange & { wallet: number })[] = [];
 let nextId = 1000;
@@ -424,7 +448,15 @@ const FITS: [ValueKind, RegExp][] = [
   ['balance', /^(?:\d{1,3}(?:,\d{3})+|\d{1,16})$/],
   ['reference', /^\d{4,12}$/],
 ];
-const DIRECTION_KINDS = ['keyword', 'keyword_in', 'keyword_out'];
+const DIRECTION_KINDS = ['direction', 'keyword', 'keyword_in', 'keyword_out'];
+
+/** A direction part's words (the older one-way kinds have one). */
+function directionWords(part: SmsPart): { in: string; out: string } {
+  if (part.kind === 'keyword' || part.kind === 'keyword_in')
+    return { in: part.text ?? '', out: '' };
+  if (part.kind === 'keyword_out') return { in: '', out: part.text ?? '' };
+  return { in: part.in ?? '', out: part.out ?? '' };
+}
 
 function tokenise(text: string): SmsToken[] {
   return [...text.replace(/\r\n/g, '\n').matchAll(TOKEN)].flatMap((match): SmsToken[] => {
@@ -445,12 +477,19 @@ function tokenise(text: string): SmsToken[] {
 /** A rough dry run: a sample "reads" when it has every fixed word of the parts and a number for the amount. */
 function readSample(parts: SmsPart[], unit: 'rial' | 'toman', sample: string) {
   const words = parts.flatMap((part) =>
-    part.kind === 'fixed' || DIRECTION_KINDS.includes(part.kind)
-      ? tokenise(part.text ?? '').map((t) => t.text)
-      : [],
+    part.kind === 'fixed' ? tokenise(part.text ?? '').map((t) => t.text) : [],
   );
   const tokens = tokenise(sample).map((token) => token.text);
   if (!words.every((word) => tokens.includes(word))) return null;
+  const said = directionWords(
+    parts.find((part) => DIRECTION_KINDS.includes(part.kind)) ?? {
+      kind: 'fixed',
+    },
+  );
+  const has = (word: string) =>
+    Boolean(word) && tokenise(word).every((token) => tokens.includes(token.text));
+  const direction = has(said.in) ? ('in' as const) : has(said.out) ? ('out' as const) : null;
+  if (!direction) return null;
   const amount = tokenise(sample).find(
     (token) => token.fits.includes('amount') && token.text.includes(','),
   );
@@ -465,13 +504,30 @@ function readSample(parts: SmsPart[], unit: 'rial' | 'toman', sample: string) {
     occurred_at: parts.some((part) => part.kind === 'datetime' || part.kind === 'time')
       ? minutesAgo(10)
       : null,
-    direction: parts.some((part) => part.kind === 'keyword_out')
-      ? ('out' as const)
-      : ('in' as const),
+    direction,
     balance: parts.some((part) => part.kind === 'balance') ? 2_500_000 : null,
     reference: '',
   };
 }
+
+/** What the signed-in user's review queue holds (null without the review key): `transactions/`. */
+export function reviewState(): { receipts: ReceiptRow[]; deposits: Deposit[] } | null {
+  if (!holds(REVIEW)) return null;
+  const user = storage.get() ?? 0;
+  return {
+    receipts: receipts.map(row),
+    deposits: deposits.map((item) => {
+      const manager = accounts.find((account) => account.id === item.account.id)?.manager;
+      return { ...item, mine: manager?.id === STAFF[user], holder: manager?.name ?? null };
+    }),
+  };
+}
+
+/** The paid payments (null without the reports key). */
+export const receivedState = (): ReceivedRow[] | null => (holds(REPORTS) ? received : null);
+
+/** Every account (null without the accounts key). */
+export const accountState = (): Account[] | null => (holds(ALL) ? accounts : null);
 
 export const financeHandlers = [
   http.get(`${API}/receipts/`, ({ request }) => {
@@ -608,10 +664,13 @@ export const financeHandlers = [
         { card_number: ['Enter a valid 16-digit card number.'] },
         { status: 400 },
       );
+    if (body.title && nameTaken(body.title, body.currency ?? 'toman'))
+      return HttpResponse.json({ title: [NAME_TAKEN] }, { status: 400 });
     const card = body.card_number?.replace(/\D/g, '') ?? null;
     const account: Account = {
       ...(accountsSeed()[1] as Account),
       ...body,
+      name: body.title ?? '',
       id: ++nextId,
       ...(manager ? { manager: { id: manager, name: body.holder_name ?? '' } } : {}),
       card_number: card,
@@ -629,6 +688,8 @@ export const financeHandlers = [
     const account = accounts.find((other) => String(other.id) === params.id);
     if (!account) return notFound();
     const body = (await request.json()) as Partial<Account>;
+    if (body.title && nameTaken(body.title, account.currency, account.id))
+      return HttpResponse.json({ title: [NAME_TAKEN] }, { status: 400 });
     for (const [field, value] of Object.entries(body))
       changes.unshift({
         id: ++nextId,
@@ -639,7 +700,7 @@ export const financeHandlers = [
         at: new Date().toISOString(),
         by: 'امیر عابدی',
       });
-    Object.assign(account, body);
+    Object.assign(account, body, body.title ? { name: body.title } : {});
     return HttpResponse.json(account);
   }),
   http.post<{ id: string }>(`${API}/accounts/:id/deactivate/`, async ({ params, request }) => {
@@ -724,6 +785,20 @@ export const financeHandlers = [
   http.get(`${API}/sms-templates/`, () =>
     holds(ALL) ? HttpResponse.json(templates) : forbidden(),
   ),
+  http.get(`${API}/sms-templates/presets/`, () =>
+    holds(ALL) ? HttpResponse.json({ missing: missingPresets() }) : forbidden(),
+  ),
+  http.post(`${API}/sms-templates/presets/`, () => {
+    if (!holds(ALL)) return forbidden();
+    const added = missingPresets();
+    templates = [
+      ...templates,
+      ...added.map((name, index) =>
+        template({ id: ++nextId, name, preset: PRESETS[name] ?? `bank-${String(index)}` }),
+      ),
+    ];
+    return HttpResponse.json({ added, missing: [] });
+  }),
   http.post(`${API}/sms-templates/tokenise/`, async ({ request }) => {
     if (!holds(ALL)) return forbidden();
     const { text } = (await request.json()) as { text: string };
@@ -737,7 +812,7 @@ export const financeHandlers = [
       samples: string[];
     };
     const count = (kind: string) => body.parts.filter((part) => part.kind === kind).length;
-    const directions = count('keyword') + count('keyword_in') + count('keyword_out');
+    const directions = DIRECTION_KINDS.reduce((sum, kind) => sum + count(kind), 0);
     if (count('amount') !== 1 || count('card') !== 1 || directions !== 1)
       return HttpResponse.json({
         error: 'Mark exactly one amount, one card and one money-in or money-out word.',
@@ -745,10 +820,23 @@ export const financeHandlers = [
       });
     return HttpResponse.json({
       error: null,
-      results: body.samples.map((sample) => ({
-        reading: readSample(body.parts, body.unit, sample),
-        clashes: [],
-      })),
+      results: body.samples.map((sample) => {
+        const reading = readSample(body.parts, body.unit, sample);
+        const said = directionWords(
+          body.parts.find((part) => DIRECTION_KINDS.includes(part.kind)) ?? { kind: 'fixed' },
+        );
+        // The same sample with its word swapped (Django swaps the token; the mock its text).
+        const swapped =
+          reading && said.in && said.out
+            ? reading.direction === 'in'
+              ? sample.replace(said.in, said.out)
+              : sample.replace(said.out, said.in)
+            : null;
+        const other = swapped
+          ? { reading: readSample(body.parts, body.unit, swapped), clashes: [], replaces: [] }
+          : null;
+        return { reading, clashes: [], replaces: [], other };
+      }),
     });
   }),
   http.post(`${API}/sms-templates/`, async ({ request }) => {

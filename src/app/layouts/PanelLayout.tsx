@@ -12,6 +12,7 @@ import { panelsFor, rememberPanel } from '@/panels/registry';
 import { panelHref, useNoHiddenNav, type PanelDefinition } from '@/panels/types';
 import { AccountMenu } from './AccountMenu';
 import { NavigationProgress } from './NavigationProgress';
+import { NavBadge } from './NavBadge';
 import { BottomTabs } from './BottomTabs';
 import { PanelFooter } from './PanelFooter';
 import { PanelSwitcher } from './PanelSwitcher';
@@ -114,6 +115,7 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
                       />
                     )}
                     {t(item.label)}
+                    {item.useBadge && <NavBadge use={item.useBadge} />}
                   </>
                 )}
               </NavLink>

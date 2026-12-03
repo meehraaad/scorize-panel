@@ -11,14 +11,14 @@ import { SectionCard } from '@/components/ui/SectionCard';
 import { TOMAN, useFormat } from '@/lib/i18n/useFormat';
 import { paymentQuery, type InvoiceContract, type PaymentData } from './api';
 import { currentRow, useInstalmentViews } from './components/instalmentViews';
-import { Purchase } from './payment/Purchase';
+import { Purchase, type PayMethod } from './payment/Purchase';
 import { Checking, Declined, Expired, Failed, InReview, Result } from './payment/Outcomes';
 
 /**
  * One invoice, from buying to what comes next (canvas "Scorize Payment States"): an instalment, a
  * services purchase, a booked session, a campaign or a seller's invoice. Unpaid: the purchase
  * screen (A1). Then the result with what is left to do (B1), or why it didn't go through (B4, B5),
- * and card transfer's review (C1–C3). `?method=receipt` opens card transfer directly.
+ * and card transfer's review (C1–C3). `?method=online|receipt` picks the method shown first.
  */
 export default function PaymentPage() {
   const id = Number(useParams().id);
@@ -51,7 +51,8 @@ function State({ payment }: { payment: PaymentData }) {
         <Purchase
           payment={payment}
           toman={toman}
-          receipt={!toman || (params.get('method') === 'receipt' && payment.receipt_allowed)}
+          initial={firstMethod(payment, toman, params.get('method'))}
+          openReceipt={params.get('method') === 'receipt'}
         />
       );
     case 'declined':
@@ -67,6 +68,20 @@ function State({ payment }: { payment: PaymentData }) {
     case 'checking':
       return <Checking payment={payment} />;
   }
+}
+
+/**
+ * The method shown first: the one asked for in the link (`?method=`, kept through the login), else
+ * the seller's choice, else online when the bank can take it. Only an open one is ever picked.
+ */
+function firstMethod(payment: PaymentData, toman: boolean, asked: string | null): PayMethod {
+  const open = (method: string | null): method is PayMethod =>
+    method === 'online'
+      ? toman && payment.online_allowed
+      : method === 'receipt' && (payment.receipt_allowed || (toman && payment.transfer_allowed));
+  if (open(asked)) return asked;
+  if (open(payment.preferred_method)) return payment.preferred_method;
+  return open('online') ? 'online' : 'receipt';
 }
 
 /**

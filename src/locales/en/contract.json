@@ -160,6 +160,7 @@
       "tooBig": "This file is {{size}}. The limit is {{max}}; choose a smaller file.",
       "badType": "This file type isn't accepted. Choose a PDF, or a JPG or PNG photo.",
       "pickFirst": "Choose the receipt file first.",
+      "accountClosed": "This invoice's account just changed. If you haven't paid yet, pay to the new card above; if you already paid, contact your sales adviser.",
       "toOnline": "Switch to online payment",
       "submit": "Upload receipt",
       "sending": "Uploading…",
@@ -339,18 +340,41 @@
       "loginReceipt": "Sign in and pay by card transfer",
       "withPhone": "Sign in with",
       "loginNote": "and you'll come back to this invoice, where you can enter a discount code and see your wallet credit.",
+      "loginNoteSeller": "and you'll come back to this invoice to choose how to pay.",
       "paidLogin": "Your sign-in on this browser has expired. Sign in to see what's next for this purchase.",
       "loginContinue": "Sign in and continue",
       "sum": "Total",
       "instalmentOf": "Instalment {{n}} of {{count}}",
       "seller": "Seller: {{name}}",
-      "for": "For {{customer}}"
+      "for": "For {{customer}}",
+      "previewTitle": "Preview of {{name}}'s invoice",
+      "previewText": "This is what the customer sees at this link, and where they pay online or by card transfer. You can only view it.",
+      "otherTitle": "This invoice belongs to another account",
+      "otherText": "You can only view it. It is paid from the account it was made for.",
+      "intent": {
+        "online": "Bank gateway, right now",
+        "receipt": "Transfer and send the receipt"
+      }
     },
     "cart": {
       "remove": "Remove “{{label}}” from the cart",
       "removed": "“{{label}}” was removed from the cart.",
       "error": "The item wasn't removed. Try again.",
       "more": "Add another purchase to this cart"
+    },
+    "choose": {
+      "title": "How will you pay?",
+      "online": "Online payment",
+      "receipt": "Card transfer",
+      "onlineText": "Pay on the secure gateway with any Shetab bank card. You come back to this page afterwards.",
+      "receiptText": "Transfer the exact amount to the card below, then send the receipt or the bank's SMS. Finance checks it and lets you know.",
+      "vpnHint": "Outside Iran or with a VPN on, the gateway won't open; choose card transfer.",
+      "vpnHintOnly": "If a VPN is on, turn it off first; the gateway opens only from Iran.",
+      "continue": "Continue to the gateway · {{amount}}",
+      "belowMinimum": "The gateway can't take this amount; pay by card transfer.",
+      "none": "This invoice can't be paid any way right now. Message your seller.",
+      "invoiceTotal": "Invoice total",
+      "yourCredit": "From your wallet credit"
     },
     "transfer": {
       "back": "Change payment method",

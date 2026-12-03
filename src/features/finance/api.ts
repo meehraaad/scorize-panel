@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
-import { monthRange, toValue, type CalendarKind } from '@/lib/calendar';
+import { monthRange, type CalendarKind } from '@/lib/calendar';
 
 /**
  * The finance panel (lang `api/finance/v1/`, finance phase 1 «ورودی‌ها»): card-transfer receipts and
@@ -67,10 +67,27 @@ export interface Page<T> {
 /** An account without its numbers (what sellers and the lists show). */
 export interface MaskedAccount {
   id: number;
+  /** Its nickname («ملت شرکت»): the one label staff pages show (bank and tail are its details). */
+  name: string;
   title: string;
   bank: string;
   tail: string;
+  /** Its card's colour, picked by its holder; '' (or missing in older answers): its bank's. */
+  color?: CardTone | '';
 }
+
+/** The account cards' colours (design board «حساب‌ها و صندوق‌ها»), `Wallet.Color` in Django. */
+export const CARD_TONES = [
+  'wine',
+  'navy',
+  'bronze',
+  'forest',
+  'teal',
+  'violet',
+  'slate',
+  'rust',
+] as const;
+export type CardTone = (typeof CARD_TONES)[number];
 
 export type AccountKind = 'account' | 'cash';
 
@@ -199,15 +216,6 @@ export interface ReceivedData extends Page<ReceivedRow> {
   totals: { currency: Currency; amount: number; count: number }[];
 }
 
-export interface ReceivedFilter {
-  from?: string | undefined;
-  to?: string | undefined;
-  currency?: Currency | undefined;
-  method?: ReceivedMethod | undefined;
-  account?: number | undefined;
-  page?: number | undefined;
-}
-
 export type MatchState = 'one' | 'none' | 'several';
 export type DecisionAction = 'confirm' | 'decline' | 'auto_confirm' | 'reopen';
 
@@ -250,60 +258,6 @@ export interface ReceiptRow {
   can_decide: boolean;
 }
 
-/** «همه» or «حساب‌های من» on the review page's lists. */
-export type Scope = 'all' | 'mine';
-
-export interface ReviewFilter {
-  page?: number;
-  scope?: 'mine';
-  account?: number;
-}
-
-export interface ReceiptsData extends Page<ReceiptRow> {
-  /** Of these (account filter applied), those to my accounts. */
-  mine_count: number;
-  /** The active bank accounts to filter by, mine first. */
-  accounts: (MaskedAccount & { mine: boolean })[];
-}
-
-export type ReviewTab = 'receipts' | 'deposits' | 'expenses';
-
-/**
- * What the review page shows for its address (`?tab=&page=&scope=mine&account=`): the open tab
- * («فاکتورهای هزینه» only with an expense key) and each list's query. The route loads the same.
- */
-export const reviewQueriesOf = (params: URLSearchParams, seesExpenses: boolean) => {
-  const asked = params.get('tab');
-  const tab: ReviewTab =
-    asked === 'deposits'
-      ? 'deposits'
-      : asked === 'expenses' && seesExpenses
-        ? 'expenses'
-        : 'receipts';
-  const paged = reviewFilterOf(params);
-  const { page = 1, ...filter } = paged;
-  return {
-    tab,
-    page,
-    filter,
-    paged,
-    receipts: receiptsQuery(tab === 'receipts' ? paged : filter),
-    deposits: depositsQuery(tab === 'deposits' ? page : 1),
-    expenses: tab === 'expenses' ? expenseInvoicesQuery(paged) : null,
-  };
-};
-
-/** The review page's filter from its address (`?page=&scope=mine&account=`). */
-export const reviewFilterOf = (params: URLSearchParams): ReviewFilter => {
-  const page = Number(params.get('page')) || 1;
-  const account = Number(params.get('account')) || undefined;
-  return {
-    ...(page > 1 && { page }),
-    ...(params.get('scope') === 'mine' && { scope: 'mine' as const }),
-    ...(account && { account }),
-  };
-};
-
 /** A bank deposit that fits a receipt row, as Django sends it with the row. */
 export interface MatchingDeposit {
   id: number;
@@ -327,6 +281,8 @@ export interface SuggestedPayment {
 }
 
 export interface Deposit {
+  /** Pasted by its holder in the panel, not forwarded by a phone (lang `deposits.paste`). */
+  pasted?: boolean;
   id: number;
   account: MaskedAccount;
   /** Tomans. */
@@ -354,9 +310,14 @@ export interface Deposit {
   holder: string | null;
 }
 
-/** `keyword` is the older money-in word (read as `keyword_in`); a template has one direction word. */
+/**
+ * `direction` is the one place the bank says which way the money went, with its word for each way
+ * (`in`, `out`; either may be empty): one template reads a bank's money in and out. The older
+ * one-way kinds `keyword` / `keyword_in` (money in) and `keyword_out` still read.
+ */
 export type PartKind =
   | 'fixed'
+  | 'direction'
   | 'keyword'
   | 'keyword_in'
   | 'keyword_out'
@@ -374,6 +335,10 @@ export interface SmsPart {
   kind: PartKind;
   text?: string;
   shape?: PartShape;
+  /** `direction`: the bank's word for money in. */
+  in?: string;
+  /** `direction`: the bank's word for money out. */
+  out?: string;
 }
 
 export type TemplateStatus = 'draft' | 'active' | 'archived';
@@ -424,10 +389,21 @@ export interface SmsReading {
   reference?: string;
 }
 
+export interface DryRunRow {
+  reading: SmsReading | null;
+  /** Active templates that would read it too. */
+  clashes: number[];
+  /** Active templates that read it the same: activating this one archives them (an old in/out half). */
+  replaces: number[];
+}
+
 export interface DryRun {
   /** Why the parts don't compile. */
   error: string | null;
-  results: { reading: SmsReading | null; clashes: number[] }[];
+  results: (DryRunRow & {
+    /** The same message in the other direction (its word swapped), when the template has both words. */
+    other: DryRunRow | null;
+  })[];
 }
 
 const searchOf = (values: Record<string, string | number | undefined>) => {
@@ -437,43 +413,6 @@ const searchOf = (values: Record<string, string | number | undefined>) => {
   const text = params.toString();
   return text ? `?${text}` : '';
 };
-
-export const receiptsQuery = (filter: ReviewFilter = {}) =>
-  queryOptions({
-    queryKey: [...FINANCE_KEY, 'receipts', filter],
-    queryFn: ({ signal }) =>
-      api<ReceiptsData>(`${FINANCE_API}/receipts/${searchOf({ ...filter })}`, { signal }),
-  });
-
-/** «فاکتورهای هزینه»: the expenses with an invoice file that I may see, newest first. */
-export const expenseInvoicesQuery = (filter: ReviewFilter = {}) =>
-  queryOptions({
-    queryKey: [...FINANCE_KEY, 'expense-invoices', filter],
-    queryFn: ({ signal }) =>
-      api<Page<Expense & { may_change: boolean }> & { mine_count: number }>(
-        `${FINANCE_API}/expenses/${searchOf({ ...filter, file: 1 })}`,
-        { signal },
-      ),
-  });
-
-export const depositsQuery = (page = 1) =>
-  queryOptions({
-    queryKey: [...FINANCE_KEY, 'deposits', page],
-    queryFn: ({ signal }) =>
-      api<Page<Deposit>>(
-        `${FINANCE_API}/deposits/${searchOf({ page: page > 1 ? page : undefined })}`,
-        {
-          signal,
-        },
-      ),
-  });
-
-export const receivedQuery = (filter: ReceivedFilter) =>
-  queryOptions({
-    queryKey: [...FINANCE_KEY, 'received', filter],
-    queryFn: ({ signal }) =>
-      api<ReceivedData>(`${FINANCE_API}/received/${searchOf({ ...filter })}`, { signal }),
-  });
 
 export const receivedDetailQuery = (id: number) =>
   queryOptions({
@@ -538,41 +477,13 @@ export const templatesQuery = queryOptions({
   queryFn: ({ signal }) => api<SmsTemplate[]>(`${FINANCE_API}/sms-templates/`, { signal }),
 });
 
-export type ReceivedPeriod = 'today' | 'month' | 'last' | 'range';
-export const RECEIVED_PERIODS: readonly ReceivedPeriod[] = ['today', 'month', 'last', 'range'];
-
-/**
- * The received list's filter, read from the page address (so the route's page data reads the same):
- * `period` today, this month (the default), last month (calendar months: Jalali in Persian) or a
- * `range` with its own `from` and `to`.
- */
-export function receivedFilterOf(params: URLSearchParams, kind: CalendarKind): ReceivedFilter {
-  const currency = params.get('currency');
-  const method = params.get('method');
-  const account = Number(params.get('account'));
-  const page = Number(params.get('page'));
-  const period = periodOf(params);
-  const today = toValue(new Date(), false);
-  const days =
-    period === 'today'
-      ? { from: today, to: today }
-      : period === 'range'
-        ? { from: params.get('from') ?? undefined, to: params.get('to') ?? undefined }
-        : monthRange(kind, period === 'last' ? -1 : 0);
-  return {
-    from: days.from,
-    to: days.to,
-    currency: currency && currency in CURRENCY_CODE ? (currency as Currency) : undefined,
-    method: method === 'online' || method === 'card' || method === 'unknown' ? method : undefined,
-    account: Number.isInteger(account) && account > 0 ? account : undefined,
-    page: Number.isInteger(page) && page > 1 ? page : undefined,
-  };
-}
-
-export function periodOf(params: URLSearchParams): ReceivedPeriod {
-  const value = params.get('period');
-  return RECEIVED_PERIODS.find((period) => period === value) ?? 'month';
-}
+/** The built-in banks' starting templates not added yet, by name (lang `sms_defaults.py`). */
+export const presetsQuery = queryOptions({
+  queryKey: [...TEMPLATES_KEY, 'presets'],
+  staleTime: SETTINGS_STALE,
+  queryFn: ({ signal }) =>
+    api<{ missing: string[] }>(`${FINANCE_API}/sms-templates/presets/`, { signal }),
+});
 
 // Money out (lang `outgoing.py`, `expenses.py`, finance phase 2 part 5).
 
@@ -669,71 +580,7 @@ export interface ExpenseChange {
   at: string;
 }
 
-export type OutgoingTab = 'open' | 'all';
-export type OutgoingSource = 'sms' | 'manual';
-
-export interface OutgoingFilter {
-  tab: OutgoingTab;
-  source?: OutgoingSource | undefined;
-  account?: number | undefined;
-  currency?: Currency | undefined;
-  from?: string | undefined;
-  to?: string | undefined;
-  page?: number | undefined;
-}
-
-/**
- * «خروجی‌ها»'s filter, read from the page address: the «نیاز به توضیح» tab first, any time unless a
- * period is picked (the periods of «دریافت‌ها»).
- */
-export function outgoingFilterOf(params: URLSearchParams, kind: CalendarKind): OutgoingFilter {
-  const source = params.get('source');
-  const currency = params.get('currency');
-  const account = Number(params.get('account'));
-  const page = Number(params.get('page'));
-  const period = params.get('period');
-  const today = toValue(new Date(), false);
-  const days =
-    period === 'today'
-      ? { from: today, to: today }
-      : period === 'month' || period === 'last'
-        ? monthRange(kind, period === 'last' ? -1 : 0)
-        : period === 'range'
-          ? { from: params.get('from') ?? undefined, to: params.get('to') ?? undefined }
-          : { from: undefined, to: undefined };
-  return {
-    tab: params.get('tab') === 'all' ? 'all' : 'open',
-    source: source === 'sms' || source === 'manual' ? source : undefined,
-    currency: currency && currency in CURRENCY_CODE ? (currency as Currency) : undefined,
-    account: Number.isInteger(account) && account > 0 ? account : undefined,
-    from: days.from,
-    to: days.to,
-    page: Number.isInteger(page) && page > 1 ? page : undefined,
-  };
-}
-
-export type OutgoingPeriod = 'any' | 'today' | 'month' | 'last' | 'range';
-export const OUTGOING_PERIODS: readonly OutgoingPeriod[] = [
-  'any',
-  'today',
-  'month',
-  'last',
-  'range',
-];
-
-export function outgoingPeriodOf(params: URLSearchParams): OutgoingPeriod {
-  const value = params.get('period');
-  return OUTGOING_PERIODS.find((period) => period === value) ?? 'any';
-}
-
 export const OUTGOING_KEY = [...FINANCE_KEY, 'outgoing'] as const;
-
-export const outgoingQuery = (filter: OutgoingFilter) =>
-  queryOptions({
-    queryKey: [...OUTGOING_KEY, filter],
-    queryFn: ({ signal }) =>
-      api<OutgoingData>(`${FINANCE_API}/outgoing/${searchOf({ ...filter })}`, { signal }),
-  });
 
 export const expenseAccountsQuery = queryOptions({
   queryKey: [...FINANCE_KEY, 'expense-accounts'],

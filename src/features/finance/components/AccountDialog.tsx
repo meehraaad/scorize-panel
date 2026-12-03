@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ColleagueSearch } from '@/components/tasks/ColleagueSearch';
 import { Button } from '@/components/ui/Button';
@@ -8,7 +8,15 @@ import { TextField } from '@/components/ui/TextField';
 import { fieldErrors } from '@/lib/api/fieldErrors';
 import type { Colleague } from '@/lib/tasks/api';
 import { toast } from '@/lib/toast';
-import { CURRENCY_CODE, type Account, type AccountKind, type Currency } from '../api';
+import {
+  CARD_TONES,
+  CURRENCY_CODE,
+  type Account,
+  type AccountKind,
+  type CardTone,
+  type Currency,
+} from '../api';
+import { TONE_CLASS } from '../cardTone';
 import { financeError } from '../errors';
 import { useEditAccount, useNewAccount, type AccountWrite } from '../mutations';
 
@@ -43,6 +51,8 @@ export default function AccountDialog({
   const [kind, setKind] = useState<AccountKind>(account?.kind ?? 'account');
   const [currency, setCurrency] = useState<Currency>(account?.currency ?? 'toman');
   const [description, setDescription] = useState(account?.description ?? '');
+  const [color, setColor] = useState<CardTone | ''>(account?.color ?? '');
+  const colorName = useId();
   const [owner, setOwner] = useState<Colleague[]>(
     account ? [{ id: account.manager.id, name: account.manager.name, role: '' }] : [],
   );
@@ -57,6 +67,7 @@ export default function AccountDialog({
 
   const submit = () => {
     const body: AccountWrite = { title: title.trim(), holder_name: holder.trim(), description };
+    if (color !== (account?.color ?? '')) body.color = color;
     if (card !== (account?.card_number ?? '')) body.card_number = card.trim() || null;
     if (iban !== (account?.iban ?? '')) body.iban = iban.trim() || null;
     if (manager) {
@@ -168,6 +179,39 @@ export default function AccountDialog({
             error={errors.currency}
             options={CURRENCIES.map((value) => ({ value, label: t(`currency.${value}`) }))}
           />
+        )}
+        {kind === 'account' && (
+          <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+            <legend className="mb-2 text-[15px] font-medium">{t('accountDialog.color')}</legend>
+            <div className="flex flex-wrap gap-2">
+              <label className="flex h-11 cursor-pointer items-center rounded-full px-4 text-sm shadow-[inset_0_0_0_1px_var(--line-2)] has-checked:bg-hero has-checked:text-on-hero has-checked:shadow-none has-focus-visible:outline-2 has-focus-visible:outline-focus">
+                <input
+                  type="radio"
+                  name={colorName}
+                  className="sr-only"
+                  checked={color === ''}
+                  onChange={() => setColor('')}
+                />
+                {t('accountDialog.colorAuto')}
+              </label>
+              {CARD_TONES.map((tone) => (
+                <label
+                  key={tone}
+                  title={t(`accountDialog.colors.${tone}`)}
+                  className={`size-11 cursor-pointer rounded-full ring-offset-2 ring-offset-surface has-checked:ring-2 has-checked:ring-text has-focus-visible:outline-2 has-focus-visible:outline-focus ${TONE_CLASS[tone]}`}
+                >
+                  <input
+                    type="radio"
+                    name={colorName}
+                    className="sr-only"
+                    aria-label={t(`accountDialog.colors.${tone}`)}
+                    checked={color === tone}
+                    onChange={() => setColor(tone)}
+                  />
+                </label>
+              ))}
+            </div>
+          </fieldset>
         )}
         <TextAreaField
           label={t('accountDialog.description')}

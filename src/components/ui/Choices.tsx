@@ -50,6 +50,8 @@ export interface Choice<T extends string> {
   hint?: string | undefined;
   /** `cards`: more under the hint (a kind of contract's services and price). */
   extra?: ReactNode;
+  /** Shown but not pickable now (the hint says why). */
+  disabled?: boolean | undefined;
 }
 
 /**
@@ -92,11 +94,15 @@ export function ChoiceGroup<T extends string>({
         {options.map((option) => (
           // `relative`: the hidden radio stays inside its label, so it never stretches a scrolling
           // ancestor (a phone sheet scrolled as a whole, its footer left mid-screen).
-          <label key={option.value} className={`relative ${LOOKS[look].item}`}>
+          <label
+            key={option.value}
+            className={`relative ${LOOKS[look].item} has-disabled:cursor-not-allowed has-disabled:opacity-50`}
+          >
             <input
               type="radio"
               name={name}
               value={option.value}
+              disabled={option.disabled}
               checked={value === option.value}
               onChange={() => onChange(option.value)}
               className="sr-only"

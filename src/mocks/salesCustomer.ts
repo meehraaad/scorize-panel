@@ -7,11 +7,13 @@ import type {
   Offer,
   OfferData,
   Product,
+  QuoteInput,
   SaleQuote,
+  SaleResult,
 } from '@/features/sales/api';
 import { recordVersion } from './agreement';
 export { finalText, valuesOf } from './contractText';
-import { notFound } from './session';
+import { notFound, storage } from './session';
 import { ERFAN, failed, stateOrError, type SalesState } from './sales';
 import { addPayment, staffData } from './staff';
 
@@ -33,8 +35,8 @@ const inDays = (days: number, hour: number) => {
 const WALLETS = [1, 2];
 /** The sellable accounts, masked as Django sends them with the products (`finance.accounts.masked`). */
 const ACCOUNTS = [
-  { id: 1, title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
-  { id: 2, title: 'سامان، فروش', bank: 'سامان', tail: '9012' },
+  { id: 1, name: 'ملت، حساب اصلی', title: 'ملت، حساب اصلی', bank: 'ملت', tail: '4421' },
+  { id: 2, name: 'سامان، فروش', title: 'سامان، فروش', bank: 'سامان', tail: '9012' },
 ];
 /** The account the last card-transfer sale went to (tests read it). */
 let lastSaleWallet: number | null = null;
@@ -141,22 +143,56 @@ const products = (): Product[] =>
       : product,
   );
 
-/** Discount codes: 10% off, or one the customer already used. */
-const CODES: Record<string, number | 'used_by_user'> = { SCORIZE10: 10, USED: 'used_by_user' };
+/** finance.settings.PAYPING_MIN_AMOUNT: the gateway takes nothing smaller. */
+const GATEWAY_MINIMUM = 10_000;
 
-function quoteOf(items: number[], code?: string): SaleQuote {
-  const subtotal = PRODUCTS.filter((product) => items.includes(product.id)).reduce(
+const creditOf = (customer: number) => staffData().users.get(customer)?.credit ?? 0;
+/** Reza (user 4, can_assign_to_seller), as in `salesManager.ts`: only a sales manager sells for 0. */
+const givesAway = (quote: SaleQuote) =>
+  quote.agreed === 0 && quote.standard > 0 && storage.get() !== 4;
+
+/** lang `finance.pricing.agreed_quote`: S, G (S when none), C = min(credit, G), P = G − C. */
+function quoteOf(customer: number, items: number[], agreed?: number | null, useCredit = true) {
+  const standard = PRODUCTS.filter((product) => items.includes(product.id)).reduce(
     (sum, product) => sum + product.price,
     0,
   );
-  const rule = code ? CODES[code.toUpperCase()] : undefined;
-  if (code && rule === undefined)
-    return { subtotal, discount: 0, total: subtotal, discount_error: 'invalid' };
-  if (rule === 'used_by_user')
-    return { subtotal, discount: 0, total: subtotal, discount_error: 'used_by_user' };
-  const discount = rule ? Math.round((subtotal * rule) / 100) : 0;
-  return { subtotal, discount, total: subtotal - discount, discount_error: null };
+  const total = agreed ?? standard;
+  const credit = useCredit ? Math.min(creditOf(customer), total) : 0;
+  const payable = total - credit;
+  const below = payable > 0 && payable < GATEWAY_MINIMUM;
+  const quote: SaleQuote = {
+    standard,
+    agreed: total,
+    credit,
+    payable,
+    online_allowed: payable > 0 && !below,
+    reason: payable === 0 ? 'paid_by_credit' : below ? 'below_minimum' : null,
+  };
+  return quote;
 }
+
+/** Largest remainder over the standard prices (equal shares for an all-zero basket). */
+function allocate(total: number, weights: number[]) {
+  const sum = weights.reduce((acc, weight) => acc + weight, 0);
+  const parts = sum
+    ? weights.map((weight) => (total * weight) / sum)
+    : weights.map(() => total / weights.length);
+  const floors = parts.map(Math.floor);
+  let left = total - floors.reduce((acc, part) => acc + part, 0);
+  const order = parts
+    .map((part, index) => ({ index, rest: part - Math.floor(part) }))
+    .sort((x, y) => y.rest - x.rest || x.index - y.index);
+  for (const { index } of order) {
+    if (left <= 0) break;
+    floors[index] = (floors[index] ?? 0) + 1;
+    left -= 1;
+  }
+  return floors;
+}
+
+/** The answers already given per `Idempotency-Key`: a repeat gets the same sale. */
+const sales = new Map<string, SaleResult>();
 
 const ERFAN_FILE: ApplyFile = {
   status: 'در حال اپلای',
@@ -447,11 +483,29 @@ export const salesCustomerHandlers = [
     return failed(data) ? data : HttpResponse.json({ products: products(), accounts: ACCOUNTS });
   }),
 
-  http.post(`${BASE}/customers/:id/sell/quote/`, async ({ request }) => {
+  http.get(`${BASE}/products/:id/slots/`, ({ params }) => {
+    const item = products().find((product) => product.id === Number(params.id));
+    return item ? HttpResponse.json(item.slots) : notFound();
+  }),
+
+  http.get(`${BASE}/customers/:id/sell/:payment/`, ({ params }) => {
+    const sale = [...sales.values()].find((value) => value.payment === Number(params.payment));
+    return sale ? HttpResponse.json(sale) : notFound();
+  }),
+
+  http.post(`${BASE}/customers/:id/sell/quote/`, async ({ params, request }) => {
     const data = stateOrError();
     if (failed(data)) return data;
-    const body = (await request.json()) as Pick<NewSale, 'products' | 'discount_code'>;
-    return HttpResponse.json(quoteOf(body.products, body.discount_code));
+    const body = (await request.json()) as QuoteInput & { discount_code?: string };
+    if (body.discount_code)
+      return HttpResponse.json(
+        { discount_code: ['A seller agrees the price instead.'] },
+        { status: 400 },
+      );
+    const quote = quoteOf(Number(params.id), body.products, body.agreed_amount, body.use_credit);
+    return HttpResponse.json(
+      givesAway(quote) ? { ...quote, online_allowed: false, reason: 'needs_manager' } : quote,
+    );
   }),
 
   http.post(`${BASE}/customers/:id/sell/`, async ({ params, request }) => {
@@ -459,7 +513,20 @@ export const salesCustomerHandlers = [
     if (failed(data)) return data;
     const item = customerOrError(data, params.id);
     if (!item) return notFound();
-    const sale = (await request.json()) as NewSale;
+    const key = request.headers.get('Idempotency-Key') ?? '';
+    const done = sales.get(key);
+    if (done) return HttpResponse.json(done);
+    const sale = (await request.json()) as NewSale & { discount_code?: string };
+    if (sale.discount_code)
+      return HttpResponse.json(
+        { discount_code: ['A seller agrees the price instead.'] },
+        { status: 400 },
+      );
+    if (
+      sale.agreed_amount !== undefined &&
+      (!Number.isInteger(sale.agreed_amount) || sale.agreed_amount < 0)
+    )
+      return HttpResponse.json({ agreed_amount: ['invalid'] }, { status: 400 });
     const chosen = PRODUCTS.filter((product) => sale.products.includes(product.id));
     if (chosen.length === 0) return HttpResponse.json({ products: ['required'] }, { status: 400 });
     if (chosen.some((product) => product.category === 'consultation') && !sale.slot)
@@ -467,19 +534,58 @@ export const salesCustomerHandlers = [
     // Django: only a card transfer goes to an account, and only a sellable one.
     if (sale.wallet !== undefined && (sale.method !== 'receipt' || !WALLETS.includes(sale.wallet)))
       return HttpResponse.json({ wallet: ['invalid'] }, { status: 400 });
+    const quote = quoteOf(item.id, sale.products, sale.agreed_amount, sale.use_credit);
+    if (
+      sale.expected &&
+      (sale.expected.agreed !== quote.agreed ||
+        sale.expected.credit !== quote.credit ||
+        sale.expected.payable !== quote.payable)
+    )
+      return HttpResponse.json({ code: 'quote_changed', quote }, { status: 409 });
+    if (givesAway(quote))
+      return HttpResponse.json(
+        { detail: 'Only a sales manager sells for free.', code: 'agreed_zero' },
+        { status: 403 },
+      );
+    if (sale.method === 'online' && quote.reason === 'below_minimum')
+      return HttpResponse.json(
+        { agreed_amount: ['Too small for the bank gateway.'] },
+        { status: 400 },
+      );
     lastSaleWallet = sale.method === 'receipt' ? (sale.wallet ?? null) : null;
-    // Django keeps one invoice per product; a discount lowers the invoices' amounts.
-    const { total, subtotal } = quoteOf(sale.products, sale.discount_code);
+    // One invoice per product, each the cash part of its share of the agreed total.
+    const shares = allocate(
+      quote.payable,
+      chosen.map((product) => product.price),
+    );
+    const paid = quote.payable === 0;
     const id = addPayment(
       item.id,
-      chosen.map((product) => ({
+      chosen.map((product, index) => ({
         title: product.title,
-        price: Math.round((product.price * total) / (subtotal || 1)),
+        price: shares[index] ?? 0,
         category: product.category,
       })),
       sale.method,
+      { paid, wallet: sale.method === 'receipt' ? (sale.wallet ?? WALLETS[0]) : undefined },
     );
-    return HttpResponse.json({ payment: id }, { status: 201 });
+    const answer: SaleResult = {
+      payment: id,
+      status: paid ? 'paid' : 'pending',
+      link: new URL(`/panel/pay/TOKEN${String(id)}`, window.location.origin).href,
+      amount: quote.payable,
+      currency: 'IRT',
+      method: sale.method,
+      assigned_account:
+        ACCOUNTS.find((account) => account.id === (sale.wallet ?? WALLETS[0])) ?? null,
+      credit: quote.credit,
+      agreed: quote.agreed,
+      standard: quote.standard,
+      lines: chosen.map((product, index) => ({ label: product.title, amount: shares[index] ?? 0 })),
+      factor: null,
+    };
+    if (key) sales.set(key, answer);
+    return HttpResponse.json(answer, { status: 201 });
   }),
 
   http.get(`${BASE}/customers/:id/offer/`, ({ params, request }) => {

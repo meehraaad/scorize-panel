@@ -32,6 +32,7 @@ const box = (
   kind: 'cash' | 'account' = 'cash',
 ): MockBox => ({
   id,
+  name: title,
   title,
   bank: '',
   tail: '',
@@ -49,6 +50,7 @@ let nextId = 80;
 
 const side = (item: MockBox) => ({
   id: item.id,
+  name: item.title,
   title: item.title,
   bank: item.bank,
   tail: item.tail,
@@ -202,6 +204,9 @@ function cash(): CashData {
     give_to: boxes.map(option),
   };
 }
+
+/** `cash/`'s answer for the signed-in user (null without the accounts key). */
+export const cashState = (): CashData | null => (managesAll() ? cash() : null);
 
 export const cashHandlers = [
   http.get(`${API}/cash/`, () => (managesAll() ? HttpResponse.json(cash()) : forbidden())),

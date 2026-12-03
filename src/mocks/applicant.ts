@@ -766,7 +766,16 @@ const item = (label: string, price: number, extra: Partial<PaymentItem> = {}): P
   ...extra,
 });
 
+/** lang `online_allowed`: unpaid, toman, at least the bank's minimum (10,000 toman). */
+const onlineAllowed = (payment: PaymentData) =>
+  payment.status === 'unpaid' && (payment.currency ?? 'IRT') === 'IRT' && payment.amount >= 10_000;
+
 const invoice = (id: number, extra: Partial<PaymentData>): PaymentData => {
+  const made = draftInvoice(id, extra);
+  return { ...made, online_allowed: extra.online_allowed ?? onlineAllowed(made) };
+};
+
+const draftInvoice = (id: number, extra: Partial<PaymentData>): PaymentData => {
   const items = extra.items ?? [];
   const total = items.reduce((sum, row) => sum + row.amount + row.credit, 0);
   return {
@@ -788,7 +797,8 @@ const invoice = (id: number, extra: Partial<PaymentData>): PaymentData => {
     amount: total,
     currency: 'IRT',
     created_at: hoursAgo(26),
-    expires_at: null,
+    // A seller's invoice has three days (Django's HANDLED_PAYMENT_EXPIRY_TIME).
+    expires_at: hoursAgo(26 - 72),
     paid_at: null,
     ref_id: null,
     seller: SELLER,
@@ -806,6 +816,8 @@ const invoice = (id: number, extra: Partial<PaymentData>): PaymentData => {
     transfer_extra: 0,
     transfer_allowed: false,
     contract: null,
+    preferred_method: null,
+    online_allowed: true,
     ...extra,
   };
 };
@@ -2624,6 +2636,11 @@ export const applicantHandlers = [
     if (!payment) return notFound();
     if (!['unpaid', 'declined'].includes(payment.status))
       return HttpResponse.json({ detail: 'Not payable.' }, { status: 409 });
+    if (payment.amount < 10_000)
+      return HttpResponse.json(
+        { detail: 'Too small for the bank gateway.', code: 'below_minimum' },
+        { status: 409 },
+      );
     const now = new Date().toISOString();
     Object.assign(payment, {
       amount: payment.amount - payment.transfer_extra,
@@ -2700,6 +2717,16 @@ export const applicantHandlers = [
       phone: user ? null : '0912●●●6789',
       payment_id: user === SARA ? payment.id : null,
       other_account: user !== null && user !== SARA,
+      // Every other mock login is staff (handlers.ts): the seller checking their customer's link.
+      staff_view: user !== null && user !== SARA,
+      methods: (
+        [
+          ['online', payment.status === 'unpaid' && payment.online_allowed],
+          ['receipt', payment.status === 'unpaid' && payment.receipt_allowed],
+        ] as const
+      )
+        .filter(([, open]) => open)
+        .map(([name]) => name),
       instalment:
         payment.installment === null
           ? null

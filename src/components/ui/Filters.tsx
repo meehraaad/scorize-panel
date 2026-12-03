@@ -36,7 +36,11 @@ export function FilterTabs<T extends string>({
         >
           {option.label}
           {option.count !== undefined && (
-            <span className="text-[13px] font-normal text-text-2">{option.count}</span>
+            <span
+              className={`text-[13px] font-normal ${look === 'pills' && value === option.value ? 'text-on-hero-2' : 'text-text-2'}`}
+            >
+              {option.count}
+            </span>
           )}
         </button>
       ))}

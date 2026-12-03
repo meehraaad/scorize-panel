@@ -60,18 +60,31 @@ export function DepositDetail({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        {!inSheet && (
-          <h2 className="m-0 font-display text-lg font-bold">
-            {t('deposits.rowLabel', { id: f.digits(String(deposit.id)) })}
-          </h2>
-        )}
-        <Chip tone={DEPOSIT_TONE[deposit.state]}>{t(`deposits.state.${deposit.state}`)}</Chip>
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <span className="self-start">
+            <Chip tone={DEPOSIT_TONE[deposit.state]}>{t(`deposits.state.${deposit.state}`)}</Chip>
+          </span>
+          {!inSheet && (
+            <h2 className="m-0 font-display text-[22px] font-extrabold">
+              {t('deposits.rowLabel', { id: f.digits(String(deposit.id)) })}
+            </h2>
+          )}
+        </div>
+        <span className="flex flex-col items-end">
+          <strong className="text-[30px] leading-[1.1] font-extrabold tabular-nums">
+            {f.number(deposit.amount)}
+          </strong>
+          <span className="text-[13px] text-text-2">{t('currency.toman')}</span>
+        </span>
       </div>
-      <dl className="m-0 grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+      <dl className="m-0 grid overflow-hidden rounded-2xl text-[13px] shadow-[inset_0_0_0_1px_var(--hair)] sm:grid-cols-[auto_1fr]">
         {facts.map((fact) => (
-          <div key={fact.key} className="contents">
-            <dt className="text-text-2">{t(`deposits.fact.${fact.key}`)}</dt>
-            <dd className="m-0 tabular-nums">{fact.value}</dd>
+          <div
+            key={fact.key}
+            className="contents [&:first-child>*]:border-t-0 [&>*]:border-t [&>*]:border-hair"
+          >
+            <dt className="px-4 py-2.5 text-text-2">{t(`deposits.fact.${fact.key}`)}</dt>
+            <dd className="m-0 px-4 py-2.5 font-semibold tabular-nums">{fact.value}</dd>
           </div>
         ))}
       </dl>

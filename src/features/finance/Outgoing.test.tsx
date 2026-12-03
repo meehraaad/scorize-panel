@@ -15,36 +15,43 @@ const loginAs = (id: number) => {
   localStorage.setItem('scorize.mock.session', String(id));
 };
 
-describe('money out («خروجی‌ها»)', () => {
+/** The expense form's account: cards to tap for a few accounts, a select past four. */
+async function pickAccount(
+  user: ReturnType<typeof userEvent.setup>,
+  dialog: HTMLElement,
+  id: string,
+  name: RegExp,
+) {
+  const select = await within(dialog)
+    .findByRole('combobox', { name: 'از کدام حساب' })
+    .catch(() => null);
+  if (select) await user.selectOptions(select, id);
+  else await user.click(within(dialog).getByRole('radio', { name }));
+}
+
+describe('money out, in «تراکنش‌ها»', () => {
   beforeEach(async () => {
     localStorage.clear();
     await i18n.changeLanguage('fa');
   });
 
-  it('lists the withdrawals waiting for an explanation first', async () => {
+  it('lists the withdrawals waiting for an explanation with the money out', async () => {
     loginAs(AMIR);
-    renderApp('/finance/outgoing');
-    expect(await screen.findByRole('heading', { name: 'خروجی‌ها', level: 1 })).toBeInTheDocument();
-    const list = screen.getByRole('list');
-    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(list).getByText(/منتظر توضیح مریم صادقی/)).toBeInTheDocument();
-    expect(within(list).getByText(/شاید همان «خرید پذیرایی جلسه» باشد/)).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'نیاز به توضیح (۲)' })).toBeChecked();
-    const view = screen.getByRole('group', { name: 'نمای خروجی‌ها' });
-    await userEvent.setup().click(within(view).getByRole('radio', { name: 'همه' }));
-    await waitFor(() => {
-      expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(5);
-    });
-    expect(screen.getByText('اجارهٔ آذر دفتر', { exact: false })).toBeInTheDocument();
+    renderApp('/finance/transactions?tab=out');
+    expect(await screen.findByRole('heading', { name: 'تراکنش‌ها', level: 1 })).toBeInTheDocument();
+    const waiting = await screen.findAllByRole('button', { name: /^برداشت از/ });
+    expect(waiting).toHaveLength(2);
+    expect(screen.getByText(/شاید «خرید پذیرایی جلسه»/)).toBeInTheDocument();
+    expect(screen.getAllByText('بی‌توضیح').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /اجارهٔ آذر دفتر/ })).toBeInTheDocument();
   });
 
   it('explains a withdrawal with a category and one line', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/outgoing');
-    await user.click(
-      await screen.findByRole('button', { name: /^توضیح این برداشت، \u2066−۲۵۰٬۰۰۰\u2069 تومان/ }),
-    );
+    renderApp('/finance/transactions?tab=waiting');
+    const rows = await screen.findAllByRole('button', { name: /^برداشت از/ });
+    await user.click(rows.find((row) => !row.textContent.includes('شاید')) as HTMLElement);
     const dialog = await screen.findByRole('dialog', { name: 'این پول برای چه بود؟' });
     const save = within(dialog).getByRole('button', { name: 'ثبت توضیح' });
     // Save says what is missing instead of greying out.
@@ -52,21 +59,21 @@ describe('money out («خروجی‌ها»)', () => {
     expect(within(dialog).getByText('یک دسته انتخاب کنید.')).toBeInTheDocument();
     expect(within(dialog).getByText('یک خط بنویسید که برای چه بود.')).toBeInTheDocument();
     await user.click(within(dialog).getByText('هزینه‌های دفتری'));
-    await user.type(within(dialog).getByLabelText('یک خط توضیح'), 'کاغذ و کارتریج');
+    await user.type(within(dialog).getByLabelText('یک جمله'), 'کاغذ و کارتریج');
     await user.click(save);
     expect(await toasts().findByText(/ممنون، ثبت شد/)).toBeInTheDocument();
     await waitFor(() => {
-      expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(1);
+      expect(screen.getAllByRole('button', { name: /^برداشت از/ })).toHaveLength(1);
     });
   });
 
   it('links a withdrawal to the manual expense booked for it', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/outgoing');
-    await user.click(await screen.findByRole('button', { name: /^بررسی هزینهٔ پیشنهادی، / }));
+    renderApp('/finance/transactions?tab=waiting');
+    await user.click(await screen.findByRole('button', { name: /شاید «خرید پذیرایی جلسه»/ }));
     const dialog = await screen.findByRole('dialog', { name: 'این پول برای چه بود؟' });
-    expect(within(dialog).getByText('خرید پذیرایی جلسه')).toBeInTheDocument();
+    expect(within(dialog).getByText(/خرید پذیرایی جلسه/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'بله، همین است' }));
     expect(await toasts().findByText(/دوبار شمرده نمی‌شود/)).toBeInTheDocument();
   });
@@ -79,11 +86,12 @@ describe('money out («خروجی‌ها»)', () => {
     );
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/outgoing');
-    await user.click(await screen.findByRole('button', { name: /^توضیح این برداشت، / }));
+    renderApp('/finance/transactions?tab=waiting');
+    const rows = await screen.findAllByRole('button', { name: /^برداشت از/ });
+    await user.click(rows.find((row) => !row.textContent.includes('شاید')) as HTMLElement);
     const dialog = await screen.findByRole('dialog', { name: 'این پول برای چه بود؟' });
     await user.click(within(dialog).getByText('اجاره'));
-    await user.type(within(dialog).getByLabelText('یک خط توضیح'), 'اجاره');
+    await user.type(within(dialog).getByLabelText('یک جمله'), 'اجاره');
     await user.click(within(dialog).getByRole('button', { name: 'ثبت توضیح' }));
     expect(await toasts().findByText(/همین حالا توضیح داده شد/)).toBeInTheDocument();
   });
@@ -91,11 +99,11 @@ describe('money out («خروجی‌ها»)', () => {
   it('offers the waiting withdrawal when a manual expense has its amount', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/outgoing');
+    renderApp('/finance/transactions');
     await user.click(await screen.findByRole('button', { name: 'ثبت هزینه' }));
     const dialog = await screen.findByRole('dialog', { name: 'ثبت هزینه' });
-    await user.type(within(dialog).getByLabelText('عنوان'), 'شیرینی');
-    await user.selectOptions(within(dialog).getByLabelText('از حساب'), '1');
+    await user.type(within(dialog).getByLabelText('برای چه'), 'شیرینی');
+    await pickAccount(user, dialog, '1', /ملت، حساب اصلی/);
     await user.type(within(dialog).getByLabelText('مبلغ'), '250000');
     await user.click(within(dialog).getByText('هزینه‌های دفتری'));
     await user.click(within(dialog).getByRole('button', { name: 'ثبت هزینه' }));
@@ -107,12 +115,11 @@ describe('money out («خروجی‌ها»)', () => {
   it('shows an expense with its history', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/finance/outgoing?tab=all&source=manual');
-    const row = (await screen.findByText(/کاغذ و کارتریج/)).closest('li') as HTMLElement;
-    await user.click(within(row).getByRole('button', { name: /^دیدن جزئیات/ }));
+    renderApp('/finance/transactions?tab=out');
+    await user.click(await screen.findByRole('button', { name: /^کاغذ و کارتریج/ }));
     const dialog = await screen.findByRole('dialog', { name: 'هزینه' });
-    await user.clear(within(dialog).getByLabelText('عنوان'));
-    await user.type(within(dialog).getByLabelText('عنوان'), 'کارتریج');
+    await user.clear(within(dialog).getByLabelText('برای چه'));
+    await user.type(within(dialog).getByLabelText('برای چه'), 'کارتریج');
     await user.click(within(dialog).getByRole('button', { name: 'ذخیره' }));
     expect(await toasts().findByText('تغییرها ذخیره شد.')).toBeInTheDocument();
   });
@@ -120,16 +127,16 @@ describe('money out («خروجی‌ها»)', () => {
   it('lets a holder with the own-expense key book on their account only', async () => {
     const user = userEvent.setup();
     loginAs(SINA);
-    renderApp('/finance/outgoing?tab=all');
+    renderApp('/finance/transactions?tab=out');
     await user.click(await screen.findByRole('button', { name: 'ثبت هزینه' }));
     const dialog = await screen.findByRole('dialog', { name: 'ثبت هزینه' });
-    const accounts = within(within(dialog).getByLabelText('از حساب')).getAllByRole('option');
-    expect(accounts.map((option) => option.textContent)).toEqual([
-      'یک حساب انتخاب کنید',
-      expect.stringContaining('تجارت'),
-    ]);
-    await user.type(within(dialog).getByLabelText('عنوان'), 'آب معدنی');
-    await user.selectOptions(within(dialog).getByLabelText('از حساب'), '4');
+    // Only their own account: one card to tap.
+    const group = await within(dialog).findByRole('group', { name: 'از کدام حساب' });
+    const accounts = within(group).getAllByRole('radio');
+    expect(accounts).toHaveLength(1);
+    expect(accounts[0]?.closest('label')?.textContent).toContain('تجارت');
+    await user.type(within(dialog).getByLabelText('برای چه'), 'آب معدنی');
+    await user.click(accounts[0] as HTMLElement);
     // Persian digits, grouped as they are typed.
     await user.type(within(dialog).getByLabelText('مبلغ'), '۱۲۰۰۰۰');
     expect(within(dialog).getByLabelText('مبلغ')).toHaveValue('120,000');
@@ -140,12 +147,11 @@ describe('money out («خروجی‌ها»)', () => {
     expect(screen.queryByText('اجارهٔ آذر دفتر', { exact: false })).toBeNull();
   });
 
-  it('keeps people without an expense key out', async () => {
+  it('offers booking an expense only to those with an expense key', async () => {
     loginAs(FATEMEH);
     renderApp('/finance/outgoing');
-    expect(
-      await screen.findByRole('heading', { name: 'بررسی رسیدها', level: 1 }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'خروجی‌ها' })).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'تراکنش‌ها', level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'ثبت هزینه' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^برداشت از/ })).toBeNull();
   });
 });

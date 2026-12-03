@@ -15,9 +15,11 @@ import { toast } from '@/lib/toast';
 import { type DiscountResult, type PaymentData } from '../api';
 import { useApplyCode, useCardTransfer, useStartOnlinePayment, useUseCredit } from '../mutations';
 import { ReceiptForm } from '../components/ReceiptForm';
-import { itemPrice, useItemNote, useMinutesLeft, useMoney } from './money';
+import { agreedOf, itemPrice, useItemNote, useMinutesLeft, useMoney } from './money';
 import { CardTransfer } from './CardTransfer';
 import { Collapsible, Dock, ItemRows, Row } from './parts';
+
+export type PayMethod = 'online' | 'receipt';
 
 type Stage = 'buy' | 'card' | 'receipt' | 'vpn';
 const METHODS = ['online', 'card'] as const;
@@ -33,12 +35,13 @@ type Method = (typeof METHODS)[number];
 export function Purchase({
   payment,
   toman,
-  receipt,
+  initial,
+  openReceipt,
 }: {
   payment: PaymentData;
   toman: boolean;
-  /** Opens on card transfer (a currency the bank can't take, or `?method=receipt`). */
-  receipt: boolean;
+  initial: PayMethod;
+  openReceipt: boolean;
 }) {
   const { t } = useTranslation('contract');
   const f = useFormat();
@@ -47,16 +50,21 @@ export function Purchase({
   const left = useMinutesLeft(payment);
   const start = useStartOnlinePayment();
   const transfer = useCardTransfer();
-  // `?method=receipt` goes straight to the receipt form where there's no automatic card transfer.
+  const online = toman && payment.online_allowed;
+  const autoCard = toman && payment.transfer_allowed;
+  const canCard = autoCard || payment.receipt_allowed;
   const [stage, setStage] = useState<Stage>(
-    receipt && (!toman || !payment.transfer_allowed)
-      ? 'receipt'
-      : payment.transfer_extra > 0
-        ? 'card'
+    payment.transfer_extra > 0
+      ? 'card'
+      : (openReceipt || !online) && canCard && !autoCard
+        ? 'receipt'
         : 'buy',
   );
-  const canCard = payment.transfer_allowed || payment.receipt_allowed;
-  const [method, setMethod] = useState<Method>(receipt && canCard ? 'card' : 'online');
+  const [method, setMethod] = useState<Method>(
+    initial === 'receipt' && canCard ? 'card' : 'online',
+  );
+  const shown =
+    method === 'online' && online ? 'online' : canCard ? 'card' : online ? 'online' : null;
   const [vpnTarget, setVpnTarget] = useState<string | null>(null);
   const [down, setDown] = useState(false);
   // Stays "redirecting" after success: the browser is leaving for the bank.
@@ -74,13 +82,22 @@ export function Purchase({
       },
       onError: (error) => {
         if (error instanceof ApiError && error.status === 503) setDown(true);
-        else toast.error(t('payment.onlineError'));
+        else if (
+          error instanceof ApiError &&
+          (error.body as { code?: string } | null)?.code === 'below_minimum'
+        ) {
+          toast.error(t('payment.choose.belowMinimum'));
+          if (canCard) {
+            setMethod('card');
+            if (!autoCard) setStage('receipt');
+          }
+        } else toast.error(t('payment.onlineError'));
       },
     });
   };
   // Card transfer with its own amount where the account allows it, else the receipt form.
   const toCard = () => {
-    if (!payment.transfer_allowed) {
+    if (!autoCard) {
       setStage('receipt');
       return;
     }
@@ -115,11 +132,15 @@ export function Purchase({
         payment={payment}
         target={vpnTarget}
         onReceipt={() => {
+          start.reset();
           setMethod('card');
           setStage('buy');
           toCard();
         }}
-        onBack={() => setStage('buy')}
+        onBack={() => {
+          start.reset();
+          setStage('buy');
+        }}
       />
     );
   if (stage === 'card' && payment.transfer_extra > 0)
@@ -133,7 +154,8 @@ export function Purchase({
     );
 
   const several = payment.items.length > 1;
-  const subtotal = payment.items.reduce((sum, item) => sum + itemPrice(item), 0);
+  const subtotal =
+    agreedOf(payment)?.total ?? payment.items.reduce((sum, item) => sum + itemPrice(item), 0);
   const [first] = payment.items;
 
   return (
@@ -147,7 +169,9 @@ export function Purchase({
           left !== null && (
             <span className="inline-flex items-center gap-1 text-small whitespace-nowrap text-warn">
               <Icon name="clock" size={15} />
-              {t('payment.buy.minutesLeft', { minutes: f.number(left) })}
+              {left > 120 && payment.expires_at
+                ? t('payment.open.until', { date: f.dateTime(payment.expires_at) })
+                : t('payment.buy.minutesLeft', { minutes: f.number(left) })}
             </span>
           )
         }
@@ -180,7 +204,9 @@ export function Purchase({
       </Collapsible>
 
       {stage === 'receipt' ? (
-        <ReceiptForm payment={payment} onOnline={toman ? back : undefined} />
+        <ReceiptForm payment={payment} onOnline={online ? back : undefined} />
+      ) : shown === null ? (
+        <Notice tone="warn">{t('payment.choose.none')}</Notice>
       ) : (
         <>
           {down && (
@@ -193,7 +219,7 @@ export function Purchase({
           )}
           <Dock>
             <Card className="flex flex-col gap-3 p-3 lg:p-4">
-              {toman && canCard && (
+              {online && canCard && (
                 <fieldset className="m-0 grid grid-cols-2 gap-1 rounded-[14px] border-0 bg-track p-1">
                   <legend className="sr-only">{t('payment.buy.method')}</legend>
                   {METHODS.map((value) => (
@@ -202,7 +228,7 @@ export function Purchase({
                         type="radio"
                         name="payment-method"
                         value={value}
-                        checked={method === value}
+                        checked={shown === value}
                         disabled={busy}
                         onChange={() => setMethod(value)}
                         className="sr-only"
@@ -217,11 +243,11 @@ export function Purchase({
                 size="lg"
                 shape="rounded"
                 disabled={busy}
-                onClick={method === 'card' && toman ? toCard : pay}
+                onClick={shown === 'card' ? toCard : pay}
               >
                 {leaving
                   ? t('payment.redirecting')
-                  : method === 'card' && toman
+                  : shown === 'card'
                     ? t('payment.buy.toCard')
                     : down
                       ? t('payment.buy.retry')
@@ -230,7 +256,7 @@ export function Purchase({
               <span className="text-center text-small text-text-2">
                 {leaving
                   ? t('payment.buy.dontClose')
-                  : method === 'card' && toman
+                  : shown === 'card'
                     ? t('payment.buy.cardNote')
                     : t('payment.gateway')}
               </span>
@@ -261,7 +287,7 @@ function PriceCard({ payment }: { payment: PaymentData }) {
         {t('payment.buy.final')}
       </span>
       <span className="flex flex-col gap-1">
-        {payment.original > payment.amount && (
+        {!agreedOf(payment) && payment.original > payment.amount && (
           <s className="text-small text-on-hero-2 tabular-nums">{money(payment.original)}</s>
         )}
         <b className="text-display tabular-nums">{money(payment.amount)}</b>
@@ -332,6 +358,22 @@ function CreditToggle({ payment, balance }: { payment: PaymentData; balance: num
 function Breakdown({ payment }: { payment: PaymentData }) {
   const { t } = useTranslation('contract');
   const money = useMoney(payment.currency);
+  const agreed = agreedOf(payment);
+  if (agreed)
+    return (
+      <dl className="m-0">
+        <Row>
+          <dt className="text-text-2">{t('payment.choose.invoiceTotal')}</dt>
+          <dd className="m-0 tabular-nums">{money(agreed.total)}</dd>
+        </Row>
+        {payment.credit_used > 0 && (
+          <Row>
+            <dt className="text-text-2">{t('payment.choose.yourCredit')}</dt>
+            <dd className="m-0 text-good tabular-nums">−{money(payment.credit_used)}</dd>
+          </Row>
+        )}
+      </dl>
+    );
   const lines: [string, string, boolean][] = [
     [t('payment.buy.original'), money(payment.original), false],
   ];

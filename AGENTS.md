@@ -49,7 +49,26 @@ versions V6/V7 for the applicant panel.
   separators). A signed amount goes through `useFinanceFormat().signed` (sign and digits as one LTR piece),
   never `'+' + amount`; a report's period through `PeriodFilter` (its range calendar is lazy); a decision
   that needs a reason through `components/ReasonDialog`. Gate each page and nav item by its own finance key, like the route guard. A new locale namespace only reaches the tests
-  after `node_modules/.vitest-cache` is cleared.
+  after `node_modules/.vitest-cache` is cleared. An account is shown to staff by its name only
+  (`useFinanceFormat().account`, `components/AccountMark`; bank and last four are `accountDetail`), never
+  «bank •••• 1234»; the customer's payment page keeps bank and card. The redesigned pages (lang
+  docs/finance/redesign): «ماه» `MonthPage`, «تراکنش‌ها» `TransactionsPage` (receipts and deposits open beside
+  the list, `?open=<row key>`), «دریافتنی و پرداختنی» `ObligationsPage`, «دارایی‌ها» `AssetsPage` and one
+  account's `AccountPage`; their queries live under `BOARD_KEY` (`boardApi.ts`), which every money write
+  refreshes. A menu item's count is `NavItem.useBadge`. The look follows the boards (artifact
+  SC5G2HLEgQWYHuy2qeVrfF): dark heroes are `bg-money-hero` (plum in both themes), an account's card and its
+  page share one colour from `cardTone.ts` (`cardTones` over the cards shown together, `TONE_CLASS` →
+  `bg-account tone-*`), month arrows are `components/MonthNav` (earlier month on the start side) or
+  `MonthPill`. The next phases (lang `NEXT-PLAN.md`, queries and writes in `nextApi.ts`): «دستمزد
+  نویسنده‌ها» `WritersPage`, «شرکا و سهم‌ها» `PartnersPage`, the paste dialog `components/PasteDialog`,
+  holdings and net worth (`AssetsPage` `?view=all|accounts|stores`, `components/Holdings`), and «بستن ماه»
+  `CloseMonthPage` (`/finance/close/<YYYY-MM>`, `splitProfit` mirrors lang `closing.split`).
+- **A seller's sale** (`features/sales/components/SellDialog`, `SaleHandoff`; lang docs/sales-invoice-flow):
+  every number is the server's quote (`quoteQuery`, keyed by basket, agreed total and credit); the sale never
+  pays or opens the bank, its handoff shows the one invoice link; the customer picks online or transfer on
+  that invoice (`contract/payment/Purchase.tsx`). A dialog that lives in the search (`?sell=`, `?sold=`)
+  goes on a route with `shouldRevalidate: keepOnSearchChange` (`lib/router/lazyPage.ts`), so opening it
+  doesn't refetch the page under it.
 - **Links from API data** go through `safeHref()` (`src/lib/url.ts`). The CSP (`security-headers.conf`)
   allows no inline scripts except the hashed boot script in `index.html`.
 

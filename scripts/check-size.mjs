@@ -94,7 +94,18 @@ import { gzipSync } from 'node:zlib';
 // locally on test, and CI (Node 24) measured 205.4 on PR #234 (2026-12-02).
 // CSS 24.2: the customer invoice redesign's card-transfer wait (the one spinner, its keyframes);
 // 24.03 → 24.09 locally on test, and CI (Node 24) measured just over 24.1 on PR #235 (2026-12-02).
-const BUDGET_KB = { js: 205.5, css: 24.2 };
+// JS 205.9: the finance panel redesign: four menu items with their route data (`boardApi`: the
+// month, transactions, receivables and payables, one account and the overview), the menu's count
+// (`NavBadge`, `me/waiting/`) and two arrow icons; the old receipts, received, outgoing and cash
+// routes are gone. 205.2 → 205.7 locally, plus CI's Node 24 margin (2026-12-02).
+// JS 207.6 / CSS 25.2: the finance boards' fidelity and next phases: twenty board icons in the shared
+// icon map (trophy, trend, coin, bank, …), the account card tones and the money hero, and the new
+// routes' data (writers' rates, partners, a month's close, holdings and net worth: `nextApi`, reads
+// only; their writes and pages stay lazy). 205.9 → 207.3 JS and 24.1 → 25.0 CSS locally, plus CI's
+// Node 24 margin (2026-12-02).
+// JS 208.0: no code change; the merge of test (invoice redesign, supervisor pages moved) into the
+// finance redesign is 207.4 locally and CI (Node 24) measured 207.8 on PR #236 (2026-12-02).
+const BUDGET_KB = { js: 208.0, css: 25.2 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

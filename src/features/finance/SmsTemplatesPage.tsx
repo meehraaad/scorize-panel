@@ -1,4 +1,4 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
@@ -10,7 +10,16 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { hasAnyPermission } from '@/lib/auth/roles';
 import { useSession } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
-import { BANK_SMS_PERMISSION, templatesQuery, type SmsTemplate, type TemplateStatus } from './api';
+import { toast } from '@/lib/toast';
+import {
+  BANK_SMS_PERMISSION,
+  presetsQuery,
+  templatesQuery,
+  type SmsTemplate,
+  type TemplateStatus,
+} from './api';
+import { financeError } from './errors';
+import { useAddPresets } from './mutations';
 import { TemplateBuilder } from './components/TemplateBuilder';
 import { UnreadSmsCard } from './components/UnreadSmsCard';
 
@@ -25,7 +34,8 @@ const STATUS_TONE: Record<TemplateStatus, ChipTone> = {
  * pastes one sample, marks the amount, the card, the deposit word and the time, tries it on more
  * samples and activates it. No one writes a pattern: Django builds the reader from the marks.
  * Messages no active template reads wait in «پیامک‌های خوانده‌نشده» (for `can_view_bank_sms`), and a
- * template can start from one of them.
+ * template can start from one of them. The common banks' starting templates (lang
+ * `sms_defaults.py`) are added from here once, as drafts with no sender, to check and activate.
  */
 export default function SmsTemplatesPage() {
   const { t } = useTranslation('finance');
@@ -37,6 +47,14 @@ export default function SmsTemplatesPage() {
   const readsSms = Boolean(user && hasAnyPermission(user, BANK_SMS_PERMISSION));
   // A real message to start a new template from, and a count so each one opens a fresh builder.
   const [start, setStart] = useState({ text: '', n: 0 });
+  const missing = useQuery(presetsQuery).data?.missing ?? [];
+  const addPresets = useAddPresets();
+  const add = () =>
+    addPresets.mutate(undefined, {
+      onSuccess: (answer) =>
+        toast.success(t('templates.presets.added', { n: f.number(answer.added.length) })),
+      onError: (error) => toast.error(t(financeError(error))),
+    });
   const selected: SmsTemplate | null =
     open === 'new' ? null : (data.find((item) => String(item.id) === open) ?? data[0] ?? null);
   const pick = (value: string) =>
@@ -57,6 +75,19 @@ export default function SmsTemplatesPage() {
       />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] lg:gap-7">
         <div className="flex min-w-0 flex-col gap-4">
+          {missing.length > 0 && (
+            <Card aria-labelledby="sms-presets" className="flex flex-col gap-3 p-5">
+              <h2 id="sms-presets" className="m-0 text-base font-bold">
+                {t('templates.presets.title')}
+              </h2>
+              <p className="m-0 text-sm text-text-2">
+                {t('templates.presets.text', { n: f.number(missing.length) })}
+              </p>
+              <Button variant="outline" disabled={addPresets.isPending} onClick={add}>
+                {t('templates.presets.add')}
+              </Button>
+            </Card>
+          )}
           <Card aria-label={t('templates.list')} className="overflow-hidden">
             {data.length === 0 ? (
               <p className="m-0 p-5 text-sm text-text-2">{t('templates.empty')}</p>
