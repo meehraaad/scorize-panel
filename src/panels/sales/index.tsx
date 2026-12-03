@@ -377,6 +377,8 @@ export const salesPanel: PanelDefinition = {
                 path: 'report',
                 shouldRevalidate: keepOnSearchChange,
                 ...lazyPage(() => import('@/features/sales/report/SalesReportPage'), [], {
+                  // Its own guard too: the section's runs beside this prefetch, not before it.
+                  guard: managerOnly,
                   data: ({ request }) => [reportPageQuery(new URL(request.url).searchParams)],
                   skeleton: 'dashboard',
                 }),
