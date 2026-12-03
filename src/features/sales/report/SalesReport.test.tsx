@@ -34,10 +34,10 @@ describe('sales report', () => {
     expect(
       screen.getByRole('img', { name: /^قیف لید: ۱٬۲۴۸ لید، ۱٬۰۳۶ تماس/ }),
     ).toBeInTheDocument();
-    // What the two settled steps count rides on them.
-    expect(screen.getAllByRole('img', { name: /^راهنما:/ })).toHaveLength(2);
+    // No stray «؟» marks: what each step counts is in its explanation.
+    expect(screen.queryByText('؟')).not.toBeInTheDocument();
     // «بدون پاسخ» in two: never called, and called but never answered.
-    expect(screen.getByText('۱۴۰ تماس نگرفته · ۷۲ جواب نداد')).toBeInTheDocument();
+    expect(screen.getByText('۱۴۰ لید بی‌تماس · ۷۲ لید بی‌پاسخ')).toBeInTheDocument();
     // Calls aren't stored in lang yet; money in a currency without a rate is named, not counted.
     expect(screen.getByText(/از مرکز تلفن به سیستم نمی‌آید/)).toBeInTheDocument();
     expect(screen.getByText('مدت مشاورهٔ غیرحضوری هنوز ثبت نمی‌شود')).toBeInTheDocument();
@@ -47,6 +47,37 @@ describe('sales report', () => {
     ).toHaveAttribute('href', '/api/sales/v1/manager/report/export/?period=month');
     expect(screen.getByRole('region', { name: 'فعالیت‌ها' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'فروش و قرارداد' })).toBeInTheDocument();
+  });
+
+  it('explains each funnel part on focus and hover', async () => {
+    loginAs(REZA);
+    const user = userEvent.setup();
+    renderApp('/sales/manager/report');
+    await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید');
+    // A stage, from the keyboard: its count, its share of the start, and what it counts.
+    const step = screen.getByText('تماس پاسخ‌داده').closest('[tabindex]');
+    expect(step).not.toBeNull();
+    if (step instanceof HTMLElement) step.focus();
+    const tip = await screen.findByRole('tooltip');
+    expect(tip).toHaveTextContent('۱٬۰۳۶ لید');
+    expect(tip).toHaveTextContent('۸۳٪ از ۱٬۲۴۸ لیدِ تخصیص‌یافته');
+    expect(tip).toHaveTextContent(/دست‌کم یک تماسِ پاسخ‌داده/);
+    expect(step).toHaveAttribute('aria-describedby', tip.id);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    // The band after the first stage, by pointer: who went on and the two kinds of drop.
+    const bands = screen
+      .getAllByText((_, node) => node?.getAttribute('tabindex') === '0' && !node.textContent)
+      .filter((node) => node.className.includes('absolute'));
+    const first = bands[0];
+    expect(first).toBeDefined();
+    if (first) await user.hover(first);
+    const band = await screen.findByRole('tooltip');
+    expect(band).toHaveTextContent('از «لید تخصیص‌یافته» به «تماس پاسخ‌داده»');
+    expect(band).toHaveTextContent('با ۱۴۰ لید هنوز هیچ تماسی گرفته نشده');
+    expect(band).toHaveTextContent('با ۷۲ لید تماس گرفته شد ولی پاسخی نیامد');
+    if (first) await user.unhover(first);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
   it('opens from the founders’ menu as the same page', async () => {
@@ -93,7 +124,9 @@ describe('sales report', () => {
     await user.click(screen.getByRole('option', { name: /مشاوره‌ها/ }));
     // A new start forgets the source.
     expect(router.state.location.search).toBe('?start=consultation');
-    expect(await screen.findByText('قرارداد از ۲۳۶ مشاوره')).toBeInTheDocument();
+    expect(await screen.findByText('۴۶ قرارداد از ۲۳۶ مشاورهٔ برگزارشده')).toBeInTheDocument();
+    // Whatever the filter, the big number is the conversion rate (the last step over the first).
+    expect(screen.getByText('۱۹٪')).toBeInTheDocument();
     expect(
       screen.getByText('مشاورهٔ حضوری ۲۹٪ به قرارداد رسید و غیرحضوری ۱۳٪.'),
     ).toBeInTheDocument();
@@ -101,6 +134,29 @@ describe('sales report', () => {
     await user.click(screen.getByRole('option', { name: /^غیرحضوری/ }));
     expect(router.state.location.search).toBe('?start=consultation&kind=online');
     expect(await screen.findByText('نرخ تبدیل مشاورهٔ غیرحضوری به قرارداد')).toBeInTheDocument();
+  });
+
+  it('ends the funnel at a product purchase or a writing order', async () => {
+    const user = userEvent.setup();
+    loginAs(REZA);
+    const router = renderApp('/sales/manager/report?source=k1');
+    await screen.findByText('۹ قرارداد از ۱۸۰ لید');
+    await user.click(screen.getByRole('button', { name: /^پایان قیف:/ }));
+    await user.click(screen.getByRole('option', { name: /^خرید محصول/ }));
+    // The source stays; the address keeps the ending.
+    expect(router.state.location.search).toBe('?source=k1&end=product');
+    expect(await screen.findByText('۱۴ خرید محصول از ۱۸۰ لید')).toBeInTheDocument();
+    expect(screen.getByText(/^۷.۸٪$/)).toBeInTheDocument();
+    // A purchase's path has no consultation step.
+    expect(screen.queryByText('مشاوره گرفته')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /^قیف لید: ۱۸۰ لید، ۱۵۱ تماس، ۱۴ خرید محصول$/ }),
+    ).toBeInTheDocument();
+    // A new start keeps the ending.
+    await user.click(screen.getByRole('button', { name: /^نقطهٔ شروع قیف:/ }));
+    await user.click(screen.getByRole('option', { name: /مشاوره‌ها/ }));
+    expect(router.state.location.search).toBe('?end=product&start=consultation');
+    expect(await screen.findByText('۷۳ خرید محصول از ۲۳۶ مشاورهٔ برگزارشده')).toBeInTheDocument();
   });
 
   it('says when a range or a source has nothing', async () => {
@@ -239,7 +295,7 @@ describe('sales report', () => {
     const asked = counted();
     loginAs(REZA);
     const router = renderApp('/sales/manager/report?start=consultation');
-    expect(await screen.findByText('قرارداد از ۲۳۶ مشاوره')).toBeInTheDocument();
+    expect(await screen.findByText('۴۶ قرارداد از ۲۳۶ مشاورهٔ برگزارشده')).toBeInTheDocument();
     const before = asked.length;
     await user.click(screen.getByRole('button', { name: /^نوع مشاوره:/ }));
     await user.click(screen.getByRole('option', { name: /^غیرحضوری/ }));

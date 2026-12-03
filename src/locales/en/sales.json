@@ -3362,10 +3362,9 @@
     "millions": "{{n}} million",
     "toman": "toman",
     "funnel": {
-      "title": "Conversion funnel",
-      "kicker": "Conversion funnel · tap a part of the sentence to change it",
+      "kicker": "Conversion funnel · tap a coloured part of the sentence to change the funnel",
       "from": "From",
-      "to": "to contract",
+      "to": "to",
       "start": {
         "lead": "leads",
         "consultation": "consultations"
@@ -3397,42 +3396,52 @@
       },
       "steps": {
         "assigned": "Leads assigned",
-        "called": "Called",
-        "consulted": "Became consultations",
-        "won": "Contract",
+        "called": "Answered a call",
+        "consulted": "Had a consultation",
         "all": "All consultations",
         "in_person": "In-person consultation",
         "online": "Online consultation"
       },
       "drops": {
-        "called": "{{n}} not answered",
-        "consulted": "{{n}} never consulted",
-        "won": "{{n}} didn't sign",
-        "split": "{{inPerson}} and {{online}} didn't sign",
-        "calledSplit": "{{notCalled}} never called · {{unanswered}} not answered"
+        "consulted": "{{n}} leads had no consultation",
+        "won": "{{n}} leads didn’t reach “{{end}}”",
+        "split": "{{inPerson}} in-person and {{online}} online didn’t reach “{{end}}”",
+        "calledSplit": "{{notCalled}} leads not called · {{unanswered}} leads not answered",
+        "kindWon": "{{n}} consultations didn’t reach “{{end}}”"
       },
       "flags": {
         "called": "Leads with at least one answered call (or a later step).",
-        "consulted": "Leads who paid for a consultation after they came in (or signed)."
+        "consulted": "Leads who paid for a consultation after they came in (or signed).",
+        "assigned": "Leads given to a seller in this range. The rest of the funnel follows these leads.",
+        "won": "Leads of this group who have signed by today, so it differs from the Contracts card.",
+        "held": "Paid consultations whose session fell in this range.",
+        "consultationWon": "Customers who signed after that session.",
+        "product": "Leads whose customer bought a product after the lead came in.",
+        "writing": "Leads whose customer paid for a writing order after the lead came in.",
+        "consultationEnd": {
+          "contract": "Customers who signed after that session.",
+          "product": "Customers who bought a product after that session.",
+          "writing": "Customers who ordered writing after that session."
+        }
       },
-      "flag": "Help: {{text}}",
       "headline": {
-        "lead": "{{won}} contracts from {{total}} leads",
-        "in_person": "In-person consultation to contract",
-        "online": "Online consultation to contract",
-        "both": "contracts from {{total}} consultations"
+        "lead": "{{won}} × {{end}} from {{total}} leads",
+        "in_person": "In-person consultation to {{end}}",
+        "online": "Online consultation to {{end}}",
+        "both": "{{won}} × {{end}} from {{total}} consultations held"
       },
       "pill": "{{kind}} {{rate}}",
       "insight": {
-        "lead": "The biggest drop is between “{{from}}” and “{{to}}”: {{rate}} didn't reach the next step.",
-        "in_person": "{{won}} contracts came from {{held}} in-person consultations; {{lost}} people didn't sign after the session.",
-        "online": "{{won}} contracts came from {{held}} online consultations; {{lost}} people didn't sign after the session.",
-        "both": "In-person consultations reached a contract {{inPerson}} of the time, online ones {{online}}."
+        "lead": "The biggest drop is between “{{from}}” and “{{to}}”: {{rate}} of the leads didn’t reach “{{to}}”.",
+        "in_person": "Of {{held}} in-person consultations, {{won}} reached “{{end}}” and {{lost}} didn’t.",
+        "online": "Of {{held}} online consultations, {{won}} reached “{{end}}” and {{lost}} didn’t.",
+        "both": "In-person consultations reached “{{end}}” {{inPerson}} of the time, online ones {{online}}."
       },
       "aria": {
-        "lead": "Lead funnel: {{assigned}} leads, {{called}} called, {{consulted}} consultations, {{won}} contracts",
-        "kind": "{{kind}} funnel: {{held}} sessions, {{won}} contracts",
-        "both": "Consultation funnel: {{total}} consultations, {{inPerson}} in person with {{inPersonWon}} contracts and {{online}} online with {{onlineWon}} contracts"
+        "lead": "Lead funnel: {{assigned}} leads, {{called}} called, {{consulted}} consultations, {{won}} × {{end}}",
+        "kind": "{{kind}} funnel: {{held}} sessions, {{won}} × {{end}}",
+        "both": "Consultation funnel: {{total}} consultations, {{inPerson}} in person with {{inPersonWon}} × {{end}} and {{online}} online with {{onlineWon}} × {{end}}",
+        "leadShort": "Lead funnel: {{assigned}} leads, {{called}} called, {{won}} × {{end}}"
       },
       "empty": {
         "lead": "No leads were assigned in {{range}}",
@@ -3445,23 +3454,51 @@
         "text": "Pick a longer range or another source."
       },
       "loading": "Loading the funnel",
-      "flagMark": "?",
       "unknownSourceName": "unknown source",
       "unknownSource": {
         "title": "This source wasn’t found",
         "text": "It may have been deleted, or the link is wrong."
       },
-      "clearSource": "Show all sources"
+      "clearSource": "Show all sources",
+      "tips": {
+        "leads": "{{n}} leads",
+        "consultations": "{{n}} consultations",
+        "ofLeads": "{{rate}} of {{total}} assigned leads",
+        "ofConsultations": "{{rate}} of {{total}} consultations",
+        "band": "From “{{from}}” to “{{to}}”",
+        "reachedLeads": "{{n}} leads went on ({{rate}})",
+        "reachedConsultations": "{{n}} consultations reached “{{end}}” ({{rate}})",
+        "notCalled": "{{n}} leads haven’t been called yet",
+        "unanswered": "{{n}} leads were called but didn’t answer",
+        "byKind": "Consultations by kind",
+        "toContract": "From consultation to {{end}}",
+        "kindShare": "{{kind}}: {{n}} consultations ({{rate}})",
+        "kindWon": "{{kind}}: {{won}} × {{end}} from {{held}} consultations ({{rate}})",
+        "ended": "{{n}} × {{end}}"
+      },
+      "endLabel": "Funnel end",
+      "end": {
+        "contract": "contract",
+        "product": "product purchase",
+        "writing": "writing order"
+      },
+      "endHint": {
+        "contract": "A lead or consultation that signed",
+        "product": "A paid product after the start",
+        "writing": "A paid writing order after the start"
+      }
     },
     "consultations": {
       "title": "Consultations",
       "subtitle": "Each day, in person and online",
       "chart": "Consultations per day: {{inPerson}} in person and {{online}} online",
-      "day": "{{day}}: {{inPerson}} in person, {{online}} online",
       "rates": "How many reached a contract",
       "average": "An online consultation takes <b>{{minutes}} minutes</b> on average",
       "noAverage": "Online consultations' length isn't recorded yet",
-      "rateCount": "{{n}} contracts"
+      "rateCount": "{{n}} contracts",
+      "tipKind": "{{kind}}: {{n}} consultations",
+      "tipTotal": "{{n}} consultations in all",
+      "tipRate": "{{held}} consultations held, {{won}} signed ({{rate}})"
     },
     "calls": {
       "title": "Phone calls",
@@ -3484,12 +3521,12 @@
     "contracts": {
       "title": "Contracts",
       "won": "signed",
-      "cancelled": "{{n}} cancelled",
+      "cancelled": "{{n}} contracts cancelled",
       "chart": "Contracts per day: {{won}} signed and {{cancelled}} cancelled",
-      "day": "{{day}}: {{n}} contracts",
-      "cancelDay": "{{day}}: {{n}} cancelled",
-      "legend": "Red mark: cancelled that day",
-      "week": "Week of {{day}}"
+      "legend": "Red number: contracts cancelled that day",
+      "week": "Week of {{day}}",
+      "tipWon": "{{n}} contracts signed",
+      "tipCancelled": "{{n}} contracts cancelled"
     },
     "money": {
       "title": "Contract amounts",
@@ -3498,12 +3535,15 @@
       "collected": "Collected",
       "left": "Left",
       "chart": "{{rate}} of the contract amounts collected",
-      "missingRates": "{{currencies}} amounts have no exchange rate and are left out of this section."
+      "missingRates": "{{currencies}} amounts have no exchange rate and are left out of this section.",
+      "tipLine": "{{label}}: {{amount}} toman",
+      "tipNote": "The contracts signed in this range, and the instalments of those contracts paid so far."
     },
     "products": {
       "title": "Product sales",
       "chart": "Product sales per day, {{from}} to {{to}}",
-      "best": "Best: {{day}}, {{amount}}"
+      "best": "Best: {{day}}, {{amount}}",
+      "tipDay": "Product sales: {{amount}} toman"
     },
     "phone": {
       "button": "{{label}}, {{range}}",

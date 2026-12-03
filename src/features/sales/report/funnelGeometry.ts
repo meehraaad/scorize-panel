@@ -9,7 +9,7 @@ export const W = 1000;
 export const H = 290;
 const MID = 120;
 const MAXH = 200;
-const BW = 12;
+export const BW = 12;
 const MIN_BAR = 5;
 const SPLIT_GAP = 12;
 

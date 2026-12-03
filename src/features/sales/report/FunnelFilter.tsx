@@ -8,7 +8,13 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui/Icon';
-import type { ConsultationKind, ReportFilter, SalesReport, SourceGroup } from './api';
+import {
+  FUNNEL_ENDS,
+  type ConsultationKind,
+  type ReportFilter,
+  type SalesReport,
+  type SourceGroup,
+} from './api';
 import { useReportFormat } from './format';
 import { sourceName } from './sourceName';
 
@@ -16,7 +22,7 @@ const GROUPS: readonly SourceGroup[] = ['campaign', 'ads', 'site'];
 const STARTS: readonly ReportFilter['start'][] = ['lead', 'consultation'];
 
 /**
- * The funnel's title is its filter: «از [لیدهای ▾] [همهٔ منابع ▾] تا قرارداد». Each pill opens a
+ * The funnel's title is its filter: «از [لیدهای ▾] [همهٔ منابع ▾] تا [قرارداد ▾]». Each pill opens a
  * listbox; a pick closes it and writes the address.
  */
 export function FunnelFilter({
@@ -42,8 +48,12 @@ export function FunnelFilter({
     >
       <span>{t('report.funnel.from')}</span>
       <Choice label={t('report.funnel.startLabel')} text={t(`report.funnel.start.${filter.start}`)}>
-        <StartOptions
+        <PathOptions
+          label={t('report.funnel.startLabel')}
+          options={STARTS}
           value={filter.start}
+          name={(start) => t(`report.funnel.startOption.${start}`)}
+          hint={(start) => t(`report.funnel.startHint.${start}`)}
           onPick={(start) => {
             if (start !== filter.start) onChange({ start, source: '', kind: '' });
           }}
@@ -65,6 +75,16 @@ export function FunnelFilter({
         )}
       </Choice>
       <span>{t('report.funnel.to')}</span>
+      <Choice label={t('report.funnel.endLabel')} text={t(`report.funnel.end.${filter.end}`)}>
+        <PathOptions
+          label={t('report.funnel.endLabel')}
+          options={FUNNEL_ENDS}
+          value={filter.end}
+          name={(end) => t(`report.funnel.end.${end}`)}
+          hint={(end) => t(`report.funnel.endHint.${end}`)}
+          onPick={(end) => onChange({ end })}
+        />
+      </Choice>
     </h2>
   );
 }
@@ -166,36 +186,38 @@ const optionClass = (selected: boolean) =>
     selected ? 'bg-tint font-semibold' : 'hover:bg-canvas'
   }`;
 
-function StartOptions({
+/** The start's or the end's listbox: each option with a one-line hint. */
+function PathOptions<T extends string>({
+  label,
+  options,
   value,
+  name,
+  hint,
   onPick,
 }: {
-  value: ReportFilter['start'];
-  onPick: (value: ReportFilter['start']) => void;
+  label: string;
+  options: readonly T[];
+  value: T;
+  name: (option: T) => string;
+  hint: (option: T) => string;
+  onPick: (value: T) => void;
 }) {
-  const { t } = useTranslation('sales');
   return (
-    <div
-      role="listbox"
-      aria-label={t('report.funnel.startLabel')}
-      className="flex flex-col gap-0.5"
-    >
-      {STARTS.map((start) => (
+    <div role="listbox" aria-label={label} className="flex flex-col gap-0.5">
+      {options.map((option) => (
         <button
-          key={start}
+          key={option}
           type="button"
           role="option"
-          aria-selected={value === start}
-          onClick={() => onPick(start)}
-          className={optionClass(value === start)}
+          aria-selected={value === option}
+          onClick={() => onPick(option)}
+          className={optionClass(value === option)}
         >
           <span className="flex flex-col gap-0.5">
-            <b className="font-semibold">{t(`report.funnel.startOption.${start}`)}</b>
-            <span className="text-label font-normal text-text-2">
-              {t(`report.funnel.startHint.${start}`)}
-            </span>
+            <b className="font-semibold">{name(option)}</b>
+            <span className="text-label font-normal text-text-2">{hint(option)}</span>
           </span>
-          {value === start && <Icon name="check" size={18} />}
+          {value === option && <Icon name="check" size={18} />}
         </button>
       ))}
     </div>

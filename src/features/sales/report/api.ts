@@ -11,6 +11,9 @@ import { MANAGER_API, MANAGER_KEY } from '../api/manager';
 export const REPORT_PERIODS = ['month', 'last', 'quarter'] as const;
 export type ReportPeriod = (typeof REPORT_PERIODS)[number] | 'range';
 export type FunnelStart = 'lead' | 'consultation';
+/** Where the funnel ends: a contract, or a paid product or writing order after its start. */
+export type FunnelEnd = 'contract' | 'product' | 'writing';
+export const FUNNEL_ENDS: readonly FunnelEnd[] = ['contract', 'product', 'writing'];
 export type ConsultationKind = 'in_person' | 'online';
 export type SourceGroup = 'campaign' | 'ads' | 'site';
 
@@ -24,13 +27,16 @@ export interface ReportFilter {
   source: string;
   /** '' both kinds. Consultation path only. */
   kind: ConsultationKind | '';
+  end: FunnelEnd;
 }
 
 export interface LeadSteps {
   assigned: number;
   /** Reached an answered call (or a later step). */
   called: number;
-  consulted: number;
+  /** A paid consultation after the lead came in; null when the funnel doesn't end at a contract. */
+  consulted: number | null;
+  /** Reached the funnel's end (a contract, or the purchase it ends at). */
   won: number;
   /** Of those not called: no call was ever logged. The rest were called and never answered. */
   not_called: number;
@@ -51,9 +57,16 @@ export interface ReportSourceInfo {
 }
 
 export type ReportFunnel =
-  | { start: 'lead'; source: string | null; source_info: ReportSourceInfo | null; steps: LeadSteps }
+  | {
+      start: 'lead';
+      end: FunnelEnd;
+      source: string | null;
+      source_info: ReportSourceInfo | null;
+      steps: LeadSteps;
+    }
   | {
       start: 'consultation';
+      end: FunnelEnd;
       kind: ConsultationKind | null;
       in_person: HeldWon;
       online: HeldWon;
@@ -124,6 +137,7 @@ export const DEFAULT_FILTER: ReportFilter = {
   start: 'lead',
   source: '',
   kind: '',
+  end: 'contract',
 };
 
 /** The longest custom range lang answers (`range_too_long` past it). */
@@ -178,6 +192,7 @@ export function reportFilterOf(params: URLSearchParams): ReportFilter {
   const start: FunnelStart = params.get('start') === 'consultation' ? 'consultation' : 'lead';
   const source = params.get('source') ?? '';
   const kind = params.get('kind') ?? '';
+  const end = params.get('end');
   return {
     period,
     from: ranged ? from : '',
@@ -185,6 +200,7 @@ export function reportFilterOf(params: URLSearchParams): ReportFilter {
     start,
     source: start === 'lead' && SOURCE.test(source) ? source : '',
     kind: start === 'consultation' ? (KINDS.find((value) => value === kind) ?? '') : '',
+    end: FUNNEL_ENDS.find((value) => value === end) ?? 'contract',
   };
 }
 
@@ -197,6 +213,7 @@ export function reportSearchOf(filter: ReportFilter): Record<string, string | nu
     start: filter.start === 'lead' ? null : filter.start,
     source: filter.start === 'lead' && filter.source ? filter.source : null,
     kind: filter.start === 'consultation' && filter.kind ? filter.kind : null,
+    end: filter.end === 'contract' ? null : filter.end,
   };
 }
 

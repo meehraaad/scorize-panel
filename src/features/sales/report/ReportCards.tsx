@@ -5,6 +5,7 @@ import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { rate, type SalesReport } from './api';
 import { buckets } from './days';
+import { ChartTip, type Tip } from './ChartTip';
 import { ContractColumns, Meter, MoneyRing, Sparkline, StackedColumns } from './charts';
 import { useReportFormat, type ReportFormat } from './format';
 
@@ -153,11 +154,20 @@ function ConsultationsCard({ report }: { report: SalesReport }) {
           })}
           columns={days.map((bucket) => ({
             key: bucket.day,
-            tip: t('report.consultations.day', {
-              day: columnName(format, t, bucket.day, bucket.last),
-              inPerson: format.number(bucket.values.in_person),
-              online: format.number(bucket.values.online),
-            }),
+            tip: {
+              title: columnName(format, t, bucket.day, bucket.last),
+              lines: [
+                ...KINDS.map((kind) =>
+                  t('report.consultations.tipKind', {
+                    kind: t(`report.funnel.kinds.${kind}`),
+                    n: format.number(bucket.values[kind]),
+                  }),
+                ),
+                t('report.consultations.tipTotal', {
+                  n: format.number(bucket.values.in_person + bucket.values.online),
+                }),
+              ],
+            },
             bottom: bucket.values.in_person,
             top: bucket.values.online,
           }))}
@@ -179,6 +189,17 @@ function ConsultationsCard({ report }: { report: SalesReport }) {
                 tone={kind === 'in_person' ? 'series-1' : 'series-2'}
                 rateText={format.percent(share)}
                 count={t('report.consultations.rateCount', { n: format.number(won[kind]) })}
+                tip={{
+                  title: t(`report.funnel.steps.${kind}`),
+                  lines: [
+                    t('report.consultations.tipRate', {
+                      held: format.number(consultations[kind]),
+                      won: format.number(won[kind]),
+                      rate: format.percent(share),
+                    }),
+                  ],
+                  note: t('report.funnel.flags.consultationWon'),
+                }}
               />
             );
           })}
@@ -207,17 +228,21 @@ function RateRow({
   tone,
   rateText,
   count,
+  tip,
 }: {
   label: string;
   share: number | null;
   tone: 'series-1' | 'series-2';
   rateText: string;
   count: string;
+  tip: Tip;
 }) {
   return (
     <>
       <span className="text-sm">{label}</span>
-      <Meter share={share ?? 0} tone={tone} />
+      <ChartTip tip={tip} className="flex min-w-0 items-center rounded-full py-1.5">
+        <Meter share={share ?? 0} tone={tone} />
+      </ChartTip>
       <span className="text-end text-sm whitespace-nowrap">
         <b className="text-base">{rateText}</b> <span className="text-text-2">{count}</span>
       </span>
@@ -369,11 +394,19 @@ function ContractsCard({ report }: { report: SalesReport }) {
             key: bucket.day,
             won: bucket.values.won,
             cancelled: bucket.values.cancelled,
-            tip: t('report.contracts.day', { day: name, n: format.number(bucket.values.won) }),
-            cancelTip: t('report.contracts.cancelDay', {
-              day: name,
-              n: format.number(bucket.values.cancelled),
-            }),
+            tip: {
+              title: name,
+              lines: [
+                t('report.contracts.tipWon', { n: format.number(bucket.values.won) }),
+                ...(bucket.values.cancelled > 0
+                  ? [
+                      t('report.contracts.tipCancelled', {
+                        n: format.number(bucket.values.cancelled),
+                      }),
+                    ]
+                  : []),
+              ],
+            },
             cancelText: format.number(bucket.values.cancelled),
           };
         })}
@@ -400,6 +433,17 @@ function MoneyCard({ report }: { report: SalesReport }) {
         <MoneyRing
           share={share ?? 0}
           label={t('report.money.chart', { rate: format.percent(share) })}
+          tip={{
+            title: t('report.money.title'),
+            lines: [
+              [t('report.money.total'), total],
+              [t('report.money.collected'), collected],
+              [t('report.money.left'), Math.max(total - collected, 0)],
+            ].map(([label, amount]) =>
+              t('report.money.tipLine', { label, amount: format.money(Number(amount)) }),
+            ),
+            note: t('report.money.tipNote'),
+          }}
         >
           <b className="font-display text-[26px] leading-tight">{format.percent(share)}</b>
           <span className="text-xs text-text-2">{t('report.money.collectedShare')}</span>
@@ -481,6 +525,10 @@ function ProductsCard({ report }: { report: SalesReport }) {
       </span>
       <Sparkline
         values={products.days.map((day) => day.amount)}
+        tips={products.days.map((day) => ({
+          title: format.dayShort(day.day),
+          lines: [t('report.products.tipDay', { amount: format.money(day.amount) })],
+        }))}
         rtl={i18n.dir() === 'rtl'}
         label={t('report.products.chart', {
           from: first ? format.dayShort(first.day) : '',

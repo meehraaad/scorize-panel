@@ -1,5 +1,10 @@
 import { http, HttpResponse } from 'msw';
-import type { ReportFunnel, ReportSource, SalesReport } from '@/features/sales/report/api';
+import {
+  FUNNEL_ENDS,
+  type ReportFunnel,
+  type ReportSource,
+  type SalesReport,
+} from '@/features/sales/report/api';
 import { forbidden, storage } from './session';
 
 /*
@@ -66,14 +71,20 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
   const cancelled = series(DAYS.cancelled);
   const products = series(DAYS.products);
 
+  // Like lang: a purchase ends fewer leads than a contract, and its path has no consultation step.
+  const end = FUNNEL_ENDS.find((value) => value === search.get('end')) ?? 'contract';
+  const purchase = end !== 'contract';
+  const ended = (n: number) =>
+    end === 'product' ? Math.round(n * 1.6) : purchase ? Math.round(n * 0.7) : n;
   let funnel: ReportFunnel;
   if (search.get('start') === 'consultation') {
     const kind = search.get('kind');
     funnel = {
       start: 'consultation',
+      end,
       kind: kind === 'in_person' || kind === 'online' ? kind : null,
-      in_person: { held: sum(inPerson), won: scaled(27) },
-      online: { held: sum(online), won: scaled(19) },
+      in_person: { held: sum(inPerson), won: scaled(ended(27)) },
+      online: { held: sum(online), won: scaled(ended(19)) },
     };
   } else {
     const code = search.get('source') || null;
@@ -81,6 +92,7 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
     const steps = (row ? row.steps : code ? [0, 0, 0, 0, 0] : LEAD_STEPS).map(scaled);
     funnel = {
       start: 'lead',
+      end,
       source: code,
       // As lang names the asked source even without leads; a code naming nothing has no name.
       source_info: code
@@ -94,8 +106,8 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
       steps: {
         assigned: steps[0] ?? 0,
         called: steps[1] ?? 0,
-        consulted: steps[2] ?? 0,
-        won: steps[3] ?? 0,
+        consulted: purchase ? null : (steps[2] ?? 0),
+        won: ended(steps[3] ?? 0),
         not_called: steps[4] ?? 0,
       },
     };

@@ -109,7 +109,9 @@ import { gzipSync } from 'node:zlib';
 // data (the filter parsed from the address, one query) and the founders' menu item; six chart tokens in
 // both themes and the funnel's and cards' classes. The page, its charts and the range sheet stay lazy.
 // 207.3 → 208.0 JS and 25.0 → 25.7 CSS locally, plus CI's Node 24 margin (2026-12-03).
-const BUDGET_KB = { js: 208.4, css: 25.8 };
+// JS 208.5: the funnel's end (contract / product / writing) read from the address on first load, as its
+// start and source are; its picker and texts stay lazy. 208.3 → 208.41 locally (2026-12-04).
+const BUDGET_KB = { js: 208.5, css: 25.8 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
