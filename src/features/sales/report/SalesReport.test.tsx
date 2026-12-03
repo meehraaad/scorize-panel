@@ -1,9 +1,13 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
+import { monthRange } from '@/lib/calendar';
+import { salesReportOf } from '@/mocks/salesReport';
 import { renderApp } from '@/test/renderApp';
-import '@/test/server';
+import { server } from '@/test/server';
+import { rangeProblem } from './api';
 
 const NIMA = 3; // seller
 const REZA = 4; // sales manager
@@ -38,10 +42,9 @@ describe('sales report', () => {
     expect(screen.getByText(/از مرکز تلفن به سیستم نمی‌آید/)).toBeInTheDocument();
     expect(screen.getByText('مدت مشاورهٔ غیرحضوری هنوز ثبت نمی‌شود')).toBeInTheDocument();
     expect(screen.getByText(/^مبلغ‌های دلار آمریکا نرخ تبدیل ندارند/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'دریافت فایل اکسل گزارش' })).toHaveAttribute(
-      'href',
-      '/api/sales/v1/manager/report/export/?period=month',
-    );
+    expect(
+      screen.getByRole('link', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
+    ).toHaveAttribute('href', '/api/sales/v1/manager/report/export/?period=month');
     expect(screen.getByRole('region', { name: 'فعالیت‌ها' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'فروش و قرارداد' })).toBeInTheDocument();
   });
@@ -118,6 +121,155 @@ describe('sales report', () => {
     expect(
       await screen.findByText('بازهٔ گزارش حداکثر ۳۶۶ روز است. بازهٔ کوتاه‌تری انتخاب کنید.'),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'دریافت فایل اکسل گزارش' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
+    ).not.toBeInTheDocument();
   });
+
+  // region Audit 2026-12-03
+  const REPORT = '/api/sales/v1/manager/report/';
+  /** Counts the report requests while answering them as the mock does. */
+  const counted = () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(REPORT, ({ request }) => {
+        const search = new URL(request.url).searchParams;
+        asked.push(search.toString());
+        return HttpResponse.json(salesReportOf(search));
+      }),
+    );
+    return asked;
+  };
+
+  it('says why the report failed and retries it (F06)', async () => {
+    const user = userEvent.setup();
+    let fail = true;
+    server.use(
+      http.get(REPORT, ({ request }) =>
+        fail
+          ? HttpResponse.json(
+              { detail: 'x' },
+              { status: 500, headers: { 'X-Request-ID': 'req-42' } },
+            )
+          : HttpResponse.json(salesReportOf(new URL(request.url).searchParams)),
+      ),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    expect(
+      await screen.findByText('گزارش بارگذاری نشد', {}, { timeout: 8000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('req-42')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /اکسل/ })).not.toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'تلاش دوباره' }));
+    expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
+  }, 15_000);
+
+  it('says a refused range is refused instead of loading forever (F06)', async () => {
+    server.use(http.get(REPORT, () => HttpResponse.json({ to: ['x'] }, { status: 400 })));
+    loginAs(REZA);
+    renderApp('/sales/manager/report?period=last');
+    expect(
+      await screen.findByText('این بازه یا فیلتر پذیرفته نشد. بازهٔ دیگری انتخاب کنید.'),
+    ).toBeInTheDocument();
+  });
+
+  it('never shows one filter’s title over another’s numbers (F07)', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(REPORT, async ({ request }) => {
+        const search = new URL(request.url).searchParams;
+        if (search.get('source')) await delay(400);
+        return HttpResponse.json(salesReportOf(search));
+      }),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید');
+    await user.click(screen.getByRole('button', { name: /^منبع لید:/ }));
+    await user.click(screen.getByRole('option', { name: /کمپین وبینار آلمان/ }));
+    // While k1 loads, the last view's numbers are gone (and so is its export link).
+    expect(screen.queryByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /اکسل/ })).not.toBeInTheDocument();
+    expect(await screen.findByText('۹ قرارداد از ۱۸۰ لید')).toBeInTheDocument();
+  });
+
+  it('names a picked source without leads, and an unknown one, never as all sources (F08)', async () => {
+    const user = userEvent.setup();
+    loginAs(REZA);
+    const router = renderApp('/sales/manager/report?source=k6');
+    expect(
+      await screen.findByText('در این بازه از «کمپین بورسیهٔ هلند» لیدی نیامده'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /^منبع لید: کمپین بورسیهٔ هلند/ }),
+    ).toBeInTheDocument();
+    await router.navigate('/sales/manager/report?source=k999');
+    expect(await screen.findByText('این منبع پیدا نشد')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^منبع لید: منبع ناشناخته/ })).toBeInTheDocument();
+    expect(screen.queryByText('ماه قبل را ببینید')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'نمایش همهٔ منابع' }));
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('checks a custom range’s days before asking lang (F09)', async () => {
+    const today = '2026-12-03';
+    const range = (from: string, to: string) => rangeProblem({ period: 'range', from, to }, today);
+    expect(range('2026-02-30', '2026-03-02')).toBe('invalid');
+    expect(range('2025-02-29', '2025-03-02')).toBe('invalid');
+    expect(range('2024-02-29', '2024-03-02')).toBeNull();
+    expect(range('2026-13-01', '2026-12-01')).toBe('invalid');
+    expect(range('', '2026-12-01')).toBe('invalid');
+    expect(range('2026-12-02', '2026-12-01')).toBe('reversed');
+    expect(range('2099-01-01', '2099-01-02')).toBe('futureStart');
+    expect(range('2026-12-01', '2026-12-09')).toBeNull(); // lang stops at today
+    expect(range('2025-12-03', '2026-12-03')).toBeNull(); // 366 days
+    expect(range('2025-12-02', '2026-12-03')).toBe('tooLong');
+
+    const asked = counted();
+    loginAs(REZA);
+    renderApp('/sales/manager/report?period=range&from=2099-01-01&to=2099-01-02');
+    expect(await screen.findByText(/روز اول هنوز نرسیده است/)).toBeInTheDocument();
+    expect(asked).toEqual([]);
+  });
+
+  it('switches the consultation kind without asking lang again (F11)', async () => {
+    const user = userEvent.setup();
+    const asked = counted();
+    loginAs(REZA);
+    const router = renderApp('/sales/manager/report?start=consultation');
+    expect(await screen.findByText('قرارداد از ۲۳۶ مشاوره')).toBeInTheDocument();
+    const before = asked.length;
+    await user.click(screen.getByRole('button', { name: /^نوع مشاوره:/ }));
+    await user.click(screen.getByRole('option', { name: /^غیرحضوری/ }));
+    expect(router.state.location.search).toBe('?start=consultation&kind=online');
+    expect(await screen.findByText('نرخ تبدیل مشاورهٔ غیرحضوری به قرارداد')).toBeInTheDocument();
+    expect(asked.length).toBe(before);
+    expect(asked.every((search) => !search.includes('kind'))).toBe(true);
+  });
+
+  it('previews the phone’s periods as lang’s Jalali months in English too (F10)', async () => {
+    const user = userEvent.setup();
+    await i18n.changeLanguage('en');
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    await user.click(await screen.findByRole('button', { name: /^This month/ }));
+    const sheet = await screen.findByRole('dialog');
+    const { from } = monthRange('persian', 0);
+    // The Jalali month's first day, written in English («22 November»), not 1 December.
+    const first = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(
+      new Date(`${from}T12:00:00`),
+    );
+    expect(within(sheet).getByText(new RegExp(`^, ${first} to `))).toBeInTheDocument();
+  });
+  it('asks lang nothing for a seller sent away from it', async () => {
+    const asked = counted();
+    loginAs(NIMA);
+    const router = renderApp('/sales/manager/report');
+    await screen.findByRole('heading', { name: /^سلام نیما، / });
+    expect(router.state.location.pathname).toBe('/sales');
+    expect(asked).toEqual([]);
+  });
+  // endregion
 });

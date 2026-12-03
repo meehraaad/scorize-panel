@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { IconLink } from '@/components/ui/IconButton';
 import { Notice } from '@/components/ui/Notice';
@@ -14,11 +16,12 @@ import {
   reportExportHref,
   reportFilterOf,
   reportSearchOf,
+  rangeProblem,
   salesReportQuery,
-  tooLong,
   type ReportFilter,
 } from './api';
-import { useReportFormat } from './format';
+import { ApiError } from '@/lib/api/client';
+import { today, useReportFormat } from './format';
 import { Funnel } from './Funnel';
 import { ActivitySection, SalesSection } from './ReportCards';
 import { RangeSheet } from './RangeSheet';
@@ -33,10 +36,11 @@ export default function SalesReportPage() {
   const { t } = useTranslation('sales');
   const [params, setParams] = useSearchParams();
   const filter = reportFilterOf(params);
-  const refused = tooLong(filter);
-  // A range lang refuses isn't asked; the last view's numbers don't stand in for it.
-  const loaded = useQuery(salesReportQuery(filter)).data;
-  const data = refused ? undefined : loaded;
+  const problem = rangeProblem(filter);
+  // A range lang would refuse isn't asked. Only this view's own answer is shown: no other view's
+  // numbers stand in while it loads (its sections wait instead).
+  const query = useQuery(salesReportQuery(filter));
+  const data = problem ? undefined : query.data;
   const format = useReportFormat();
   const [picking, setPicking] = useState(false);
 
@@ -45,7 +49,7 @@ export default function SalesReportPage() {
   // The days loaded, else a custom range's own days; a fixed period not loaded yet has its name only.
   const days = data
     ? format.range(data.from, data.to)
-    : filter.period === 'range'
+    : filter.period === 'range' && problem !== 'invalid'
       ? format.range(filter.from, filter.to)
       : '';
   const phoneLabel = days
@@ -84,6 +88,7 @@ export default function SalesReportPage() {
                 from={filter.from}
                 to={filter.to}
                 onRange={(from, to) => change({ period: 'range', from, to })}
+                max={today()}
               />
             </div>
             {/* A phone: one button with the range, opening the range sheet. */}
@@ -96,7 +101,7 @@ export default function SalesReportPage() {
               <span className="truncate">{phoneLabel}</span>
               <Icon name="chevronDown" size={18} />
             </button>
-            {!refused && (
+            {data && (
               <IconLink
                 icon="download"
                 href={reportExportHref(filter)}
@@ -106,12 +111,28 @@ export default function SalesReportPage() {
           </div>
         }
       />
-      {refused ? (
-        <Notice tone="error">{t('report.tooLong', { n: format.number(MAX_RANGE_DAYS) })}</Notice>
+      {problem ? (
+        <Notice tone="error">
+          {problem === 'tooLong'
+            ? t('report.tooLong', { n: format.number(MAX_RANGE_DAYS) })
+            : t(`report.rangeProblem.${problem}`)}
+        </Notice>
+      ) : !data && query.isError ? (
+        <LoadFailed error={query.error} retry={() => void query.refetch()} />
       ) : !data ? (
         <ReportSkeleton />
       ) : (
         <>
+          {query.isError && (
+            <Notice tone="warn">
+              <span className="flex flex-wrap items-center justify-between gap-2">
+                {t('report.error.stale')}
+                <Button variant="outline" onClick={() => void query.refetch()}>
+                  {t('report.error.retry')}
+                </Button>
+              </span>
+            </Notice>
+          )}
           <Funnel filter={filter} report={data} onChange={change} />
           <ActivitySection report={data} />
           <SalesSection report={data} />
@@ -124,5 +145,39 @@ export default function SalesReportPage() {
         onPick={(next) => change(next)}
       />
     </PageStack>
+  );
+}
+
+/** The report couldn't load: why in a few words, the support code for a server error, a retry. */
+function LoadFailed({ error, retry }: { error: unknown; retry: () => void }) {
+  const { t } = useTranslation('sales');
+  const status = error instanceof ApiError ? error.status : null;
+  const reason =
+    status === 403 ? 'forbidden' : status === 503 ? 'busy' : status === 400 ? 'refused' : 'failed';
+  const code = error instanceof ApiError && error.status >= 500 ? error.requestId : null;
+  let hint: ReactNode = t(`report.error.${reason}`);
+  if (code)
+    hint = (
+      <>
+        {hint} {t('report.error.code')}{' '}
+        <span dir="ltr" className="font-mono tabular-nums">
+          {code}
+        </span>
+      </>
+    );
+  return (
+    <EmptyState
+      title={t('report.error.title')}
+      icon="alert"
+      action={
+        reason === 'forbidden' ? undefined : (
+          <Button variant="primary" onClick={retry}>
+            {t('report.error.retry')}
+          </Button>
+        )
+      }
+    >
+      {hint}
+    </EmptyState>
   );
 }

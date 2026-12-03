@@ -4,7 +4,8 @@ import { forbidden, storage } from './session';
 
 /*
  * «گزارش فروش» in the shape lang's `api/sales/v1/report.py` answers, on the approved mockup's 12
- * days. A custom range of three days or fewer is empty, «کمپین بورسیهٔ هلند» (`k6`) has no leads,
+ * days. A custom range of three days or fewer is empty, «کمپین بورسیهٔ هلند» (`k6`) has no leads
+ * (so, as in lang, it is only in `funnel.source_info` when asked for),
  * and a range over 366 days is refused as there (`range_too_long`). Calls aren't stored in lang
  * yet, so `calls`, `incoming_split` and `online_avg_minutes` are null; a dollar contract has no rate.
  */
@@ -81,6 +82,15 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
     funnel = {
       start: 'lead',
       source: code,
+      // As lang names the asked source even without leads; a code naming nothing has no name.
+      source_info: code
+        ? {
+            code,
+            name: row?.name ?? null,
+            group: row?.group ?? (code.startsWith('k') ? 'campaign' : 'site'),
+            leads: steps[0] ?? 0,
+          }
+        : null,
       steps: {
         assigned: steps[0] ?? 0,
         called: steps[1] ?? 0,
@@ -94,7 +104,11 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
     from,
     to,
     funnel,
-    sources: SOURCES.map(({ steps, ...source }) => ({ ...source, leads: scaled(steps[0] ?? 0) })),
+    // Like lang: only the sources with leads in this range.
+    sources: SOURCES.map(({ steps, ...source }) => ({
+      ...source,
+      leads: scaled(steps[0] ?? 0),
+    })).filter((source) => source.leads > 0),
     consultations: {
       in_person: sum(inPerson),
       online: sum(online),

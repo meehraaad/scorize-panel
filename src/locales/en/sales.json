@@ -3352,7 +3352,7 @@
     },
     "range": "{{from}} to {{to}}",
     "untilToday": "{{range}}, up to today",
-    "export": "Download the report as Excel",
+    "export": "Download the whole range’s report as Excel",
     "sections": {
       "activity": "Activity",
       "sales": "Sales and contracts"
@@ -3445,7 +3445,13 @@
         "text": "Pick a longer range or another source."
       },
       "loading": "Loading the funnel",
-      "flagMark": "?"
+      "flagMark": "?",
+      "unknownSourceName": "unknown source",
+      "unknownSource": {
+        "title": "This source wasn’t found",
+        "text": "It may have been deleted, or the link is wrong."
+      },
+      "clearSource": "Show all sources"
     },
     "consultations": {
       "title": "Consultations",
@@ -3519,6 +3525,21 @@
       "u": "US dollar",
       "c": "Canadian dollar",
       "p": "pound"
+    },
+    "rangeProblem": {
+      "invalid": "This range has a day that doesn’t exist. Pick both days again.",
+      "reversed": "The last day is before the first. Fix the range.",
+      "futureStart": "The first day hasn’t come yet. Pick a range that starts today or earlier."
+    },
+    "error": {
+      "title": "The report didn’t load",
+      "failed": "Check your internet connection and try again.",
+      "refused": "This range or filter wasn’t accepted. Pick another range.",
+      "busy": "This range’s report is being prepared. Try again in a few seconds.",
+      "forbidden": "You don’t have access to the sales report.",
+      "code": "If it keeps happening, give support this code:",
+      "retry": "Try again",
+      "stale": "Updating the report failed. The numbers below are from the last load."
     }
   }
 }

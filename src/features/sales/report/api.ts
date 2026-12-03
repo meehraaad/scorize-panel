@@ -1,4 +1,4 @@
-import { keepPreviousData, queryOptions } from '@tanstack/react-query';
+import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { MANAGER_API, MANAGER_KEY } from '../api/manager';
 
@@ -41,8 +41,17 @@ export interface HeldWon {
   won: number;
 }
 
+/** The asked source, also when it brought no leads in this range (then it isn't in `sources`). */
+export interface ReportSourceInfo {
+  code: string;
+  /** Null: the code names no campaign, team source or system source (deleted, mistyped link). */
+  name: string | null;
+  group: SourceGroup;
+  leads: number;
+}
+
 export type ReportFunnel =
-  | { start: 'lead'; source: string | null; steps: LeadSteps }
+  | { start: 'lead'; source: string | null; source_info: ReportSourceInfo | null; steps: LeadSteps }
   | {
       start: 'consultation';
       kind: ConsultationKind | null;
@@ -94,6 +103,15 @@ export interface SalesReport {
   missing_rates: string[];
 }
 
+/** Today on this device's calendar, `YYYY-MM-DD`. */
+export const today = () => {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+};
+
+const todayOf = () => today();
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const KINDS: readonly ConsultationKind[] = ['in_person', 'online'];
 // A source code as Django makes them: `k<id>`, `c<id>` or a system source's name.
@@ -115,16 +133,45 @@ export const MAX_RANGE_DAYS = 366;
 export const daysIn = (from: string, to: string) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 
+/** A real calendar day as `YYYY-MM-DD` (no 30 February, no month 13). */
+export function isDay(value: string) {
+  if (!DAY.test(value)) return false;
+  const [year = 0, month = 0, day = 0] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
+
+export type RangeProblem = 'invalid' | 'reversed' | 'futureStart' | 'tooLong';
+
+/**
+ * Why lang would refuse this custom range, checked before asking: both days real, in order, the
+ * first not after today (Tehran's, as the panel's clock is) and at most a year. A later last day
+ * is fine: lang stops at today.
+ */
+export function rangeProblem(
+  filter: Pick<ReportFilter, 'period' | 'from' | 'to'>,
+  today = todayOf(),
+): RangeProblem | null {
+  if (filter.period !== 'range') return null;
+  if (!isDay(filter.from) || !isDay(filter.to)) return 'invalid';
+  if (filter.from > filter.to) return 'reversed';
+  if (filter.from > today) return 'futureStart';
+  return daysIn(filter.from, filter.to) > MAX_RANGE_DAYS ? 'tooLong' : null;
+}
+
 /** A custom range longer than lang serves: the page asks for a shorter one instead of loading. */
 export const tooLong = (filter: Pick<ReportFilter, 'period' | 'from' | 'to'>) =>
-  filter.period === 'range' && daysIn(filter.from, filter.to) > MAX_RANGE_DAYS;
+  rangeProblem(filter) === 'tooLong';
 
 /** The view from the page address; anything unknown falls back to the default. */
 export function reportFilterOf(params: URLSearchParams): ReportFilter {
   const asked = params.get('period');
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
-  const ranged = asked === 'range' && DAY.test(from) && DAY.test(to) && from <= to;
+  // A custom range stays one even when its days are wrong: the page says why, not another report.
+  const ranged = asked === 'range';
   const period: ReportPeriod = ranged
     ? 'range'
     : (REPORT_PERIODS.find((value) => value === asked) ?? 'month');
@@ -162,18 +209,24 @@ function queryString(filter: ReportFilter) {
 
 export const REPORT_API = `${MANAGER_API}/report/`;
 
-export const salesReportQuery = (filter: ReportFilter) =>
-  queryOptions({
-    queryKey: [...MANAGER_KEY, 'report', filter],
-    queryFn: ({ signal }) => api<SalesReport>(`${REPORT_API}?${queryString(filter)}`, { signal }),
-    placeholderData: keepPreviousData,
-    enabled: !tooLong(filter),
+/**
+ * One view's report. The consultation kind only picks what the funnel shows (lang sends both kinds
+ * either way), so it isn't part of the request. No placeholder: while another view loads, its
+ * sections wait rather than show the last view's numbers under the new filter's title.
+ */
+export const salesReportQuery = (filter: ReportFilter) => {
+  const asked: ReportFilter = { ...filter, kind: '' };
+  return queryOptions({
+    queryKey: [...MANAGER_KEY, 'report', asked],
+    queryFn: ({ signal }) => api<SalesReport>(`${REPORT_API}?${queryString(asked)}`, { signal }),
+    enabled: !rangeProblem(filter),
   });
+};
 
 /** The routes' data: the address's view, none for a range lang refuses. */
 export function reportPageQuery(search: URLSearchParams) {
   const filter = reportFilterOf(search);
-  return !tooLong(filter) && salesReportQuery(filter);
+  return !rangeProblem(filter) && salesReportQuery(filter);
 }
 
 /** The same view as a spreadsheet (lang `manager/report/export/`), built from the parsed filter only. */

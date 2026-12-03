@@ -4,21 +4,23 @@ import { Button } from '@/components/ui/Button';
 import { LazyDatePicker } from '@/components/ui/LazyDatePicker';
 import { Sheet } from '@/components/ui/Sheet';
 import { monthRange } from '@/lib/calendar';
-import { calendarKind } from '@/lib/i18n/useCalendar';
 import {
   MAX_RANGE_DAYS,
   REPORT_PERIODS,
-  tooLong,
+  rangeProblem,
   type ReportFilter,
   type ReportPeriod,
 } from './api';
 import { today, useReportFormat } from './format';
 
-/** The days each fixed period covers, as the radio rows show them («این ماه، ۱ تا ۱۲ آذر»). */
-function periodDays(period: Exclude<ReportPeriod, 'range'>, language: string) {
-  const kind = calendarKind(language);
-  if (period === 'last') return monthRange(kind, -1);
-  return { from: monthRange(kind, period === 'quarter' ? -2 : 0).from, to: today() };
+/**
+ * The days each fixed period covers, as the radio rows show them («این ماه، ۱ تا ۱۲ آذر»). Lang's
+ * periods are Jalali months in any language (`range_of`), so these are too; only their display
+ * follows the language.
+ */
+function periodDays(period: Exclude<ReportPeriod, 'range'>) {
+  if (period === 'last') return monthRange('persian', -1);
+  return { from: monthRange('persian', period === 'quarter' ? -2 : 0).from, to: today() };
 }
 
 /**
@@ -63,15 +65,15 @@ function RangeForm({
   filter: ReportFilter;
   onPick: (next: Pick<ReportFilter, 'period' | 'from' | 'to'>) => void;
 }) {
-  const { t, i18n } = useTranslation('sales');
+  const { t } = useTranslation('sales');
   const format = useReportFormat();
   const [period, setPeriod] = useState<ReportPeriod>(filter.period);
   const [from, setFrom] = useState(filter.from);
   const [to, setTo] = useState(filter.to);
   const ranged = period === 'range';
-  const chosen = from !== '' && to !== '' && from <= to;
-  const long = ranged && chosen && tooLong({ period, from, to });
-  const ready = !ranged || (chosen && !long);
+  const problem = ranged ? rangeProblem({ period, from, to }) : null;
+  const long = problem === 'tooLong';
+  const ready = !problem;
   const row = (on: boolean) =>
     `flex min-h-row cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 px-4 text-[15px] ${
       on ? 'border-primary bg-row-highlight' : 'border-hair'
@@ -87,7 +89,7 @@ function RangeForm({
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
         <legend className="sr-only">{t('report.period')}</legend>
         {REPORT_PERIODS.map((value) => {
-          const days = periodDays(value, i18n.language);
+          const days = periodDays(value);
           return (
             <label key={value} className={row(period === value)}>
               <span>

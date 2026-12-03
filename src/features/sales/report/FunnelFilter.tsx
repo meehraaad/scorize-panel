@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui/Icon';
 import type { ConsultationKind, ReportFilter, SalesReport, SourceGroup } from './api';
 import { useReportFormat } from './format';
+import { sourceName } from './sourceName';
 
 const GROUPS: readonly SourceGroup[] = ['campaign', 'ads', 'site'];
 const STARTS: readonly ReportFilter['start'][] = ['lead', 'consultation'];
@@ -30,10 +31,9 @@ export function FunnelFilter({
   headingId: string;
 }) {
   const { t } = useTranslation('sales');
-  const source = report.sources.find((row) => row.code === filter.source);
   const second =
     filter.start === 'lead'
-      ? (source?.name ?? t('report.funnel.allSources'))
+      ? sourceName(report, filter.source, t)
       : t(`report.funnel.kinds.${filter.kind || 'both'}`);
   return (
     <h2

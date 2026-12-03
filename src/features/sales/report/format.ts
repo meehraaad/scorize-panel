@@ -1,13 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useFormat } from '@/lib/i18n/useFormat';
-import type { ReportPeriod, SalesReport } from './api';
+import { today, type ReportPeriod, type SalesReport } from './api';
 
-/** Today on this device's calendar, `YYYY-MM-DD`. */
-export const today = () => {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-};
+export { today };
 
 /** The report's numbers as people read them: Persian digits, «۲۹٪», «۸٫۴۲ میلیارد», «۴:۱۲». */
 export function useReportFormat() {

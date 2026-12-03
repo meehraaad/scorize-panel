@@ -11,6 +11,7 @@ import {
 } from './api';
 import { useReportFormat } from './format';
 import { FunnelFilter } from './FunnelFilter';
+import { sourceName } from './sourceName';
 import { H, W, linearLayout, placeX, splitLayout, type FunnelLayout } from './funnelGeometry';
 
 const STEPS = [
@@ -56,10 +57,13 @@ export function Funnel({
   let body: ReactNode;
   if (funnel.start === 'lead') {
     const { steps } = funnel;
-    const source = report.sources.find((row) => row.code === funnel.source);
     if (!steps.assigned) {
-      body = source ? (
-        <NoSource name={source.name} />
+      body = filter.source ? (
+        <NoSource
+          name={sourceName(report, filter.source, t)}
+          known={Boolean(funnel.source_info?.name)}
+          onClear={() => onChange({ source: '' })}
+        />
       ) : (
         <Empty
           title={t('report.funnel.empty.lead', { range })}
@@ -77,7 +81,8 @@ export function Funnel({
       body = <LeadFlow steps={steps} />;
     }
   } else {
-    const kind = funnel.kind;
+    // The kind is the page's own choice over both kinds' numbers (it isn't sent to lang).
+    const kind = filter.kind || null;
     const held = funnel.in_person.held + funnel.online.held;
     const shown = kind ? funnel[kind].held : held;
     if (!shown) {
@@ -437,12 +442,17 @@ function Empty({ title, onLastMonth }: { title: string; onLastMonth: () => void 
   );
 }
 
-function NoSource({ name }: { name: string }) {
+/** The picked source brought no leads in this range, or names nothing lang knows. */
+function NoSource({ name, known, onClear }: { name: string; known: boolean; onClear: () => void }) {
   const { t } = useTranslation('sales');
+  const texts = known ? 'noSource' : 'unknownSource';
   return (
     <div className="flex min-h-[260px] flex-col items-center justify-center gap-2.5 rounded-card-sm border border-dashed border-hero-line px-4 text-center">
-      <p className="m-0 text-base font-semibold">{t('report.funnel.noSource.title', { name })}</p>
-      <p className="m-0 text-sm text-on-hero-2">{t('report.funnel.noSource.text')}</p>
+      <p className="m-0 text-base font-semibold">{t(`report.funnel.${texts}.title`, { name })}</p>
+      <p className="m-0 text-sm text-on-hero-2">{t(`report.funnel.${texts}.text`)}</p>
+      <Button variant="light" shape="pill" onClick={onClear}>
+        {t('report.funnel.clearSource')}
+      </Button>
     </div>
   );
 }
