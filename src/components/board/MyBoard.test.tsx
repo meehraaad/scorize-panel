@@ -257,7 +257,7 @@ describe('my board', () => {
         http.get('/api/boards/v1/board/', () =>
           HttpResponse.json({
             id: 1,
-            panel: 'supervisor',
+            panel: 'executive',
             scope: 'team',
             can_manage: false,
             columns: [],
@@ -265,14 +265,14 @@ describe('my board', () => {
         ),
       );
       loginAs(SUPERVISOR);
-      renderApp('/supervisor/board');
+      renderApp('/executive/board');
       expect(
         await screen.findByRole('heading', { level: 2, name: 'برد تیم هنوز چیده نشده' }),
       ).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'ساختن برد' })).toBeNull();
       expect(screen.getByRole('link', { name: 'رفتن به برد من' })).toHaveAttribute(
         'href',
-        '/supervisor/board?board=mine',
+        '/executive/board?board=mine',
       );
     });
   });
