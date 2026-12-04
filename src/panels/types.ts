@@ -1,4 +1,3 @@
-import type { SessionUser } from '@/lib/auth/session';
 import type { ParseKeys } from 'i18next';
 import type { ComponentType } from 'react';
 import type { RouteObject } from 'react-router';
@@ -69,20 +68,13 @@ export interface PanelDefinition {
     useStatus?: () => 'queue' | 'rest' | null;
     Menu: ComponentType;
   };
-  /**
-   * A panel being retired: true for people who work in its replacement. It leaves their switcher
-   * and start page, and `movedTo` sends its addresses (`/supervisor/today` …) to the replacement's
-   * page; null keeps the panel's own route, which redirects by itself (case files, tasks).
-   */
-  retiredFor?: (user: SessionUser) => boolean;
-  movedTo?: (url: URL) => Promise<string | null>;
 }
 
 const NONE_HIDDEN: ReadonlySet<string> = new Set();
 /** For panels that show every nav item. */
 export const useNoHiddenNav = () => NONE_HIDDEN;
 
-/** Router path of a panel page, e.g. panelHref(supervisor, 'files') → '/supervisor/files'. */
+/** Router path of a panel page, e.g. panelHref(executive, 'customers') → '/executive/customers'. */
 export function panelHref(panel: Pick<PanelDefinition, 'path'>, to = '') {
   return `/${[panel.path, to].filter(Boolean).join('/')}`;
 }

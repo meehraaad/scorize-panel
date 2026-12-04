@@ -15,7 +15,7 @@ import { daysBetween, daysUntil, isPast } from '@/lib/dates';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { percentOf } from '@/lib/progress';
 import { safeHref } from '@/lib/url';
-import { caseQuery, SUPERVISOR_API, type CaseData, type InstallmentStatus } from './api';
+import { caseNotebook, caseQuery, type CaseData, type InstallmentStatus } from './api';
 import { NewTaskDialog } from './components/NewTaskDialog';
 import { ServicesCard } from './components/ServicesCard';
 import { casePath, supervisorPath } from './paths';
@@ -40,10 +40,7 @@ export default function CaseOverviewPage() {
       }
       aside={
         <>
-          <Notebook
-            url={`${SUPERVISOR_API}/cases/${String(data.id)}/notebook/`}
-            name={data.name.split(' ')[0] ?? data.name}
-          />
+          <Notebook url={caseNotebook(data.id)} name={data.name.split(' ')[0] ?? data.name} />
           <CaseTasksCard data={data} />
           <Activity data={data} />
         </>

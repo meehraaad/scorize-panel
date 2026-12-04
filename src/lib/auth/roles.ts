@@ -135,10 +135,10 @@ export function getRoles(user: SessionUser): Role[] {
     roles.push('supervisor');
   }
   if (WRITER_PERMISSIONS.some((codename) => hasPermission(user, codename))) roles.push('writer');
+  // The executive panel replaced the supervisor panel: everyone with the supervisor role works there
+  // (a superuser too, without a staff record: the supervisor API lets them in).
   if (
-    staff &&
-    user.email &&
-    user.executive_panel &&
+    ((staff && user.email && user.executive_panel) || user.is_superuser) &&
     (roles.includes('supervisor') || roles.includes('writer'))
   ) {
     roles.push('executive');

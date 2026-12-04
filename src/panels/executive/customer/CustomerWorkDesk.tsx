@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { NavLink, Outlet, useOutletContext, useParams } from 'react-router';
+import { NavLink, Outlet, useMatch, useOutletContext, useParams } from 'react-router';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageStack } from '@/components/ui/PageColumns';
@@ -37,6 +37,8 @@ export default function CustomerWorkDesk() {
   const { services, writing, id } = workspace;
   const tabs = services.filter((service) => workspace.service_tabs.includes(service.id));
   const canReadWriting = writing.length > 0;
+  // Every application of the case (an admission tab's «همه‌ی اپلای‌ها و ایمیل‌ها»).
+  const allApplications = useMatch(customerWorkspacePath(id, 'desk/applications')) !== null;
   const countries = deskTabs(tabs).find((group) =>
     group.some((service) => String(service.id) === active),
   );
@@ -96,7 +98,8 @@ export default function CustomerWorkDesk() {
       {!canReadWriting && active === 'writing' && (
         <EmptyState variant="card">{t('workspace.serviceUnavailable')}</EmptyState>
       )}
-      {!active && !tabs.length && !writing.length && workspace.case && (
+      {allApplications && workspace.case && <Outlet context={workspace} />}
+      {!active && !allApplications && !tabs.length && !writing.length && workspace.case && (
         <Outlet context={workspace} />
       )}
       {!workspace.case && !tabs.length && !writing.length && (

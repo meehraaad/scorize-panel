@@ -10,7 +10,7 @@ const HrSlots = lazy(() =>
 );
 
 /**
- * A panel's team board «برد تیم» (meeting0 round 2: supervisor, executive, HR) with the capsule to
+ * A panel's team board «برد تیم» (meeting0 round 2: executive, HR) with the capsule to
  * my own board (`?board=mine`). Everyone in the panel sees it; its admin keeps it.
  * Needs the `tasks` namespace on the route.
  */
@@ -33,6 +33,5 @@ function TeamBoardPage({ panel }: { panel: BoardPanel }) {
   );
 }
 
-export const SupervisorBoard = () => <TeamBoardPage panel="supervisor" />;
 export const ExecutiveBoard = () => <TeamBoardPage panel="executive" />;
 export const HrBoard = () => <TeamBoardPage panel="hr" />;
