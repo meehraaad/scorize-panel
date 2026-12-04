@@ -110,6 +110,29 @@ export default tseslint.config(
       ],
     },
   },
+  // Shared charts take their words, numbers and colours from props: no translations, no feature's types.
+  {
+    files: ['src/components/charts/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@/features/*', '@/panels/*', '@/app/*'],
+              message:
+                'lib and components are the bottom layer: no imports from features, panels or app.',
+            },
+            {
+              group: ['react-i18next', 'i18next', '@/lib/i18n', '@/lib/i18n/*'],
+              message: 'A chart gets its text from props (already translated and formatted).',
+            },
+          ],
+        },
+      ],
+    },
+  },
   {
     files: ['src/features/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}'],

@@ -1,5 +1,9 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Tip } from '@/components/charts/ChartTip';
+import { BranchChart } from '@/components/charts/funnel/BranchChart';
+import { FlowChart, type FlowLine } from '@/components/charts/funnel/FlowChart';
+import { linearLayout } from '@/components/charts/funnel/geometry';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import {
@@ -11,10 +15,8 @@ import {
   type SalesReport,
 } from './api';
 import { useReportFormat } from './format';
-import { ChartTip, type Tip } from './ChartTip';
 import { FunnelFilter } from './FunnelFilter';
 import { sourceName } from './sourceName';
-import { BW, H, W, linearLayout, placeX, splitLayout, type FunnelLayout } from './funnelGeometry';
 
 type LeadStep = 'assigned' | 'called' | 'consulted' | 'won';
 /** A contract's path has the consultation step; a purchase's doesn't (a consultation isn't its road). */
@@ -22,16 +24,14 @@ const PATHS = {
   contract: ['assigned', 'called', 'consulted', 'won'],
   purchase: ['assigned', 'called', 'won'],
 } as const satisfies Record<string, readonly LeadStep[]>;
-/** The stage labels' band above the chart (px). */
-const TOP = 96;
+/** Each kind of consultation's series in the chart (its colour). */
+const SERIES = { in_person: 0, online: 1 } as const satisfies Record<ConsultationKind, number>;
+const KIND_OF = ['in_person', 'online'] as const satisfies readonly ConsultationKind[];
 
-interface Line {
-  key: string;
-  name: string;
-  value: number;
-  final?: boolean;
-  dot?: 'series-1' | 'series-2';
-  tip: Tip;
+/** The page's direction, for the chart's drawing. */
+function useRtl() {
+  const { i18n } = useTranslation('sales');
+  return i18n.dir() === 'rtl';
 }
 
 /**
@@ -148,6 +148,7 @@ export function Funnel({
 function LeadFlow({ steps, end }: { steps: LeadSteps; end: FunnelEnd }) {
   const { t } = useTranslation('sales');
   const format = useReportFormat();
+  const rtl = useRtl();
   const path: readonly LeadStep[] = end === 'contract' ? PATHS.contract : PATHS.purchase;
   const ending = t(`report.funnel.end.${end}`);
   const values = path.map((step) => steps[step] ?? 0);
@@ -202,11 +203,11 @@ function LeadFlow({ steps, end }: { steps: LeadSteps; end: FunnelEnd }) {
       ],
     };
   });
-  const columns: Line[][] = path.map((step, i) => [
+  const columns: FlowLine[][] = path.map((step, i) => [
     {
       key: step,
       name: name(i),
-      value: value(i),
+      value: format.number(value(i)),
       final: i === path.length - 1,
       tip: stepTips[i] ?? { title: name(i) },
     },
@@ -220,8 +221,9 @@ function LeadFlow({ steps, end }: { steps: LeadSteps; end: FunnelEnd }) {
   };
   return (
     <>
-      <Flow
+      <FlowChart
         layout={layout}
+        rtl={rtl}
         columns={columns}
         steps={stepTips}
         bands={bandTips}
@@ -268,9 +270,10 @@ function KindFlow({
 }) {
   const { t } = useTranslation('sales');
   const format = useReportFormat();
+  const rtl = useRtl();
   const ending = t(`report.funnel.end.${end}`);
-  const layout = linearLayout([held, won], kind === 'in_person' ? 1 : 2);
-  const dot = kind === 'in_person' ? 'series-1' : 'series-2';
+  const series = SERIES[kind];
+  const layout = linearLayout([held, won], series);
   const lost = Math.max(held - won, 0);
   const first: Tip = {
     title: t(`report.funnel.steps.${kind}`),
@@ -290,11 +293,20 @@ function KindFlow({
   };
   return (
     <>
-      <Flow
+      <FlowChart
         layout={layout}
+        rtl={rtl}
         columns={[
-          [{ key: kind, name: t(`report.funnel.steps.${kind}`), value: held, dot, tip: first }],
-          [{ key: 'won', name: ending, value: won, final: true, tip: last }],
+          [
+            {
+              key: kind,
+              name: t(`report.funnel.steps.${kind}`),
+              value: format.number(held),
+              series,
+              tip: first,
+            },
+          ],
+          [{ key: 'won', name: ending, value: format.number(won), final: true, tip: last }],
         ]}
         steps={[first, last]}
         bands={[
@@ -347,8 +359,8 @@ function SplitFlow({
 }) {
   const { t } = useTranslation('sales');
   const format = useReportFormat();
+  const rtl = useRtl();
   const ending = t(`report.funnel.end.${end}`);
-  const layout = splitLayout(inPerson, online);
   const kind = (value: ConsultationKind) => t(`report.funnel.kinds.${value}`);
   const total = inPerson.held + online.held;
   const counts = { in_person: inPerson, online };
@@ -415,23 +427,36 @@ function SplitFlow({
   });
   return (
     <>
-      <Flow
-        layout={layout}
+      <BranchChart
+        branches={[
+          { value: inPerson.held, end: inPerson.won },
+          { value: online.held, end: online.won },
+        ]}
+        // Online's pill a little higher, clear of in-person's.
+        pillOffset={(branch) => (branch === SERIES.in_person ? -6 : -26)}
+        rtl={rtl}
         columns={[
-          [{ key: 'all', name: t('report.funnel.steps.all'), value: total, tip: all }],
+          [
+            {
+              key: 'all',
+              name: t('report.funnel.steps.all'),
+              value: format.number(total),
+              tip: all,
+            },
+          ],
           [
             {
               key: 'in_person',
               name: kind('in_person'),
-              value: inPerson.held,
-              dot: 'series-1',
+              value: format.number(inPerson.held),
+              series: SERIES.in_person,
               tip: kindTip('in_person'),
             },
             {
               key: 'online',
               name: kind('online'),
-              value: online.held,
-              dot: 'series-2',
+              value: format.number(online.held),
+              series: SERIES.online,
               tip: kindTip('online'),
             },
           ],
@@ -439,17 +464,17 @@ function SplitFlow({
             {
               key: 'in_person',
               name: ending,
-              value: inPerson.won,
+              value: format.number(inPerson.won),
               final: true,
-              dot: 'series-1',
+              series: SERIES.in_person,
               tip: wonTip('in_person'),
             },
             {
               key: 'online',
               name: ending,
-              value: online.won,
+              value: format.number(online.won),
               final: true,
-              dot: 'series-2',
+              series: SERIES.online,
               tip: wonTip('online'),
             },
           ],
@@ -466,7 +491,7 @@ function SplitFlow({
         })}
         pill={(pill) =>
           t('report.funnel.pill', {
-            kind: kind(pill.kind ?? 'in_person'),
+            kind: kind(KIND_OF[pill.branch ?? 0] ?? 'in_person'),
             rate: format.percent(pill.share),
           })
         }
@@ -480,235 +505,6 @@ function SplitFlow({
         })}
       </Insight>
     </>
-  );
-}
-
-/** Half the width of a stage's own hover strip, as a share of the gap between two stages. */
-const STEP_HALF = 0.14;
-/** How far the explained part rises (px), and how much the rest fades. */
-const LIFT = 7;
-const FADE = 0.35;
-
-/**
- * The chart: stage labels as text over the SVG, rate pills on the ribbons, drop labels under it.
- * Every part explains itself on hover, focus or a tap: each stage (its label and its bar) and each
- * band between two stages (the ribbon of who went on and the red stream of who dropped). The part
- * being explained lifts off the chart (a clipped copy of the drawing) while the rest fades.
- */
-function Flow({
-  layout,
-  columns,
-  steps,
-  bands,
-  label,
-  pill,
-  drop,
-}: {
-  layout: FunnelLayout;
-  columns: Line[][];
-  /** One per column: its bar's explanation. */
-  steps: readonly Tip[];
-  /** One per gap between two columns. */
-  bands: readonly Tip[];
-  label: string;
-  pill: (pill: FunnelLayout['pills'][number]) => string;
-  drop: (drop: FunnelLayout['drops'][number]) => string;
-}) {
-  const { i18n } = useTranslation('sales');
-  const format = useReportFormat();
-  const id = useId();
-  const rtl = i18n.dir() === 'rtl';
-  const n = columns.length;
-  const { paths } = layout;
-  const at = (i: number) => layout.columns[i] ?? 0;
-  const gap = n > 1 ? Math.abs(at(0) - at(1)) : W;
-  /** A strip of the drawing between x = lo and x = hi, as CSS across the box. */
-  const strip = (lo: number, hi: number) => ({
-    left: `${String(Math.min(placeX(lo, rtl), placeX(hi, rtl)))}%`,
-    width: `${String((hi - lo) / 10)}%`,
-  });
-  const stepRange = (i: number): [number, number] => [
-    at(i) - gap * STEP_HALF,
-    at(i) + gap * STEP_HALF,
-  ];
-  const bandRange = (i: number): [number, number] => [
-    at(i + 1) + gap * STEP_HALF,
-    at(i) - gap * STEP_HALF,
-  ];
-  // The lifted part: `s<i>` a stage, `b<i>` a band. It stays named while it settles back.
-  const [lift, setLift] = useState<{ key: string; on: boolean }>({ key: '', on: false });
-  const liftOf = (key: string) => (active: boolean) => {
-    setLift((current) =>
-      active
-        ? current.key === key && current.on
-          ? current
-          : { key, on: true }
-        : current.key === key && current.on
-          ? { key, on: false }
-          : current,
-    );
-  };
-  // What rises: a stage's bar alone, or a band with both its bars, cut at the bars' outer edges
-  // where the neighbouring ribbons meet them, so the piece has no cut-off ends.
-  const index = Number(lift.key.slice(1));
-  const edge = BW / 2 + 0.5;
-  const range: [number, number] | null = lift.key.startsWith('s')
-    ? [at(index) - edge, at(index) + edge]
-    : lift.key.startsWith('b')
-      ? [at(index + 1) - edge, at(index) + edge]
-      : null;
-  const lifted = (x: number) => lift.on && range !== null && x >= range[0] && x <= range[1];
-  const rise = (on: boolean) => ({
-    transform: on ? `translateY(-${String(LIFT)}px)` : undefined,
-    opacity: lift.on && !on ? FADE : 1,
-  });
-  const mirror = rtl ? '' : ' scaleX(-1)';
-  const drawing = (copy: boolean) => (
-    <svg
-      role={copy ? undefined : 'img'}
-      aria-label={copy ? undefined : label}
-      aria-hidden={copy || undefined}
-      width="100%"
-      height={H}
-      viewBox={`0 0 ${String(W)} ${String(H)}`}
-      preserveAspectRatio="none"
-      className="pointer-events-none absolute start-0 block overflow-visible transition-[opacity,transform] duration-200"
-      // A left-to-right page mirrors the right-to-left drawing; the copy is cut to the lifted part.
-      style={
-        copy
-          ? {
-              top: TOP,
-              transform: `translateY(${lift.on ? `-${String(LIFT)}px` : '0'})${mirror}`,
-              opacity: lift.on ? 1 : 0,
-              filter: 'drop-shadow(0 10px 14px rgb(0 0 0 / 0.4))',
-              clipPath: range
-                ? `inset(-50% ${String(100 - range[1] / 10)}% -50% ${String(range[0] / 10)}%)`
-                : 'inset(0 100% 0 0)',
-            }
-          : { top: TOP, transform: mirror || undefined, opacity: lift.on ? FADE : 1 }
-      }
-    >
-      {!copy && (
-        <defs>
-          <linearGradient id={`${id}drop`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="var(--hero-danger)" stopOpacity="0.5" />
-            <stop offset="1" stopColor="var(--hero-danger)" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id={`${id}kept`} x1="1" y1="0" x2="0" y2="0">
-            <stop offset="0" stopColor="var(--funnel-accent)" stopOpacity="0.42" />
-            <stop offset="1" stopColor="var(--funnel-accent)" stopOpacity="0.2" />
-          </linearGradient>
-        </defs>
-      )}
-      <path d={paths.drop} fill={`url(#${id}drop)`} />
-      <path d={paths.kept} fill={`url(#${id}kept)`} />
-      <path d={paths.kept1} fill="var(--hero-series-1)" fillOpacity="0.34" />
-      <path d={paths.kept2} fill="var(--hero-series-2)" fillOpacity="0.34" />
-      <path d={paths.neutral} fill="var(--on-hero)" fillOpacity="0.92" />
-      <path d={paths.bars} fill="var(--funnel-accent)" />
-      <path d={paths.series1} fill="var(--hero-series-1)" />
-      <path d={paths.series2} fill="var(--hero-series-2)" />
-      <path d={paths.final} fill="var(--funnel-gold)" />
-    </svg>
-  );
-  return (
-    <div className="relative max-sm:mb-5" style={{ height: TOP + H + 34 }}>
-      {columns.map((lines, i) => (
-        <div
-          key={i}
-          className={`absolute top-0 z-10 flex justify-center text-center transition-[opacity,transform] duration-200 ${
-            lines.length > 1 ? 'flex-row gap-3 sm:gap-6' : 'flex-col'
-          }`}
-          // Physical left: the chart's own coordinates (mirrored for a left-to-right page).
-          style={{
-            left: `${String(placeX(at(i), rtl))}%`,
-            width: `${String(100 / n - 2)}%`,
-            ...rise(lift.key === `s${String(i)}`),
-            transform: `translateX(-50%)${lift.on && lift.key === `s${String(i)}` ? ` translateY(-${String(LIFT)}px)` : ''}`,
-          }}
-        >
-          {lines.map((line) => (
-            <ChartTip
-              key={line.key}
-              tip={line.tip}
-              onHero
-              onActive={liftOf(`s${String(i)}`)}
-              className="flex flex-col items-center rounded-md px-1"
-            >
-              <span className="inline-flex items-center gap-1.5 text-caption font-medium text-on-hero-2 underline decoration-dotted underline-offset-4 sm:text-sm">
-                {line.dot && (
-                  <span
-                    aria-hidden="true"
-                    className={`size-2.5 rounded-sm ${line.dot === 'series-1' ? 'bg-hero-series-1' : 'bg-hero-series-2'}`}
-                  />
-                )}
-                {line.name}
-              </span>
-              <span
-                className={`font-display text-[19px] leading-snug font-bold sm:text-[32px] ${
-                  line.final ? 'text-funnel-gold' : 'text-on-hero'
-                }`}
-              >
-                {format.number(line.value)}
-              </span>
-            </ChartTip>
-          ))}
-        </div>
-      ))}
-      {drawing(false)}
-      {drawing(true)}
-      {layout.pills.map((item, i) => (
-        <span
-          key={i}
-          aria-hidden="true"
-          className="pointer-events-none absolute -translate-x-1/2 rounded-full border border-hero-line bg-money-hero px-2.5 py-0.5 text-caption font-bold whitespace-nowrap text-on-hero transition-[opacity,top] duration-200"
-          style={{
-            left: `${String(placeX(item.x, rtl))}%`,
-            top: TOP + item.y - 14 - (lifted(item.x) ? LIFT : 0),
-            opacity: rise(lifted(item.x)).opacity,
-          }}
-        >
-          {pill(item)}
-        </span>
-      ))}
-      {layout.drops.map((item, i) => (
-        <span
-          key={i}
-          aria-hidden="true"
-          // On a phone each label wraps within its column's width, so neighbours never meet.
-          className="pointer-events-none absolute -translate-x-1/2 text-center text-caption leading-snug font-semibold text-hero-danger transition-opacity duration-200 sm:w-auto! sm:text-label sm:whitespace-nowrap"
-          style={{
-            left: `${String(placeX(item.x, rtl))}%`,
-            top: TOP + H + 6,
-            opacity: rise(lifted(item.x)).opacity,
-            width: `${String(100 / n - 4)}%`,
-          }}
-        >
-          {drop(item)}
-        </span>
-      ))}
-      {/* The parts' hover areas, over the drawing: each bar, then each band between two bars. */}
-      {steps.map((tip, i) => (
-        <ChartTip
-          key={`step${String(i)}`}
-          tip={tip}
-          focusable={false}
-          onActive={liftOf(`s${String(i)}`)}
-          className="absolute"
-          style={{ top: TOP, height: H, ...strip(...stepRange(i)) }}
-        />
-      ))}
-      {bands.map((tip, i) => (
-        <ChartTip
-          key={`band${String(i)}`}
-          tip={tip}
-          onHero
-          onActive={liftOf(`b${String(i)}`)}
-          className="absolute rounded-xl"
-          style={{ top: TOP, height: H + 34, ...strip(...bandRange(i)) }}
-        />
-      ))}
-    </div>
   );
 }
 

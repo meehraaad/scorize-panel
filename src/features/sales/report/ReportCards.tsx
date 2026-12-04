@@ -1,12 +1,16 @@
 import { useId, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { ChartTip, type Tip } from '@/components/charts/ChartTip';
+import { MarkedColumns } from '@/components/charts/MarkedColumns';
+import { Meter } from '@/components/charts/Meter';
+import { Ring } from '@/components/charts/Ring';
+import { Sparkline } from '@/components/charts/Sparkline';
+import { StackedColumns } from '@/components/charts/StackedColumns';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { rate, type SalesReport } from './api';
 import { buckets } from './days';
-import { ChartTip, type Tip } from './ChartTip';
-import { ContractColumns, Meter, MoneyRing, Sparkline, StackedColumns } from './charts';
 import { useReportFormat, type ReportFormat } from './format';
 
 const KINDS = ['in_person', 'online'] as const;
@@ -383,7 +387,7 @@ function ContractsCard({ report }: { report: SalesReport }) {
         <b className="font-display text-[32px] leading-tight">{format.number(contracts.won)}</b>
         <span className="text-sm text-text-2">{t('report.contracts.won')}</span>
       </span>
-      <ContractColumns
+      <MarkedColumns
         label={t('report.contracts.chart', {
           won: format.number(contracts.won),
           cancelled: format.number(contracts.cancelled),
@@ -392,8 +396,7 @@ function ContractsCard({ report }: { report: SalesReport }) {
           const name = columnName(format, t, bucket.day, bucket.last);
           return {
             key: bucket.day,
-            won: bucket.values.won,
-            cancelled: bucket.values.cancelled,
+            value: bucket.values.won,
             tip: {
               title: name,
               lines: [
@@ -407,7 +410,9 @@ function ContractsCard({ report }: { report: SalesReport }) {
                   : []),
               ],
             },
-            cancelText: format.number(bucket.values.cancelled),
+            // Each day's cancellations: a red count under the axis.
+            marker:
+              bucket.values.cancelled > 0 ? format.number(bucket.values.cancelled) : undefined,
           };
         })}
       />
@@ -430,7 +435,7 @@ function MoneyCard({ report }: { report: SalesReport }) {
   return (
     <Panel title={t('report.money.title')}>
       <div className="flex items-center gap-6">
-        <MoneyRing
+        <Ring
           share={share ?? 0}
           label={t('report.money.chart', { rate: format.percent(share) })}
           tip={{
@@ -447,7 +452,7 @@ function MoneyCard({ report }: { report: SalesReport }) {
         >
           <b className="font-display text-[26px] leading-tight">{format.percent(share)}</b>
           <span className="text-xs text-text-2">{t('report.money.collectedShare')}</span>
-        </MoneyRing>
+        </Ring>
         <dl className="m-0 flex min-w-0 flex-col gap-3">
           <Amount
             label={t('report.money.total')}
