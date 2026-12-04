@@ -203,12 +203,13 @@ export const financePanel: PanelDefinition = {
                 reports,
                 manager,
               );
+              const money = accounts && view !== 'stores';
               return [
-                accounts && view !== 'stores' && overviewQuery,
-                view === 'accounts' && handoversQuery({ page: 1 }),
-                manager && view === 'accounts' && accountsQuery,
-                view !== 'accounts' && assetsQuery,
-                reports && view === 'all' && netWorthQuery,
+                accounts && overviewQuery,
+                money && handoversQuery({ page: 1 }),
+                manager && money && accountsQuery,
+                (reports || manager) && view !== 'accounts' && assetsQuery,
+                reports && accounts && netWorthQuery,
                 view === 'stores' && pricesQuery,
               ];
             },

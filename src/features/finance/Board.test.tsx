@@ -140,9 +140,7 @@ describe('the redesigned finance panel', () => {
   it('sends the old addresses to the new pages', async () => {
     loginAs(AMIR);
     renderApp('/finance/cash');
-    expect(
-      await screen.findByRole('heading', { name: 'حساب‌ها و صندوق‌ها', level: 1 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'دارایی‌ها', level: 1 })).toBeInTheDocument();
   });
 
   it('forecasts the month’s end and reminds a seller of a late instalment', async () => {
