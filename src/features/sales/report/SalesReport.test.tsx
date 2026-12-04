@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/lib/i18n';
 import { monthRange } from '@/lib/calendar';
 import { salesReportOf } from '@/mocks/salesReport';
@@ -17,10 +17,16 @@ const loginAs = (id: number) => {
   localStorage.setItem('scorize.mock.session', String(id));
 };
 
+const waitForGone = (text: string) =>
+  waitFor(() => expect(screen.queryByText(text)).not.toBeInTheDocument(), { timeout: 8000 });
+
 describe('sales report', () => {
   beforeEach(async () => {
     localStorage.clear();
     await i18n.changeLanguage('fa');
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('opens from the sales manager’s tabs with this month’s lead funnel', async () => {
@@ -218,6 +224,72 @@ describe('sales report', () => {
     expect(screen.getByText('req-42')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /اکسل/ })).not.toBeInTheDocument();
     fail = false;
+    await user.click(screen.getByRole('button', { name: 'تلاش دوباره' }));
+    expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
+  }, 15_000);
+
+  it('waits while lang builds a cold report, then shows it (phase 4)', async () => {
+    let asked = 0;
+    server.use(
+      http.get(REPORT, ({ request }) =>
+        ++asked <= 2
+          ? HttpResponse.json(
+              { detail: 'x', code: 'report_building' },
+              { status: 202, headers: { 'Retry-After': '1' } },
+            )
+          : HttpResponse.json(salesReportOf(new URL(request.url).searchParams)),
+      ),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    expect(await screen.findByText(/در حال آماده شدن است؛ چند ثانیه/)).toBeInTheDocument();
+    expect(
+      await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید', {}, { timeout: 8000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/در حال آماده شدن است/)).not.toBeInTheDocument();
+    expect(asked).toBe(3);
+  }, 15_000);
+
+  it('shows the last numbers while newer ones are built, then the new ones (phase 4)', async () => {
+    let asked = 0;
+    server.use(
+      http.get(REPORT, ({ request }) => {
+        const report = salesReportOf(new URL(request.url).searchParams);
+        return HttpResponse.json(
+          ++asked === 1 ? { ...report, stale: true, built_at: '2026-12-04T07:12:00Z' } : report,
+        );
+      }),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    expect(await screen.findByText('در حال به‌روزرسانی…')).toBeInTheDocument();
+    expect(screen.getByText(/^اعداد زیر از ساعت ۱۰:۴۲/)).toBeInTheDocument();
+    expect(screen.getByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
+    await waitForGone('در حال به‌روزرسانی…');
+    expect(asked).toBe(2);
+  }, 15_000);
+
+  it('says the report is busy after a minute of building, and tries again (phase 4)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    let building = true;
+    server.use(
+      http.get(REPORT, ({ request }) =>
+        building
+          ? HttpResponse.json({ code: 'report_building' }, { status: 202 })
+          : HttpResponse.json(salesReportOf(new URL(request.url).searchParams)),
+      ),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    await screen.findByText(/در حال آماده شدن است/);
+    await vi.advanceTimersByTimeAsync(62_000);
+    expect(
+      await screen.findByText(
+        'گزارش این بازه در حال آماده شدن است. چند ثانیهٔ دیگر دوباره تلاش کنید.',
+      ),
+    ).toBeInTheDocument();
+    building = false;
     await user.click(screen.getByRole('button', { name: 'تلاش دوباره' }));
     expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
   }, 15_000);

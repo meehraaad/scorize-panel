@@ -23,6 +23,8 @@ export function useReportFormat() {
       return t('report.percent', { n: f.number(value < 10 ? round1(value) : Math.round(value)) });
     },
     range,
+    /** A moment's clock time: «۱۰:۴۲». */
+    time: (value: string) => f.time(value),
     /** The header's line: the days, and «تا امروز» while the range is still running. */
     rangeText: (report: Pick<SalesReport, 'from' | 'to'>, period: ReportPeriod) => {
       const text = range(report.from, report.to);

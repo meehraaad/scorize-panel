@@ -15,7 +15,7 @@ import { siteHealthQuery, type SiteHealth } from './api';
 
 const metrics = ['LCP', 'INP', 'CLS', 'FCP', 'TTFB'] as const;
 const dependencies = ['database', 'session_cache'] as const;
-const queues = ['celery', 'realtime', 'ai'] as const;
+const queues = ['celery', 'realtime', 'ai', 'reports'] as const;
 const providers = ['login_sms', 'payment_start', 'payment_verify'] as const;
 const stateTone = { up: 'good', down: 'danger', stale: 'warn', unknown: 'neutral' } as const;
 const vitalTone = { good: 'good', 'needs-improvement': 'warn', poor: 'danger' } as const;

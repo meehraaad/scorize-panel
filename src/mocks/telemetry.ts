@@ -7,7 +7,7 @@ export const telemetryHandlers = [
     HttpResponse.json({
       checked_at: '2026-11-24T12:00:00Z',
       dependencies: { database: true, session_cache: true },
-      queues: { celery: null, realtime: null, ai: null },
+      queues: { celery: null, realtime: null, ai: null, reports: null },
       probes: [
         {
           target: 'panel',

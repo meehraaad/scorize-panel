@@ -111,7 +111,9 @@ import { gzipSync } from 'node:zlib';
 // 207.3 → 208.0 JS and 25.0 → 25.7 CSS locally, plus CI's Node 24 margin (2026-12-03).
 // JS 208.5: the funnel's end (contract / product / writing) read from the address on first load, as its
 // start and source are; its picker and texts stay lazy. 208.3 → 208.41 locally (2026-12-04).
-const BUDGET_KB = { js: 208.5, css: 25.8 };
+// JS 208.7: the sales report's prefetched query waits on lang's cold build (202 `report_building`,
+// its retry rule); the stale numbers' polling and texts stay lazy. 208.41 → 208.63 locally (2026-12-04).
+const BUDGET_KB = { js: 208.7, css: 25.8 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

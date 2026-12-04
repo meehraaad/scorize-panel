@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
-import { api } from '@/lib/api/client';
+import { API_BASE, ApiError, request } from '@/lib/api/client';
+import { retryDelayRule, retryRule } from '@/lib/api/queryClient';
 import { MANAGER_API, MANAGER_KEY } from '../api/manager';
 
 /*
@@ -114,6 +115,9 @@ export interface SalesReport {
   products: { total: number; days: { day: string; amount: number }[] };
   /** Currencies left out of the money above for want of an exchange rate. */
   missing_rates: string[];
+  /** These numbers are the last ones built, at `built_at`, while lang builds newer ones. */
+  stale: boolean;
+  built_at: string;
 }
 
 /** Today on this device's calendar, `YYYY-MM-DD`. */
@@ -226,17 +230,44 @@ function queryString(filter: ReportFilter) {
 
 export const REPORT_API = `${MANAGER_API}/report/`;
 
+/** lang is building this view's first numbers (202 `report_building`): ask again shortly. */
+export class ReportBuilding extends Error {
+  constructor(readonly retryAfter: number) {
+    super('report_building');
+  }
+}
+
+// Polls 1, 2, then every 3 s: 21 of them fill a minute (the stale numbers' polling: `staleReport.ts`).
+const BUILD_POLLS = 21;
+
 /**
  * One view's report. The consultation kind only picks what the funnel shows (lang sends both kinds
  * either way), so it isn't part of the request. No placeholder: while another view loads, its
  * sections wait rather than show the last view's numbers under the new filter's title.
+ * lang never builds a report in the request (BACKEND.md): a first build answers 202 and is polled
+ * (the query stays pending, so the skeleton stays) for a minute; the page polls stale numbers
+ * (`staleReport.ts`). The same GET is the poll, so there is no job to name or guess.
  */
 export const salesReportQuery = (filter: ReportFilter) => {
   const asked: ReportFilter = { ...filter, kind: '' };
   return queryOptions({
     queryKey: [...MANAGER_KEY, 'report', asked],
-    queryFn: ({ signal }) => api<SalesReport>(`${REPORT_API}?${queryString(asked)}`, { signal }),
+    queryFn: async ({ signal }) => {
+      const { ok, status, data, requestId, retryAfter } = await request(
+        `${API_BASE}${REPORT_API}?${queryString(asked)}`,
+        { signal },
+      );
+      if (status === 202) throw new ReportBuilding(retryAfter || 1);
+      if (!ok) throw new ApiError(status, data, requestId, retryAfter);
+      return data as SalesReport;
+    },
     enabled: !rangeProblem(filter),
+    retry: (failureCount, error) =>
+      error instanceof ReportBuilding ? failureCount < BUILD_POLLS : retryRule(failureCount, error),
+    retryDelay: (attempt, error) =>
+      error instanceof ReportBuilding
+        ? Math.min(Math.max(error.retryAfter, attempt + 1), 3) * 1000
+        : retryDelayRule(attempt, error),
   });
 };
 

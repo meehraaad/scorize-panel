@@ -7,6 +7,22 @@ import { ApiError } from './client';
 const isShortThrottle = (error: unknown): error is ApiError =>
   error instanceof ApiError && error.status === 429 && (error.retryAfter ?? 99) <= 5;
 
+/**
+ * Client errors (4xx) will not fix themselves; retry only network and server errors, and a rate
+ * limit (429) once when Django says it lifts within a few seconds.
+ */
+export const retryRule = (failureCount: number, error: unknown) => {
+  if (isShortThrottle(error)) return failureCount < 1;
+  return !(error instanceof ApiError && error.status < 500) && failureCount < 2;
+};
+
+/**
+ * The same two retries, sooner: 0.3 s then 0.6 s (the default 1 s then 2 s kept a section on its
+ * skeleton for 3 s after one brief server error). A 429 waits what it was told.
+ */
+export const retryDelayRule = (attempt: number, error: unknown) =>
+  isShortThrottle(error) ? (error.retryAfter ?? 1) * 1000 : Math.min(300 * 2 ** attempt, 1500);
+
 // One session check for a burst of refusals (a page's sections failing together), not one each.
 const SESSION_RECHECK_MS = 5000;
 let sessionCheckedAt = 0;
@@ -32,18 +48,8 @@ export const queryClient: QueryClient = new QueryClient({
       staleTime: 30_000,
       // Pages left open in the cache: going back shows them at once and refreshes behind them.
       gcTime: 30 * 60_000,
-      // Client errors (4xx) will not fix themselves; retry only network and server errors, and a
-      // rate limit (429) once when Django says it lifts within a few seconds.
-      retry: (failureCount, error) => {
-        if (isShortThrottle(error)) return failureCount < 1;
-        return !(error instanceof ApiError && error.status < 500) && failureCount < 2;
-      },
-      // The same two retries, sooner: 0.3 s then 0.6 s (the default 1 s then 2 s kept a section
-      // on its skeleton for 3 s after one brief server error). A 429 waits what it was told.
-      retryDelay: (attempt, error) =>
-        isShortThrottle(error)
-          ? (error.retryAfter ?? 1) * 1000
-          : Math.min(300 * 2 ** attempt, 1500),
+      retry: retryRule,
+      retryDelay: retryDelayRule,
       refetchOnWindowFocus: true,
     },
   },

@@ -146,6 +146,8 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
       days: days.map((day, n) => ({ day, amount: products[n] ?? 0 })),
     },
     missing_rates: empty ? [] : ['u'],
+    stale: false,
+    built_at: new Date().toISOString(),
   };
 }
 

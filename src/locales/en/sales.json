@@ -3357,6 +3357,9 @@
     },
     "range": "{{from}} to {{to}}",
     "untilToday": "{{range}}, up to today",
+    "building": "Preparing the report for {{range}}; a few seconds",
+    "updating": "Updating…",
+    "updatedAt": "Numbers below from {{time}}",
     "export": "Download the whole range’s report as Excel",
     "sections": {
       "activity": "Activity",

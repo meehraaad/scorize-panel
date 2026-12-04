@@ -17,9 +17,11 @@ import {
   reportFilterOf,
   reportSearchOf,
   rangeProblem,
+  ReportBuilding,
   salesReportQuery,
   type ReportFilter,
 } from './api';
+import { stalePoll, stillUpdating } from './staleReport';
 import { ApiError } from '@/lib/api/client';
 import { today, useReportFormat } from './format';
 import { Funnel } from './Funnel';
@@ -39,8 +41,12 @@ export default function SalesReportPage() {
   const problem = rangeProblem(filter);
   // A range lang would refuse isn't asked. Only this view's own answer is shown: no other view's
   // numbers stand in while it loads (its sections wait instead).
-  const query = useQuery(salesReportQuery(filter));
+  const options = salesReportQuery(filter);
+  const query = useQuery({ ...options, refetchInterval: stalePoll });
   const data = problem ? undefined : query.data;
+  // lang is building this view's first numbers, or newer ones than those shown (BACKEND.md).
+  const building = !data && query.failureReason instanceof ReportBuilding && !query.isError;
+  const updating = stillUpdating(options.queryKey, data);
   const format = useReportFormat();
   const [picking, setPicking] = useState(false);
 
@@ -120,10 +126,23 @@ export default function SalesReportPage() {
       ) : !data && query.isError ? (
         <LoadFailed error={query.error} retry={() => void query.refetch()} />
       ) : !data ? (
-        <ReportSkeleton />
+        <>
+          {building && (
+            <BuildState>{t('report.building', { range: days || periodLabel })}</BuildState>
+          )}
+          <ReportSkeleton />
+        </>
       ) : (
         <>
-          {query.isError && (
+          {updating && (
+            <BuildState tone="tint">
+              {t('report.updating')}
+              <span className="font-normal text-text-2">
+                {t('report.updatedAt', { time: format.time(data.built_at) })}
+              </span>
+            </BuildState>
+          )}
+          {(query.isError || (data.stale && !updating)) && (
             <Notice tone="warn">
               <span className="flex flex-wrap items-center justify-between gap-2">
                 {t('report.error.stale')}
@@ -133,9 +152,14 @@ export default function SalesReportPage() {
               </span>
             </Notice>
           )}
-          <Funnel filter={filter} report={data} onChange={change} />
-          <ActivitySection report={data} />
-          <SalesSection report={data} />
+          {/* Stale numbers stay readable but quieter until the new ones come; the controls still work. */}
+          <div
+            className={`flex flex-col gap-7 transition-opacity lg:gap-10 ${updating ? 'opacity-60' : ''}`}
+          >
+            <Funnel filter={filter} report={data} onChange={change} />
+            <ActivitySection report={data} />
+            <SalesSection report={data} />
+          </div>
         </>
       )}
       <RangeSheet
@@ -148,12 +172,44 @@ export default function SalesReportPage() {
   );
 }
 
+/** lang is building the numbers: a quiet pill (the approved «Building» board), above the skeleton or the stale numbers. */
+function BuildState({
+  children,
+  tone = 'surface',
+}: {
+  children: ReactNode;
+  tone?: 'surface' | 'tint';
+}) {
+  return (
+    <div
+      role="status"
+      className={`inline-flex min-h-10 items-center gap-2.5 self-start rounded-full px-3.5 text-sm ${
+        tone === 'tint' ? 'bg-tint font-semibold text-primary-text' : 'bg-surface shadow-panel'
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`size-4 flex-none animate-spin rounded-full border-2 motion-reduce:animate-none ${
+          tone === 'tint' ? 'border-current/25 border-t-current' : 'border-track border-t-primary'
+        }`}
+      />
+      {children}
+    </div>
+  );
+}
+
 /** The report couldn't load: why in a few words, the support code for a server error, a retry. */
 function LoadFailed({ error, retry }: { error: unknown; retry: () => void }) {
   const { t } = useTranslation('sales');
   const status = error instanceof ApiError ? error.status : null;
   const reason =
-    status === 403 ? 'forbidden' : status === 503 ? 'busy' : status === 400 ? 'refused' : 'failed';
+    error instanceof ReportBuilding || status === 503
+      ? 'busy'
+      : status === 403
+        ? 'forbidden'
+        : status === 400
+          ? 'refused'
+          : 'failed';
   const code = error instanceof ApiError && error.status >= 500 ? error.requestId : null;
   let hint: ReactNode = t(`report.error.${reason}`);
   if (code)
