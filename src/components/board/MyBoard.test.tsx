@@ -173,6 +173,35 @@ describe('my board', () => {
     expect(typeof sent?.['column']).toBe('number');
   });
 
+  it("a column's picker makes a new task straight into that column", async () => {
+    let sent: Record<string, unknown> | null = null;
+    server.use(
+      http.post('/api/staff/v1/tasks/', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ id: 1 }, { status: 201 });
+      }),
+    );
+    const user = await openMine();
+    await user.click(await screen.findByRole('button', { name: 'ساختن برد' }));
+    const board = await screen.findByRole('region', { name: 'برد من' });
+    const lane = within(board)
+      .getByRole('heading', { level: 2, name: 'این هفته' })
+      .closest('section') as HTMLElement;
+    await user.click(within(lane).getByRole('button', { name: 'گذاشتن یکی از کارهایم' }));
+    const picker = await screen.findByRole('dialog', { name: 'گذاشتن کار در «این هفته»' });
+    await user.click(within(picker).getByRole('button', { name: 'کار تازه در این ستون' }));
+    const dialog = await screen.findByRole('dialog', { name: 'کار تازه' });
+    const chips = await within(dialog).findByRole('group', { name: 'روی برد' });
+    expect(await within(chips).findByRole('button', { name: 'این هفته' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.type(within(dialog).getByLabelText('چه کاری؟'), 'تماس با سارا');
+    await user.click(within(dialog).getByRole('button', { name: 'ثبت برای خودم' }));
+    await waitFor(() => expect(sent).toMatchObject({ panel: 'sales', kind: 'mine' }));
+    expect(typeof sent?.['column']).toBe('number');
+  });
+
   it('is a tab of the tasks page in a panel with no team board', async () => {
     loginAs(SUPERVISOR);
     renderApp('/tasks?panel=executive');

@@ -70,6 +70,7 @@ export function NewTaskDialog({
   slots: PickSlots,
   onCreated,
   also,
+  into,
 }: {
   open: boolean;
   panel: TasksPanel;
@@ -86,6 +87,8 @@ export function NewTaskDialog({
   onCreated?: (() => void) | undefined;
   /** What else shows the new task (the customer's page). */
   also?: QueryKey;
+  /** Opened from a board's column: the task goes there unless another is picked. */
+  into?: { board: 'mine' | 'team'; column: number } | undefined;
 }) {
   const { t } = useTranslation('tasks');
   const f = useFormat();
@@ -97,7 +100,9 @@ export function NewTaskDialog({
   const penalizes = canPenalize(user);
   const create = useCreateTask(also);
   const client = useQueryClient();
-  const [pick, setPick] = useState<BoardPick>({ board: 'mine', column: '' });
+  const [pick, setPick] = useState<BoardPick>(
+    into ? { board: into.board, column: String(into.column) } : { board: 'mine', column: '' },
+  );
   const [text, setText] = useState('');
   const [target, setTarget] = useState<Target>('me');
   const [people, setPeople] = useState<Colleague[]>([]);

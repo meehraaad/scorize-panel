@@ -10,7 +10,7 @@ import { Icon } from '@/components/ui/Icon';
 import { PageWorkspace } from '@/components/ui/PageColumns';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { TextField } from '@/components/ui/TextField';
-import { NewTaskButton } from '@/components/tasks/NewTask';
+import { NewTaskButton, NewTaskDialog } from '@/components/tasks/NewTask';
 import type { Slots } from '@/components/tasks/CalendarSlots';
 import {
   MAX_COLUMNS,
@@ -113,6 +113,7 @@ export function MyBoardView({
           scope={scope}
           manage={manage}
           columns={columns}
+          slots={slots}
           onNewColumn={columns.length < MAX_COLUMNS ? () => setNaming(true) : undefined}
         />
       )}
@@ -126,12 +127,14 @@ function Board({
   scope,
   manage,
   columns,
+  slots,
   onNewColumn,
 }: {
   panel: BoardPanel;
   scope: BoardScope;
   manage: boolean;
   columns: BoardColumn[];
+  slots: Slots | undefined;
   /** The dashed «+» after the last column (under the cap). */
   onNewColumn: (() => void) | undefined;
 }) {
@@ -139,6 +142,8 @@ function Board({
   const move = useCardChange(panel, scope);
   const [editing, setEditing] = useState<BoardColumn | null>(null);
   const [adding, setAdding] = useState<BoardColumn | null>(null);
+  // «کار تازه» from a column's picker: the composer, with that column picked.
+  const [composing, setComposing] = useState<BoardColumn | null>(null);
   const [opened, setOpened] = useState<BoardCard | null>(null);
   const [now] = useState(() => Date.now());
   const cards = columns.flatMap((column) => column.cards);
@@ -227,6 +232,19 @@ function Board({
           scope={scope}
           column={adding}
           onClose={() => setAdding(null)}
+          onNew={() => {
+            setComposing(adding);
+            setAdding(null);
+          }}
+        />
+      )}
+      {composing && (
+        <NewTaskDialog
+          open
+          panel={panel}
+          slots={slots}
+          into={{ board: scope, column: composing.id }}
+          onClose={() => setComposing(null)}
         />
       )}
       {opened && (
@@ -642,11 +660,14 @@ function AddTaskDialog({
   scope,
   column,
   onClose,
+  onNew,
 }: {
   panel: BoardPanel;
   scope: BoardScope;
   column: BoardColumn;
   onClose: () => void;
+  /** A new task straight into this column (the composer). */
+  onNew: () => void;
 }) {
   const { t } = useTranslation('tasks');
   const f = useFormat();
@@ -672,6 +693,10 @@ function AddTaskDialog({
       closeLabel={t('close')}
     >
       <div className="flex flex-col gap-4">
+        <Button onClick={onNew} className="w-full gap-1.5">
+          <Icon name="plus" size={18} />
+          {t('board.newHere')}
+        </Button>
         <SearchField
           label={t('board.search')}
           placeholder={t('board.search')}

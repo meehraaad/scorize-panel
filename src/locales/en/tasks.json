@@ -449,6 +449,7 @@
       "title": "The team board isn’t set up yet",
       "text": "It fills in once the panel’s admin makes the columns.",
       "mine": "Go to my board"
-    }
+    },
+    "newHere": "New task in this column"
   }
 }
