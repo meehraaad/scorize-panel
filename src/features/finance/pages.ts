@@ -34,8 +34,8 @@ export function assetView(
 ) {
   if (asked === 'accounts' && accounts) return 'accounts';
   if (asked === 'stores' && (reports || managesAll)) return 'stores';
-  if (reports) return 'all';
-  return managesAll ? 'stores' : 'accounts';
+  // One page: everything by default for whoever sees holdings, else the money alone.
+  return reports || managesAll ? 'all' : 'accounts';
 }
 const ANY = [...TRANSACTION_KEYS] as const;
 

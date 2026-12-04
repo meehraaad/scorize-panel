@@ -60,8 +60,9 @@ describe('the finance redesign’s next phases', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/accounts?view=all');
-    const hero = await screen.findByRole('region', { name: 'ارزش خالص شرکت · امروز' });
-    expect(within(hero).getByRole('img', { name: 'ترکیب دارایی‌ها' })).toBeInTheDocument();
+    // One page: the money, its net worth in a line, and the holdings under it.
+    expect(await screen.findByText('ارزش خالص شرکت')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'نقد در دست ما' })).toBeInTheDocument();
     expect(await screen.findByText('سکهٔ امامی')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /ثبت دارایی/ }));
     const dialog = await screen.findByRole('dialog', { name: 'ثبت دارایی' });
@@ -76,7 +77,8 @@ describe('the finance redesign’s next phases', () => {
     localStorage.setItem('scorize.mock.session', '7');
     renderApp('/finance/accounts?view=all');
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByRole('region', { name: 'ارزش خالص شرکت · امروز' })).toBeNull();
+    expect(screen.queryByText('ارزش خالص شرکت')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'ذخیره‌ها' })).toBeNull();
   });
 
   it('closes a month once its open item is settled, then shows what was booked', async () => {

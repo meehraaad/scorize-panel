@@ -25,9 +25,7 @@ describe('cash boxes, in «حساب‌ها و صندوق‌ها»', () => {
   it('shows each currency, who holds what, the waiting handover and the history', async () => {
     loginAs(AMIR);
     renderApp('/finance/accounts?view=accounts');
-    expect(
-      await screen.findByRole('heading', { name: 'حساب‌ها و صندوق‌ها', level: 1 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'دارایی‌ها', level: 1 })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'دلار نقد' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'یورو نقد' })).toBeInTheDocument();
     expect(screen.getAllByText(/در راه$/).length).toBeGreaterThan(0);
