@@ -39,7 +39,13 @@ export function HandoverCard({
   const cancel = useCancelHandover();
   const busy = accept.isPending || cancel.isPending;
   const [confirming, setConfirming] = useState(false);
-  const amount = m.money(handover.amount, handover.currency);
+  const amount =
+    handover.to_currency === handover.currency
+      ? m.money(handover.amount, handover.currency)
+      : t('cash.exchanged', {
+          amount: m.money(handover.amount, handover.currency),
+          received: m.money(handover.received, handover.to_currency),
+        });
   const forMe = handover.may_accept;
   const giver = forMe && handover.answer_as === 'giver';
 
@@ -142,7 +148,10 @@ export function HandoverCard({
             {handover.rate &&
               t('cash.rateLine', {
                 rate: m.toman(handover.rate),
-                unit: t(`currency.${handover.currency}`),
+                // Tomans bought dollars: the rate is per dollar, the receiver's unit.
+                unit: t(
+                  `currency.${handover.currency === 'toman' ? handover.to_currency : handover.currency}`,
+                ),
               })}
             {handover.rate && handover.note && ' '}
             {handover.note && t('cash.noteLine', { note: handover.note })}

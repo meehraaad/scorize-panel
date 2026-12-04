@@ -898,19 +898,19 @@
       "action": "Make a box"
     },
     "give": {
-      "open": "Record a handover",
-      "title": "Record a handover",
-      "subtitle": "The money moves when the receiver accepts.",
+      "open": "Transfer",
+      "title": "Transfer",
+      "subtitle": "Between any two accounts or boxes, in one currency or exchanged.",
       "currency": "Currency",
-      "from": "From box",
-      "pickFrom": "Choose the box",
+      "from": "From",
+      "pickFrom": "Pick an account",
       "to": "To",
-      "pickTo": "Choose the receiver",
-      "toRefused": "These two can't hand over to each other (another currency, or one is turned off).",
+      "pickTo": "Pick where it goes",
+      "toRefused": "This transfer can’t be made (one side is off, or both are the same).",
       "amount": "Amount",
-      "available": "Can hand over: {{amount}}",
-      "availableWaiting": "Can hand over: {{amount}} ({{waiting}} is on its way)",
-      "tooMuch": "More than the box holds; at most {{amount}} can be handed over.",
+      "available": "Can transfer: {{amount}}",
+      "availableWaiting": "Can transfer: {{amount}} ({{waiting}} on its way)",
+      "tooMuch": "More than it holds; at most {{amount}} can be transferred.",
       "amountRefused": "The box's balance just changed; the new figure is under this field.",
       "rate": "Toman per {{unit}} (optional)",
       "rateHint": "For the record only; a later day's rate never changes it.",
@@ -918,11 +918,17 @@
       "note": "Note (optional)",
       "explain": "The money moves when {{name}} accepts. Until then {{giver}} and {{name}} can both cancel it.",
       "explainPlain": "The money moves when the receiver accepts. Until then either side can cancel it.",
-      "save": "Record handover",
+      "save": "Record transfer",
       "saved": "Recorded. Waiting for {{name}} to accept.",
       "amountNeeded": "Enter the amount.",
       "fromShort": "From",
-      "toShort": "To"
+      "toShort": "To",
+      "received": "Amount received, in {{unit}}",
+      "receivedHint": "The two sides are in different currencies: say how much arrived.",
+      "receivedNeeded": "Enter the amount received.",
+      "impliedRate": "That is {{rate}} per {{unit}}",
+      "moved": "Transfer done.",
+      "explainOwn": "Both accounts are yours, so the money moves right away."
     },
     "prompt": {
       "title": "Did you get the money?",
@@ -946,7 +952,8 @@
     "stripTook": "{{name}} recorded taking {{amount}} from your box",
     "stripWhen": "{{when}} · waiting for your answer",
     "got": "Got it",
-    "notGot": "Didn't get it"
+    "notGot": "Didn't get it",
+    "exchanged": "{{amount}} → {{received}}"
   },
   "receivedDetail": {
     "title": "Payment",
@@ -1120,7 +1127,7 @@
   "transactions": {
     "pageSubtotal": "Page subtotal",
     "title": "Transactions",
-    "handover": "Hand over cash",
+    "handover": "Transfer",
     "newExpense": "Book an expense",
     "net": "Net",
     "totals": {

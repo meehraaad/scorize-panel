@@ -180,12 +180,20 @@ export default function AssetsPage() {
                   ))}
                 </ul>
               )}
-              {managesAll && (
-                <Button variant="dark" onClick={() => setAdding(true)}>
-                  <Icon name="plus" size={18} />
-                  {t('assets.add')}
-                </Button>
-              )}
+              <div className="flex flex-wrap gap-2">
+                {data.cash.give_from.length > 0 && data.cash.give_to.length > 1 && (
+                  <Button variant="outline" onClick={() => setGiving(true)}>
+                    <Icon name="swap" size={18} />
+                    {t('transactions.handover')}
+                  </Button>
+                )}
+                {managesAll && (
+                  <Button variant="dark" onClick={() => setAdding(true)}>
+                    <Icon name="plus" size={18} />
+                    {t('assets.add')}
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
           <MoneyRail data={data} tones={tones} />
@@ -240,14 +248,6 @@ export default function AssetsPage() {
             <h2 id="assets-cash" className="m-0 font-display text-section font-bold">
               {t('assets.cashNow')}
             </h2>
-            {/* A handover always has a cash box on one side: none yet, nothing to pick. */}
-            {data.cash.give_from.length > 0 &&
-              data.cash.give_to.some((side) => side.kind === 'cash') && (
-                <Button variant="outline" onClick={() => setGiving(true)}>
-                  <Icon name="cash" size={18} />
-                  {t('transactions.handover')}
-                </Button>
-              )}
           </div>
           {data.cash.currencies.length === 0 ? (
             <EmptyState variant="card" icon="cash">
