@@ -36,7 +36,13 @@ describe('my board', () => {
   it('starts empty, then with the three suggested columns', async () => {
     const user = await openMine();
     expect(screen.getByText('فقط خودتان این برد را می‌بینید.')).toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: 'شروع با سه ستون پیشنهادی' }));
+    // The board shows itself: the day layout's three names, ready to edit.
+    expect(await screen.findByRole('radio', { name: 'روزانه' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(screen.getByLabelText('نام ستون ۲')).toHaveValue('این هفته');
+    await user.click(await screen.findByRole('button', { name: 'ساختن برد' }));
     const board = await screen.findByRole('region', { name: 'برد من' });
     expect(
       within(board)
@@ -45,19 +51,42 @@ describe('my board', () => {
     ).toEqual(['امروز', 'این هفته', 'منتظر دیگران']);
   });
 
-  it('a first column by name; an empty name is refused', async () => {
+  it('from scratch: a first column by name; no name is refused', async () => {
     const user = await openMine();
-    await user.click(await screen.findByRole('button', { name: 'ساختن' }));
-    expect(screen.getByText('یک نام بنویسید.')).toBeInTheDocument();
-    await user.type(screen.getByLabelText('نام ستون'), 'فوری');
-    await user.click(screen.getByRole('button', { name: 'ساختن' }));
+    await user.click(await screen.findByRole('radio', { name: 'از صفر' }));
+    await user.click(screen.getByRole('button', { name: 'ساختن برد' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('یک نام بنویسید.');
+    await user.type(screen.getByLabelText('نام ستون ۱'), 'فوری');
+    await user.click(screen.getByRole('button', { name: 'ستون دیگر' }));
+    await user.type(screen.getByLabelText('نام ستون ۲'), 'بعداً');
+    await user.click(screen.getByRole('button', { name: 'ساختن برد' }));
     const board = await screen.findByRole('region', { name: 'برد من' });
-    expect(within(board).getByRole('heading', { level: 2, name: 'فوری' })).toBeInTheDocument();
+    expect(
+      within(board)
+        .getAllByRole('heading', { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual(['فوری', 'بعداً']);
+  });
+
+  it('a renamed suggestion is made under its new name', async () => {
+    const user = await openMine();
+    const field = await screen.findByLabelText('نام ستون ۳');
+    await user.clear(field);
+    await user.type(field, 'پیگیری');
+    await user.click(screen.getByRole('button', { name: 'ساختن برد' }));
+    const board = await screen.findByRole('region', { name: 'برد من' });
+    expect(within(board).getByRole('heading', { level: 2, name: 'پیگیری' })).toBeInTheDocument();
+    // Phones pick a column from its tab.
+    expect(
+      within(screen.getByRole('tablist', { name: 'ستون‌ها' }))
+        .getAllByRole('tab')
+        .map((tab) => tab.getAttribute('aria-selected')),
+    ).toEqual(['true', 'false', 'false']);
   });
 
   it('puts one of my tasks in a column, moves it, and takes it off', async () => {
     const user = await openMine();
-    await user.click(await screen.findByRole('button', { name: 'شروع با سه ستون پیشنهادی' }));
+    await user.click(await screen.findByRole('button', { name: 'ساختن برد' }));
     const board = await screen.findByRole('region', { name: 'برد من' });
     const lane = (name: string) =>
       within(board).getByRole('heading', { level: 2, name }).closest('section') as HTMLElement;
@@ -96,7 +125,7 @@ describe('my board', () => {
 
   it('a column: renamed, moved later, then deleted after a second press', async () => {
     const user = await openMine();
-    await user.click(await screen.findByRole('button', { name: 'شروع با سه ستون پیشنهادی' }));
+    await user.click(await screen.findByRole('button', { name: 'ساختن برد' }));
     const board = await screen.findByRole('region', { name: 'برد من' });
     const names = () =>
       within(board)
@@ -127,7 +156,7 @@ describe('my board', () => {
       }),
     );
     const user = await openMine();
-    await user.click(await screen.findByRole('button', { name: 'شروع با سه ستون پیشنهادی' }));
+    await user.click(await screen.findByRole('button', { name: 'ساختن برد' }));
     await screen.findByRole('region', { name: 'برد من' });
     await user.click(screen.getByRole('button', { name: 'کار تازه' }));
     const dialog = await screen.findByRole('dialog', { name: 'کار تازه' });
@@ -152,9 +181,7 @@ describe('my board', () => {
     expect(tab).toHaveAttribute('href', '/tasks?tab=board&panel=executive');
     await userEvent.setup().click(tab);
     expect(await screen.findByRole('heading', { level: 1, name: 'برد من' })).toBeInTheDocument();
-    expect(
-      await screen.findByRole('button', { name: 'شروع با سه ستون پیشنهادی' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'ساختن برد' })).toBeInTheDocument();
   });
 
   describe('team board (meeting0 round 2)', () => {
@@ -170,7 +197,7 @@ describe('my board', () => {
       const user = userEvent.setup();
       renderApp('/executive/board');
       await screen.findByRole('heading', { level: 1, name: 'برد تیم' });
-      await user.click(await screen.findByRole('button', { name: 'شروع با سه ستون پیشنهادی' }));
+      await user.click(await screen.findByRole('button', { name: 'ساختن برد' }));
       await screen.findByRole('region', { name: 'برد تیم' });
       await user.click(screen.getByRole('button', { name: 'کار تازه' }));
       const dialog = await screen.findByRole('dialog', { name: 'کار تازه' });
@@ -223,6 +250,30 @@ describe('my board', () => {
       expect(within(board).queryByRole('button', { name: /ستون تازه/ })).toBeNull();
       expect(within(board).queryByRole('button', { name: /^منوی ستون/ })).toBeNull();
       expect(within(board).getByText(/الهام رضوی/)).toBeInTheDocument();
+    });
+
+    it('a member waits for its columns, with the way to their own board', async () => {
+      server.use(
+        http.get('/api/boards/v1/board/', () =>
+          HttpResponse.json({
+            id: 1,
+            panel: 'supervisor',
+            scope: 'team',
+            can_manage: false,
+            columns: [],
+          }),
+        ),
+      );
+      loginAs(SUPERVISOR);
+      renderApp('/supervisor/board');
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'برد تیم هنوز چیده نشده' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'ساختن برد' })).toBeNull();
+      expect(screen.getByRole('link', { name: 'رفتن به برد من' })).toHaveAttribute(
+        'href',
+        '/supervisor/board?board=mine',
+      );
     });
   });
 });

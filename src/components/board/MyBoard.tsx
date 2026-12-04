@@ -32,8 +32,9 @@ import { KanbanBoard } from './KanbanBoard';
 /** Lane dots, in turn. */
 const DOTS = ['bg-primary', 'bg-info', 'bg-warn', 'bg-good'] as const;
 const SEARCH_MIN = 2;
-/** The empty board's three points. */
-const EMPTY_POINTS = ['fromNew', 'sent', 'remove'] as const;
+/** The empty board's starting layouts: a personal day, a team's flow, or names of my own. */
+const LAYOUTS = ['day', 'flow', 'blank'] as const;
+type Layout = (typeof LAYOUTS)[number];
 
 /** The tasks page with one task open. */
 const taskHref = (panel: BoardPanel, task: number) =>
@@ -76,17 +77,19 @@ export function MyBoardView({
         <PageHeader
           size="workspace"
           title={t(team ? 'board.teamTitle' : 'board.title')}
-          subtitle={t(team ? 'board.teamHint' : 'board.private')}
+          subtitle={
+            <span
+              title={t(team ? 'board.teamHint' : 'board.private')}
+              className="inline-flex h-6 items-center gap-1.5 rounded-full bg-neutral-tint px-2.5 text-caption font-semibold text-text-2"
+            >
+              <Icon name={team ? 'users' : 'lock'} size={12} />
+              {t(team ? 'board.teamBadge' : 'board.privateBadge')}
+              <span className="sr-only">{t(team ? 'board.teamHint' : 'board.private')}</span>
+            </span>
+          }
           actions={
             <div className="flex flex-wrap items-center gap-2">
               {switcher}
-              {/* A new column from the header, so the board keeps its width for the columns. */}
-              {manage && columns.length > 0 && columns.length < MAX_COLUMNS && (
-                <Button variant="outline" onClick={() => setNaming(true)}>
-                  <Icon name="plus" size={18} />
-                  {t('board.newColumn')}
-                </Button>
-              )}
               {(!team || manage) && <NewTaskButton panel={panel} slots={slots} />}
             </div>
           }
@@ -102,10 +105,16 @@ export function MyBoardView({
         manage ? (
           <EmptyBoard panel={panel} scope={scope} />
         ) : (
-          <p className="m-0 flex-1 bg-board p-6 text-sm text-text-2">{t('board.teamEmpty')}</p>
+          <TeamWaiting />
         )
       ) : (
-        <Board panel={panel} scope={scope} manage={manage} columns={columns} />
+        <Board
+          panel={panel}
+          scope={scope}
+          manage={manage}
+          columns={columns}
+          onNewColumn={columns.length < MAX_COLUMNS ? () => setNaming(true) : undefined}
+        />
       )}
       <NewColumnDialog panel={panel} scope={scope} open={naming} onClose={() => setNaming(false)} />
     </PageWorkspace>
@@ -117,11 +126,14 @@ function Board({
   scope,
   manage,
   columns,
+  onNewColumn,
 }: {
   panel: BoardPanel;
   scope: BoardScope;
   manage: boolean;
   columns: BoardColumn[];
+  /** The dashed «+» after the last column (under the cap). */
+  onNewColumn: (() => void) | undefined;
 }) {
   const { t } = useTranslation('tasks');
   const move = useCardChange(panel, scope);
@@ -135,6 +147,22 @@ function Board({
     <>
       <KanbanBoard
         label={t(scope === 'team' ? 'board.teamTitle' : 'board.title')}
+        open
+        tabsLabel={t('board.columns')}
+        after={
+          manage &&
+          onNewColumn && (
+            <button
+              type="button"
+              onClick={onNewColumn}
+              aria-label={t('board.newColumn')}
+              title={t('board.newColumn')}
+              className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-full border-[1.5px] border-dashed border-line-2 text-text-2 hover:border-primary hover:text-primary-text focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              <Icon name="plus" size={18} />
+            </button>
+          )
+        }
         sortable
         lanes={columns.map((column, index) => ({
           id: column.id,
@@ -167,7 +195,7 @@ function Board({
         }
         laneFooter={(lane) => {
           if (!manage) return null;
-          // A plus is enough here (as on the calendar's day row); its words are its name and tooltip.
+          // Right under the cards: «+ کار»; its full words are its name and tooltip.
           const label = t(scope === 'team' ? 'board.team.addTask' : 'board.addTask');
           return (
             <button
@@ -175,9 +203,10 @@ function Board({
               onClick={() => setAdding(columns.find((column) => column.id === lane.id) ?? null)}
               aria-label={label}
               title={label}
-              className="mx-2.5 mt-auto mb-2.5 inline-flex size-10 flex-none cursor-pointer items-center justify-center self-end rounded-full text-text-2 hover:bg-tint hover:text-primary-text focus-visible:outline-2 focus-visible:outline-focus"
+              className="mt-1.5 inline-flex min-h-tap flex-none cursor-pointer items-center gap-2 self-stretch rounded-xl px-3 text-small font-semibold text-text-2 hover:bg-surface hover:text-primary-text focus-visible:outline-2 focus-visible:outline-focus"
             >
-              <Icon name="plus" size={18} />
+              <Icon name="plus" size={16} />
+              {t('board.addShort')}
             </button>
           );
         }}
@@ -233,7 +262,7 @@ function CardFace({ card, now, onOpen }: { card: BoardCard; now: number; onOpen:
       type="button"
       onClick={onOpen}
       aria-label={t('board.openCard', { text: task.text })}
-      className="flex w-full cursor-pointer flex-col gap-2 rounded-xl bg-surface p-3 pe-11 text-start shadow-board-card hover:shadow-[inset_0_0_0_1px_var(--line-3)] focus-visible:outline-2 focus-visible:outline-focus"
+      className="flex w-full cursor-pointer flex-col gap-3 rounded-2xl bg-surface p-4 pe-11 text-start shadow-board-card hover:shadow-[inset_0_0_0_1px_var(--line-3)] focus-visible:outline-2 focus-visible:outline-focus"
     >
       <span
         className={`text-sm leading-7 font-bold [overflow-wrap:anywhere] ${task.done ? 'text-text-2 line-through' : ''}`}
@@ -255,68 +284,196 @@ function CardFace({ card, now, onOpen }: { card: BoardCard; now: number; onOpen:
   );
 }
 
-/** 6B: no columns yet. Name the first one, or start with the three suggested. */
+/** The empty board's mark: three columns, tallest first. */
+function BoardMark({ size }: { size: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 34 34"
+      aria-hidden="true"
+      className="text-primary"
+      fill="currentColor"
+    >
+      <rect x="23" y="5" width="8" height="24" rx="3" />
+      <rect x="13" y="5" width="8" height="16" rx="3" opacity=".55" />
+      <rect x="3" y="5" width="8" height="10" rx="3" opacity=".25" />
+    </svg>
+  );
+}
+
+/** Two faint cards under a column that isn't made yet. */
+function GhostCards() {
+  return (
+    <span aria-hidden="true" className="flex flex-col gap-3 max-sm:hidden">
+      <span className="flex h-20 animate-pulse flex-col justify-center gap-2.5 rounded-2xl bg-surface px-4">
+        <span className="h-1.5 w-2/3 rounded-full bg-line-2" />
+        <span className="h-1.5 w-1/2 rounded-full bg-hair" />
+      </span>
+      <span className="flex h-20 animate-pulse flex-col justify-center gap-2.5 rounded-2xl bg-surface px-4 opacity-50">
+        <span className="h-1.5 w-1/2 rounded-full bg-hair" />
+        <span className="h-1.5 w-1/2 rounded-full bg-hair" />
+      </span>
+    </span>
+  );
+}
+
+/**
+ * No columns yet: the board shows itself. Its columns stand faint with their names ready to edit,
+ * from a starting layout (a day, a flow, or blank); «ساختن برد» makes the named ones.
+ */
 function EmptyBoard({ panel, scope }: { panel: BoardPanel; scope: BoardScope }) {
   const { t } = useTranslation('tasks');
+  const f = useFormat();
   const change = useColumnChange(panel, scope);
-  const start = () =>
-    change.mutate(
-      {
-        kind: 'add',
-        names:
-          scope === 'team'
-            ? [
-                t('board.teamSuggested.queue'),
-                t('board.teamSuggested.doing'),
-                t('board.teamSuggested.done'),
-              ]
-            : [t('board.suggested.today'), t('board.suggested.week'), t('board.suggested.waiting')],
-      },
-      { onError: () => toast.error(t('board.failed')) },
-    );
+  const team = scope === 'team';
+  const namesOf = (layout: Layout) =>
+    layout === 'day'
+      ? [t('board.suggested.today'), t('board.suggested.week'), t('board.suggested.waiting')]
+      : layout === 'flow'
+        ? [
+            t('board.teamSuggested.queue'),
+            t('board.teamSuggested.doing'),
+            t('board.teamSuggested.done'),
+          ]
+        : [''];
+  const [layout, setLayout] = useState<Layout>(team ? 'flow' : 'day');
+  const [names, setNames] = useState(() => namesOf(team ? 'flow' : 'day'));
+  const [checked, setChecked] = useState(false);
+  const named = names.map((name) => name.trim()).filter(Boolean);
+  const pick = (next: Layout) => {
+    setLayout(next);
+    setNames(namesOf(next));
+    setChecked(false);
+  };
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setChecked(true);
+    if (named.length === 0) return;
+    change.mutate({ kind: 'add', names: named }, { onError: () => toast.error(t('board.failed')) });
+  };
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-board p-4 lg:p-6">
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="grid gap-3.5 sm:grid-cols-3">
-          <div className="rounded-2xl bg-board-lane p-3.5 shadow-[inset_0_0_0_2px_var(--focus)]">
-            <ColumnForm panel={panel} scope={scope} />
+    <form
+      noValidate
+      onSubmit={submit}
+      className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto bg-board px-4 pt-8 pb-6 lg:px-10 lg:pt-10"
+    >
+      <span className="flex size-14 items-center justify-center rounded-[18px] bg-surface shadow-float">
+        <BoardMark size={30} />
+      </span>
+      <h2 className="m-0 mt-4 text-title font-extrabold tracking-tight">
+        {t('board.start.title')}
+      </h2>
+      <p className="m-0 mt-1.5 text-lead text-text-2">{t('board.start.text')}</p>
+
+      <div
+        role="radiogroup"
+        aria-label={t('board.start.layouts')}
+        className="mt-4 flex gap-1 rounded-full bg-neutral-tint p-1"
+      >
+        {LAYOUTS.map((item) => {
+          const on = item === layout;
+          return (
+            <button
+              key={item}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => pick(item)}
+              className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-small focus-visible:outline-2 focus-visible:outline-focus ${
+                on
+                  ? 'bg-surface font-bold shadow-board-card'
+                  : 'font-semibold text-text-2 hover:text-text'
+              }`}
+            >
+              {t(`board.start.${item}`)}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-7 flex w-full max-w-6xl flex-col flex-wrap justify-center gap-3 sm:flex-row sm:items-start lg:gap-4">
+        {names.map((name, index) => (
+          <div key={`${layout}-${String(index)}`} className="flex flex-col gap-3 sm:w-72">
+            <label className="flex min-h-row items-center gap-2.5 rounded-2xl bg-surface px-3.5 shadow-board-card focus-within:outline-2 focus-within:outline-focus">
+              <span
+                aria-hidden="true"
+                className={`size-2.5 flex-none rounded-full ${DOTS[index % DOTS.length] ?? 'bg-primary'}`}
+              />
+              <span className="sr-only">{t('board.start.nameN', { n: f.number(index + 1) })}</span>
+              <input
+                value={name}
+                maxLength={60}
+                placeholder={t('board.columnName')}
+                onChange={(event) =>
+                  setNames(names.map((item, at) => (at === index ? event.target.value : item)))
+                }
+                className="min-w-0 flex-1 border-0 bg-transparent py-2 text-body font-bold outline-none placeholder:text-text-3"
+              />
+              <Icon name="pen" size={16} className="flex-none text-text-3" />
+            </label>
+            <GhostCards />
           </div>
-          <span
-            aria-hidden="true"
-            className="min-h-44 rounded-2xl shadow-[inset_0_0_0_1px_var(--line-2)] max-sm:hidden"
-          />
-          <span
-            aria-hidden="true"
-            className="min-h-44 rounded-2xl opacity-60 shadow-[inset_0_0_0_1px_var(--line-2)] max-sm:hidden"
-          />
-        </div>
-        <aside className="flex max-w-md flex-col gap-3.5 rounded-card bg-hero p-6 text-on-hero">
-          <h2 className="m-0 font-display text-lead font-bold">
-            {t(scope === 'team' ? 'board.teamStart.title' : 'board.empty.title')}
-          </h2>
-          <p className="m-0 text-sm leading-7 text-on-hero-2">
-            {t(scope === 'team' ? 'board.teamStart.text' : 'board.empty.text')}
-          </p>
-          <ul hidden={scope === 'team'} className="m-0 flex list-none flex-col gap-2.5 p-0 text-sm">
-            {EMPTY_POINTS.map((point) => (
-              <li key={point} className="flex items-center gap-2.5">
-                <span
-                  aria-hidden="true"
-                  className="size-2 flex-none rounded-full bg-hero-current"
-                />
-                {t(`board.empty.${point}`)}
-              </li>
-            ))}
-          </ul>
+        ))}
+        {names.length < MAX_COLUMNS && (
           <button
             type="button"
-            onClick={start}
-            disabled={change.isPending}
-            className="inline-flex min-h-11 cursor-pointer items-center self-start rounded-full bg-hero-raised px-5 text-sm font-bold text-on-hero hover:brightness-110 focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60"
+            onClick={() => setNames([...names, ''])}
+            aria-label={t('board.start.more')}
+            title={t('board.start.more')}
+            className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl border-[1.5px] border-dashed border-line-2 px-3.5 text-small font-semibold text-text-2 hover:border-primary hover:text-primary-text focus-visible:outline-2 focus-visible:outline-focus"
           >
-            {t('board.empty.start')}
+            <Icon name="plus" size={18} />
+            <span className="sm:hidden">{t('board.start.more')}</span>
           </button>
-        </aside>
+        )}
+      </div>
+
+      {checked && named.length === 0 && (
+        <p role="alert" className="m-0 mt-4 text-small text-urgent">
+          {t('board.nameRequired')}
+        </p>
+      )}
+      <div className="mt-7 flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row">
+        <Button type="submit" size="lg" disabled={change.isPending} className="max-sm:w-full">
+          {t('board.start.create')}
+        </Button>
+        <span className="text-label text-text-3">{t('board.start.later')}</span>
+      </div>
+    </form>
+  );
+}
+
+/** A team board its admin hasn't laid out: its shape, faint, and the way to my own board. */
+function TeamWaiting() {
+  const { t } = useTranslation('tasks');
+  return (
+    <div className="relative min-h-0 flex-1 overflow-hidden bg-board px-4 pt-8 lg:px-10">
+      <div aria-hidden="true" className="flex justify-center gap-7 opacity-60 max-sm:hidden">
+        {[3, 2, 3].map((count, lane) => (
+          <span key={lane} className="flex w-72 flex-col gap-3">
+            <span className="h-10 rounded-2xl bg-neutral-tint" />
+            {Array.from({ length: count - 1 }, (_, at) => (
+              <span key={at} className="h-20 rounded-2xl bg-surface" />
+            ))}
+          </span>
+        ))}
+      </div>
+      <div className="absolute inset-0 flex items-center justify-center px-4">
+        <div className="flex flex-col items-center gap-3 rounded-[28px] bg-surface px-8 py-8 text-center shadow-float">
+          <span className="flex size-14 items-center justify-center rounded-[18px] bg-tint text-primary-text">
+            <Icon name="clock" size={26} />
+          </span>
+          <h2 className="m-0 text-section font-extrabold">{t('board.waiting.title')}</h2>
+          <p className="m-0 text-small text-text-2">{t('board.waiting.text')}</p>
+          <Link
+            to="?board=mine"
+            className="mt-1.5 inline-flex min-h-tap items-center gap-2 rounded-full bg-hero px-5 text-small font-bold text-on-hero focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            {t('board.waiting.mine')}
+            <Icon name="chevronEnd" size={16} />
+          </Link>
+        </div>
       </div>
     </div>
   );
