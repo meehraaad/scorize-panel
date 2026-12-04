@@ -6,6 +6,7 @@ import { ChoiceGroup, SelectField, TextAreaField } from '@/components/ui/Choices
 import { Dialog } from '@/components/ui/Dialog';
 import { TextField } from '@/components/ui/TextField';
 import { fieldErrors } from '@/lib/api/fieldErrors';
+import { useUser } from '@/lib/auth/session';
 import type { Colleague } from '@/lib/tasks/api';
 import { toast } from '@/lib/toast';
 import {
@@ -53,6 +54,11 @@ export default function AccountDialog({
   const [description, setDescription] = useState(account?.description ?? '');
   const [color, setColor] = useState<CardTone | ''>(account?.color ?? '');
   const colorName = useId();
+  // The colleague search never lists the asker: offer «خودم» first, on focus.
+  const me = useUser().staff;
+  const self: Colleague[] = me
+    ? [{ id: me.id, name: me.full_name, role: t('accountDialog.me') }]
+    : [];
   const [owner, setOwner] = useState<Colleague[]>(
     account ? [{ id: account.manager.id, name: account.manager.name, role: '' }] : [],
   );
@@ -121,6 +127,7 @@ export default function AccountDialog({
             label={t('accountDialog.owner')}
             hint={t('accountDialog.ownerHint')}
             picked={owner}
+            suggested={self}
             error={errors.manager}
             onChange={(picked) => {
               setOwner(picked);
