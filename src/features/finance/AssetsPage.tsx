@@ -240,12 +240,14 @@ export default function AssetsPage() {
             <h2 id="assets-cash" className="m-0 font-display text-section font-bold">
               {t('assets.cashNow')}
             </h2>
-            {data.cash.give_from.length > 0 && (
-              <Button variant="outline" onClick={() => setGiving(true)}>
-                <Icon name="cash" size={18} />
-                {t('transactions.handover')}
-              </Button>
-            )}
+            {/* A handover always has a cash box on one side: none yet, nothing to pick. */}
+            {data.cash.give_from.length > 0 &&
+              data.cash.give_to.some((side) => side.kind === 'cash') && (
+                <Button variant="outline" onClick={() => setGiving(true)}>
+                  <Icon name="cash" size={18} />
+                  {t('transactions.handover')}
+                </Button>
+              )}
           </div>
           {data.cash.currencies.length === 0 ? (
             <EmptyState variant="card" icon="cash">

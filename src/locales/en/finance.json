@@ -1201,7 +1201,7 @@
     },
     "cash": "Cash boxes",
     "cashRule": "A handover moves no money until its receiver taps “Got it”.",
-    "noCash": "No cash box yet.",
+    "noCash": "No cash box yet. Make one per person and currency: “Add account”, type “Cash”. Then cash can be handed between boxes and banks.",
     "cashOf": "Cash in {{currency}}",
     "onTheWay": "{{amount}} on its way",
     "boxes": "{{n}} boxes",
