@@ -26,6 +26,38 @@ describe('HR pay and KPIs', () => {
     await i18n.changeLanguage('fa');
   });
 
+  it('sets a writer’s rate under pay and lists it under its kind', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/hr/pay/writers');
+    const rates = await screen.findByRole('region', { name: 'نرخ‌ها' });
+    expect(within(rates).getByText('مینا نویسنده')).toBeInTheDocument();
+    const form = screen.getByRole('region', { name: 'نرخ تازه' });
+    await user.click(within(form).getByRole('radio', { name: 'یک نویسنده' }));
+    await user.selectOptions(within(form).getByLabelText('نویسنده'), '42');
+    await user.type(within(form).getByLabelText('مبلغ هر سفارش'), '4500000');
+    await user.click(within(form).getByRole('button', { name: 'ثبت نرخ' }));
+    expect(await toasts().findByText('نرخ ثبت شد.')).toBeInTheDocument();
+    expect(await within(rates).findByText('نگار کاظمی')).toBeInTheDocument();
+  });
+
+  it('sends the old finance page of writers’ rates to HR’s', async () => {
+    loginAs(AMIR);
+    renderApp('/finance/settings/writers');
+    expect(await screen.findByRole('region', { name: 'نرخ تازه' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'نویسنده‌ها' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  it('keeps the writers’ rates from someone without the pay key', async () => {
+    loginAs(2);
+    renderApp('/hr/pay/writers');
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'نرخ تازه' })).toBeNull();
+  });
+
   it('enters KPI results one by one', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);

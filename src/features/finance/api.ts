@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { api } from '@/lib/api/client';
+import { api, API_BASE } from '@/lib/api/client';
 import { monthRange, type CalendarKind } from '@/lib/calendar';
 
 /**
@@ -442,6 +442,26 @@ export const accountChangesQuery = (id: number) =>
 export const devicesQuery = queryOptions({
   queryKey: DEVICES_KEY,
   queryFn: ({ signal }) => api<Device[]>(`${FINANCE_API}/devices/`, { signal }),
+});
+
+/**
+ * The signed «اسکورایز پیامک» Shortcut (lang `devices.ShortcutView`; the test copy on the build
+ * server). A plain link, so Safari on the iPhone saves it and opens it in Shortcuts.
+ */
+export const shortcutHref = `${API_BASE}${FINANCE_API}/devices/shortcut/`;
+
+/** Whether the signed file is there yet (404 `shortcut_missing` until it is signed on a Mac). */
+export const shortcutReadyQuery = queryOptions({
+  queryKey: [...DEVICES_KEY, 'shortcut'],
+  queryFn: async ({ signal }) => {
+    const response = await fetch(shortcutHref, {
+      method: 'HEAD',
+      credentials: 'same-origin',
+      signal,
+    });
+    return response.ok;
+  },
+  staleTime: Infinity,
 });
 
 /** One forwarded bank SMS (lang `BankSms`): never its text in a list. */

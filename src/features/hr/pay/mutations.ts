@@ -19,6 +19,7 @@ import {
   type Plan,
   type PlanInput,
   type HandKind,
+  type WriterRate,
 } from './api';
 
 /**
@@ -123,3 +124,26 @@ export const useShowMonth = () =>
     await api<KpiResults>(`${HR_API}/kpi-months/close/`, { method: 'POST', body: month });
     return api<Payroll>(`${HR_API}/payroll/`, { method: 'POST', body: month });
   });
+
+/** A rate changes what finance owes its writers too, so finance's numbers follow. */
+function useRateMutation<V, T>(send: (value: V) => Promise<T>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: PAY_KEY }),
+        client.invalidateQueries({ queryKey: ['finance'] }),
+      ]),
+  });
+}
+
+export const useNewWriterRate = () =>
+  useRateMutation((body: { writer: number | null; kind: string; amount: number; starts: string }) =>
+    api<WriterRate>(`${HR_API}/writer-rates/`, { method: 'POST', body }),
+  );
+
+export const useDeleteWriterRate = () =>
+  useRateMutation((id: number) =>
+    api(`${HR_API}/writer-rates/${String(id)}/`, { method: 'DELETE' }),
+  );

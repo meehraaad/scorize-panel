@@ -4,36 +4,11 @@ import { FINANCE_API, FINANCE_KEY, type Currency, type Named } from './api';
 import { BOARD_KEY, type MonthValue } from './boardApi';
 
 /**
- * The finance redesign's next phases (lang `docs/finance/redesign/NEXT-PLAN.md`): writers' rates,
- * a pasted bank SMS, assets and the net worth, and a month's close. Queries sit under
+ * The finance redesign's next phases (lang `docs/finance/redesign/NEXT-PLAN.md`): a pasted bank
+ * SMS, assets and the net worth, and a month's close. Queries sit under
  * `FINANCE_KEY`, so a money write refreshes them with the rest.
  */
 export const CLOSE_PERMISSION = 'can_close_month';
-
-// Writers' rates (lang `obligations.WriterRatesView`).
-
-export interface WriterRate {
-  id: number;
-  /** Null: the kind's default. */
-  writer: Named | null;
-  kind: string;
-  amount: number;
-  starts: string;
-  by: string;
-  at: string;
-}
-
-export interface WriterRatesData {
-  rates: WriterRate[];
-  writers: Named[];
-  kinds: { value: string; label: string }[];
-  may_change: boolean;
-}
-
-export const writerRatesQuery = queryOptions({
-  queryKey: [...FINANCE_KEY, 'writer-rates'],
-  queryFn: ({ signal }) => api<WriterRatesData>(`${FINANCE_API}/writers/rates/`, { signal }),
-});
 
 // A pasted bank SMS (lang `deposits.PasteView`).
 

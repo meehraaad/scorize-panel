@@ -721,6 +721,12 @@ export const financeHandlers = [
   ),
 
   http.get(`${API}/devices/`, () => (holds(ALL) ? HttpResponse.json(devices) : forbidden())),
+  // The signed Shortcut isn't committed yet (lang `devices/shortcut/`: 404 `shortcut_missing`).
+  http.all(`${API}/devices/shortcut/`, () =>
+    holds(ALL)
+      ? HttpResponse.json({ detail: 'not ready', code: 'shortcut_missing' }, { status: 404 })
+      : forbidden(),
+  ),
   http.post(`${API}/devices/pairings/`, async ({ request }) => {
     if (!holds(ALL)) return forbidden();
     const body = (await request.json()) as { wallets?: number[]; device?: number };

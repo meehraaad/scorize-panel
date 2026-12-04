@@ -4,7 +4,6 @@ import {
   ACCOUNTS_PERMISSIONS,
   ALL_ACCOUNTS_PERMISSION,
   BANK_SMS_PERMISSION,
-  EXPENSES_PERMISSIONS as EXPENSE_KEYS,
   FINANCE_PERMISSIONS,
   REPORTS_PERMISSION,
   accountChangesQuery,
@@ -40,9 +39,9 @@ import {
   netWorthQuery,
   partnersQuery,
   pricesQuery,
-  writerRatesQuery,
 } from '@/features/finance/nextApi';
 import { settingsQuery } from '@/features/finance/settingsApi';
+import { hrPath } from '@/features/hr/paths';
 import { SettingsMenu } from '@/features/finance/settingsMenu';
 import { queryClient } from '@/lib/api/queryClient';
 import { hasAnyPermission } from '@/lib/auth/roles';
@@ -96,7 +95,7 @@ const NAVIGATION = [
     permission: ASSET_KEYS,
   },
   {
-    // «تنظیمات»: the main currency and rates, the SMS templates, writers' rates, partners. No
+    // «تنظیمات»: the main currency and rates, the SMS templates, partners. No
     // bottom tab on a phone: it sits in the «بیشتر» sheet (it is also in the account menu).
     id: 'settings',
     to: 'settings',
@@ -273,14 +272,8 @@ export const financePanel: PanelDefinition = {
             skeleton: 'list',
           }),
         },
-        {
-          path: 'settings/writers',
-          ...lazyPage(() => import('@/features/finance/WritersPage'), ['finance'], {
-            guard: holders(EXPENSE_KEYS),
-            data: () => [writerRatesQuery],
-            skeleton: 'list',
-          }),
-        },
+        // Writers' rates moved to HR («حقوق و پاداش» → «نویسنده‌ها», key `manage_pay`).
+        { path: 'settings/writers', loader: () => redirect(hrPath('pay/writers')) },
         {
           path: 'settings/partners',
           ...lazyPage(() => import('@/features/finance/PartnersPage'), ['finance'], {

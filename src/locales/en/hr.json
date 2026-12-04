@@ -304,7 +304,8 @@
       "settings": "Settings",
       "rules": "Rewards and penalties",
       "month": "Month",
-      "plans": "Rules"
+      "plans": "Rules",
+      "writers": "Writers"
     },
     "previous": "Previous month",
     "next": "Next month",
@@ -817,6 +818,34 @@
       "correctSave": "Save correction",
       "corrected": "Correction added to next month's slip.",
       "correctFailed": "Couldn't: next month's pay may be final too."
+    },
+    "writers": {
+      "subtitle": "Each delivered order is priced at the rate on its delivery day: the writer's own, else the kind's default.",
+      "rates": "Rates",
+      "perOrder": "Tomans per order",
+      "default": "Default",
+      "noDefault": "No rate",
+      "since": "From {{date}}",
+      "missing": "{{kinds}} has no rate yet: its orders are named in payables without an amount, never as 0.",
+      "new": "New rate",
+      "for": "For",
+      "forAll": "Everyone's default",
+      "forOne": "One writer",
+      "writer": "Writer",
+      "pickWriter": "Pick a writer",
+      "kind": "Kind of order",
+      "amount": "Amount per order",
+      "starts": "From",
+      "startsHint": "A new rate from that day on; past months keep theirs.",
+      "save": "Save the rate",
+      "saved": "Rate saved.",
+      "remove": "Remove the {{kind}} rate of {{name}}",
+      "removed": "Rate removed.",
+      "errors": {
+        "rate_exists": "This writer already has a rate for this kind from that day.",
+        "used": "A paid month used this rate; enter a new one from a later day instead."
+      },
+      "currency": "tomans"
     }
   },
   "me": {
@@ -1190,5 +1219,13 @@
       "open": "See {{name}}’s {{n}} open tasks",
       "overdue": "See {{name}}’s {{n}} overdue tasks"
     }
+  },
+  "writingKind": {
+    "sop": "SOP",
+    "cv": "CV",
+    "recommendation": "Recommendation",
+    "ps": "Personal statement",
+    "ds": "Diversity statement",
+    "pl": "Professors list"
   }
 }

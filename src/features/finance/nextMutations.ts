@@ -2,15 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { FINANCE_API, FINANCE_KEY, type Currency } from './api';
 import type { MonthValue } from './boardApi';
-import type {
-  Asset,
-  AssetKind,
-  AssetPrice,
-  Partner,
-  PastePreview,
-  Pasted,
-  WriterRate,
-} from './nextApi';
+import type { Asset, AssetKind, AssetPrice, Partner, PastePreview, Pasted } from './nextApi';
 
 /** The next phases' writes (`nextApi.ts` holds their reads, which the routes preload). */
 // Writes: each refreshes everything finance shows.
@@ -25,16 +17,6 @@ function useFinanceWrite<V, T>(send: (value: V) => Promise<T>) {
     onSuccess: () => void client.invalidateQueries({ queryKey: FINANCE_KEY }),
   });
 }
-
-export const useNewWriterRate = () =>
-  useFinanceWrite((body: { writer: number | null; kind: string; amount: number; starts: string }) =>
-    post<WriterRate>('writers/rates/', body),
-  );
-
-export const useDeleteWriterRate = () =>
-  useFinanceWrite((id: number) =>
-    api(`${FINANCE_API}/writers/rates/${String(id)}/`, { method: 'DELETE' }),
-  );
 
 export const usePreviewPaste = () =>
   useMutation({
