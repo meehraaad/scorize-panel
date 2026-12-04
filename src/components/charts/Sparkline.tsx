@@ -175,8 +175,7 @@ export function Sparkline({
               const day = dayAt(event.clientX);
               setHovered(day);
               setAnchor(day === null ? null : anchorOf(day));
-            }
-            else if (event.buttons) pick(event); // a finger or pen dragged along the days
+            } else if (event.buttons) pick(event); // a finger or pen dragged along the days
           }}
           onPointerLeave={() => {
             setHovered(null);

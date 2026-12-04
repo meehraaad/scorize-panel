@@ -133,9 +133,7 @@ describe('Sparkline days (review P2-6, P2-7)', () => {
       <Sparkline values={week} ghost={[...month.slice(0, 29), 1e9]} tips={[]} label="l" rtl />,
     );
     expect(paths(container)).toEqual(before);
-    rerender(
-      <Sparkline values={[5, 9, 3, 70, 2, 8, 6]} ghost={month} tips={[]} label="l" rtl />,
-    );
+    rerender(<Sparkline values={[5, 9, 3, 70, 2, 8, 6]} ghost={month} tips={[]} label="l" rtl />);
     expect(paths(container)[1]).not.toEqual(before[1]);
     expect(paths(container)[2]).not.toEqual(before[2]); // the dashed line rescaled too
   });
