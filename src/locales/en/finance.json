@@ -399,7 +399,8 @@
       "violet": "Violet",
       "slate": "Slate",
       "rust": "Rust"
-    }
+    },
+    "me": "Me"
   },
   "devices": {
     "title": "Bank SMS phones",
