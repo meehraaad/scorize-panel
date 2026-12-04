@@ -214,7 +214,14 @@ function overviewAccounts(): OverviewAccount[] {
       auto_settle_max: account.auto_settle_max,
       is_default: account.is_default,
       open_asks: 0,
+      trend: trendTo(842_000_000 - index * 330_000_000, index),
     }));
+}
+
+/** A month of closing balances that ends on `balance` (13 days, as Django sends up to today). */
+function trendTo(balance: number, seed: number): number[] {
+  const steps = [0.62, 0.7, 0.66, 0.74, 0.81, 0.77, 0.86, 0.9, 0.84, 0.93, 0.97, 0.95, 1];
+  return steps.map((step) => Math.round(balance * (seed % 2 ? 2 - step : step)));
 }
 
 export const financeBoardHandlers = [

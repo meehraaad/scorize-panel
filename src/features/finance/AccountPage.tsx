@@ -24,6 +24,7 @@ import {
 import { ledgerQuery, overviewQuery, type LedgerRow } from './boardApi';
 import { TONE_CLASS, cardTone, cardTones } from './cardTone';
 import { AccountHero, DetailsCard, SaleCard } from './components/AccountParts';
+import { BalanceCurve } from './components/Wallet';
 import { DevicesCard } from './components/DevicesCard';
 import { useFinanceFormat } from './format';
 
@@ -99,6 +100,37 @@ export default function AccountPage() {
             main={overview.data?.main_currency}
             tone={TONE_CLASS[tone]}
           />
+          {row && row.balance < 0 && (
+            <section
+              aria-labelledby="account-below"
+              className="flex flex-wrap items-start gap-4 rounded-[26px] border border-danger/30 bg-surface p-5 lg:p-6"
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-12 flex-none items-center justify-center rounded-2xl bg-danger-tint text-danger"
+              >
+                <Icon name="alert" size={24} />
+              </span>
+              <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1.5">
+                <h2 id="account-below" className="m-0 text-[17px] font-extrabold">
+                  {t('account.belowTitle', {
+                    amount: m.short('', -row.balance, account.currency),
+                  })}
+                </h2>
+                <p className="m-0 text-sm leading-7 text-text-2">{t('account.belowText')}</p>
+                {mayPaste && row.check !== 'gap' && (
+                  <div className="mt-2 flex flex-wrap gap-2.5">
+                    <Button variant="dark" onClick={() => setPasting(true)}>
+                      {t('account.paste')}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+          {row?.trend && row.trend.length > 1 && (
+            <BalanceCurve values={row.trend} currency={account.currency} />
+          )}
           {row?.check === 'gap' && (
             <section
               aria-labelledby="account-gap"
@@ -137,7 +169,7 @@ export default function AccountPage() {
               </div>
             </section>
           )}
-          {mayPaste && row?.check !== 'gap' && (
+          {mayPaste && row?.check !== 'gap' && !(row && row.balance < 0) && (
             <div className="flex justify-end">
               <Button variant="outline" onClick={() => setPasting(true)}>
                 {t('account.paste')}

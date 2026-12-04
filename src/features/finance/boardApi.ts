@@ -226,6 +226,8 @@ export interface OverviewAccount {
   auto_settle_max: number;
   is_default: boolean;
   open_asks: number;
+  /** Our balance at the end of each day of this month up to today, oldest first (the card's line). */
+  trend?: number[];
 }
 
 export interface OverviewData {
