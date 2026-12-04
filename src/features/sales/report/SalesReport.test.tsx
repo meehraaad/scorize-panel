@@ -830,8 +830,8 @@ describe('sales report', () => {
       /^بازهٔ مقایسه — مبلغ‌های دلار آمریکا نرخ تبدیل ندارند/,
     );
     const card = warning.closest('section');
-    expect(card).not.toBeNull();
-    expect(within(card!).queryByRole('img', { name: /٪ (بیشتر|کمتر) از دورهٔ قبل/ })).toBeNull();
+    if (!card) throw new Error('Expected the comparison warning inside a report section');
+    expect(within(card).queryByRole('img', { name: /٪ (بیشتر|کمتر) از دورهٔ قبل/ })).toBeNull();
     expect(screen.queryByText(/^بازهٔ اصلی — مبلغ‌های/)).not.toBeInTheDocument();
   });
 
