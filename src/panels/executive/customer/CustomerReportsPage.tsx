@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOutletContext } from 'react-router';
+import { Notebook } from '@/components/notes/Notebook';
 import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { SelectField, TextAreaField } from '@/components/ui/Choices';
@@ -12,7 +13,7 @@ import { SectionCard } from '@/components/ui/SectionCard';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { Switch } from '@/components/ui/Switch';
 import CaseActivityPage from '@/features/supervisor/CaseActivityPage';
-import type { CaseData } from '@/features/supervisor/api';
+import { caseNotebook, type CaseData } from '@/features/supervisor/api';
 import { StageChip } from '@/features/supervisor/components/Chips';
 import { StageDialog } from '@/features/supervisor/components/StageDialog';
 import { ServicesCard } from '@/features/supervisor/components/ServicesCard';
@@ -109,6 +110,8 @@ export default function CustomerReportsPage() {
           {history && <CaseActivityPage />}
           {file.services && <ServicesCard caseId={file.id} services={file.services} />}
           <CaseStage file={file} />
+          {/* The team's shared notes on the case (the supervisor panel's case file showed them). */}
+          <Notebook url={caseNotebook(file.id)} name={file.name.split(' ')[0] ?? file.name} />
           {contract && (
             <ContractStatus
               key={`${contract.status}:${contract.termination_reason ?? ''}`}

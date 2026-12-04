@@ -12,15 +12,15 @@ export function NewTaskDialog({
   name,
   open,
   onClose,
-  panel = 'supervisor',
+  panel = 'executive',
 }: {
   caseId: number;
   user: number;
   name: string;
   open: boolean;
   onClose: () => void;
-  /** Whose task it is: the supervisor panel's, or the executive panel's (its customer pages). */
-  panel?: 'supervisor' | 'executive';
+  /** Whose task it is: the executive panel's (the supervisor panel is retired). */
+  panel?: 'executive';
 }) {
   if (!open) return null;
   return (

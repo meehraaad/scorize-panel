@@ -146,10 +146,10 @@ describe('my board', () => {
 
   it('is a tab of the tasks page in a panel with no team board', async () => {
     loginAs(SUPERVISOR);
-    renderApp('/tasks?panel=supervisor');
+    renderApp('/tasks?panel=executive');
     const tabs = await screen.findByRole('navigation', { name: 'کارها و اعلان‌ها' });
     const tab = within(tabs).getByRole('link', { name: 'برد من' });
-    expect(tab).toHaveAttribute('href', '/tasks?tab=board&panel=supervisor');
+    expect(tab).toHaveAttribute('href', '/tasks?tab=board&panel=executive');
     await userEvent.setup().click(tab);
     expect(await screen.findByRole('heading', { level: 1, name: 'برد من' })).toBeInTheDocument();
     expect(
@@ -168,7 +168,7 @@ describe('my board', () => {
       );
       loginAs(SUPERVISOR);
       const user = userEvent.setup();
-      renderApp('/supervisor/board');
+      renderApp('/executive/board');
       await screen.findByRole('heading', { level: 1, name: 'برد تیم' });
       await user.click(await screen.findByRole('button', { name: 'شروع با سه ستون پیشنهادی' }));
       await screen.findByRole('region', { name: 'برد تیم' });
@@ -178,7 +178,7 @@ describe('my board', () => {
       const board = await within(dialog).findByRole('group', { name: 'روی برد' });
       await user.click(within(board).getByRole('button', { name: 'در حال انجام' }));
       await user.click(within(dialog).getByRole('button', { name: 'ثبت برای خودم' }));
-      await waitFor(() => expect(sent).toMatchObject({ panel: 'supervisor', kind: 'mine' }));
+      await waitFor(() => expect(sent).toMatchObject({ panel: 'executive', kind: 'mine' }));
       expect(typeof sent?.['team_column']).toBe('number');
       expect(sent?.['column']).toBeUndefined();
     });
@@ -188,7 +188,7 @@ describe('my board', () => {
         http.get('/api/boards/v1/board/', () =>
           HttpResponse.json({
             id: 1,
-            panel: 'supervisor',
+            panel: 'executive',
             scope: 'team',
             can_manage: false,
             columns: [
@@ -217,7 +217,7 @@ describe('my board', () => {
         ),
       );
       loginAs(SUPERVISOR);
-      renderApp('/supervisor/board');
+      renderApp('/executive/board');
       const board = await screen.findByRole('region', { name: 'برد تیم' });
       expect(screen.queryByRole('button', { name: 'کار تازه' })).toBeNull();
       expect(within(board).queryByRole('button', { name: /ستون تازه/ })).toBeNull();
