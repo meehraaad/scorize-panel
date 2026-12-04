@@ -452,6 +452,11 @@
       }
     }
   },
+  "oldCrm": {
+    "notice": "You came here from the old version",
+    "back": "Back to the old version",
+    "close": "Close"
+  },
   "customer": {
     "recordings": {
       "call": "Recorded phone call",
