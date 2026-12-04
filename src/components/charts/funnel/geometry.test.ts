@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { H, W, branchLayout, colX, linearLayout, placeX } from './geometry';
+import { H, W, branchLayout, branchingLayout, colX, linearLayout, placeX } from './geometry';
 
 describe('funnel geometry', () => {
   it('places columns right to left and mirrors them for a left-to-right page', () => {
@@ -81,5 +81,48 @@ describe('funnel geometry', () => {
     expect(layout.paths.kept).toBe('');
     expect(layout.paths.series[1]).not.toBe('');
     expect(layout.paths.keptSeries[1]).not.toBe('');
+  });
+
+  it('branches the last step and merges the branches into one end (R2Branches)', () => {
+    const branches = [
+      { value: 384, end: 31 },
+      { value: 96, end: 9 },
+      { value: 318, end: 7 },
+      { value: 14, end: 14 },
+      { value: 224, end: 0 },
+    ];
+    const layout = branchingLayout([1248, 1036], branches);
+    // The steps, the branches' column, the end far left.
+    expect(layout.columns).toEqual([935, 735, 500, 70]);
+    expect(layout.pills.map((pill) => Math.round(pill.share * 100))).toEqual([83]);
+    expect(layout.drops.map((drop) => drop.lost)).toEqual([212]);
+    expect(layout.paths.series.every((bar) => bar.startsWith('M'))).toBe(true);
+    // A branch with nobody at the end has no ribbon into it.
+    expect(layout.paths.endSeries.map((ribbon) => ribbon !== '')).toEqual([
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
+    // Labels never closer than their height, centred on the drawing as a group.
+    const gaps = layout.labelY.slice(1).map((y, i) => y - (layout.labelY[i] ?? 0));
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(60);
+    expect(((layout.labelY[0] ?? 0) + (layout.labelY[4] ?? 0)) / 2).toBeCloseTo(120);
+    expect(layout.labelX).toBeLessThan(500);
+  });
+
+  it('draws an empty branching funnel without dividing by zero', () => {
+    const layout = branchingLayout(
+      [0, 0],
+      [
+        { value: 0, end: 0 },
+        { value: 0, end: 0 },
+      ],
+    );
+    expect(
+      `${layout.paths.bars}${layout.paths.series.join('')}${layout.paths.final}`,
+    ).not.toContain('NaN');
+    expect(layout.paths.endSeries).toEqual(['', '']);
   });
 });

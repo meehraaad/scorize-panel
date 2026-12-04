@@ -1,13 +1,32 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import i18n from '@/lib/i18n';
 import { monthRange } from '@/lib/calendar';
 import { salesReportOf } from '@/mocks/salesReport';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
+import { PHONE_QUERY } from '@/lib/useMediaQuery';
 import { rangeProblem } from './api';
+
+/** This test runs at a phone's width (below `sm`). */
+function onPhone() {
+  const spy = vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query) =>
+      ({
+        matches: query === PHONE_QUERY,
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList,
+  );
+  onTestFinished(() => {
+    spy.mockRestore();
+  });
+}
 
 const NIMA = 3; // seller
 const REZA = 4; // sales manager
@@ -86,6 +105,46 @@ describe('sales report', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
+  it('branches the lead funnel after the first answered call (phase 5)', async () => {
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    const chart = await screen.findByRole('img', { name: /^قیف لید: ۱٬۲۴۸ لید/ });
+    expect(chart).toHaveAccessibleName(
+      'قیف لید: ۱٬۲۴۸ لید، ۱٬۰۳۶ تماس پاسخ‌داده؛ بعد ۳۸۴ مشاوره، ۹۶ مراجعهٔ حضوری، ۳۱۸ تماس یا پیام دیگر، ۱۴ مستقیم به قرارداد، ۲۲۴ هنوز قدمی نه؛ ۶۱ قرارداد',
+    );
+    expect(screen.getByText('قدم بعد از اولین تماس پاسخ‌داده')).toBeInTheDocument();
+    // Each branch: its rate to the end, who didn't reach it; direct always does, none never can.
+    const visit = screen.getByText('مراجعهٔ حضوری').closest('[tabindex]');
+    expect(visit).toHaveTextContent('۹۶');
+    expect(visit).toHaveTextContent('۹٫۴٪ به قرارداد');
+    expect(visit).toHaveTextContent('۸۷ نرسید');
+    expect(screen.getByText('مستقیم به قرارداد').closest('[tabindex]')).toHaveTextContent(
+      'همه قرارداد',
+    );
+    expect(screen.getByText('هنوز قدمی نه').closest('[tabindex]')).toHaveTextContent(
+      'پس از تماس، کاری با آن‌ها نشده',
+    );
+    expect(
+      screen.getByText(
+        'بعد از اولین تماس پاسخ‌داده، مراجعهٔ حضوری (۹٫۴٪) و مشاوره (۸٫۱٪) بیشترین قرارداد را آوردند. با ۲۲۴ لید هنوز قدم بعدی برداشته نشده.',
+      ),
+    ).toBeInTheDocument();
+    // A branch explains itself from the keyboard.
+    if (visit instanceof HTMLElement) visit.focus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/جلسهٔ حضوری در دفتر/);
+  });
+
+  it('lists the branches as rows on a phone (phase 5)', async () => {
+    onPhone();
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    const list = await screen.findByTestId('lead-branches-list');
+    expect(screen.queryByRole('img', { name: /^قیف لید/ })).not.toBeInTheDocument();
+    expect(within(list).getByText('تماس یا پیام دیگر')).toBeInTheDocument();
+    expect(within(list).getByText('۳۱۸')).toBeInTheDocument();
+    expect(within(list).getByText('۱۴۰ لید بی‌تماس · ۷۲ لید بی‌پاسخ')).toBeInTheDocument();
+  });
+
   it('opens from the founders’ menu as the same page', async () => {
     loginAs(BAHAR);
     renderApp('/founders/sales-report');
@@ -130,11 +189,25 @@ describe('sales report', () => {
     await user.click(screen.getByRole('option', { name: /مشاوره‌ها/ }));
     // A new start forgets the source.
     expect(router.state.location.search).toBe('?start=consultation');
+    // All consultations as one flow (board R2Consult); the big number is the conversion rate.
     expect(await screen.findByText('۴۶ قرارداد از ۲۳۶ مشاورهٔ برگزارشده')).toBeInTheDocument();
-    // Whatever the filter, the big number is the conversion rate (the last step over the first).
-    expect(screen.getByText('۱۹٪')).toBeInTheDocument();
+    expect(screen.getAllByText('۱۹٪')).not.toHaveLength(0);
     expect(
-      screen.getByText('مشاورهٔ حضوری ۲۹٪ به قرارداد رسید و غیرحضوری ۱۳٪.'),
+      screen.getByRole('img', { name: 'قیف مشاوره: ۲۳۶ مشاورهٔ برگزارشده، ۴۶ قرارداد' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^از هر ۵ مشاوره، یکی به قرارداد رسید/)).toBeInTheDocument();
+    // Four kinds: all, in person, online, and both side by side.
+    await user.click(screen.getByRole('button', { name: /^نوع مشاوره:/ }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'همهٔ مشاوره‌ها۲۳۶',
+      'حضوری۹۲',
+      'غیرحضوری۱۴۴',
+      'مقایسهٔ حضوری و غیرحضوریدو جریان کنار هم',
+    ]);
+    await user.click(screen.getByRole('option', { name: /^مقایسهٔ حضوری و غیرحضوری/ }));
+    expect(router.state.location.search).toBe('?start=consultation&kind=split');
+    expect(
+      await screen.findByText('مشاورهٔ حضوری ۲۹٪ به قرارداد رسید و غیرحضوری ۱۳٪.'),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^نوع مشاوره:/ }));
     await user.click(screen.getByRole('option', { name: /^غیرحضوری/ }));
@@ -156,7 +229,9 @@ describe('sales report', () => {
     // A purchase's path has no consultation step.
     expect(screen.queryByText('مشاوره گرفته')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('img', { name: /^قیف لید: ۱۸۰ لید، ۱۵۱ تماس، ۱۴ خرید محصول$/ }),
+      screen.getByRole('img', {
+        name: /^قیف لید: ۱۸۰ لید، ۱۵۱ تماس پاسخ‌داده؛ بعد .+؛ ۱۴ خرید محصول$/,
+      }),
     ).toBeInTheDocument();
     // A new start keeps the ending.
     await user.click(screen.getByRole('button', { name: /^نقطهٔ شروع قیف:/ }));

@@ -20,3 +20,15 @@ export const HERO_FLOW_COLORS: FlowColors = {
   drop: 'var(--hero-danger)',
   series: ['var(--hero-series-1)', 'var(--hero-series-2)'],
 };
+
+/** A funnel that branches into five (the lead funnel after its first answered call), on the hero. */
+export const HERO_BRANCH_COLORS: FlowColors = {
+  ...HERO_FLOW_COLORS,
+  series: [
+    'var(--funnel-accent)',
+    'var(--hero-branch-visit)',
+    'var(--hero-branch-follow)',
+    'var(--hero-branch-direct)',
+    'var(--hero-branch-none)',
+  ],
+};

@@ -311,4 +311,12 @@
   --r-card-sm: 20px;
   --r-icon: 14px;
   --page-width: 1240px;
+
+  /* The lead funnel's branches after the first answered call (round 2, board R2Branches), on the
+     hero in both themes: visit, another call or message, straight to the end, nothing yet. The
+     consultation branch is the funnel's accent. */
+  --hero-branch-visit: #b79cff;
+  --hero-branch-follow: #7fb0ff;
+  --hero-branch-direct: #8fe3b5;
+  --hero-branch-none: rgb(255 255 255 / 0.34);
 }

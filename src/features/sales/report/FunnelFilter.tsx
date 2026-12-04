@@ -4,7 +4,7 @@ import { ChoiceOption, ChoiceOptions, ChoicePopover } from '@/components/ui/Choi
 import { Icon } from '@/components/ui/Icon';
 import {
   FUNNEL_ENDS,
-  type ConsultationKind,
+  type KindChoice,
   type ReportFilter,
   type SalesReport,
   type SourceGroup,
@@ -34,7 +34,7 @@ export function FunnelFilter({
   const second =
     filter.start === 'lead'
       ? sourceName(report, filter.source, t)
-      : t(`report.funnel.kinds.${filter.kind || 'both'}`);
+      : t(`report.funnel.kinds.${filter.kind || 'all'}`);
   return (
     <h2
       id={headingId}
@@ -183,35 +183,44 @@ function KindOptions({
   onPick,
 }: {
   report: SalesReport;
-  value: ConsultationKind | '';
-  onPick: (value: ConsultationKind | '') => void;
+  value: KindChoice;
+  onPick: (value: KindChoice) => void;
 }) {
   const { t } = useTranslation('sales');
   const format = useReportFormat();
   const { in_person: inPerson, online } = report.consultations;
-  const options: { kind: ConsultationKind | ''; count: number; dot: string }[] = [
-    {
-      kind: '',
-      count: inPerson + online,
-      // Both: half of each kind's colour.
-      dot: 'border-s-[5px] border-hero-series-1 bg-hero-series-2',
-    },
+  const options: { kind: KindChoice; count: number | null; dot: string }[] = [
+    // All: one flow, a ring in the hero's own colour.
+    { kind: '', count: inPerson + online, dot: 'bg-on-hero ring-[1.5px] ring-text-2 ring-inset' },
     { kind: 'in_person', count: inPerson, dot: 'bg-hero-series-1' },
     { kind: 'online', count: online, dot: 'bg-hero-series-2' },
+    // Side by side: half of each kind's colour.
+    { kind: 'split', count: null, dot: 'border-s-[5px] border-hero-series-1 bg-hero-series-2' },
   ];
   return (
     <div role="listbox" aria-label={t('report.funnel.kindLabel')} className="flex flex-col gap-0.5">
       {options.map((option) => (
         <ChoiceOption
-          key={option.kind || 'both'}
+          key={option.kind || 'all'}
           selected={value === option.kind}
           onPick={() => onPick(option.kind)}
         >
           <span className="flex items-center gap-2.5">
             <span aria-hidden="true" className={`size-2.5 flex-none rounded-sm ${option.dot}`} />
-            <b className="font-semibold">{t(`report.funnel.kinds.${option.kind || 'both'}`)}</b>
+            <span className="flex flex-col text-start">
+              <b className="font-semibold">{t(`report.funnel.kinds.${option.kind || 'all'}`)}</b>
+              {option.kind === 'split' && (
+                <span className="text-label font-normal text-text-2">
+                  {t('report.funnel.kindHint.split')}
+                </span>
+              )}
+            </span>
           </span>
-          <span className="text-label font-normal text-text-2">{format.number(option.count)}</span>
+          {option.count !== null && (
+            <span className="text-label font-normal text-text-2">
+              {format.number(option.count)}
+            </span>
+          )}
         </ChoiceOption>
       ))}
     </div>

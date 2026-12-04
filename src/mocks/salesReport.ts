@@ -4,6 +4,7 @@ import {
   type ReportFunnel,
   type ReportSource,
   type SalesReport,
+  type LeadBranch,
 } from '@/features/sales/report/api';
 import { forbidden, storage } from './session';
 
@@ -54,6 +55,30 @@ const addDays = (day: string, count: number) => {
 const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
 
+// The board's branches (R2Branches: 384 / 96 / 318 / 14 / 224 of 1,036 called; 31 / 9 / 7 / 14 of
+// 61 contracts), scaled to `called` and `won`, summing to them as lang's do.
+const BRANCH_SHARES = { consultation: 384, visit: 96, follow_up: 318, direct: 14 } as const;
+const BRANCH_WON = { consultation: 31, visit: 9, follow_up: 7, direct: 14 } as const;
+function branchesOf(
+  called: number,
+  won: number,
+): Record<LeadBranch, { leads: number; won: number }> {
+  const out = { none: { leads: 0, won: 0 } } as Record<LeadBranch, { leads: number; won: number }>;
+  let leftLeads = called;
+  let leftWon = won;
+  for (const branch of ['consultation', 'visit', 'follow_up', 'direct'] as const) {
+    const leads = Math.min(Math.round((called * BRANCH_SHARES[branch]) / 1036), leftLeads);
+    const ended = Math.min(Math.round((won * BRANCH_WON[branch]) / 61), leftWon, leads);
+    out[branch] = { leads, won: ended };
+    leftLeads -= leads;
+    leftWon -= ended;
+  }
+  // What's left of the contracts went straight; the rest of the leads took no step yet.
+  out.direct = { leads: out.direct.leads + leftWon, won: out.direct.won + leftWon };
+  out.none = { leads: Math.max(leftLeads - leftWon, 0), won: 0 };
+  return out;
+}
+
 export function salesReportOf(search: URLSearchParams): SalesReport {
   const ranged = search.get('period') === 'range';
   const from = ranged ? (search.get('from') ?? FIRST_DAY) : FIRST_DAY;
@@ -85,6 +110,12 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
       kind: kind === 'in_person' || kind === 'online' ? kind : null,
       in_person: { held: sum(inPerson), won: scaled(ended(27)) },
       online: { held: sum(online), won: scaled(ended(19)) },
+      // People: a few had two sessions (board R2Consult: 46 of 236).
+      all: {
+        held: sum(inPerson) + sum(online),
+        people: Math.round((sum(inPerson) + sum(online)) * 0.92),
+        won: scaled(ended(27)) + scaled(ended(19)),
+      },
     };
   } else {
     const code = search.get('source') || null;
@@ -110,6 +141,7 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
         won: ended(steps[3] ?? 0),
         not_called: steps[4] ?? 0,
       },
+      branches: branchesOf(steps[1] ?? 0, ended(steps[3] ?? 0)),
     };
   }
   return {

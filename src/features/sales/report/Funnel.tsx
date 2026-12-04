@@ -2,7 +2,8 @@ import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Tip } from '@/components/charts/ChartTip';
 import { BranchChart } from '@/components/charts/funnel/BranchChart';
-import { FlowChart, type FlowLine } from '@/components/charts/funnel/FlowChart';
+import { HERO_FLOW_COLORS } from '@/components/charts/funnel/colors';
+import { FlowChart } from '@/components/charts/funnel/FlowChart';
 import { linearLayout } from '@/components/charts/funnel/geometry';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
@@ -10,29 +11,19 @@ import {
   rate,
   type ConsultationKind,
   type FunnelEnd,
-  type LeadSteps,
   type ReportFilter,
   type SalesReport,
 } from './api';
 import { useReportFormat } from './format';
+import { Insight } from './flowParts';
+import { useRtl } from './useRtl';
 import { FunnelFilter } from './FunnelFilter';
+import { LeadBranches } from './LeadBranches';
 import { sourceName } from './sourceName';
 
-type LeadStep = 'assigned' | 'called' | 'consulted' | 'won';
-/** A contract's path has the consultation step; a purchase's doesn't (a consultation isn't its road). */
-const PATHS = {
-  contract: ['assigned', 'called', 'consulted', 'won'],
-  purchase: ['assigned', 'called', 'won'],
-} as const satisfies Record<string, readonly LeadStep[]>;
 /** Each kind of consultation's series in the chart (its colour). */
 const SERIES = { in_person: 0, online: 1 } as const satisfies Record<ConsultationKind, number>;
 const KIND_OF = ['in_person', 'online'] as const satisfies readonly ConsultationKind[];
-
-/** The page's direction, for the chart's drawing. */
-function useRtl() {
-  const { i18n } = useTranslation('sales');
-  return i18n.dir() === 'rtl';
-}
 
 /**
  * The funnel hero: its sentence filter, the answer in gold, the flow chart (bars, ribbons for who
@@ -80,13 +71,13 @@ export function Funnel({
           end: ending,
         }),
       };
-      body = <LeadFlow steps={steps} end={funnel.end} />;
+      body = <LeadBranches steps={steps} branches={funnel.branches} end={funnel.end} />;
     }
   } else {
-    // The kind is the page's own choice over both kinds' numbers (it isn't sent to lang).
-    const kind = filter.kind || null;
+    // The kind is the page's own choice over every kind's numbers (it isn't sent to lang).
+    const kind = filter.kind;
     const held = funnel.in_person.held + funnel.online.held;
-    const shown = kind ? funnel[kind].held : held;
+    const shown = kind === 'in_person' || kind === 'online' ? funnel[kind].held : held;
     if (!shown) {
       body = (
         <Empty
@@ -94,7 +85,7 @@ export function Funnel({
           onLastMonth={() => onChange({ period: 'last', from: '', to: '' })}
         />
       );
-    } else if (kind) {
+    } else if (kind === 'in_person' || kind === 'online') {
       answer = {
         value: format.percent(rate(funnel[kind].won, funnel[kind].held)),
         label: t(`report.funnel.headline.${kind}`, { end: ending }),
@@ -102,7 +93,7 @@ export function Funnel({
       body = (
         <KindFlow kind={kind} held={funnel[kind].held} won={funnel[kind].won} end={funnel.end} />
       );
-    } else {
+    } else if (kind === 'split') {
       // The tech lead's rule: whatever the filter, the big number is the funnel's conversion rate.
       const won = funnel.in_person.won + funnel.online.won;
       answer = {
@@ -114,6 +105,17 @@ export function Funnel({
         }),
       };
       body = <SplitFlow inPerson={funnel.in_person} online={funnel.online} end={funnel.end} />;
+    } else {
+      const { all } = funnel;
+      answer = {
+        value: format.percent(rate(all.won, all.held)),
+        label: t('report.funnel.headline.all', {
+          won: format.number(all.won),
+          total: format.number(all.held),
+          end: ending,
+        }),
+      };
+      body = <AllFlow all={all} end={funnel.end} />;
     }
   }
 
@@ -145,114 +147,87 @@ export function Funnel({
   );
 }
 
-function LeadFlow({ steps, end }: { steps: LeadSteps; end: FunnelEnd }) {
+/** Every consultation held → the end, as one flow (board R2Consult): people who then reached it. */
+function AllFlow({
+  all,
+  end,
+}: {
+  all: { held: number; people: number; won: number };
+  end: FunnelEnd;
+}) {
   const { t } = useTranslation('sales');
   const format = useReportFormat();
   const rtl = useRtl();
-  const path: readonly LeadStep[] = end === 'contract' ? PATHS.contract : PATHS.purchase;
   const ending = t(`report.funnel.end.${end}`);
-  const values = path.map((step) => steps[step] ?? 0);
-  const layout = linearLayout(values);
-  const stepOf = (index: number) => path[index] ?? 'won';
-  const name = (index: number) => {
-    const step = stepOf(index);
-    return step === 'won' ? ending : t(`report.funnel.steps.${step}`);
-  };
-  const value = (index: number) => values[index] ?? 0;
-  const unanswered = Math.max(steps.assigned - steps.called - steps.not_called, 0);
-  /** Who didn't reach `step`, as its drop label says it. */
-  const dropText = (step: LeadStep, lost: number) =>
-    step === 'consulted'
-      ? t('report.funnel.drops.consulted', { n: format.number(lost) })
-      : t('report.funnel.drops.won', { n: format.number(lost), end: ending });
-  // What each step counts (lang docs/sales-report/BACKEND.md, «Definitions»), with its numbers.
-  const stepTips: Tip[] = path.map((step, i) => ({
-    title: name(i),
+  const lost = Math.max(all.held - all.won, 0);
+  const first: Tip = {
+    title: t('report.funnel.steps.all'),
     lines: [
-      t('report.funnel.tips.leads', { n: format.number(value(i)) }),
-      ...(i > 0
-        ? [
-            t('report.funnel.tips.ofLeads', {
-              rate: format.percent(rate(value(i), steps.assigned)),
-              total: format.number(steps.assigned),
-            }),
-          ]
-        : []),
+      t('report.funnel.tips.consultations', { n: format.number(all.held) }),
+      t('report.funnel.tips.people', { n: format.number(all.people) }),
     ],
-    note:
-      step === 'won' && end !== 'contract'
-        ? t(`report.funnel.flags.${end}`)
-        : t(`report.funnel.flags.${step}`),
-  }));
-  const bandTips: Tip[] = path.slice(1).map((step, i) => {
-    const kept = value(i + 1);
-    const lost = Math.max(value(i) - kept, 0);
-    return {
-      title: t('report.funnel.tips.band', { from: name(i), to: name(i + 1) }),
-      lines: [
-        t('report.funnel.tips.reachedLeads', {
-          n: format.number(kept),
-          rate: format.percent(rate(kept, value(i))),
-        }),
-        ...(step === 'called'
-          ? [
-              t('report.funnel.tips.notCalled', { n: format.number(steps.not_called) }),
-              t('report.funnel.tips.unanswered', { n: format.number(unanswered) }),
-            ]
-          : [dropText(step, lost)]),
-      ],
-    };
-  });
-  const columns: FlowLine[][] = path.map((step, i) => [
-    {
-      key: step,
-      name: name(i),
-      value: format.number(value(i)),
-      final: i === path.length - 1,
-      tip: stepTips[i] ?? { title: name(i) },
-    },
-  ]);
-  const worst = layout.worst;
-  const counts = {
-    assigned: format.number(steps.assigned),
-    called: format.number(steps.called),
-    won: format.number(steps.won),
-    end: ending,
+    note: t('report.funnel.branchFlags.all'),
   };
+  const last: Tip = {
+    title: ending,
+    lines: [
+      t('report.funnel.tips.peopleWon', {
+        won: format.number(all.won),
+        people: format.number(all.people),
+        end: ending,
+      }),
+      t('report.funnel.tips.ofConsultations', {
+        rate: format.percent(rate(all.won, all.held)),
+        total: format.number(all.held),
+      }),
+    ],
+    note: t('report.funnel.branchFlags.allWon', { end: ending }),
+  };
+  const share = rate(all.won, all.held) ?? 0;
   return (
     <>
       <FlowChart
-        layout={layout}
+        layout={linearLayout([all.held, all.won])}
         rtl={rtl}
-        columns={columns}
-        steps={stepTips}
-        bands={bandTips}
-        label={
-          steps.consulted === null
-            ? t('report.funnel.aria.leadShort', counts)
-            : t('report.funnel.aria.lead', { ...counts, consulted: format.number(steps.consulted) })
-        }
+        // All of them: the hero's own colour, not one kind's.
+        colors={{ ...HERO_FLOW_COLORS, stage: 'var(--on-hero)' }}
+        columns={[
+          [
+            {
+              key: 'all',
+              name: t('report.funnel.steps.all'),
+              value: format.number(all.held),
+              tip: first,
+            },
+          ],
+          [{ key: 'won', name: ending, value: format.number(all.won), final: true, tip: last }],
+        ]}
+        steps={[first, last]}
+        bands={[
+          {
+            title: t('report.funnel.tips.band', { from: t('report.funnel.steps.all'), to: ending }),
+            lines: [
+              ...(last.lines ?? []),
+              t('report.funnel.drops.all', { n: format.number(lost), end: ending }),
+            ],
+          },
+        ]}
+        label={t('report.funnel.aria.all', {
+          held: format.number(all.held),
+          won: format.number(all.won),
+          end: ending,
+        })}
         pill={(pill) => format.percent(pill.share)}
-        drop={(drop) => {
-          const step = stepOf(drop.to);
-          // Who wasn't reached: never called, or called and never answered.
-          return step === 'called'
-            ? t('report.funnel.drops.calledSplit', {
-                notCalled: format.number(steps.not_called),
-                unanswered: format.number(Math.max(drop.lost - steps.not_called, 0)),
-              })
-            : dropText(step, drop.lost);
-        }}
+        drop={(drop) => t('report.funnel.drops.all', { n: format.number(drop.lost), end: ending })}
       />
-      {worst && (
-        <Insight>
-          {t('report.funnel.insight.lead', {
-            from: name(worst.to - 1),
-            to: name(worst.to),
-            rate: format.percent(worst.share),
-          })}
-        </Insight>
-      )}
+      <Insight>
+        {share > 0
+          ? t('report.funnel.insight.all', {
+              every: format.number(Math.round(1 / share)),
+              end: ending,
+            })
+          : t('report.funnel.insight.allNone', { end: ending })}
+      </Insight>
     </>
   );
 }
@@ -505,17 +480,6 @@ function SplitFlow({
         })}
       </Insight>
     </>
-  );
-}
-
-function Insight({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-3 rounded-2xl bg-hero-raised px-4 py-3.5 sm:px-4">
-      <span className="flex-none text-hero-danger">
-        <Icon name="arrowDown" size={20} />
-      </span>
-      <p className="m-0 text-small leading-relaxed">{children}</p>
-    </div>
   );
 }
 

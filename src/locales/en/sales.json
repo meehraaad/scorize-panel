@@ -3398,9 +3398,10 @@
       },
       "leads": "{{n}} leads",
       "kinds": {
-        "both": "in person and online",
+        "all": "all consultations",
         "in_person": "in person",
-        "online": "online"
+        "online": "online",
+        "split": "in person and online, side by side"
       },
       "steps": {
         "assigned": "Leads assigned",
@@ -3415,7 +3416,8 @@
         "won": "{{n}} leads didn’t reach “{{end}}”",
         "split": "{{inPerson}} in-person and {{online}} online didn’t reach “{{end}}”",
         "calledSplit": "{{notCalled}} leads not called · {{unanswered}} leads not answered",
-        "kindWon": "{{n}} consultations didn’t reach “{{end}}”"
+        "kindWon": "{{n}} consultations didn’t reach “{{end}}”",
+        "all": "{{n}} consultations didn’t reach “{{end}}”"
       },
       "flags": {
         "called": "Leads with at least one answered call (or a later step).",
@@ -3436,20 +3438,30 @@
         "lead": "{{won}} × {{end}} from {{total}} leads",
         "in_person": "In-person consultation to {{end}}",
         "online": "Online consultation to {{end}}",
-        "both": "{{won}} × {{end}} from {{total}} consultations held"
+        "both": "{{won}} × {{end}} from {{total}} consultations held",
+        "all": "{{won}} × {{end}} from {{total}} consultations held"
       },
       "pill": "{{kind}} {{rate}}",
       "insight": {
         "lead": "The biggest drop is between “{{from}}” and “{{to}}”: {{rate}} of the leads didn’t reach “{{to}}”.",
         "in_person": "Of {{held}} in-person consultations, {{won}} reached “{{end}}” and {{lost}} didn’t.",
         "online": "Of {{held}} online consultations, {{won}} reached “{{end}}” and {{lost}} didn’t.",
-        "both": "In-person consultations reached “{{end}}” {{inPerson}} of the time, online ones {{online}}."
+        "both": "In-person consultations reached “{{end}}” {{inPerson}} of the time, online ones {{online}}.",
+        "best2": "After the first answered call, {{first}} ({{firstRate}}) and {{second}} ({{secondRate}}) brought the most “{{end}}”.",
+        "best1": "After the first answered call, {{first}} ({{firstRate}}) brought the most “{{end}}”.",
+        "waiting": "{{n}} leads haven’t taken a next step yet.",
+        "all": "One in {{every}} consultations reached “{{end}}”. For in person and online side by side, pick “in person and online, side by side” above.",
+        "allNone": "No consultation in this range reached “{{end}}”."
       },
       "aria": {
         "lead": "Lead funnel: {{assigned}} leads, {{called}} called, {{consulted}} consultations, {{won}} × {{end}}",
         "kind": "{{kind}} funnel: {{held}} sessions, {{won}} × {{end}}",
         "both": "Consultation funnel: {{total}} consultations, {{inPerson}} in person with {{inPersonWon}} × {{end}} and {{online}} online with {{onlineWon}} × {{end}}",
-        "leadShort": "Lead funnel: {{assigned}} leads, {{called}} called, {{won}} × {{end}}"
+        "leadShort": "Lead funnel: {{assigned}} leads, {{called}} called, {{won}} × {{end}}",
+        "branches": "Lead funnel: {{assigned}} leads, {{called}} answered a call; then {{branches}}; {{won}} × {{end}}",
+        "branch": "{{n}} {{name}}",
+        "all": "Consultation funnel: {{held}} consultations held, {{won}} × {{end}}",
+        "join": ", "
       },
       "empty": {
         "lead": "No leads were assigned in {{range}}",
@@ -3482,7 +3494,12 @@
         "toContract": "From consultation to {{end}}",
         "kindShare": "{{kind}}: {{n}} consultations ({{rate}})",
         "kindWon": "{{kind}}: {{won}} × {{end}} from {{held}} consultations ({{rate}})",
-        "ended": "{{n}} × {{end}}"
+        "ended": "{{n}} × {{end}}",
+        "ofCalled": "{{rate}} of {{total}} called leads",
+        "branchWon": "{{name}}: {{won}} × {{end}} from {{leads}} leads ({{rate}})",
+        "branchShare": "{{name}}: {{n}} leads ({{rate}})",
+        "people": "{{n}} people",
+        "peopleWon": "{{won}} of {{people}} people reached “{{end}}”"
       },
       "endLabel": "Funnel end",
       "end": {
@@ -3494,6 +3511,35 @@
         "contract": "A lead or consultation that signed",
         "product": "A paid product after the start",
         "writing": "A paid writing order after the start"
+      },
+      "kindHint": {
+        "split": "Two flows next to each other"
+      },
+      "branchColumn": "Next step after the first answered call",
+      "branches": {
+        "consultation": "Consultation",
+        "visit": "Office visit",
+        "follow_up": "Another call or message",
+        "direct": "Straight to “{{end}}”",
+        "none": "No step yet"
+      },
+      "branchRate": {
+        "rate": "{{rate}} to “{{end}}”",
+        "all": "all “{{end}}”"
+      },
+      "branchNote": {
+        "lost": "{{n}} didn’t",
+        "none": "Nothing done with them since the call"
+      },
+      "branchFlags": {
+        "consultation": "Leads whose next step after the first answered call was paying for a consultation.",
+        "visit": "Leads whose next step was a visit to the office.",
+        "follow_up": "Leads whose next step was another call, message or email. An unanswered call isn’t a step.",
+        "direct": "Leads that reached “{{end}}” before any other step.",
+        "none": "Leads with no step since their first answered call, however recent.",
+        "column": "Each called lead once, at the first step it took after its first answered call.",
+        "all": "Every paid consultation held in this range, in person and online.",
+        "allWon": "People who reached “{{end}}” after a consultation; someone with two sessions counts once."
       }
     },
     "consultations": {

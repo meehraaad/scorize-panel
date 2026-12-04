@@ -16,6 +16,18 @@ export type FunnelStart = 'lead' | 'consultation';
 export type FunnelEnd = 'contract' | 'product' | 'writing';
 export const FUNNEL_ENDS: readonly FunnelEnd[] = ['contract', 'product', 'writing'];
 export type ConsultationKind = 'in_person' | 'online';
+/** What the consultation funnel shows: '' all of them as one flow, one kind, or both side by side. */
+export type KindChoice = '' | ConsultationKind | 'split';
+/** A called lead's next step after its first answered call (lang BACKEND.md, «Branches»). */
+export type LeadBranch = 'consultation' | 'visit' | 'follow_up' | 'direct' | 'none';
+/** In drawing order, top to bottom. */
+export const LEAD_BRANCHES: readonly LeadBranch[] = [
+  'consultation',
+  'visit',
+  'follow_up',
+  'direct',
+  'none',
+];
 export type SourceGroup = 'campaign' | 'ads' | 'site';
 
 export interface ReportFilter {
@@ -26,8 +38,8 @@ export interface ReportFilter {
   start: FunnelStart;
   /** A lead source's code (campaign `k3`, team source `c12`, `call_request`); '' all sources. Lead path only. */
   source: string;
-  /** '' both kinds. Consultation path only. */
-  kind: ConsultationKind | '';
+  /** Consultation path only: the page's own choice, never sent to lang. */
+  kind: KindChoice;
   end: FunnelEnd;
 }
 
@@ -64,13 +76,17 @@ export type ReportFunnel =
       source: string | null;
       source_info: ReportSourceInfo | null;
       steps: LeadSteps;
+      /** The called leads (`steps.called`) by their next step; `won` reached the end. */
+      branches: Record<LeadBranch, { leads: number; won: number }>;
     }
   | {
       start: 'consultation';
       end: FunnelEnd;
-      kind: ConsultationKind | null;
+      kind: string | null;
       in_person: HeldWon;
       online: HeldWon;
+      /** Every consultation held; `won` counts people (one who signed after two sessions is one). */
+      all: { held: number; people: number; won: number };
     };
 
 export interface ReportSource {
@@ -130,7 +146,7 @@ export const today = () => {
 const todayOf = () => today();
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const KINDS: readonly ConsultationKind[] = ['in_person', 'online'];
+const KINDS: readonly KindChoice[] = ['in_person', 'online', 'split'];
 // A source code as Django makes them: `k<id>`, `c<id>` or a system source's name.
 const SOURCE = /^[a-z][a-z0-9_]{0,63}$/;
 

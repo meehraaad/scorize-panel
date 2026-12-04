@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { ChartTip, type Tip } from '../ChartTip';
 import { HERO_FLOW_COLORS, type FlowColors } from './colors';
 import { BW, H, W, placeX, type Drop, type FunnelLayout, type Pill } from './geometry';
@@ -7,7 +7,7 @@ import { BW, H, W, placeX, type Drop, type FunnelLayout, type Pill } from './geo
 export interface FlowLine {
   key: string;
   name: string;
-  /** The number, already formatted. */
+  /** The number, already formatted; '' for a column with a name only (a funnel's branches). */
   value: string;
   /** The funnel's end: its number in the end's colour. */
   final?: boolean;
@@ -16,8 +16,8 @@ export interface FlowLine {
   tip: Tip;
 }
 
-/** The stage labels' band above the chart (px). */
-const TOP = 96;
+/** The stage labels' band above the chart (px): the drawing's y = 0 sits this far down. */
+export const TOP = 96;
 
 /** Half the width of a stage's own hover strip, as a share of the gap between two stages. */
 const STEP_HALF = 0.14;
@@ -41,6 +41,8 @@ export interface FlowChartProps {
   /** The page's direction: the drawing is right to left, mirrored for a left-to-right page. */
   rtl: boolean;
   colors?: FlowColors;
+  /** More labels over the drawing, above its hover areas (a branching funnel's branches). */
+  children?: ReactNode;
 }
 
 /**
@@ -59,6 +61,7 @@ export function FlowChart({
   drop,
   rtl,
   colors = HERO_FLOW_COLORS,
+  children,
 }: FlowChartProps) {
   const id = useId();
   const n = columns.length;
@@ -148,6 +151,9 @@ export function FlowChart({
       {paths.keptSeries.map((d, i) => (
         <path key={i} d={d} fill={colors.series[i]} fillOpacity="0.34" />
       ))}
+      {paths.endSeries.map(
+        (d, i) => d && <path key={i} d={d} fill={colors.series[i]} fillOpacity="0.5" />,
+      )}
       <path d={paths.neutral} fill={colors.neutral} fillOpacity="0.92" />
       <path d={paths.bars} fill={colors.stage} />
       {paths.series.map((d, i) => (
@@ -190,14 +196,16 @@ export function FlowChart({
                 )}
                 {line.name}
               </span>
-              <span
-                className={`font-display text-[19px] leading-snug font-bold sm:text-[32px] ${
-                  line.final ? '' : 'text-on-hero'
-                }`}
-                style={line.final ? { color: colors.final } : undefined}
-              >
-                {line.value}
-              </span>
+              {line.value && (
+                <span
+                  className={`font-display text-[19px] leading-snug font-bold sm:text-[32px] ${
+                    line.final ? '' : 'text-on-hero'
+                  }`}
+                  style={line.final ? { color: colors.final } : undefined}
+                >
+                  {line.value}
+                </span>
+              )}
             </ChartTip>
           ))}
         </div>
@@ -256,6 +264,7 @@ export function FlowChart({
           style={{ top: TOP, height: H + 34, ...strip(...bandRange(i)) }}
         />
       ))}
+      {children}
     </div>
   );
 }

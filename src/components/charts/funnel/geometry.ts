@@ -76,6 +76,8 @@ export interface FunnelPaths {
   /** Ribbons: the stages' (`kept`) and each series'. */
   kept: string;
   keptSeries: string[];
+  /** A branching funnel's ribbons from each branch to the one end, by series (`branchingLayout`). */
+  endSeries: string[];
   drop: string;
 }
 
@@ -96,6 +98,7 @@ const emptyPaths = (series: number): FunnelPaths => ({
   series: Array.from({ length: series }, () => ''),
   kept: '',
   keptSeries: Array.from({ length: series }, () => ''),
+  endSeries: Array.from({ length: series }, () => ''),
   drop: '',
 });
 
@@ -211,5 +214,115 @@ export function branchLayout(
       },
     ],
     worst: null,
+  };
+}
+
+/** Where a branching funnel draws its branches and where their labels sit. */
+export interface BranchingLayout extends FunnelLayout {
+  /** Each branch's label: its vertical centre (px in the box), pushed apart so no two meet. */
+  labelY: number[];
+  /** The labels' edge nearest the branches (x in the box); they extend towards the end. */
+  labelX: number;
+}
+
+const BRANCH_GAP = 8;
+/** A branch label's height (px): neighbours are kept at least this far apart. */
+const LABEL_H = 60;
+/** The steps before the branches, right to left from here, this far apart. */
+const STEP_X = 935;
+const STEP_GAP = 200;
+/** The branches' column, and the end's far to the left so the labels fit between them. */
+const BRANCH_X = 500;
+const END_X = 70;
+
+/**
+ * Steps one after another (`steps`, the first is the whole), the last of them splitting into
+ * branches that flow on into one end bar (board R2Branches): the lead funnel after its first
+ * answered call. Heights are shares of the first step; a branch's ribbon into the end is as wide
+ * as those of it who reached the end. The steps' rates are pills, their drops red streams; a
+ * branch's rate and drop are its label's (`labelY`, `labelX`).
+ */
+export function branchingLayout(
+  steps: readonly number[],
+  branches: readonly { value: number; end: number }[],
+): BranchingLayout {
+  const n = branches.length;
+  const paths = emptyPaths(n);
+  const first = steps[0] ?? 0;
+  const scale = (value: number) => (first > 0 ? (MAXH * value) / first : 0);
+  const stepX = steps.map((_, i) => STEP_X - STEP_GAP * i);
+  const heights = steps.map((value) => Math.max(scale(value), MIN_BAR));
+  const pills: Pill[] = [];
+  const drops: Drop[] = [];
+  steps.forEach((value, i) => {
+    const cx = stepX[i] ?? 0;
+    const h = heights[i] ?? MIN_BAR;
+    const top = MID - h / 2;
+    paths.bars += rr(cx - BW / 2, top, BW, h, 5);
+    if (i === steps.length - 1) return;
+    const next = steps[i + 1] ?? 0;
+    const h1 = heights[i + 1] ?? MIN_BAR;
+    const top1 = MID - h1 / 2;
+    const x1 = cx - BW / 2;
+    const x2 = (stepX[i + 1] ?? 0) + BW / 2;
+    paths.kept += ribbon(x1, top, top + h1, x2, top1, top1 + h1);
+    if (h - h1 > 1) paths.drop += dropPath(x1, top + h1, top + h);
+    pills.push({ x: (x1 + x2) / 2, y: MID, share: value > 0 ? next / value : 0 });
+    drops.push({
+      x: x1 - 34 - Math.max((h - h1) * 0.25, 2),
+      to: i + 1,
+      lost: Math.max(value - next, 0),
+    });
+  });
+
+  const lastX = (stepX[steps.length - 1] ?? 0) - BW / 2;
+  const lastH = heights[steps.length - 1] ?? MIN_BAR;
+  const branchH = branches.map((branch) => Math.max(scale(branch.value), MIN_BAR));
+  const stack = branchH.reduce((sum, h) => sum + h, 0) + BRANCH_GAP * Math.max(n - 1, 0);
+  const won = branches.reduce((sum, branch) => sum + branch.end, 0);
+  const endH = Math.max(scale(won), MIN_BAR);
+  const endTop = MID - endH / 2;
+  const centres: number[] = [];
+  let top = MID - stack / 2;
+  let into = MID - lastH / 2;
+  let out = endTop;
+  branches.forEach((branch, i) => {
+    const h = branchH[i] ?? MIN_BAR;
+    const width = scale(branch.value);
+    paths.series[i] = rr(BRANCH_X - BW / 2, top, BW, h, 4);
+    paths.keptSeries[i] = ribbon(lastX, into, into + width, BRANCH_X + BW / 2, top, top + h);
+    into += width;
+    if (branch.end > 0 && won > 0) {
+      const share = (endH * branch.end) / won;
+      paths.endSeries[i] = ribbon(
+        BRANCH_X - BW / 2,
+        top,
+        top + Math.max(scale(branch.end), 1.5),
+        END_X + BW / 2,
+        out,
+        out + share,
+      );
+      out += share;
+    }
+    centres.push(top + h / 2);
+    top += h + BRANCH_GAP;
+  });
+  paths.final = rr(END_X - BW / 2, endTop, BW, endH, 4);
+
+  // Labels centred on their bars, pushed down where they'd meet, then centred again as a group.
+  const labelY = centres.slice();
+  for (let i = 1; i < labelY.length; i++) {
+    const above = labelY[i - 1] ?? 0;
+    if ((labelY[i] ?? 0) - above < LABEL_H) labelY[i] = above + LABEL_H;
+  }
+  const shift = ((labelY[0] ?? MID) + (labelY[labelY.length - 1] ?? MID)) / 2 - MID;
+  return {
+    paths,
+    columns: [...stepX, BRANCH_X, END_X],
+    pills,
+    drops,
+    worst: null,
+    labelY: labelY.map((y) => y - shift),
+    labelX: BRANCH_X - BW / 2 - 44,
   };
 }

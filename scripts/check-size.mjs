@@ -113,7 +113,10 @@ import { gzipSync } from 'node:zlib';
 // start and source are; its picker and texts stay lazy. 208.3 → 208.41 locally (2026-12-04).
 // JS 208.7: the sales report's prefetched query waits on lang's cold build (202 `report_building`,
 // its retry rule); the stale numbers' polling and texts stay lazy. 208.41 → 208.63 locally (2026-12-04).
-const BUDGET_KB = { js: 208.7, css: 25.8 };
+// CSS 26.0: the lead funnel's branches (round 2, phase 5): the branch labels, the phone's branch list
+// and the four branch colours (once, in :root), in the one stylesheet every page loads; the page's code
+// stays lazy. 25.771 → 25.854 locally, plus CI's Node 24 margin (2026-12-04).
+const BUDGET_KB = { js: 208.7, css: 26.0 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
