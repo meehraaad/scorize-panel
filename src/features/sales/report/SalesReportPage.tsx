@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PeriodFilter } from '@/components/ui/PeriodFilter';
 import {
+  compareProblem,
   MAX_RANGE_DAYS,
   REPORT_PERIODS,
   reportExportHref,
@@ -23,8 +24,11 @@ import {
 } from './api';
 import { stalePoll, stillUpdating } from './staleReport';
 import { ApiError } from '@/lib/api/client';
+import { useComparison } from './compare';
+import { ComparePicker } from './ComparePicker';
 import { today, useReportFormat } from './format';
 import { Funnel } from './Funnel';
+import { JourneySection } from './Journey';
 import { ActivitySection, SalesSection } from './ReportCards';
 import { RangeSheet } from './RangeSheet';
 import { ReportSkeleton } from './ReportSkeleton';
@@ -39,15 +43,17 @@ export default function SalesReportPage() {
   const [params, setParams] = useSearchParams();
   const filter = reportFilterOf(params);
   const problem = rangeProblem(filter);
+  const otherProblem = compareProblem(filter);
   // A range lang would refuse isn't asked. Only this view's own answer is shown: no other view's
   // numbers stand in while it loads (its sections wait instead).
   const options = salesReportQuery(filter);
   const query = useQuery({ ...options, refetchInterval: stalePoll });
-  const data = problem ? undefined : query.data;
+  const data = problem || otherProblem ? undefined : query.data;
   // lang is building this view's first numbers, or newer ones than those shown (BACKEND.md).
   const building = !data && query.failureReason instanceof ReportBuilding && !query.isError;
   const updating = stillUpdating(options.queryKey, data);
   const format = useReportFormat();
+  const comparison = useComparison(data, filter.compare);
   const [picking, setPicking] = useState(false);
 
   const periodLabel =
@@ -79,9 +85,18 @@ export default function SalesReportPage() {
     <PageStack spacing="wide">
       <PageHeader
         title={t('report.title')}
-        subtitle={data ? format.rangeText(data, filter.period) : undefined}
+        subtitle={
+          data
+            ? data.compare
+              ? t('report.compare.against', {
+                  range: format.rangeText(data, filter.period),
+                  other: format.range(data.compare.from, data.compare.to),
+                })
+              : format.rangeText(data, filter.period)
+            : undefined
+        }
         actions={
-          <div className="flex w-full items-center gap-2 sm:w-auto sm:flex-wrap">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <div className="max-sm:hidden">
               <PeriodFilter
                 label={t('report.period')}
@@ -107,6 +122,12 @@ export default function SalesReportPage() {
               <span className="truncate">{phoneLabel}</span>
               <Icon name="chevronDown" size={18} />
             </button>
+            <ComparePicker
+              filter={filter}
+              from={data?.from ?? ''}
+              to={data?.to ?? ''}
+              onPick={change}
+            />
             {data && (
               <IconLink
                 icon="download"
@@ -117,11 +138,26 @@ export default function SalesReportPage() {
           </div>
         }
       />
+      {data?.compare && (
+        <p className="-mt-3 mb-0 flex flex-wrap items-center gap-2 text-label text-text-2">
+          <span className="rounded-full bg-good-tint px-2 text-caption font-bold text-good">
+            {t('report.compare.better')}
+          </span>
+          <span className="rounded-full bg-danger-tint px-2 text-caption font-bold text-danger">
+            {t('report.compare.worse')}
+          </span>
+          {t('report.compare.meaning')}
+        </p>
+      )}
       {problem ? (
         <Notice tone="error">
           {problem === 'tooLong'
             ? t('report.tooLong', { n: format.number(MAX_RANGE_DAYS) })
             : t(`report.rangeProblem.${problem}`)}
+        </Notice>
+      ) : otherProblem ? (
+        <Notice tone="error">
+          {t(`report.compare.problems.${otherProblem}`, { n: format.number(MAX_RANGE_DAYS) })}
         </Notice>
       ) : !data && query.isError ? (
         <LoadFailed error={query.error} retry={() => void query.refetch()} />
@@ -156,9 +192,10 @@ export default function SalesReportPage() {
           <div
             className={`flex flex-col gap-7 transition-opacity lg:gap-10 ${updating ? 'opacity-60' : ''}`}
           >
-            <Funnel filter={filter} report={data} onChange={change} />
-            <ActivitySection report={data} />
-            <SalesSection report={data} />
+            <Funnel filter={filter} report={data} onChange={change} comparison={comparison} />
+            <ActivitySection report={data} comparison={comparison} />
+            <JourneySection report={data} comparison={comparison} />
+            <SalesSection report={data} comparison={comparison} />
           </div>
         </>
       )}

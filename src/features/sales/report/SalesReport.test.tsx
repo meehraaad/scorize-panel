@@ -110,7 +110,7 @@ describe('sales report', () => {
     renderApp('/sales/manager/report');
     const chart = await screen.findByRole('img', { name: /^قیف لید: ۱٬۲۴۸ لید/ });
     expect(chart).toHaveAccessibleName(
-      'قیف لید: ۱٬۲۴۸ لید، ۱٬۰۳۶ تماس پاسخ‌داده؛ بعد ۳۸۴ مشاوره، ۹۶ مراجعهٔ حضوری، ۳۱۸ تماس یا پیام دیگر، ۱۴ مستقیم به قرارداد، ۲۲۴ هنوز قدمی نه؛ ۶۱ قرارداد',
+      'قیف لید: ۱٬۲۴۸ لید، ۱٬۰۳۶ تماس پاسخ‌داده؛ بعد ۳۸۴ مشاوره، ۹۶ مراجعهٔ حضوری، ۳۱۸ تماس یا پیام دیگر، ۱۴ مستقیم به قرارداد، ۲۲۴ هنوز قدم بعدی برنداشته‌اند؛ ۶۱ قرارداد',
     );
     expect(screen.getByText('قدم بعد از اولین تماس پاسخ‌داده')).toBeInTheDocument();
     // Each branch: its rate to the end, who didn't reach it; direct always does, none never can.
@@ -121,8 +121,8 @@ describe('sales report', () => {
     expect(screen.getByText('مستقیم به قرارداد').closest('[tabindex]')).toHaveTextContent(
       'همه قرارداد',
     );
-    expect(screen.getByText('هنوز قدمی نه').closest('[tabindex]')).toHaveTextContent(
-      'پس از تماس، کاری با آن‌ها نشده',
+    expect(screen.getByText('هنوز قدم بعدی برنداشته‌اند').closest('[tabindex]')).toHaveTextContent(
+      'پس از اولین تماس، هنوز پیگیری نشده‌اند',
     );
     expect(
       screen.getByText(
@@ -475,4 +475,130 @@ describe('sales report', () => {
     expect(asked).toEqual([]);
   });
   // endregion
+
+  // region The way to a contract (4A, 4B)
+  it('shows how long the contracts took and how many touches, outliers apart', async () => {
+    const user = userEvent.setup();
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    const section = await screen.findByRole('region', { name: 'مسیر مشتری تا قرارداد' });
+    expect(
+      within(section).getByText('۶۱ قراردادی که در این بازه بسته شد، از اولین آشنایی تا امضا'),
+    ).toBeInTheDocument();
+    expect(
+      within(section).getByRole('img', {
+        name: /^قراردادها بر حسب مدت از اولین آشنایی: تا ۷ روز: ۶/,
+      }),
+    ).toBeInTheDocument();
+    expect(within(section).getByText('۴۷')).toBeInTheDocument();
+    // The outliers' names open from their pill, each to the customer's page.
+    await user.click(within(section).getByText('۳ قرارداد دورافتاده (بیش از ۲ سال) جدا شد'));
+    expect(within(section).getByRole('link', { name: 'سارا محمدی' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/sales\/customers\/31$/),
+    );
+    // No contract without touches: the touches start at one; incoming calls aren't stored yet.
+    expect(
+      within(section).getByRole('img', {
+        name: 'قراردادها بر حسب تعداد ارتباط، از ۱ تا ۱۰ و بیشتر؛ میانه ۵',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(section).getByRole('img', {
+        name: 'ترکیب ارتباط‌ها برای هر قرارداد: ۲٫۴ تماس، ۱٫۳ پیام، ۰٫۹ مشاوره، ۰٫۳ مراجعه',
+      }),
+    ).toBeInTheDocument();
+    expect(within(section).getByText('۳٫۱')).toBeInTheDocument();
+  });
+
+  it('names the outliers without links for the founders, and shows a «۰» bar when there is one', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(REPORT, ({ request }) => {
+        const report = salesReportOf(new URL(request.url).searchParams);
+        const histogram = report.journey.touches.histogram.map((bar) =>
+          bar.touches === 0 ? { ...bar, count: 2 } : bar,
+        );
+        return HttpResponse.json({
+          ...report,
+          journey: { ...report.journey, touches: { ...report.journey.touches, histogram } },
+        });
+      }),
+    );
+    loginAs(BAHAR);
+    renderApp('/founders/sales-report');
+    const section = await screen.findByRole('region', { name: 'مسیر مشتری تا قرارداد' });
+    await user.click(within(section).getByText('۳ قرارداد دورافتاده (بیش از ۲ سال) جدا شد'));
+    expect(within(section).getByText('سارا محمدی')).toBeInTheDocument();
+    expect(within(section).queryByRole('link', { name: 'سارا محمدی' })).toBeNull();
+    expect(
+      within(section).getByRole('img', { name: /^قراردادها بر حسب تعداد ارتباط، از ۰ تا/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('says so when no contract was signed', async () => {
+    loginAs(REZA);
+    renderApp('/sales/manager/report?period=range&from=2026-11-01&to=2026-11-02');
+    const section = await screen.findByRole('region', { name: 'مسیر مشتری تا قرارداد' });
+    expect(within(section).getByText('در این بازه قراردادی بسته نشده است.')).toBeInTheDocument();
+    expect(within(section).queryByRole('img')).toBeNull();
+  });
+  // endregion
+  it('compares with the previous period from the address, coloured by meaning (phase 7)', async () => {
+    loginAs(REZA);
+    renderApp('/sales/manager/report?compare=previous');
+    // The funnel's rate in points, never a percent of a percent; each step's other number.
+    expect(
+      await screen.findByRole('img', { name: '۰٫۵ واحد بیشتر از دورهٔ قبل' }),
+    ).toHaveTextContent('▲ ۰٫۵ واحد');
+    expect(screen.getByText(/· قبل: ۴٫۴٪/)).toBeInTheDocument();
+    expect(screen.getByText('قبل: ۱٬۱۰۲')).toBeInTheDocument();
+    expect(screen.getByText(/نوار خط‌چین: همان مرحله در دورهٔ قبل/)).toBeInTheDocument();
+    // More contracts is better; more cancellations worse; a shorter way better; «مانده» neither.
+    expect(screen.getAllByRole('img', { name: '۲۴٪ بیشتر از دورهٔ قبل' })[0]).toHaveAttribute(
+      'data-tone',
+      'good',
+    );
+    expect(screen.getByRole('img', { name: '۱۰۰٪ بیشتر از دورهٔ قبل' })).toHaveAttribute(
+      'data-tone',
+      'bad',
+    );
+    expect(screen.getByRole('img', { name: '۶ روز کمتر از دورهٔ قبل' })).toHaveAttribute(
+      'data-tone',
+      'good',
+    );
+    expect(screen.getAllByText('قبل: ۴۹')).toHaveLength(2); // the funnel's end and the contracts
+    expect(screen.getByText(/ستون کم‌رنگ: همان روزِ دورهٔ قبل/)).toBeInTheDocument();
+    expect(screen.getByText(/در برابر/)).toBeInTheDocument();
+  });
+
+  it('picks a comparison from its popover, and «هیچ» takes it away', async () => {
+    const user = userEvent.setup();
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید');
+    expect(screen.queryByText('قبل: ۱٬۱۰۲')).not.toBeInTheDocument();
+    const [picker] = screen
+      .getAllByRole('button', { name: /^مقایسه$/ })
+      .filter((button) => button.getAttribute('aria-haspopup') === 'listbox');
+    if (!picker) throw new Error('no compare picker');
+    await user.click(picker);
+    await user.click(screen.getByRole('option', { name: /^دورهٔ قبل/ }));
+    expect(await screen.findByText('قبل: ۱٬۱۰۲')).toBeInTheDocument();
+    await user.click(picker);
+    await user.click(screen.getByRole('option', { name: /^هیچ/ }));
+    await waitForGone('قبل: ۱٬۱۰۲');
+  });
+
+  it('refuses a compared range longer than a year before asking lang', async () => {
+    loginAs(REZA);
+    const asked = vi.fn();
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.includes('/manager/report/')) asked(request.url);
+    });
+    onTestFinished(() => server.events.removeAllListeners());
+    renderApp('/sales/manager/report?compare=range&cfrom=2025-01-01&cto=2026-11-30');
+    expect(await screen.findByText(/بازهٔ مقایسه حداکثر ۳۶۶ روز است/)).toBeInTheDocument();
+    expect(asked).not.toHaveBeenCalled();
+  });
 });

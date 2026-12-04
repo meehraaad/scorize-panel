@@ -5,12 +5,15 @@ export interface DayBucket<K extends string> {
   values: Record<K, number>;
 }
 
-/** A range's days as columns: one per day up to 31 days, else one per week, so no bar is thinner than ~4px. */
+/** How many days a column holds: one up to 31 days, else a week, so no bar is thinner than ~4px. */
+export const bucketSize = (days: number) => (days > 31 ? 7 : 1);
+
+/** A range's days as columns of `size` days (another range's are cut as this one's, by position). */
 export function buckets<K extends string>(
   rows: readonly ({ day: string } & Record<K, number>)[],
   keys: readonly K[],
+  size = bucketSize(rows.length),
 ): DayBucket<K>[] {
-  const size = rows.length > 31 ? 7 : 1;
   const out: DayBucket<K>[] = [];
   for (let i = 0; i < rows.length; i += size) {
     const chunk = rows.slice(i, i + size);

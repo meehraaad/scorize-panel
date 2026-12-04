@@ -116,7 +116,9 @@ import { gzipSync } from 'node:zlib';
 // CSS 26.0: the lead funnel's branches (round 2, phase 5): the branch labels, the phone's branch list
 // and the four branch colours (once, in :root), in the one stylesheet every page loads; the page's code
 // stays lazy. 25.771 → 25.854 locally, plus CI's Node 24 margin (2026-12-04).
-const BUDGET_KB = { js: 208.7, css: 26.0 };
+// JS 208.9: the report's comparison (`compare`, `cfrom`, `cto`) read from the address on first load, and
+// its icon in the shared map; the picker, chips and texts stay lazy. 208.63 → 208.84 locally (2026-12-04).
+const BUDGET_KB = { js: 208.9, css: 26.0 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

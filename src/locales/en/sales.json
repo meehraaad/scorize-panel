@@ -3363,6 +3363,7 @@
     "export": "Download the whole range’s report as Excel",
     "sections": {
       "activity": "Activity",
+      "journey": "The way to a contract",
       "sales": "Sales and contracts"
     },
     "noRate": "—",
@@ -3521,7 +3522,7 @@
         "visit": "Office visit",
         "follow_up": "Another call or message",
         "direct": "Straight to “{{end}}”",
-        "none": "No step yet"
+        "none": "No next step yet"
       },
       "branchRate": {
         "rate": "{{rate}} to “{{end}}”",
@@ -3529,7 +3530,7 @@
       },
       "branchNote": {
         "lost": "{{n}} didn’t",
-        "none": "Nothing done with them since the call"
+        "none": "Not followed up since the first call"
       },
       "branchFlags": {
         "consultation": "Leads whose next step after the first answered call was paying for a consultation.",
@@ -3634,6 +3635,119 @@
       "code": "If it keeps happening, give support this code:",
       "retry": "Try again",
       "stale": "Updating the report failed. The numbers below are from the last load."
+    },
+    "journey": {
+      "subtitle": "The {{n}} contracts signed in this range, from first touch to signing",
+      "median": "Median",
+      "typical": "Typical average",
+      "days": "days",
+      "empty": "No contracts were signed in this range.",
+      "time": {
+        "title": "How long it took",
+        "subtitle": "From the first touch to the contract's day",
+        "outliers": "{{n}} outlying contracts ({{over}}) set apart",
+        "outliersHint": "Contracts that took far longer than usual aren't in the typical average, but they are in the chart.",
+        "overDays": "over {{n}} days",
+        "overMonths": "over {{n}} months",
+        "overYears": "over {{n}} years",
+        "customerDays": "{{n}} days",
+        "buckets": {
+          "week": "Up to 7 days",
+          "month": "8–30 days",
+          "quarter": "1–3 months",
+          "half": "3–6 months",
+          "year": "6–12 months",
+          "two_years": "1–2 years",
+          "more": "Over 2 years"
+        },
+        "tip": "{{n}} contracts",
+        "tipOutliers": "{{n}} outlying",
+        "chart": "Contracts by time from the first touch: {{list}}",
+        "chartItem": "{{label}}: {{n}}",
+        "stripes": "Striped: outlying, in the chart but not in the typical average",
+        "lastLead": "From the last lead to the contract",
+        "lastLeadValue": "median <b>{{median}}</b> days · typical average <b>{{typical}}</b> days",
+        "definition": "First touch: the earliest of the account's creation, the first lead, the first contact, a campaign sign-up, a paid consultation and an office visit."
+      },
+      "touches": {
+        "title": "How many touches to a contract",
+        "subtitle": "Every answered call, message, consultation and visit up to the contract's day",
+        "unit": "touches",
+        "most": "{{n}}+",
+        "tip": "{{label}} touches: {{n}} contracts",
+        "tipMost": "{{n}} touches or more: {{count}} contracts",
+        "chart": "Contracts by number of touches, from {{from}} to 10 or more; median {{median}}",
+        "mix": "Per contract, on average",
+        "mixChart": "Touches per contract: {{list}}",
+        "mixItem": "{{n}} {{kind}}",
+        "kinds": {
+          "calls": "calls",
+          "messages": "messages",
+          "consultations": "consultations",
+          "incoming": "incoming calls",
+          "visits": "visits"
+        },
+        "unanswered": "Besides, <b>{{n}}</b> unanswered attempts per contract; not counted as touches."
+      }
+    },
+    "compare": {
+      "title": "Compare with",
+      "with": "Compare with:",
+      "off": "Compare",
+      "choices": {
+        "none": "None",
+        "previous": "Previous period",
+        "year": "Same days last year",
+        "range": "Another range"
+      },
+      "short": {
+        "none": "None",
+        "previous": "Previous period",
+        "year": "Last year",
+        "range": "Another range"
+      },
+      "hints": {
+        "none": "This range only",
+        "previous": "As many days, right before this range",
+        "previousDays": "{{range}}, right before this range",
+        "year": "The same days, a year earlier",
+        "range": "Choose two days (at most 366 days)"
+      },
+      "word": {
+        "previous": "Before",
+        "year": "Last year",
+        "range": "Other range"
+      },
+      "name": {
+        "previous": "the previous period",
+        "year": "last year",
+        "range": "the other range"
+      },
+      "before": "{{word}}: {{value}}",
+      "against": "{{range}}, against {{other}}",
+      "thisRange": "This range: {{range}}",
+      "same": "No change",
+      "points": "{{n}} pts",
+      "days": "{{n}} days",
+      "aria": {
+        "up": "{{text}} more than {{other}}",
+        "down": "{{text}} less than {{other}}",
+        "same": "No change from {{other}}"
+      },
+      "better": "▲ Better",
+      "worse": "▼ Worse",
+      "meaning": "Colour means better or worse, not up or down: more cancellations are red, a shorter way to a contract green.",
+      "ghost": "Faint column: the same day of {{other}}",
+      "dashed": "Dashed: {{other}}",
+      "dashedStep": "Dashed bar: the same step in {{other}}",
+      "rangeNote": "At most {{n}} days. Days are matched in order: day 1 with day 1.",
+      "show": "Show comparison",
+      "problems": {
+        "invalid": "The compared range has no valid days. Choose both days again.",
+        "reversed": "In the compared range, the last day is before the first.",
+        "futureStart": "The compared range hasn't started yet. Choose one that starts today or earlier.",
+        "tooLong": "The compared range is at most {{n}} days. Choose a shorter one."
+      }
     }
   }
 }

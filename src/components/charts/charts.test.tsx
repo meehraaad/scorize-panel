@@ -2,13 +2,16 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { ChartTip } from './ChartTip';
+import { Delta } from './Delta';
 import { BranchChart } from './funnel/BranchChart';
 import { FlowChart } from './funnel/FlowChart';
 import { linearLayout } from './funnel/geometry';
+import { Histogram } from './Histogram';
 import { MarkedColumns } from './MarkedColumns';
 import { Meter } from './Meter';
 import { Ring } from './Ring';
 import { Sparkline } from './Sparkline';
+import { StackBar } from './StackBar';
 import { StackedColumns } from './StackedColumns';
 
 describe('ChartTip', () => {
@@ -179,5 +182,104 @@ describe('funnel charts', () => {
     expect(screen.getByText('1:25')).toBeInTheDocument();
     expect(screen.getByText('6 رفتند')).toBeInTheDocument();
     expect(screen.getAllByText('پایان')).toHaveLength(2);
+  });
+});
+
+describe('Histogram and StackBar', () => {
+  it('Histogram: counts above, labels below, the marker on the emphasised bar, each explained', async () => {
+    const user = userEvent.setup();
+    render(
+      <Histogram
+        label="three buckets"
+        marker="median"
+        bars={[
+          { key: 'a', value: 2, text: 'two', label: 'short', tip: { title: 'short: 2' } },
+          {
+            key: 'b',
+            value: 5,
+            text: 'five',
+            label: 'mid',
+            tip: { title: 'mid: 5' },
+            emphasis: true,
+          },
+          { key: 'c', value: 1, text: 'one', label: 'long', tip: { title: 'long: 1' }, striped: 1 },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('img', { name: 'three buckets' })).toBeInTheDocument();
+    expect(screen.getAllByText('median')).toHaveLength(1);
+    for (const text of ['two', 'five', 'one', 'short', 'mid', 'long'])
+      expect(screen.getByText(text)).toBeInTheDocument();
+    await user.hover(screen.getByText('one'));
+    expect(screen.getByRole('tooltip')).toHaveTextContent('long: 1');
+  });
+
+  it('StackBar: a segment per part above 0, every part in the legend', () => {
+    const { container } = render(
+      <StackBar
+        label="mix"
+        parts={[
+          { key: 'x', value: 3, tone: 'red', name: 'calls', text: '3' },
+          { key: 'y', value: 1, tone: 'blue', name: 'messages', text: '1' },
+          { key: 'z', value: 0, tone: 'green', name: 'visits', text: '0' },
+        ]}
+      />,
+    );
+    const bar = screen.getByRole('img', { name: 'mix' });
+    expect(bar.children).toHaveLength(2);
+    expect((bar.children[0] as HTMLElement).style.width).toBe('75%');
+    expect(container).toHaveTextContent('visits 0');
+  });
+});
+
+describe('Delta', () => {
+  it('colours a change by what is better, not by its direction', () => {
+    render(
+      <>
+        <Delta change={12} text="۲۴٪" label="more contracts" />
+        <Delta change={2} text="۱۰۰٪" label="more cancellations" goodWhen="down" />
+        <Delta change={-6} text="۶ روز" label="shorter" goodWhen="down" />
+        <Delta change={5} text="۳۴٪" label="left" goodWhen="neither" />
+        <Delta change={0} text="بی‌تغییر" label="same" />
+      </>,
+    );
+    const tone = (name: string) => screen.getByRole('img', { name }).dataset.tone;
+    expect(tone('more contracts')).toBe('good');
+    expect(tone('more cancellations')).toBe('bad');
+    expect(tone('shorter')).toBe('good');
+    expect(tone('left')).toBe('flat');
+    expect(tone('same')).toBe('flat');
+    expect(screen.getByRole('img', { name: 'more contracts' })).toHaveTextContent('▲ ۲۴٪');
+    expect(screen.getByRole('img', { name: 'shorter' })).toHaveTextContent('▼ ۶ روز');
+    expect(screen.getByRole('img', { name: 'same' })).toHaveTextContent(/^بی‌تغییر$/);
+  });
+});
+
+describe('ghost series', () => {
+  it('draws the other period behind the columns, on one scale', () => {
+    const { container } = render(
+      <>
+        <StackedColumns
+          label="stacked"
+          columns={[
+            { key: 'a', tip: { title: 'a' }, bottom: 1, top: 1, ghost: 4 },
+            { key: 'b', tip: { title: 'b' }, bottom: 2, top: 0, ghost: 0 },
+          ]}
+        />
+        <MarkedColumns
+          label="marked"
+          columns={[{ key: 'a', tip: { title: 'a' }, value: 2, ghost: 4 }]}
+        />
+        <Sparkline values={[1, 2, 3]} ghost={[3, 2, 1, 9]} tips={[]} label="line" rtl />
+      </>,
+    );
+    const ghosts = container.querySelectorAll<HTMLElement>('[style*="chart-ghost"]');
+    expect(ghosts).toHaveLength(3);
+    // The ghost is the tallest, so it fills the stacked chart's drawing height (150 − 10).
+    expect(ghosts[0]?.style.height).toBe('140px');
+    expect(ghosts[2]?.style.height).toBe('110px');
+    // The dashed line stops at this period's last point; 9 past it doesn't raise the scale.
+    const dashed = container.querySelector('path[stroke-dasharray]');
+    expect(dashed?.getAttribute('d')?.split('L')).toHaveLength(3);
   });
 });

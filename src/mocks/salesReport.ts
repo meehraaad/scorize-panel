@@ -1,6 +1,8 @@
 import { http, HttpResponse } from 'msw';
 import {
   FUNNEL_ENDS,
+  JOURNEY_BUCKETS,
+  type Journey,
   type ReportFunnel,
   type ReportSource,
   type SalesReport,
@@ -20,7 +22,7 @@ import { forbidden, storage } from './session';
 const READERS = new Set([4, 5, 6]);
 const FIRST_DAY = '2026-11-22';
 // Assigned, called (answered), consulted, won, never called.
-const LEAD_STEPS = [1248, 1036, 384, 61, 140] as const;
+const NOW_STEPS = [1248, 1036, 384, 61, 140] as const;
 const SOURCES: (Omit<ReportSource, 'leads'> & { steps: readonly number[] })[] = [
   { code: 'k1', name: 'کمپین وبینار آلمان', group: 'campaign', steps: [180, 151, 58, 9, 20] },
   { code: 'k2', name: 'کمپین جشنوارهٔ پاییز', group: 'campaign', steps: [94, 80, 22, 4, 9] },
@@ -38,12 +40,22 @@ const SOURCES: (Omit<ReportSource, 'leads'> & { steps: readonly number[] })[] = 
   { code: 'failed_purchase', name: 'خرید ناموفق', group: 'site', steps: [48, 44, 12, 3, 2] },
   { code: 'manual', name: 'ثبت دستی', group: 'site', steps: [18, 14, 0, 0, 4] },
 ];
-const DAYS = {
+const NOW_DAYS = {
   in_person: [6, 9, 8, 7, 10, 9, 0, 8, 7, 11, 9, 8],
   online: [12, 14, 11, 13, 15, 13, 4, 12, 13, 16, 11, 10],
   won: [5, 6, 4, 7, 6, 5, 1, 6, 5, 7, 5, 4],
   cancelled: [0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0],
   products: [95, 120, 88, 140, 102, 110, 20, 130, 98, 150, 112, 95].map((m) => m * 1_000_000),
+};
+
+// The compared period (board R2Compare): 1,102 / 874 / 361 / 49 and its own days.
+const BEFORE_STEPS = [1102, 874, 361, 49, 150] as const;
+const BEFORE_DAYS = {
+  in_person: [5, 8, 8, 6, 9, 8, 1, 7, 7, 10, 8, 7],
+  online: [11, 13, 10, 12, 14, 12, 3, 12, 12, 15, 10, 9],
+  won: [4, 5, 3, 4, 6, 2, 1, 5, 4, 6, 5, 4],
+  cancelled: [0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0],
+  products: [110, 130, 120, 135, 115, 140, 30, 125, 120, 160, 118, 110].map((m) => m * 1_000_000),
 };
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
@@ -79,8 +91,81 @@ function branchesOf(
   return out;
 }
 
-export function salesReportOf(search: URLSearchParams): SalesReport {
+// The board's journey (R2Journey): 61 contracts, three of them over two years (past the fence).
+const JOURNEY_DAYS = [6, 14, 19, 11, 6, 2, 3];
+const TOUCHES = [0, 3, 6, 9, 11, 9, 7, 5, 4, 2, 5];
+const JOURNEY: Journey = {
+  count: 61,
+  first_touch: {
+    buckets: JOURNEY_BUCKETS.map((key, n) => ({
+      key,
+      count: JOURNEY_DAYS[n] ?? 0,
+      outliers: key === 'more' ? 3 : 0,
+    })),
+    median_days: 47,
+    typical_days: 61,
+    median_bucket: 'quarter',
+    outliers: {
+      count: 3,
+      over_days: 731,
+      customers: [
+        { id: 31, name: 'سارا محمدی', days: 1240 },
+        { id: 32, name: 'علی رضایی', days: 980 },
+        { id: 33, name: 'نگار احمدی', days: 812 },
+      ],
+    },
+  },
+  last_lead: { median_days: 19, typical_days: 24 },
+  touches: {
+    histogram: TOUCHES.map((count, touches) => ({ touches, count })),
+    median: 5,
+    typical: 5.5,
+    // Calls aren't stored in lang yet: no incoming calls in the mix.
+    mix: { calls: 2.4, messages: 1.3, consultations: 0.9, incoming: null, visits: 0.3 },
+    unanswered_avg: 3.1,
+  },
+};
+const NO_JOURNEY: Journey = {
+  count: 0,
+  first_touch: {
+    buckets: JOURNEY_BUCKETS.map((key) => ({ key, count: 0, outliers: 0 })),
+    median_days: null,
+    typical_days: null,
+    median_bucket: null,
+    outliers: { count: 0, over_days: null, customers: [] },
+  },
+  last_lead: { median_days: null, typical_days: null },
+  touches: {
+    histogram: TOUCHES.map((_count, touches) => ({ touches, count: 0 })),
+    median: null,
+    typical: null,
+    mix: { calls: null, messages: null, consultations: null, incoming: null, visits: null },
+    unanswered_avg: null,
+  },
+};
+
+/** The range lang compares with (`compare_days`), roughly: a year back is 365 days here. */
+function comparedRange(search: URLSearchParams, from: string, to: string) {
+  const length = daysBetween(from, to);
+  switch (search.get('compare')) {
+    case 'previous':
+      return { from: addDays(from, -length), to: addDays(from, -1) };
+    case 'year':
+      return { from: addDays(from, -365), to: addDays(to, -365) };
+    case 'range': {
+      const cfrom = search.get('cfrom');
+      const cto = search.get('cto');
+      return cfrom && cto ? { from: cfrom, to: cto } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+export function salesReportOf(search: URLSearchParams, before = false): SalesReport {
   const ranged = search.get('period') === 'range';
+  const daily = before ? BEFORE_DAYS : NOW_DAYS;
+  const leadSteps = before ? BEFORE_STEPS : NOW_STEPS;
   const from = ranged ? (search.get('from') ?? FIRST_DAY) : FIRST_DAY;
   const to = ranged ? (search.get('to') ?? addDays(FIRST_DAY, 11)) : addDays(FIRST_DAY, 11);
   const length = Math.max(1, daysBetween(from, to));
@@ -90,11 +175,11 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
   const series = (values: number[]) =>
     Array.from({ length }, (_, n) => (empty ? 0 : (values[n % 12] ?? 0)));
   const days = Array.from({ length }, (_, n) => addDays(from, n));
-  const inPerson = series(DAYS.in_person);
-  const online = series(DAYS.online);
-  const won = series(DAYS.won);
-  const cancelled = series(DAYS.cancelled);
-  const products = series(DAYS.products);
+  const inPerson = series(daily.in_person);
+  const online = series(daily.online);
+  const won = series(daily.won);
+  const cancelled = series(daily.cancelled);
+  const products = series(daily.products);
 
   // Like lang: a purchase ends fewer leads than a contract, and its path has no consultation step.
   const end = FUNNEL_ENDS.find((value) => value === search.get('end')) ?? 'contract';
@@ -120,7 +205,7 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
   } else {
     const code = search.get('source') || null;
     const row = SOURCES.find((source) => source.code === code);
-    const steps = (row ? row.steps : code ? [0, 0, 0, 0, 0] : LEAD_STEPS).map(scaled);
+    const steps = (row ? row.steps : code ? [0, 0, 0, 0, 0] : leadSteps).map(scaled);
     funnel = {
       start: 'lead',
       end,
@@ -169,15 +254,25 @@ export function salesReportOf(search: URLSearchParams): SalesReport {
     contracts: {
       won: sum(won),
       cancelled: sum(cancelled),
-      total_amount: scaled(8_420_000_000),
-      collected: scaled(5_100_000_000),
+      total_amount: scaled(before ? 7_100_000_000 : 8_420_000_000),
+      collected: scaled(before ? 4_620_000_000 : 5_100_000_000),
       days: days.map((day, n) => ({ day, won: won[n] ?? 0, cancelled: cancelled[n] ?? 0 })),
     },
     products: {
       total: sum(products),
       days: days.map((day, n) => ({ day, amount: products[n] ?? 0 })),
     },
+    journey: empty
+      ? NO_JOURNEY
+      : before
+        ? {
+            ...JOURNEY,
+            count: 49,
+            first_touch: { ...JOURNEY.first_touch, median_days: 53, typical_days: 66 },
+          }
+        : JOURNEY,
     missing_rates: empty ? [] : ['u'],
+    compare: null,
     stale: false,
     built_at: new Date().toISOString(),
   };
@@ -192,6 +287,22 @@ export const salesReportHandlers = [
     const to = search.get('to') ?? '';
     if (search.get('period') === 'range' && from && to && daysBetween(from, to) > 366)
       return HttpResponse.json({ to: ['Choose at most a year.'] }, { status: 400 });
-    return HttpResponse.json(salesReportOf(search));
+    const report = salesReportOf(search);
+    const other = comparedRange(search, report.from, report.to);
+    if (other) {
+      const asked = new URLSearchParams(search);
+      asked.set('period', 'range');
+      asked.set('from', other.from);
+      asked.set('to', other.to);
+      const {
+        sources: _sources,
+        compare: _compare,
+        stale: _stale,
+        built_at: _at,
+        ...compared
+      } = salesReportOf(asked, true);
+      report.compare = compared;
+    }
+    return HttpResponse.json(report);
   }),
 ];

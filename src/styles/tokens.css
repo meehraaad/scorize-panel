@@ -46,10 +46,13 @@
   --hero-current: #f0b94e; /* the current step on the hero */
   --hero-info: #8fb4f0; /* sent, waiting for a result, on the hero */
   --hero-danger: #ff9c94; /* errors on the hero and in toasts */
+  --hero-good: #8fe3b5; /* a change for the better on the hero (board R2Compare) */
   /* The sales report's series (lang docs/sales-report): in-person and online on white cards and on
      the hero, and the funnel's contracts. */
   --series-1: #951768;
   --series-2: #2f6fe0;
+  --series-3: #c98a3a; /* the journey's mix (board R2Journey): consultations */
+  --chart-ghost: rgb(149 23 104 / 0.16); /* the compared period's columns (board R2Compare) */
   --hero-series-1: #d0559f;
   --hero-series-2: #4f86e8;
   --funnel-gold: #e3b86c;
@@ -201,8 +204,11 @@
   --hero-current: #f2bf5c;
   --hero-info: #9ec2f7;
   --hero-danger: #ff9c94;
+  --hero-good: #8fe3b5;
   --series-1: #d0559f;
   --series-2: #4f86e8;
+  --series-3: #d6a05a;
+  --chart-ghost: rgb(255 255 255 / 0.12);
   --hero-series-1: #d0559f;
   --hero-series-2: #4f86e8;
   --funnel-gold: #e3b86c;

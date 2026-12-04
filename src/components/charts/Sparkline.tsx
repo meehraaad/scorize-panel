@@ -1,25 +1,35 @@
 import { ChartTip, type Tip } from './ChartTip';
 
-/** A line over an area: the first day at the start side; each day explains itself on hover. */
+/**
+ * A line over an area: the first day at the start side; each day explains itself on hover. `ghost`
+ * (another period's values, by position) is a dashed line on the same scale.
+ */
 export function Sparkline({
   values,
   tips,
   label,
   rtl,
+  ghost,
 }: {
   values: readonly number[];
+  ghost?: readonly number[] | undefined;
   /** One per value. */
   tips: readonly Tip[];
   label: string;
   rtl: boolean;
 }) {
-  const largest = Math.max(1, ...values);
+  const largest = Math.max(1, ...values, ...(ghost ?? []));
   const steps = Math.max(values.length - 1, 1);
-  const points = values.map((value, i) => {
-    const along = (i / steps) * 1000;
-    return `${String(Math.round(rtl ? 1000 - along : along))},${String(Math.round((92 - (value / largest) * 82) * 10) / 10)}`;
-  });
-  const line = `M${points.join(' L')}`;
+  const pathOf = (series: readonly number[]) =>
+    `M${series
+      .map((value, i) => {
+        const along = (i / steps) * 1000;
+        return `${String(Math.round(rtl ? 1000 - along : along))},${String(Math.round((92 - (value / largest) * 82) * 10) / 10)}`;
+      })
+      .join(' L')}`;
+  const line = pathOf(values);
+  // The other period's points past this one's last day have no column: they aren't drawn.
+  const shadow = ghost?.slice(0, values.length);
   return (
     <div className="relative mt-auto">
       <svg
@@ -38,6 +48,16 @@ export function Sparkline({
               fill="var(--primary)"
               fillOpacity="0.12"
             />
+            {shadow && shadow.length > 1 && (
+              <path
+                d={pathOf(shadow)}
+                fill="none"
+                stroke="var(--text-2)"
+                strokeWidth="1.6"
+                strokeDasharray="5 5"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
             <path
               d={line}
               fill="none"

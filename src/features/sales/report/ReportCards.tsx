@@ -10,7 +10,8 @@ import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
 import { rate, type SalesReport } from './api';
-import { buckets } from './days';
+import type { Comparison } from './compare';
+import { buckets, bucketSize } from './days';
 import { useReportFormat, type ReportFormat } from './format';
 
 const KINDS = ['in_person', 'online'] as const;
@@ -34,7 +35,13 @@ function columnName(
 }
 
 /** «فعالیت‌ها»: consultations per day and their conversion, call time, and the incoming split. */
-export function ActivitySection({ report }: { report: SalesReport }) {
+export function ActivitySection({
+  report,
+  comparison,
+}: {
+  report: SalesReport;
+  comparison: Comparison;
+}) {
   const { t } = useTranslation('sales');
   const id = useId();
   return (
@@ -43,7 +50,7 @@ export function ActivitySection({ report }: { report: SalesReport }) {
         {t('report.sections.activity')}
       </h2>
       <div className="grid items-stretch gap-4 lg:grid-cols-5">
-        <ConsultationsCard report={report} />
+        <ConsultationsCard report={report} comparison={comparison} />
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
           <CallsCard report={report} />
           {report.incoming_split && <SplitCard split={report.incoming_split} />}
@@ -54,7 +61,13 @@ export function ActivitySection({ report }: { report: SalesReport }) {
 }
 
 /** «فروش و قرارداد»: contracts per day, the contracts' money, product sales. */
-export function SalesSection({ report }: { report: SalesReport }) {
+export function SalesSection({
+  report,
+  comparison,
+}: {
+  report: SalesReport;
+  comparison: Comparison;
+}) {
   const { t } = useTranslation('sales');
   const id = useId();
   return (
@@ -63,15 +76,15 @@ export function SalesSection({ report }: { report: SalesReport }) {
         {t('report.sections.sales')}
       </h2>
       <div className="grid items-stretch gap-4 lg:grid-cols-3">
-        <ContractsCard report={report} />
-        <MoneyCard report={report} />
-        <ProductsCard report={report} />
+        <ContractsCard report={report} comparison={comparison} />
+        <MoneyCard report={report} comparison={comparison} />
+        <ProductsCard report={report} comparison={comparison} />
       </div>
     </section>
   );
 }
 
-function Panel({
+export function Panel({
   title,
   subtitle,
   end,
@@ -105,10 +118,14 @@ function Legend({
   tone,
   label,
   value,
+  delta,
+  before,
 }: {
   tone: 'series-1' | 'series-2';
   label: string;
   value: string;
+  delta?: ReactNode;
+  before?: string | null | undefined;
 }) {
   return (
     <span className="flex items-center gap-2">
@@ -118,18 +135,35 @@ function Legend({
       />
       <span className="flex flex-col">
         <span className="text-caption text-text-2">{label}</span>
-        <b className="font-display text-[22px] leading-tight">{value}</b>
+        <span className="flex flex-wrap items-baseline gap-x-2">
+          <b className="font-display text-[22px] leading-tight">{value}</b>
+          {delta}
+        </span>
+        {before && <span className="text-caption text-text-2">{before}</span>}
       </span>
     </span>
   );
 }
 
-function ConsultationsCard({ report }: { report: SalesReport }) {
+function ConsultationsCard({
+  report,
+  comparison,
+}: {
+  report: SalesReport;
+  comparison: Comparison;
+}) {
   const { t } = useTranslation('sales');
   const format = useReportFormat();
   const { consultations } = report;
   const { won } = consultations;
   const days = buckets(consultations.days, KINDS);
+  const then = comparison.other?.consultations;
+  // The other range's columns, cut as this range's are and matched by position.
+  const ghosts =
+    then &&
+    buckets(then.days, KINDS, bucketSize(consultations.days.length)).map(
+      (bucket) => bucket.values.in_person + bucket.values.online,
+    );
   return (
     <Panel
       className="lg:col-span-3"
@@ -141,11 +175,15 @@ function ConsultationsCard({ report }: { report: SalesReport }) {
             tone="series-1"
             label={t('report.funnel.kinds.in_person')}
             value={format.number(consultations.in_person)}
+            delta={comparison.count(consultations.in_person, then?.in_person)}
+            before={then && comparison.before(format.number(then.in_person))}
           />
           <Legend
             tone="series-2"
             label={t('report.funnel.kinds.online')}
             value={format.number(consultations.online)}
+            delta={comparison.count(consultations.online, then?.online)}
+            before={then && comparison.before(format.number(then.online))}
           />
         </div>
       }
@@ -156,8 +194,9 @@ function ConsultationsCard({ report }: { report: SalesReport }) {
             inPerson: format.number(consultations.in_person),
             online: format.number(consultations.online),
           })}
-          columns={days.map((bucket) => ({
+          columns={days.map((bucket, i) => ({
             key: bucket.day,
+            ghost: ghosts ? (ghosts[i] ?? 0) : undefined,
             tip: {
               title: columnName(format, t, bucket.day, bucket.last),
               lines: [
@@ -170,6 +209,7 @@ function ConsultationsCard({ report }: { report: SalesReport }) {
                 t('report.consultations.tipTotal', {
                   n: format.number(bucket.values.in_person + bucket.values.online),
                 }),
+                ...(ghosts ? [comparison.before(format.number(ghosts[i] ?? 0)) ?? ''] : []),
               ],
             },
             bottom: bucket.values.in_person,
@@ -192,6 +232,7 @@ function ConsultationsCard({ report }: { report: SalesReport }) {
                 share={share}
                 tone={kind === 'in_person' ? 'series-1' : 'series-2'}
                 rateText={format.percent(share)}
+                delta={comparison.points(share, then && rate(then.won[kind], then[kind]))}
                 count={t('report.consultations.rateCount', { n: format.number(won[kind]) })}
                 tip={{
                   title: t(`report.funnel.steps.${kind}`),
@@ -231,6 +272,7 @@ function RateRow({
   share,
   tone,
   rateText,
+  delta,
   count,
   tip,
 }: {
@@ -238,6 +280,7 @@ function RateRow({
   share: number | null;
   tone: 'series-1' | 'series-2';
   rateText: string;
+  delta?: ReactNode;
   count: string;
   tip: Tip;
 }) {
@@ -248,7 +291,7 @@ function RateRow({
         <Meter share={share ?? 0} tone={tone} />
       </ChartTip>
       <span className="text-end text-sm whitespace-nowrap">
-        <b className="text-base">{rateText}</b> <span className="text-text-2">{count}</span>
+        <b className="text-base">{rateText}</b> {delta} <span className="text-text-2">{count}</span>
       </span>
     </>
   );
@@ -364,39 +407,60 @@ function SplitCard({ split }: { split: { new: number; old: number } }) {
   );
 }
 
-function ContractsCard({ report }: { report: SalesReport }) {
+function ContractsCard({ report, comparison }: { report: SalesReport; comparison: Comparison }) {
   const { t } = useTranslation('sales');
   const format = useReportFormat();
   const { contracts } = report;
   const days = buckets(contracts.days, CONTRACT_KEYS);
+  const then = comparison.other?.contracts;
+  const ghosts =
+    then &&
+    buckets(then.days, CONTRACT_KEYS, bucketSize(contracts.days.length)).map(
+      (bucket) => bucket.values.won,
+    );
   const first = contracts.days[0]?.day;
   const last = contracts.days.at(-1)?.day;
   return (
     <Panel
       title={t('report.contracts.title')}
       end={
-        contracts.cancelled > 0 && (
-          <Chip tone="danger">
-            <Icon name="close" size={14} />
-            {t('report.contracts.cancelled', { n: format.number(contracts.cancelled) })}
-          </Chip>
+        (contracts.cancelled > 0 || (then && then.cancelled > 0)) && (
+          <span className="flex flex-col items-end gap-1">
+            <Chip tone="danger">
+              <Icon name="close" size={14} />
+              {t('report.contracts.cancelled', { n: format.number(contracts.cancelled) })}
+            </Chip>
+            {then && (
+              <span className="flex items-center gap-1.5 text-caption text-text-2">
+                {comparison.before(format.number(then.cancelled))}
+                {comparison.count(contracts.cancelled, then.cancelled, 'down')}
+              </span>
+            )}
+          </span>
         )
       }
     >
       <span className="-mt-3 flex items-baseline gap-2">
         <b className="font-display text-[32px] leading-tight">{format.number(contracts.won)}</b>
         <span className="text-sm text-text-2">{t('report.contracts.won')}</span>
+        {comparison.count(contracts.won, then?.won)}
+        {then && (
+          <span className="text-caption text-text-2">
+            {comparison.before(format.number(then.won))}
+          </span>
+        )}
       </span>
       <MarkedColumns
         label={t('report.contracts.chart', {
           won: format.number(contracts.won),
           cancelled: format.number(contracts.cancelled),
         })}
-        columns={days.map((bucket) => {
+        columns={days.map((bucket, i) => {
           const name = columnName(format, t, bucket.day, bucket.last);
           return {
             key: bucket.day,
             value: bucket.values.won,
+            ghost: ghosts ? (ghosts[i] ?? 0) : undefined,
             tip: {
               title: name,
               lines: [
@@ -408,6 +472,7 @@ function ContractsCard({ report }: { report: SalesReport }) {
                       }),
                     ]
                   : []),
+                ...(ghosts ? [comparison.before(format.number(ghosts[i] ?? 0)) ?? ''] : []),
               ],
             },
             // Each day's cancellations: a red count under the axis.
@@ -419,7 +484,15 @@ function ContractsCard({ report }: { report: SalesReport }) {
       {first && last && (
         <div className="-mt-2 flex justify-between gap-2 text-caption text-text-2">
           <span>{format.dayShort(first)}</span>
-          <span className="text-center">{t('report.contracts.legend')}</span>
+          <span className="text-center">
+            {t('report.contracts.legend')}
+            {then && (
+              <>
+                <br />
+                {t('report.compare.ghost', { other: comparison.name })}
+              </>
+            )}
+          </span>
           <span>{format.dayShort(last)}</span>
         </div>
       )}
@@ -427,11 +500,14 @@ function ContractsCard({ report }: { report: SalesReport }) {
   );
 }
 
-function MoneyCard({ report }: { report: SalesReport }) {
+function MoneyCard({ report, comparison }: { report: SalesReport; comparison: Comparison }) {
   const { t } = useTranslation('sales');
   const format = useReportFormat();
   const { total_amount: total, collected } = report.contracts;
   const share = rate(collected, total);
+  const then = comparison.other?.contracts;
+  const thenLeft = then ? Math.max(then.total_amount - then.collected, 0) : undefined;
+  const left = Math.max(total - collected, 0);
   return (
     <Panel title={t('report.money.title')}>
       <div className="flex items-center gap-6">
@@ -458,17 +534,24 @@ function MoneyCard({ report }: { report: SalesReport }) {
             label={t('report.money.total')}
             value={format.money(total)}
             unit={t('report.toman')}
+            delta={comparison.count(total, then?.total_amount, 'up', false, format.money)}
+            before={then && comparison.before(format.money(then.total_amount))}
           />
           <Amount
             label={t('report.money.collected')}
             value={format.money(collected)}
             dot="bg-good"
+            delta={comparison.count(collected, then?.collected, 'up', false, format.money)}
+            before={then && comparison.before(format.money(then.collected))}
           />
           <Amount
             label={t('report.money.left')}
-            value={format.money(Math.max(total - collected, 0))}
+            value={format.money(left)}
             dot="bg-line-2"
             muted
+            // Neither better nor worse in itself (board R2Compare).
+            delta={comparison.count(left, thenLeft, 'neither', false, format.money)}
+            before={thenLeft === undefined ? null : comparison.before(format.money(thenLeft))}
           />
         </dl>
       </div>
@@ -492,12 +575,16 @@ function Amount({
   unit,
   dot,
   muted = false,
+  delta,
+  before,
 }: {
   label: string;
   value: string;
   unit?: string;
   dot?: string;
   muted?: boolean;
+  delta?: ReactNode;
+  before?: string | null | undefined;
 }) {
   return (
     <div className="flex flex-col">
@@ -506,16 +593,19 @@ function Amount({
         {label}
       </dt>
       <dd className={`m-0 text-lg ${muted ? 'font-semibold text-text-2' : 'font-bold'}`}>
-        {value} {unit && <span className="text-caption font-normal text-text-2">{unit}</span>}
+        {value} {unit && <span className="text-caption font-normal text-text-2">{unit}</span>}{' '}
+        {delta}
+        {before && <span className="block text-caption font-normal text-text-2">{before}</span>}
       </dd>
     </div>
   );
 }
 
-function ProductsCard({ report }: { report: SalesReport }) {
+function ProductsCard({ report, comparison }: { report: SalesReport; comparison: Comparison }) {
   const { t, i18n } = useTranslation('sales');
   const format = useReportFormat();
   const { products } = report;
+  const then = comparison.other?.products;
   const first = products.days[0];
   const last = products.days.at(-1);
   const best = products.days.reduce<(typeof products.days)[number] | undefined>(
@@ -527,12 +617,22 @@ function ProductsCard({ report }: { report: SalesReport }) {
       <span className="-mt-2 flex items-baseline gap-1.5">
         <b className="font-display text-[32px] leading-tight">{format.money(products.total)}</b>
         <span className="text-label text-text-2">{t('report.toman')}</span>
+        {comparison.count(products.total, then?.total, 'up', false, format.money)}
       </span>
+      {then && (
+        <span className="-mt-3 text-caption text-text-2">
+          {comparison.before(`${format.money(then.total)} ${t('report.toman')}`)}
+        </span>
+      )}
       <Sparkline
         values={products.days.map((day) => day.amount)}
-        tips={products.days.map((day) => ({
+        ghost={then?.days.map((day) => day.amount)}
+        tips={products.days.map((day, i) => ({
           title: format.dayShort(day.day),
-          lines: [t('report.products.tipDay', { amount: format.money(day.amount) })],
+          lines: [
+            t('report.products.tipDay', { amount: format.money(day.amount) }),
+            ...(then ? [comparison.before(format.money(then.days[i]?.amount ?? 0)) ?? ''] : []),
+          ],
         }))}
         rtl={i18n.dir() === 'rtl'}
         label={t('report.products.chart', {
@@ -543,13 +643,20 @@ function ProductsCard({ report }: { report: SalesReport }) {
       {first && last && (
         <div className="flex justify-between gap-2 text-caption text-text-2">
           <span>{format.dayShort(first.day)}</span>
-          {best && best.amount > 0 && (
+          {then ? (
             <span className="text-center">
-              {t('report.products.best', {
-                day: format.dayShort(best.day),
-                amount: format.money(best.amount),
-              })}
+              {t('report.compare.dashed', { other: comparison.name })}
             </span>
+          ) : (
+            best &&
+            best.amount > 0 && (
+              <span className="text-center">
+                {t('report.products.best', {
+                  day: format.dayShort(best.day),
+                  amount: format.money(best.amount),
+                })}
+              </span>
+            )
           )}
           <span>{format.dayShort(last.day)}</span>
         </div>

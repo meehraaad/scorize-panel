@@ -11,9 +11,11 @@ import {
   rate,
   type ConsultationKind,
   type FunnelEnd,
+  type KindChoice,
   type ReportFilter,
   type SalesReport,
 } from './api';
+import type { Comparison } from './compare';
 import { useReportFormat } from './format';
 import { Insight } from './flowParts';
 import { useRtl } from './useRtl';
@@ -33,10 +35,12 @@ export function Funnel({
   filter,
   report,
   onChange,
+  comparison,
 }: {
   filter: ReportFilter;
   report: SalesReport;
   onChange: (next: Partial<ReportFilter>) => void;
+  comparison: Comparison;
 }) {
   const { t } = useTranslation('sales');
   const format = useReportFormat();
@@ -119,6 +123,12 @@ export function Funnel({
     }
   }
 
+  // The compared range's same steps (the same filters, so the same path), and its rate.
+  const shown = stepsOf(funnel, filter.kind);
+  const other = comparison.other?.funnel;
+  const before = other && other.start === funnel.start ? stepsOf(other, filter.kind) : null;
+  const thenShare = before && shareOf(before, filter.kind);
+
   return (
     <section
       aria-labelledby={headingId}
@@ -135,15 +145,154 @@ export function Funnel({
         </div>
         {answer && (
           <div className="flex flex-col items-end gap-0.5 text-end">
-            <span className="font-display text-display leading-[1.15] font-bold text-funnel-gold">
-              {answer.value}
+            <span className="flex items-center gap-2.5">
+              {comparison.points(shareOf(shown, filter.kind), thenShare, 'up', true)}
+              <span className="font-display text-display leading-[1.15] font-bold text-funnel-gold">
+                {answer.value}
+              </span>
             </span>
-            <span className="text-sm text-on-hero-2">{answer.label}</span>
+            <span className="text-sm text-on-hero-2">
+              {answer.label}
+              {before && ` · ${comparison.before(format.percent(thenShare ?? null)) ?? ''}`}
+            </span>
           </div>
         )}
       </div>
       {body}
+      {answer && before && (
+        <CompareSteps
+          steps={shown}
+          before={before}
+          name={(key) => (key === 'won' ? ending : t(`report.funnel.steps.${key}`))}
+          comparison={comparison}
+        />
+      )}
     </section>
+  );
+}
+
+type StepKey = 'assigned' | 'called' | 'consulted' | 'all' | ConsultationKind | 'won';
+interface Step {
+  key: StepKey;
+  value: number;
+}
+
+/** The funnel's numbers as shown, first step to the end (`won`), for this range or the other. */
+function stepsOf(funnel: SalesReport['funnel'], kind: KindChoice): Step[] {
+  if (funnel.start === 'lead') {
+    const { steps } = funnel;
+    return [
+      { key: 'assigned', value: steps.assigned },
+      { key: 'called', value: steps.called },
+      ...(steps.consulted === null ? [] : [{ key: 'consulted' as const, value: steps.consulted }]),
+      { key: 'won', value: steps.won },
+    ];
+  }
+  if (kind === 'in_person' || kind === 'online')
+    return [
+      { key: kind, value: funnel[kind].held },
+      { key: 'won', value: funnel[kind].won },
+    ];
+  if (kind === 'split')
+    return [
+      { key: 'in_person', value: funnel.in_person.held },
+      { key: 'online', value: funnel.online.held },
+      { key: 'won', value: funnel.in_person.won + funnel.online.won },
+    ];
+  return [
+    { key: 'all', value: funnel.all.held },
+    { key: 'won', value: funnel.all.won },
+  ];
+}
+
+/** The headline rate: the end over the start (both kinds' sessions when they are side by side). */
+function shareOf(steps: Step[], kind: KindChoice) {
+  const won = steps.at(-1)?.value ?? 0;
+  const start =
+    kind === 'split' ? (steps[0]?.value ?? 0) + (steps[1]?.value ?? 0) : steps[0]?.value;
+  return rate(won, start ?? 0);
+}
+
+/**
+ * The funnel's steps against the compared range (board R2Compare): each number, the other one
+ * («قبل: N») and its change, over two small bars, the other one dashed.
+ */
+function CompareSteps({
+  steps,
+  before,
+  name,
+  comparison,
+}: {
+  steps: Step[];
+  before: Step[];
+  name: (key: StepKey) => string;
+  comparison: Comparison;
+}) {
+  const { t } = useTranslation('sales');
+  const format = useReportFormat();
+  const largest = Math.max(1, ...steps.map((step) => step.value), ...before.map((s) => s.value));
+  const bar = (value: number) => Math.max(Math.round((value / largest) * 48), 3);
+  return (
+    <div className="flex flex-col gap-2.5">
+      <ul
+        className={`m-0 grid list-none gap-2.5 p-0 ${
+          steps.length === 4
+            ? 'grid-cols-2 sm:grid-cols-4'
+            : steps.length === 3
+              ? 'grid-cols-3'
+              : 'grid-cols-2'
+        }`}
+      >
+        {steps.map((step, i) => {
+          const then = before[i]?.value;
+          const final = step.key === 'won';
+          return (
+            <li
+              key={step.key}
+              className="flex min-w-0 flex-col items-center gap-1 rounded-2xl bg-hero-raised px-2 py-3 text-center"
+            >
+              <span className="text-caption font-medium text-on-hero-2">{name(step.key)}</span>
+              <b
+                className={`font-display text-[19px] leading-snug sm:text-[26px] ${final ? 'text-funnel-gold' : 'text-on-hero'}`}
+              >
+                {format.number(step.value)}
+              </b>
+              {then !== undefined && (
+                <span className="flex flex-wrap items-center justify-center gap-1.5">
+                  <span className="text-caption text-on-hero-2">
+                    {comparison.before(format.number(then))}
+                  </span>
+                  {comparison.count(step.value, then, 'up', true)}
+                </span>
+              )}
+              <span aria-hidden="true" className="flex h-12 items-end gap-1.5">
+                <span
+                  className="w-3 rounded-sm"
+                  style={{
+                    height: bar(step.value),
+                    background: final ? 'var(--funnel-gold)' : 'var(--funnel-accent)',
+                  }}
+                />
+                {then !== undefined && (
+                  <span
+                    className="box-border w-3 rounded-sm border-[1.5px] border-dashed"
+                    style={{ height: bar(then), borderColor: 'rgb(255 255 255 / 0.55)' }}
+                  />
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <span className="flex items-center gap-2 text-caption text-on-hero-2">
+        <span
+          aria-hidden="true"
+          className="size-3 rounded-[3px] border-[1.5px] border-dashed"
+          style={{ borderColor: 'rgb(255 255 255 / 0.55)' }}
+        />
+        {t('report.compare.dashedStep', { other: comparison.name })}
+      </span>
+    </div>
   );
 }
 
