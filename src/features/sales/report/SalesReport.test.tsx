@@ -492,6 +492,10 @@ describe('sales report', () => {
     ).toBeInTheDocument();
     expect(within(section).getByText('۴۷')).toBeInTheDocument();
     // The outliers' names open from their pill, each to the customer's page.
+    // AUDIT.md R2-3: the pill is a 44 px target.
+    expect(
+      within(section).getByText('۳ قرارداد دورافتاده (بیش از ۲ سال) جدا شد').closest('summary'),
+    ).toHaveClass('min-h-11');
     await user.click(within(section).getByText('۳ قرارداد دورافتاده (بیش از ۲ سال) جدا شد'));
     expect(within(section).getByRole('link', { name: 'سارا محمدی' })).toHaveAttribute(
       'href',
@@ -549,8 +553,8 @@ describe('sales report', () => {
     renderApp('/sales/manager/report?compare=previous');
     // The funnel's rate in points, never a percent of a percent; each step's other number.
     expect(
-      await screen.findByRole('img', { name: '۰٫۵ واحد بیشتر از دورهٔ قبل' }),
-    ).toHaveTextContent('▲ ۰٫۵ واحد');
+      await screen.findByRole('img', { name: '۰٫۵ واحد درصد بیشتر از دورهٔ قبل' }),
+    ).toHaveTextContent('▲ ۰٫۵ واحد درصد');
     expect(screen.getByText(/· قبل: ۴٫۴٪/)).toBeInTheDocument();
     expect(screen.getByText('قبل: ۱٬۱۰۲')).toBeInTheDocument();
     expect(screen.getByText(/نوار خط‌چین: همان مرحله در دورهٔ قبل/)).toBeInTheDocument();
@@ -572,7 +576,7 @@ describe('sales report', () => {
     expect(screen.getByText(/در برابر/)).toBeInTheDocument();
   });
 
-  it('picks a comparison from its popover, and «هیچ» takes it away', async () => {
+  it('picks a comparison from its popover, and «بدون مقایسه» takes it away', async () => {
     const user = userEvent.setup();
     loginAs(REZA);
     renderApp('/sales/manager/report');
@@ -586,7 +590,7 @@ describe('sales report', () => {
     await user.click(screen.getByRole('option', { name: /^دورهٔ قبل/ }));
     expect(await screen.findByText('قبل: ۱٬۱۰۲')).toBeInTheDocument();
     await user.click(picker);
-    await user.click(screen.getByRole('option', { name: /^هیچ/ }));
+    await user.click(screen.getByRole('option', { name: /^بدون مقایسه/ }));
     await waitForGone('قبل: ۱٬۱۰۲');
   });
 

@@ -184,7 +184,7 @@ function TimeCard({ journey, comparison }: { journey: Journey; comparison: Compa
           <details className="group basis-full sm:basis-auto">
             <summary
               title={t('report.journey.time.outliersHint')}
-              className="inline-flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-full bg-neutral-tint px-3 text-label font-semibold text-neutral"
+              className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full bg-neutral-tint px-3 text-label font-semibold text-neutral"
             >
               <Icon name="info" size={15} />
               {t('report.journey.time.outliers', {

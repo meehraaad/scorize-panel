@@ -74,6 +74,10 @@ versions V6/V7 for the applicant panel.
   (`reportFilterOf` / `reportSearchOf`), so both routes use `keepOnSearchChange` and `reportPageQuery`. The
   funnel's filter is its title (`FunnelFilter`), its chart pure geometry (`funnelGeometry.ts`); rates and
   averages are worked out here from the server's counts. A range past 366 days isn't asked for (`tooLong`).
+  A cold report is polled on 202 (`ReportBuilding`), stale numbers every 3 s for a minute (`staleReport.ts`),
+  never in a hidden tab. The branching funnel, the journey (`Journey.tsx`) and the comparison (`ComparePicker`,
+  `compare.tsx`; a delta's colour says better or worse, `goodWhen`) draw with the shared `components/charts/`
+  (`Histogram`, `StackBar`, `Ghost`, `Delta`, the funnel).
 - **Links from API data** go through `safeHref()` (`src/lib/url.ts`). The CSP (`security-headers.conf`)
   allows no inline scripts except the hashed boot script in `index.html`.
 

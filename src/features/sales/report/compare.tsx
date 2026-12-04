@@ -57,7 +57,7 @@ export function useComparison(report: Pick<SalesReport, 'compare'> | undefined, 
       const text = then > 0 ? format.percent(Math.abs(change) / then) : show(Math.abs(change));
       return chip(change, text, goodWhen, onHero);
     },
-    /** A rate (0–1): its change in percentage points («▲ ۰٫۵ واحد»), never a percent of a percent. */
+    /** A rate (0–1): its change in percentage points («▲ ۰٫۵ واحد درصد»), never a percent of a percent. */
     points: (
       now: number | null,
       then: number | null | undefined,

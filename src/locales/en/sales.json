@@ -3695,13 +3695,13 @@
       "with": "Compare with:",
       "off": "Compare",
       "choices": {
-        "none": "None",
+        "none": "No comparison",
         "previous": "Previous period",
         "year": "Same days last year",
         "range": "Another range"
       },
       "short": {
-        "none": "None",
+        "none": "No comparison",
         "previous": "Previous period",
         "year": "Last year",
         "range": "Another range"
