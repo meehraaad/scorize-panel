@@ -268,6 +268,8 @@ export interface HandoverWrite {
   from: number;
   to: number;
   amount: number;
+  /** Between two currencies: what arrived, in the receiver's unit. */
+  received?: number | undefined;
   rate?: number | undefined;
   note?: string | undefined;
 }

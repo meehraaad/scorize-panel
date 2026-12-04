@@ -736,14 +736,20 @@ export interface HandoverOption extends HandoverSide {
 }
 
 /**
- * Cash given from one box to another of the same currency. It waits until the receiver says they
- * got it; only then does the money move. `rate` (tomans per unit that day) is only for the record.
+ * «انتقال»: money moved between any two of our wallets (cash boxes, bank accounts), in one currency
+ * or exchanged into another (`received`, in `to_currency`). It waits until the receiver says they
+ * got it (between two of the recorder's own wallets it moves at once). `rate` (tomans per unit that
+ * day) is only for the record.
  */
 export interface Handover {
   id: number;
   state: HandoverState;
+  /** In the giver's unit (`currency`). */
   amount: number;
   currency: Currency;
+  /** What the receiver got, in its unit (`to_currency`); `amount` in one currency. */
+  received: number;
+  to_currency: Currency;
   from: HandoverSide;
   to: HandoverSide;
   rate: number | null;

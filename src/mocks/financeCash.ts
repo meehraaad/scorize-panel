@@ -72,6 +72,8 @@ function handover(
     state,
     amount,
     currency: from.currency,
+    received: amount,
+    to_currency: to.currency,
     from: side(from),
     to: side(to),
     rate: null,
@@ -160,6 +162,17 @@ export function openHandovers(staffId: number) {
   return handovers.filter((item) => item.state === 'waiting' && answerer(item) === staffId).length;
 }
 
+/** Django's `accept`: the giver's side goes out, the receiver's comes in (in its own unit). */
+function move(item: Handover, giver: MockBox, receiver: MockBox) {
+  giver.balance -= item.amount;
+  receiver.balance += item.received;
+  Object.assign(item, {
+    state: 'accepted',
+    accepted_by: person(receiver.holderId),
+    accepted_at: new Date().toISOString(),
+  });
+}
+
 function cash(): CashData {
   const mine = boxes.filter(
     (item) => item.kind === 'cash' && (managesAll() || item.holderId === staff()),
@@ -233,14 +246,18 @@ export const cashHandlers = [
       from: number;
       to: number;
       amount: number;
+      received?: number;
       rate?: number;
       note?: string;
     };
     const giver = byId(body.from);
     const receiver = byId(body.to);
     if (!giver || !(managesAll() || giver.holderId === staff())) return notFound();
-    if (!receiver || receiver.id === giver.id || receiver.currency !== giver.currency)
+    if (!receiver || receiver.id === giver.id)
       return HttpResponse.json({ to: ['These two can not hand over.'] }, { status: 400 });
+    // Django's `check_pair`: between two currencies what arrived is needed; in one, refused.
+    if ((body.received === undefined) !== (receiver.currency === giver.currency))
+      return HttpResponse.json({ received: ['Say how much arrived.'] }, { status: 400 });
     if (body.amount > available(giver))
       return HttpResponse.json({ amount: ['More than this box can hand over.'] }, { status: 400 });
     const created = handover(
@@ -251,13 +268,23 @@ export const cashHandlers = [
       'waiting',
       new Date().toISOString(),
       {
+        received: body.received ?? body.amount,
         rate: body.rate ?? null,
-        toman: body.rate ? body.rate * body.amount : null,
+        toman:
+          giver.currency === 'toman'
+            ? body.amount
+            : receiver.currency === 'toman'
+              ? (body.received ?? body.amount)
+              : body.rate
+                ? body.rate * body.amount
+                : null,
         note: body.note ?? '',
         created_by: person(staff() ?? 10),
       },
     );
     handovers.unshift(created);
+    // Between two of one's own wallets: no one else to ask, it moves at once.
+    if (answerer(created) === staff()) move(created, giver, receiver);
     return HttpResponse.json(row(created), { status: 201 });
   }),
 
@@ -269,13 +296,7 @@ export const cashHandlers = [
     const giver = byId(item.from.id);
     const receiver = byId(item.to.id);
     if (!giver || !receiver) return notFound();
-    giver.balance -= item.amount;
-    receiver.balance += item.amount;
-    Object.assign(item, {
-      state: 'accepted',
-      accepted_by: person(receiver.holderId),
-      accepted_at: new Date().toISOString(),
-    });
+    move(item, giver, receiver);
     return HttpResponse.json(row(item));
   }),
 
