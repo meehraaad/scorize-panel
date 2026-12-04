@@ -320,30 +320,6 @@
   --tone-from: #8a3b1c;
   --tone-to: #3a160a;
 }
-/* A share below zero on the accounts' rail: danger stripes on its tint. */
-@utility bg-hatch-danger {
-  background: repeating-linear-gradient(135deg, var(--danger) 0 3px, var(--danger-tint) 3px 6px);
-}
-/* An account card that lifts a little under the pointer (design «حساب‌ها · کیف پول»). */
-@utility lift-card {
-  transition:
-    transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 0.35s;
-  box-shadow:
-    0 18px 40px -22px rgb(29 29 31 / 0.5),
-    inset 0 0 0 1px rgb(255 255 255 / 0.1);
-  @media (hover: hover) {
-    :where(a:hover) > & {
-      transform: translateY(-4px);
-      box-shadow:
-        0 30px 60px -24px rgb(29 29 31 / 0.55),
-        inset 0 0 0 1px rgb(255 255 255 / 0.1);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
-}
 /* Gold: the hero's badge and the current step. */
 @utility bg-luxe-gold {
   background: linear-gradient(

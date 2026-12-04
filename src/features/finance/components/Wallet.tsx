@@ -169,7 +169,7 @@ export function MoneyRail({ data, tones }: { data: OverviewData; tones: Tones })
           <span
             key={piece.key}
             style={{ flexGrow: piece.below ? 0 : piece.share }}
-            className={`min-w-3.5 basis-0 rounded-[4px] ${piece.below ? 'bg-hatch-danger' : piece.tone}`}
+            className={`min-w-3.5 basis-0 rounded-[4px] ${piece.below ? 'bg-danger' : piece.tone}`}
           />
         ))}
       </div>
@@ -178,7 +178,7 @@ export function MoneyRail({ data, tones }: { data: OverviewData; tones: Tones })
           <span key={piece.key} className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className={`size-2 rounded-[2px] ${piece.below ? 'bg-hatch-danger' : piece.tone}`}
+              className={`size-2 rounded-[2px] ${piece.below ? 'bg-danger' : piece.tone}`}
             />
             {piece.below ? `${piece.name} · ${t('assets.belowShort')}` : piece.name}
           </span>
@@ -234,7 +234,7 @@ export function WalletCard({
       className="group flex flex-col gap-3.5 rounded-[24px] text-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
     >
       <div
-        className={`relative flex h-[212px] lift-card flex-col justify-between overflow-hidden rounded-[22px] px-5 py-[18px] text-white sm:aspect-[1.6] sm:h-auto sm:px-6 sm:py-[22px] ${tone}`}
+        className={`relative flex h-[212px] flex-col justify-between overflow-hidden rounded-[22px] px-5 py-[18px] text-white shadow-lg transition-transform duration-300 group-hover:-translate-y-1 motion-reduce:transition-none sm:aspect-[1.6] sm:h-auto sm:px-6 sm:py-[22px] ${tone}`}
       >
         <div className="flex items-start justify-between gap-2.5">
           <strong className="min-w-0 truncate text-[16px] font-bold sm:text-[17px]">

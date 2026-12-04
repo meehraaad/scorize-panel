@@ -105,7 +105,10 @@ import { gzipSync } from 'node:zlib';
 // Node 24 margin (2026-12-02).
 // JS 208.0: no code change; the merge of test (invoice redesign, supervisor pages moved) into the
 // finance redesign is 207.4 locally and CI (Node 24) measured 207.8 on PR #236 (2026-12-02).
-const BUDGET_KB = { js: 208.0, css: 25.2 };
+// CSS 25.6: the accounts page as a wallet (cards, the money rail, the balance curve's fills and
+// strokes, the stacked phone cards); every page stays lazy, 25.2 → 25.5 locally plus CI's margin
+// (2026-12-04).
+const BUDGET_KB = { js: 208.0, css: 25.6 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

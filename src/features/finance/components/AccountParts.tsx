@@ -68,7 +68,7 @@ export function AccountHero({
   return (
     <section
       aria-labelledby="account-title"
-      className={`flex lift-card flex-wrap items-end justify-between gap-5 rounded-[26px] px-6 py-6 text-white lg:px-[30px] lg:py-[30px] ${tone} ${
+      className={`flex flex-wrap items-end justify-between gap-5 rounded-[26px] px-6 py-6 text-white shadow-lg lg:px-[30px] lg:py-[30px] ${tone} ${
         account.is_active ? '' : 'grayscale'
       }`}
     >
