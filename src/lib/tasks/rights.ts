@@ -9,7 +9,6 @@ import { taskPanelsOf, type TasksPanel } from './api';
  */
 const ADMIN_PERMISSION: Record<Exclude<TasksPanel, 'staff'>, string> = {
   sales: 'can_assign_to_seller',
-  supervisor: 'can_assign_supervisor',
   executive: 'can_assign_supervisor',
   marketing: 'can_manage_marketing',
   hr: 'can_manage_support_staff',

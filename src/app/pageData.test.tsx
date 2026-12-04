@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { queryClient } from '@/lib/api/queryClient';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
-import { withoutExecutivePanel } from '@/mocks/handlers';
 import '@/test/server';
 
 /*
@@ -175,17 +174,8 @@ const PAGES: PageCase[] = [
     '/sales/manager/phone/voices',
     '/sales/manager/phone/ratings',
   ].map((path) => ({ path, user: REZA })),
-  // Supervisor panel.
+  // The executive panel's management (the retired supervisor panel's manager pages).
   ...[
-    '/supervisor',
-    '/supervisor/files',
-    '/supervisor/files/1227',
-    '/supervisor/files/1227/documents',
-    '/supervisor/files/1227/applications',
-    '/supervisor/files/1227/activity',
-    '/supervisor/files/1240/services/124050',
-    '/supervisor/tickets',
-    '/supervisor/services',
     '/executive/manager',
     '/executive/manager/cases',
     '/executive/manager/team',
@@ -193,7 +183,6 @@ const PAGES: PageCase[] = [
     '/executive/manager/scopes',
     '/executive/manager/kinds',
     '/executive/manager/services',
-    '/supervisor/reports',
     '/executive/manager/mail',
   ].map((path) => ({ path, user: MARYAM })),
   // Executive panel.
@@ -204,6 +193,10 @@ const PAGES: PageCase[] = [
     '/executive/services',
     '/executive/customers/1240/desk/124000',
     '/executive/customers/1240/desk/writing',
+    '/executive/customers/1240/desk/124050',
+    '/executive/customers/1240/desk/applications',
+    '/executive/customers/1227/documents',
+    '/executive/customers/1227/reports',
     '/executive/customers/1240/tasks',
     '/executive/customers/1240/contract',
     '/executive/customers/1240/information',
@@ -359,8 +352,6 @@ describe('page data loads with the page, not after it', () => {
 
   it.each(PAGES)('$path', async ({ path, user, later = [] }) => {
     localStorage.setItem('scorize.mock.session', String(user));
-    // A case file opens in the supervisor panel only for people without the executive panel.
-    if (path.startsWith('/supervisor/files/')) withoutExecutivePanel(user);
     const { fetches, location } = await openAndRecord(path);
 
     // The page itself opened (no redirect to login or elsewhere).

@@ -14,6 +14,7 @@ import { accountChangesQuery, type Account, type Currency } from '../api';
 import type { OverviewAccount } from '../boardApi';
 import { financeError } from '../errors';
 import { useFinanceFormat } from '../format';
+import { useBalance } from '../useBalance';
 import { useDeactivateAccount, useEditAccount } from '../mutations';
 
 /** A side card of the account page (design board «یک حساب»): a title and its rows. */
@@ -62,11 +63,12 @@ export function AccountHero({
   const { t } = useTranslation('finance');
   const f = useFormat();
   const m = useFinanceFormat();
+  const balance = useBalance();
   const month = f.month(new Date());
   return (
     <section
       aria-labelledby="account-title"
-      className={`flex flex-wrap items-end justify-between gap-5 rounded-[26px] px-6 py-6 text-white lg:px-[26px] ${tone} ${
+      className={`flex flex-wrap items-end justify-between gap-5 rounded-[26px] px-6 py-6 text-white shadow-lg lg:px-[30px] lg:py-[30px] ${tone} ${
         account.is_active ? '' : 'grayscale'
       }`}
     >
@@ -92,8 +94,8 @@ export function AccountHero({
         {row && (
           <>
             <span className="mt-4 text-[13px] text-white/75">{t('account.ours')}</span>
-            <strong className="text-[38px] leading-tight font-extrabold tabular-nums">
-              {m.money(row.balance, account.currency)}
+            <strong className="text-[40px] leading-tight font-extralight tracking-tight tabular-nums lg:text-[48px]">
+              {balance(row.balance, account.currency)}
             </strong>
             {main && account.currency !== main && row.in_main !== null && (
               <span className="text-[13px] text-white/75 tabular-nums">

@@ -120,7 +120,7 @@ function supervisorTasksState(): TasksState {
       reactions: [],
       people: [],
       origin: 'assigned',
-      panel: 'supervisor',
+      panel: 'executive',
       penalty: false,
     },
   ];
@@ -305,9 +305,9 @@ function emptyTasksState(): TasksState {
 
 /** The staff the colleague search finds (`GET tasks/colleagues/`), with the panels each is in. */
 const COLLEAGUES: (Colleague & { panels: TasksPanel[] })[] = [
-  { id: 23, name: 'علی رضایی', role: 'سوپروایزر', panels: ['supervisor', 'executive'] },
-  { id: 22, name: 'الهام رضوی', role: 'سرپرست تیم نگارش', panels: ['supervisor', 'executive'] },
-  { id: 7, name: 'مریم کاظمی', role: 'سوپروایزر', panels: ['supervisor', 'executive'] },
+  { id: 23, name: 'علی رضایی', role: 'سوپروایزر', panels: ['executive'] },
+  { id: 22, name: 'الهام رضوی', role: 'سرپرست تیم نگارش', panels: ['executive'] },
+  { id: 7, name: 'مریم کاظمی', role: 'سوپروایزر', panels: ['executive'] },
   { id: 8, name: 'نیما رستمی', role: 'فروش', panels: ['sales'] },
   { id: 9, name: 'رضا کامرانی', role: 'مدیر فروش', panels: ['sales'] },
   { id: 12, name: 'مینا صادقی', role: 'تیم مارکتینگ', panels: ['marketing'] },

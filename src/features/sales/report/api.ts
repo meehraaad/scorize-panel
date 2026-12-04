@@ -359,7 +359,7 @@ const BUILD_POLL_MAX_S = 5;
 const buildingSince = new Map<string, number>();
 
 /** Whether to ask again for a view lang is still building, else for any other failure. */
-export function keepPolling(failureCount: number, error: unknown) {
+export function keepPolling(failureCount: number, error: Error) {
   if (isBuildFailed(error)) return false;
   if (!(error instanceof ReportBuilding)) return retryRule(failureCount, error);
   if (failureCount === 0 || !buildingSince.has(error.view))
@@ -367,7 +367,7 @@ export function keepPolling(failureCount: number, error: unknown) {
   return Date.now() - (buildingSince.get(error.view) ?? 0) < BUILD_WAIT_MS;
 }
 
-export const pollDelay = (attempt: number, error: unknown) =>
+export const pollDelay = (attempt: number, error: Error) =>
   error instanceof ReportBuilding
     ? Math.min(Math.max(error.retryAfter, attempt + 1), BUILD_POLL_MAX_S) * 1000
     : retryDelayRule(attempt, error);

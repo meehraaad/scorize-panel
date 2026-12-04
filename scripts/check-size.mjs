@@ -118,7 +118,13 @@ import { gzipSync } from 'node:zlib';
 // stays lazy. 25.771 → 25.854 locally, plus CI's Node 24 margin (2026-12-04).
 // JS 208.9: the report's comparison (`compare`, `cfrom`, `cto`) read from the address on first load, and
 // its icon in the shared map; the picker, chips and texts stay lazy. 208.63 → 208.84 locally (2026-12-04).
-const BUDGET_KB = { js: 208.9, css: 26.0 };
+// CSS 25.6: the accounts page as a wallet (cards, the money rail, the balance curve's fills and
+// strokes, the stacked phone cards); every page stays lazy, 25.2 → 25.5 locally plus CI's margin
+// (2026-12-04).
+// JS 208.5 / CSS 26.6: test (the accounts wallet, the board, the supervisor panel retired) merged into the
+// sales report: 208.1 / 26.3 locally, plus CI's Node 24 margin; the report's styles and the wallet's add up
+// in the one stylesheet every page loads (2026-12-04).
+const BUDGET_KB = { js: 208.5, css: 26.6 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

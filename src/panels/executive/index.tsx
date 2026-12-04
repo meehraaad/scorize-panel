@@ -6,7 +6,7 @@ import { getRoles } from '@/lib/auth/roles';
 import { sessionQuery, useSession } from '@/lib/auth/session';
 import { lazyPage, prefetchQueries } from '@/lib/router/lazyPage';
 import { hubAddressFor } from '@/lib/tasks/api';
-import { reportsPage, servicesPage, todayPage } from '../supervisor';
+import { reportsPage, servicesPage, todayPage } from './supervisorPages';
 import type { PanelDefinition } from '../types';
 import { customerWorkspaceRoute } from './customer/routes';
 import { managerNavItem, managerRoute } from './manager';
@@ -141,7 +141,7 @@ export const executivePanel: PanelDefinition = {
           },
         },
         customerWorkspaceRoute,
-        // The supervisor panel's home, monthly report and «my services», moved here.
+        // The retired supervisor panel's home, monthly report and «my services».
         { path: 'today', ...todayPage },
         { path: 'reports', ...reportsPage },
         { path: 'services', ...servicesPage },

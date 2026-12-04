@@ -2,7 +2,6 @@ import { lazy } from 'react';
 import { hrPath, personPath as staffFilePath } from '@/features/hr/paths';
 import { marketingPath } from '@/features/marketing/paths';
 import { customerPath, salesPath } from '@/features/sales/paths';
-import { casePath, supervisorPath } from '@/features/supervisor/paths';
 import { openContactLog } from '@/lib/sales/contactDrafts';
 import type { TasksPanel } from '@/lib/tasks/api';
 import { customerWorkspacePath } from './executive/customer/paths';
@@ -37,13 +36,6 @@ export const TASK_CONTEXTS: Record<TasksPanel, TasksConfig> = {
     personPath: (id, action) => customerPath(id, action),
     person: 'customer',
     slots: salesSlots,
-  },
-  supervisor: {
-    panel: 'supervisor',
-    homePath: supervisorPath(),
-    // A case has no call log: every action opens the case file (its tickets for a message).
-    personPath: (id, action) => casePath(id, action === 'message' ? 'tickets' : ''),
-    person: 'applicant',
   },
   hr: {
     panel: 'hr',

@@ -141,17 +141,84 @@ export function useRefreshCustomerWorkspace(id: number, caseId?: number) {
 export const REPORT_PERIODS = ['all', 'month', 'quarter'] as const;
 export type ReportPeriod = (typeof REPORT_PERIODS)[number];
 
-interface CustomerReport {
-  services: {
-    id: number;
-    name: string;
-    owner: string | null;
-    stage: string | null;
-    progress: number | null;
+export interface ReportService {
+  id: number;
+  kind: string;
+  name: string;
+  owner: string | null;
+  stage: string | null;
+  progress: number | null;
+  /** 1-based; null: no stage yet. */
+  step: number | null;
+  steps: number;
+  /** When it reached its stage; null: not known. */
+  since: string | null;
+  closed: boolean;
+}
+
+export type ReportAlertKind =
+  'no_owner' | 'stuck' | 'documents_overdue' | 'documents_review' | 'messages_waiting' | 'behind';
+
+export type ReportEventKind =
+  | 'applied'
+  | 'accepted'
+  | 'rejected'
+  | 'document_approved'
+  | 'document_returned'
+  | 'writing_version'
+  | 'writing_approved'
+  | 'stage'
+  | 'service_closed';
+
+export type ReportEventGroup = 'admission' | 'documents' | 'writing' | 'services';
+
+export interface CustomerReport {
+  services: ReportService[];
+  writing: { id: number; kind: string; writer: string | null; state: string; progress: number }[];
+  /** Mean progress of the services and writing orders. */
+  work_done: number | null;
+  contract: {
+    started_at: string | null;
+    ends_at: string | null;
+    time_used: number | null;
+    days_left: number | null;
+  };
+  admissions: {
+    suggested: number;
+    applied: number;
+    accepted: number;
+    waiting: number;
+    countries: {
+      country: string;
+      suggested: number;
+      applied: number;
+      accepted: number;
+      rejected: number;
+    }[];
+  };
+  emails: { sent: number; answered: number; failed: number; total: number };
+  documents: { required: number; ready: number; review: number; returned: number; overdue: number };
+  alerts: {
+    kind: ReportAlertKind;
+    service: number | null;
+    subject: string | null;
+    count: number | null;
+  }[];
+  events: {
+    kind: ReportEventKind;
+    group: ReportEventGroup;
+    at: string;
+    /** A name; for writing events the order's kind (sop, cv, …). */
+    subject: string;
+    /** A writing version's number. */
+    number: number | null;
+    by: string | null;
+    internal: boolean;
   }[];
   answered: number;
   waiting: number;
   slow: number;
+  median_minutes: number | null;
 }
 
 export const customerReportQuery = (id: number, period: ReportPeriod = 'all') =>

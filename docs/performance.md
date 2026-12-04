@@ -134,7 +134,8 @@ downloads are ignored.
   (`NavBadge`) and two icons, +0.5 KB locally with the old finance routes removed, plus the Node 24 margin.
   JS 205.9 → 207.6 and CSS 24.1 → 25.2 the same day for the finance boards' fidelity and next phases:
   twenty board icons in the shared icon map, the account card tones and the money hero, and the new
-  routes' data (`nextApi`, reads only), +1.4 JS and +0.9 CSS locally, plus the Node 24 margin. Worth winning back: making the HR,
+  routes' data (`nextApi`, reads only), +1.4 JS and +0.9 CSS locally, plus the Node 24 margin. CSS 25.2 → 25.6
+  on 2026-12-04 for the accounts page as a wallet (cards, money rail, balance curve), +0.3 locally. Worth winning back: making the HR,
   access, attendance and Executive panels' routes lazy). Raise a
   budget only on purpose, in review.
 - **Real users** (`src/lib/vitals.ts`): LCP, INP, CLS, FCP and TTFB per page pattern, sent with

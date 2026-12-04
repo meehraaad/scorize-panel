@@ -1201,12 +1201,31 @@
     },
     "cash": "Cash boxes",
     "cashRule": "A handover moves no money until its receiver taps “Got it”.",
-    "noCash": "No cash box yet.",
+    "noCash": "No cash box yet. Make one per person and currency: “Add account”, type “Cash”. Then cash can be handed between boxes and banks.",
     "cashOf": "Cash in {{currency}}",
     "onTheWay": "{{amount}} on its way",
     "boxes": "{{n}} boxes",
-    "off": "Turned-off accounts",
-    "allMine": "The money in your accounts now:"
+    "off": "Off",
+    "allMine": "The money in your accounts now:",
+    "nowAll": "All the company’s money, right now",
+    "nowMine": "Your accounts’ money, right now",
+    "byCurrency": "In their own currencies",
+    "rail": "Each account’s share of the total",
+    "railCash": "Cash",
+    "needs": "Waiting for you",
+    "below": "“{{name}}” is below zero",
+    "belowShort": "Below zero",
+    "belowHow": "{{amount}} short in our books · usually a deposit that wasn’t recorded",
+    "gapTile": "“{{name}}” doesn’t match the bank",
+    "gapTileHow": "The bank shows {{amount}} {{side}}",
+    "more": "more",
+    "less": "less",
+    "trend": "This month’s balance",
+    "in": "In",
+    "out": "Out",
+    "cashNow": "Cash in hand",
+    "give": "Give cash to a colleague",
+    "netWorth": "Net worth"
   },
   "account": {
     "missing": "Account not found",
@@ -1263,7 +1282,14 @@
       "expected": "Our balance should be",
       "expectedNote": "Our books",
       "bank": "The bank wrote"
-    }
+    },
+    "belowTitle": "{{amount}} below zero in our books",
+    "belowText": "A bank account can’t go negative, so a deposit wasn’t recorded here, or a spend went to the wrong account.",
+    "curve": "This month’s balance, day by day",
+    "curveLabel": "The balance went from {{from}} at the start of the month to {{to}} today",
+    "zero": "Zero",
+    "today": "Today",
+    "monthStart": "Month start"
   },
   "obligations": {
     "title": "Receivables and payables",
@@ -1498,7 +1524,7 @@
     "tabs": "Asset views",
     "tab": {
       "all": "All",
-      "accounts": "Accounts and cash",
+      "accounts": "Accounts",
       "stores": "Holdings"
     },
     "pageTitle": "Assets",

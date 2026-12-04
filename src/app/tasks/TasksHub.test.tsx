@@ -8,7 +8,7 @@ import { renderApp } from '@/test/renderApp';
 import '@/test/server';
 
 const SARA = 1; // applicant only
-const MARYAM = 2; // staff: supervisor, writer, executive
+const MARYAM = 2; // staff: the executive panel (supervisor and writer roles)
 const HIRE = 603; // staff with no panel of her own yet
 
 const loginAs = (id: number) => {
@@ -32,7 +32,7 @@ describe('staff tasks and notifications', () => {
   it('the bell counts both, opens on tasks, and Esc closes it back to the bell', async () => {
     const user = userEvent.setup();
     loginAs(MARYAM);
-    renderApp('/supervisor');
+    renderApp('/executive/customers');
     const bell = await bellButton();
     await waitFor(() => {
       expect(bell).toHaveAccessibleName(expect.stringMatching(/منتظر/));
@@ -47,7 +47,7 @@ describe('staff tasks and notifications', () => {
     expect(await within(popup).findByText(/بررسی SOP نسخه‌ی دوم/)).toBeInTheDocument();
     expect(within(popup).getByRole('link', { name: tasks('hub.all') })).toHaveAttribute(
       'href',
-      '/tasks?panel=supervisor',
+      '/tasks?panel=executive',
     );
 
     await user.click(
@@ -64,11 +64,11 @@ describe('staff tasks and notifications', () => {
 
   it('on a phone the bell is a link to the page, not a popup', async () => {
     loginAs(MARYAM);
-    renderApp('/supervisor');
+    renderApp('/executive/customers');
     await bellButton();
     const link = screen.getByRole('link', { name: new RegExp(`^${t('header.tasks')}`) });
     // Shown below lg only (CSS), always in the page: no media query decides whether it exists.
-    expect(link).toHaveAttribute('href', '/tasks?panel=supervisor');
+    expect(link).toHaveAttribute('href', '/tasks?panel=executive');
     expect(link).toHaveClass('lg:hidden');
   });
 
@@ -79,12 +79,10 @@ describe('staff tasks and notifications', () => {
     expect(
       within(tabs).getByRole('link', { name: new RegExp(tasks('hub.title')) }),
     ).toHaveAttribute('aria-current', 'page');
-    const whose = screen.getByRole('navigation', { name: tasks('hub.context') });
+    // One panel's tasks (the supervisor panel's are the executive panel's): nothing to switch.
     expect(
-      within(whose)
-        .getAllByRole('link')
-        .map((link) => link.getAttribute('href')),
-    ).toEqual(['/tasks?panel=supervisor', '/tasks?panel=executive']);
+      screen.queryByRole('navigation', { name: tasks('hub.context') }),
+    ).not.toBeInTheDocument();
     expect(await screen.findByText(/بررسی SOP نسخه‌ی دوم/)).toBeInTheDocument();
 
     await router.navigate('/tasks?tab=notifications');
@@ -120,7 +118,7 @@ describe('staff tasks and notifications', () => {
 
   it('the archived tasks dock no longer waits in the corner', async () => {
     loginAs(MARYAM);
-    renderApp('/supervisor');
+    renderApp('/executive/customers');
     await bellButton();
     expect(screen.queryByRole('button', { name: /^کارهای امروز:/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: tasks('dock.title') })).not.toBeInTheDocument();
@@ -133,7 +131,7 @@ describe('staff tasks and notifications', () => {
       expect(router.state.location.pathname).toBe('/tasks');
     });
     expect(Object.fromEntries(new URLSearchParams(router.state.location.search))).toEqual({
-      panel: 'supervisor',
+      panel: 'executive',
       view: 'requests',
       day: '2026-11-25',
     });
@@ -141,11 +139,11 @@ describe('staff tasks and notifications', () => {
 
   it("a notification's link opens its task; one that is gone leaves the page as it is", async () => {
     loginAs(MARYAM);
-    const router = renderApp('/tasks?panel=supervisor&task=211');
+    const router = renderApp('/tasks?panel=executive&task=211');
     const dialog = await screen.findByRole('dialog', { name: /زهرا موسوی خدمات ویزا/ });
     expect(dialog).toHaveAttribute('open');
 
-    await router.navigate('/tasks?panel=supervisor&task=987654');
+    await router.navigate('/tasks?panel=executive&task=987654');
     await waitFor(() => {
       expect(new URLSearchParams(router.state.location.search).get('task')).toBeNull();
     });
@@ -173,7 +171,7 @@ describe('the panel switcher on a desktop', () => {
     localStorage.clear();
     await i18n.changeLanguage('fa');
     loginAs(MARYAM);
-    renderApp('/supervisor');
+    renderApp('/executive/customers');
     const trigger = await waitFor(() => {
       const found = screen
         .getAllByRole('button')

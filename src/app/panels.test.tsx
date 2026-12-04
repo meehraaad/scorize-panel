@@ -8,12 +8,13 @@ import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 
 /** Logs in as one of the mock accounts in src/mocks/handlers.ts without going through the form. */
-const loginAs = (id: 1 | 2 | 3) => {
+const loginAs = (id: 1 | 2 | 3 | 6) => {
   localStorage.setItem('scorize.mock.session', String(id));
 };
 const SARA = 1; // applicant only
-const MARYAM = 2; // staff: supervisor, writer, executive
+const MARYAM = 2; // staff: the executive panel only (supervisor and writer roles)
 const NIMA = 3; // staff: sales only
+const AMIR = 6; // a superuser: every panel
 
 describe('panels', () => {
   beforeEach(async () => {
@@ -23,15 +24,18 @@ describe('panels', () => {
 
   it('asks staff with several panels where to start on their first login', async () => {
     const user = userEvent.setup();
-    loginAs(MARYAM);
+    loginAs(AMIR);
     const router = renderApp('/start');
     expect(
-      await screen.findByRole('heading', { name: 'سلام مریم، امروز از کدام پنل شروع کنیم؟' }),
+      await screen.findByRole('heading', { name: 'سلام امیر، امروز از کدام پنل شروع کنیم؟' }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/choose');
-    // Work panels only: Maryam has no applicant file of her own. Each card opens its panel.
+    // Work panels only, each card opens its panel; no supervisor panel (the executive panel
+    // replaced it).
     const cards = within(screen.getByRole('navigation', { name: 'پنل‌ها' })).getAllByRole('link');
-    expect(cards.map((card) => card.getAttribute('href'))).toEqual(['/supervisor', '/executive']);
+    const hrefs = cards.map((card) => card.getAttribute('href'));
+    expect(hrefs[0]).toBe('/executive');
+    expect(hrefs).not.toContain('/supervisor');
     expect(screen.getByRole('link', { name: 'ورود به پنل به‌عنوان کاربر عادی' })).toHaveAttribute(
       'href',
       '/',
@@ -45,70 +49,73 @@ describe('panels', () => {
     expect(await screen.findByRole('heading', { name: 'مشتری‌ها' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/executive/customers');
     await waitFor(() => {
-      expect(mockWorkspace(MARYAM)).toEqual({
+      expect(mockWorkspace(AMIR)).toEqual({
         last_workspace: 'executive',
         workspace_mode: 'last',
       });
     });
   });
 
-  it('sends staff straight to the panel they used last', async () => {
-    loginAs(MARYAM);
-    setMockWorkspace(MARYAM, { last_workspace: 'supervisor' });
+  it('sends staff straight to the panel they used last; the old supervisor panel opens the executive one', async () => {
+    loginAs(AMIR);
+    setMockWorkspace(AMIR, { last_workspace: 'supervisor' });
     const router = renderApp('/start');
-    expect(
-      await screen.findByRole('heading', { name: /^سلام مریم، .* پرونده منتظر شماست$/ }),
-    ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/supervisor');
+    expect(await screen.findByRole('heading', { name: 'مشتری‌ها' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/executive/customers');
   });
 
   it('follows the "open after login" choice: always ask, or always one panel', async () => {
-    loginAs(MARYAM);
-    setMockWorkspace(MARYAM, { last_workspace: 'supervisor', workspace_mode: 'ask' });
+    loginAs(AMIR);
+    setMockWorkspace(AMIR, { last_workspace: 'executive', workspace_mode: 'ask' });
     let router = renderApp('/start');
     await screen.findByRole('heading', { name: /کدام پنل/ });
     expect(router.state.location.pathname).toBe('/choose');
     cleanup();
 
-    setMockWorkspace(MARYAM, { last_workspace: 'writer', workspace_mode: 'always' });
+    setMockWorkspace(AMIR, { last_workspace: 'writer', workspace_mode: 'always' });
     router = renderApp('/start');
     expect(await screen.findByRole('heading', { name: 'مشتری‌ها' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/executive/customers');
     await waitFor(() => {
-      expect(mockWorkspace(MARYAM)).toEqual({
+      expect(mockWorkspace(AMIR)).toEqual({
         last_workspace: 'executive',
         workspace_mode: 'always',
       });
     });
   });
 
+  it('sends someone whose only work panel is the executive one straight to it', async () => {
+    loginAs(MARYAM);
+    setMockWorkspace(MARYAM, { last_workspace: 'supervisor' });
+    const router = renderApp('/start');
+    expect(await screen.findByRole('heading', { name: 'مشتری‌ها' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/executive/customers');
+  });
+
   it('switches panels from the button beside the logo and remembers the choice', async () => {
     const user = userEvent.setup();
-    loginAs(MARYAM);
-    const router = renderApp('/supervisor');
+    loginAs(AMIR);
+    const router = renderApp('/executive/customers');
 
     const header = within(await screen.findByRole('banner'));
-    await user.click(await header.findByRole('button', { name: 'پنل سوپروایزر' }));
+    await user.click(await header.findByRole('button', { name: 'پنل اجرا' }));
     const switcher = screen.getByRole('navigation', { name: 'پنل‌های شما' });
     const links = within(switcher).getAllByRole('link');
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/supervisor',
-      '/executive',
-      '/',
-    ]);
+    expect(links[0]).toHaveAttribute('href', '/executive');
     expect(links[0]).toHaveAttribute('aria-current', 'page');
 
     await user.selectOptions(screen.getByLabelText('بعد از ورود باز شود'), 'همیشه بپرس');
     await waitFor(() => {
-      expect(mockWorkspace(MARYAM).workspace_mode).toBe('ask');
+      expect(mockWorkspace(AMIR).workspace_mode).toBe('ask');
     });
 
-    await user.click(within(switcher).getByRole('link', { name: /پنل اجرا/ }));
-    expect(await screen.findByRole('heading', { name: 'مشتری‌ها' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/executive/customers');
-    // Opening the supervisor panel saved it as the last one; under "always ask" the Executive panel
+    await user.click(within(switcher).getByRole('link', { name: /پنل فروش/ }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/sales');
+    });
+    // Opening the executive panel saved it as the last one; under "always ask" the sales panel
     // isn't saved over it.
-    expect(mockWorkspace(MARYAM)).toEqual({ last_workspace: 'supervisor', workspace_mode: 'ask' });
+    expect(mockWorkspace(AMIR)).toEqual({ last_workspace: 'executive', workspace_mode: 'ask' });
   });
 
   it('sends staff with one work panel straight to it', async () => {

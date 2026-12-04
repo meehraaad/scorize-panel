@@ -2,6 +2,9 @@ export const SUPERVISOR_KEY = ['supervisor'] as const;
 /** The supervisor endpoints, under API_BASE. */
 export const SUPERVISOR_API = '/supervisor/v1';
 
+/** A case's shared notebook (the team's notes on the customer). */
+export const caseNotebook = (id: number) => `${SUPERVISOR_API}/cases/${String(id)}/notebook/`;
+
 /** Applicant.status, named: where the case is. */
 export const CASE_STAGES = [
   'documents',

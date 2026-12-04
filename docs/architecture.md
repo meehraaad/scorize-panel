@@ -247,7 +247,14 @@ leads list, "my consultations" and tasks read and write Django's existing staff 
 hidden (`LeadsData.supports`, `CustomerData.supports`) rather than sent nowhere. The table is in
 backend-integration.md "Existing staff API".
 
-### Supervisor panel (canvas V1 supervisor screens and V5 "today", in the V6 look)
+### Supervisor pages (canvas V1 supervisor screens and V5 "today", in the V6 look)
+
+**The supervisor panel is retired (2026-12): the executive panel does its work.** Its pages live on
+inside the executive panel (today, reports, «my services», the customer page's tabs, the management
+tab); `/supervisor/*` only redirects there (`panels/executive/supervisorMoved.ts`, loaded when an old
+address opens; `casePath` links still use it). The `supervisor` role stays: it gives the executive
+panel. Tasks and boards are the executive panel's (lang `manage.py retire_supervisor_panel`). What
+follows describes the pages as they were built.
 
 `features/supervisor/` holds every supervisor page: Today (`TodayPage`: the dark deadline board for
 the next 14 days, the cases waiting on the supervisor, links by stage), All files (`CasesPage`: by
