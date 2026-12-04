@@ -377,13 +377,12 @@
   "board": {
     "teamTitle": "Team board",
     "teamHint": "The whole team sees it; each moves their own cards.",
-    "teamEmpty": "The panel’s admin hasn’t made any columns yet.",
     "title": "My board",
     "private": "Only you see this board.",
     "which": "Which board",
     "error": "The board did not load.",
     "failed": "That did not work. Try again.",
-    "emptyColumn": "No cards here. Drag one in or add one.",
+    "emptyColumn": "Drop here",
     "columnMenu": "Column settings: {{name}}",
     "addTask": "Put one of my tasks here",
     "newColumn": "New column",
@@ -400,14 +399,6 @@
       "today": "Today",
       "week": "This week",
       "waiting": "Waiting on others"
-    },
-    "empty": {
-      "title": "Arrange your tasks your way",
-      "text": "Make your own columns and arrange them.",
-      "fromNew": "Put a task straight into a column from “New task”",
-      "sent": "Add the requests you sent, to follow them",
-      "remove": "Removing a card never deletes the task",
-      "start": "Start with three suggested columns"
     },
     "columnName": "Column name",
     "nameRequired": "Write a name.",
@@ -434,13 +425,30 @@
       "doing": "In progress",
       "done": "Done"
     },
-    "teamStart": {
-      "title": "Set up the team board",
-      "text": "Make the columns and put the panel’s tasks on it."
-    },
     "team": {
       "addTask": "Add a team task",
       "addHint": "The panel’s open tasks not on the board yet."
+    },
+    "privateBadge": "Private",
+    "teamBadge": "Whole team",
+    "columns": "Columns",
+    "addShort": "Task",
+    "start": {
+      "title": "Lay out your board",
+      "text": "Name the columns right here.",
+      "layouts": "Starting layout",
+      "day": "Daily",
+      "flow": "Workflow",
+      "blank": "From scratch",
+      "nameN": "Column {{n}} name",
+      "more": "Another column",
+      "create": "Create board",
+      "later": "You can change it later"
+    },
+    "waiting": {
+      "title": "The team board isn’t set up yet",
+      "text": "It fills in once the panel’s admin makes the columns.",
+      "mine": "Go to my board"
     }
   }
 }
