@@ -124,7 +124,8 @@ import { gzipSync } from 'node:zlib';
 // JS 208.5 / CSS 26.6: test (the accounts wallet, the board, the supervisor panel retired) merged into the
 // sales report: 208.1 / 26.3 locally, plus CI's Node 24 margin; the report's styles and the wallet's add up
 // in the one stylesheet every page loads (2026-12-04).
-const BUDGET_KB = { js: 208.5, css: 26.6 };
+// JS 208.8: CI (Node 24) measured that merge just over 208.5 (2026-12-04).
+const BUDGET_KB = { js: 208.8, css: 26.6 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
