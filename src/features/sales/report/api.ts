@@ -346,12 +346,7 @@ export const isBuildFailed = (error: unknown): error is ApiError =>
   error.status === 500 &&
   (error.body as { code?: unknown } | null)?.code === 'report_failed';
 
-/**
- * How long a build is waited for: lang's job may wait in the queue, then runs up to its 120 s
- * soft limit (its queries stop at 110 s and the failure is told as `report_failed`); a job lost
- * with its worker is queued again when its 180 s lease ends (lang `api/sales/tasks.py`). Four
- * minutes cover the queue, the run and one such re-queue; past them the page says it's busy.
- */
+/** The page and download poll for up to four minutes, including any time in the reports queue. */
 export const BUILD_WAIT_MS = 240_000;
 /** Polls 1, 2, 3, 4, then every 5 s (lang's `Retry-After` is 1). */
 const BUILD_POLL_MAX_S = 5;

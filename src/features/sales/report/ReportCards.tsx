@@ -507,6 +507,10 @@ function MoneyCard({ report, comparison }: { report: SalesReport; comparison: Co
   const { total_amount: total, collected } = report.contracts;
   const share = rate(collected, total);
   const then = comparison.other?.contracts;
+  const missingRates = [report, comparison.other].filter(
+    (period) => period && period.missing_rates.length > 0,
+  );
+  const showGrowth = missingRates.length === 0;
   const thenLeft = then ? Math.max(then.total_amount - then.collected, 0) : undefined;
   const left = Math.max(total - collected, 0);
   return (
@@ -535,14 +539,22 @@ function MoneyCard({ report, comparison }: { report: SalesReport; comparison: Co
             label={t('report.money.total')}
             value={format.money(total)}
             unit={t('report.toman')}
-            delta={comparison.count(total, then?.total_amount, 'up', false, format.money)}
+            delta={
+              showGrowth
+                ? comparison.count(total, then?.total_amount, 'up', false, format.money)
+                : null
+            }
             before={then && comparison.before(format.money(then.total_amount))}
           />
           <Amount
             label={t('report.money.collected')}
             value={format.money(collected)}
             dot="bg-good"
-            delta={comparison.count(collected, then?.collected, 'up', false, format.money)}
+            delta={
+              showGrowth
+                ? comparison.count(collected, then?.collected, 'up', false, format.money)
+                : null
+            }
             before={then && comparison.before(format.money(then.collected))}
           />
           <Amount
@@ -551,20 +563,32 @@ function MoneyCard({ report, comparison }: { report: SalesReport; comparison: Co
             dot="bg-line-2"
             muted
             // Neither better nor worse in itself (board R2Compare).
-            delta={comparison.count(left, thenLeft, 'neither', false, format.money)}
+            delta={
+              showGrowth ? comparison.count(left, thenLeft, 'neither', false, format.money) : null
+            }
             before={thenLeft === undefined ? null : comparison.before(format.money(thenLeft))}
           />
         </dl>
       </div>
-      {report.missing_rates.length > 0 && (
-        <p className="m-0 flex items-start gap-2 text-caption leading-relaxed text-warn">
-          <Icon name="alert" size={16} className="mt-0.5 flex-none" />
-          {t('report.money.missingRates', {
-            currencies: report.missing_rates
-              .map((code) => (isCurrency(code) ? t(`report.currencies.${code}`) : code))
-              .join(t('report.listJoin')),
-          })}
-        </p>
+      {missingRates.map(
+        (period) =>
+          period && (
+            <p
+              key={period === report ? 'current' : 'comparison'}
+              className="m-0 flex items-start gap-2 text-caption leading-relaxed text-warn"
+            >
+              <Icon name="alert" size={16} className="mt-0.5 flex-none" />
+              {t('report.money.missingRates', {
+                period:
+                  period === report
+                    ? t('report.money.currentPeriod')
+                    : t('report.money.comparisonPeriod'),
+                currencies: period.missing_rates
+                  .map((code) => (isCurrency(code) ? t(`report.currencies.${code}`) : code))
+                  .join(t('report.listJoin')),
+              })}
+            </p>
+          ),
       )}
     </Panel>
   );
@@ -628,7 +652,9 @@ function ProductsCard({ report, comparison }: { report: SalesReport; comparison:
       <span className="-mt-2 flex items-baseline gap-1.5">
         <b className="font-display text-[32px] leading-tight">{format.money(products.total)}</b>
         <span className="text-label text-text-2">{t('report.toman')}</span>
-        {comparison.count(products.total, then?.total, 'up', false, format.money)}
+        {report.missing_rates.length === 0 &&
+          !comparison.other?.missing_rates.length &&
+          comparison.count(products.total, then?.total, 'up', false, format.money)}
       </span>
       {then && (
         <span className="-mt-3 text-caption text-text-2">

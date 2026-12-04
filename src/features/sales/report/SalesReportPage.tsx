@@ -50,35 +50,29 @@ export default function SalesReportPage() {
   const otherProblem = compareProblem(filter);
   // A range lang would refuse isn't asked. Only this view's own answer is shown: no other view's
   // numbers stand in while it loads (its sections wait instead).
+  const exported = useReportExport(filter);
+  const exportRefused = exported.state === 'refused';
   const options = salesReportQuery(filter);
-  const query = useQuery({ ...options, refetchInterval: stalePoll });
-  // lang refused the reader (a key taken away since): nothing loaded before stays on screen.
-  const refused = isRefused(query.error);
+  const query = useQuery({
+    ...options,
+    ...(exportRefused ? { enabled: false } : {}),
+    refetchInterval: stalePoll,
+  });
+  const refused = exportRefused || isRefused(query.error);
   const data = problem || otherProblem || refused ? undefined : query.data;
   const client = useQueryClient();
-  const { queryKey } = options;
-  const kept = query.dataUpdatedAt > 0;
   useEffect(() => {
     if (!refused) return;
-    // Dropped from the cache too: this view's numbers (kept, not refetched in a loop) and every
-    // other view's that nothing shows, so going back can't show them either.
-    client.getQueryCache().find({ queryKey, exact: true })?.setState({
-      data: undefined,
-      dataUpdatedAt: 0,
-    });
-    client.removeQueries({
-      queryKey: [...MANAGER_KEY, 'report'],
-      predicate: (cached) => cached.getObserversCount() === 0,
-    });
-    // `kept`: once dropped, nothing is left to drop (the key is a new array on each render).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refused, kept, client]);
-  // lang is building this view's first numbers, or newer ones than those shown (BACKEND.md).
+    const reports = { queryKey: [...MANAGER_KEY, 'report'] };
+    void client.cancelQueries(reports, { revert: false });
+    for (const cached of client.getQueryCache().findAll(reports)) {
+      cached.setState({ data: undefined, dataUpdatedAt: 0 });
+    }
+    client.removeQueries({ ...reports, type: 'inactive' });
+  }, [refused, client]);
   const building = !data && query.failureReason instanceof ReportBuilding && !query.isError;
   const updating = stillUpdating(options.queryKey, data);
   const format = useReportFormat();
-  // A refused download refetches the page's numbers, so a key taken away drops them (above).
-  const exported = useReportExport(filter, () => void query.refetch());
   useEffect(() => {
     if (exported.state === 'failed' || exported.state === 'busy') {
       toast.error(t(`report.exportState.${exported.state}`));
@@ -191,7 +185,7 @@ export default function SalesReportPage() {
           {t(`report.compare.problems.${otherProblem}`, { n: format.number(MAX_RANGE_DAYS) })}
         </Notice>
       ) : refused || (!data && query.isError) ? (
-        <LoadFailed error={query.error} retry={() => void query.refetch()} />
+        <LoadFailed error={query.error} refused={refused} retry={() => void query.refetch()} />
       ) : !data ? (
         <>
           {building && (
@@ -287,15 +281,23 @@ function BuildState({
 }
 
 /** The report couldn't load: why in a few words, the support code for a server error, a retry. */
-function LoadFailed({ error, retry }: { error: unknown; retry: () => void }) {
+function LoadFailed({
+  error,
+  refused,
+  retry,
+}: {
+  error: unknown;
+  refused: boolean;
+  retry: () => void;
+}) {
   const { t } = useTranslation('sales');
   const status = error instanceof ApiError ? error.status : null;
-  const reason = isBuildFailed(error)
-    ? 'buildFailed'
-    : error instanceof ReportBuilding || status === 503
-      ? 'busy'
-      : status === 403
-        ? 'forbidden'
+  const reason = refused
+    ? 'forbidden'
+    : isBuildFailed(error)
+      ? 'buildFailed'
+      : error instanceof ReportBuilding || status === 503
+        ? 'busy'
         : status === 400
           ? 'refused'
           : 'failed';
