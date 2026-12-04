@@ -255,37 +255,7 @@ export default function AssetsPage() {
           <h2 id="assets-needs" className="m-0 font-display text-section font-bold">
             {t('assets.needs')}
           </h2>
-          {below.length + gaps.length > 0 && (
-            <ul className="m-0 grid list-none gap-3.5 p-0 md:grid-cols-2 xl:grid-cols-3">
-              {below.map((row) => (
-                <li key={`below-${String(row.account.id)}`}>
-                  <NeedTile
-                    to={`/finance/accounts/${String(row.account.id)}`}
-                    tone="danger"
-                    icon="alert"
-                    title={t('assets.below', { name: row.account.name })}
-                    text={t('assets.belowHow', {
-                      amount: m.short('', -row.balance, row.account.currency),
-                    })}
-                  />
-                </li>
-              ))}
-              {gaps.map((row) => (
-                <li key={`gap-${String(row.account.id)}`}>
-                  <NeedTile
-                    to={`/finance/accounts/${String(row.account.id)}`}
-                    tone="warn"
-                    icon="bank"
-                    title={t('assets.gapTile', { name: row.account.name })}
-                    text={t('assets.gapTileHow', {
-                      amount: m.short('', Math.abs(row.difference ?? 0), row.account.currency),
-                      side: t((row.difference ?? 0) >= 0 ? 'assets.more' : 'assets.less'),
-                    })}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
+          <NeedTiles data={data} />
           {forMe.map((handover) => (
             <HandoverCard key={handover.id} handover={handover} strip />
           ))}
@@ -301,21 +271,7 @@ export default function AssetsPage() {
             {t('assets.noBanks')}
           </EmptyState>
         ) : (
-          <ul className="m-0 flex list-none flex-col p-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] sm:gap-x-6 sm:gap-y-7">
-            {data.accounts.map((row, index) => (
-              <li
-                key={row.account.id}
-                // On a phone the cards stack like a wallet: each shows its top edge over the one before.
-                className={index > 0 ? 'max-sm:-mt-[144px]' : ''}
-              >
-                <WalletCard
-                  row={row}
-                  main={main}
-                  tone={TONE_CLASS[tones.get(row.account.id) ?? 'wine']}
-                />
-              </li>
-            ))}
-          </ul>
+          <AccountCards data={data} tones={tones} />
         )}
       </section>
 
@@ -428,42 +384,9 @@ function AccountsSummary({
           </button>
         </span>
       </div>
+      <NeedTiles data={data} />
+      <AccountCards data={data} tones={tones} />
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-4">
-        {data.accounts.map((row) => (
-          <li key={row.account.id}>
-            <Link
-              to={`/finance/accounts/${String(row.account.id)}`}
-              className={`flex h-full min-h-[104px] flex-col justify-between gap-2 rounded-[20px] px-4 py-3.5 text-white transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-focus ${TONE_CLASS[tones.get(row.account.id) ?? 'wine']}`}
-            >
-              <span className="flex items-center justify-between gap-2">
-                <strong className="min-w-0 truncate text-sm font-extrabold">
-                  {row.account.name}
-                </strong>
-                {row.check === 'gap' && (
-                  <span className="flex-none">
-                    <Icon name="alert" size={16} />
-                    <span className="sr-only">{t('assets.check.gap')}</span>
-                  </span>
-                )}
-              </span>
-              <span className="flex flex-col">
-                <strong className="text-xl leading-tight font-extrabold tabular-nums">
-                  {m.money(row.balance, row.account.currency)}
-                </strong>
-                <span className="truncate text-[12px] text-white/75">
-                  {[
-                    row.account.currency !== main && row.in_main !== null
-                      ? `≈ ${m.money(row.in_main, main)}`
-                      : null,
-                    row.account.bank || null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </span>
-            </Link>
-          </li>
-        ))}
         {data.cash.currencies.map((cash) => (
           <li key={`cash-${cash.currency}`}>
             <button
@@ -572,5 +495,68 @@ function CashCard({
         })}
       </ul>
     </section>
+  );
+}
+
+/** Accounts below zero and accounts that disagree with their bank, each a tile to its page. */
+function NeedTiles({ data }: { data: OverviewData }) {
+  const { t } = useTranslation('finance');
+  const m = useFinanceFormat();
+  const below = data.accounts.filter((row) => row.balance < 0);
+  const gaps = data.accounts.filter((row) => row.check === 'gap' && row.balance >= 0);
+  if (below.length + gaps.length === 0) return null;
+  return (
+    <ul className="m-0 grid list-none gap-3.5 p-0 md:grid-cols-2 xl:grid-cols-3">
+      {below.map((row) => (
+        <li key={`below-${String(row.account.id)}`}>
+          <NeedTile
+            to={`/finance/accounts/${String(row.account.id)}`}
+            tone="danger"
+            icon="alert"
+            title={t('assets.below', { name: row.account.name })}
+            text={t('assets.belowHow', {
+              amount: m.short('', -row.balance, row.account.currency),
+            })}
+          />
+        </li>
+      ))}
+      {gaps.map((row) => (
+        <li key={`gap-${String(row.account.id)}`}>
+          <NeedTile
+            to={`/finance/accounts/${String(row.account.id)}`}
+            tone="warn"
+            icon="bank"
+            title={t('assets.gapTile', { name: row.account.name })}
+            text={t('assets.gapTileHow', {
+              amount: m.short('', Math.abs(row.difference ?? 0), row.account.currency),
+              side: t((row.difference ?? 0) >= 0 ? 'assets.more' : 'assets.less'),
+            })}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Every bank account as a wallet card; on a phone they stack, each showing its top edge. */
+function AccountCards({
+  data,
+  tones,
+}: {
+  data: OverviewData;
+  tones: ReturnType<typeof cardTones>;
+}) {
+  return (
+    <ul className="m-0 flex list-none flex-col p-0 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] sm:gap-x-6 sm:gap-y-7">
+      {data.accounts.map((row, index) => (
+        <li key={row.account.id} className={index > 0 ? 'max-sm:-mt-[144px]' : ''}>
+          <WalletCard
+            row={row}
+            main={data.main_currency}
+            tone={TONE_CLASS[tones.get(row.account.id) ?? 'wine']}
+          />
+        </li>
+      ))}
+    </ul>
   );
 }
