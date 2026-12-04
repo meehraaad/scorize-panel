@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { ChartTip } from './ChartTip';
 import { Delta } from './Delta';
 import { BranchChart } from './funnel/BranchChart';
@@ -114,6 +115,91 @@ describe('small charts', () => {
       />,
     );
     expect(container.querySelectorAll('path')[1]).toHaveAttribute('d', 'M0,92 L1000,10');
+  });
+});
+
+describe('Sparkline days (review P2-6, P2-7)', () => {
+  const week = [5, 9, 3, 7, 2, 8, 6];
+  const paths = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('path')).map((path) => path.getAttribute('d'));
+
+  it('scales to the compared days it draws, not the hidden tail', () => {
+    const month = Array.from({ length: 30 }, (_, i) => (i % 5) + 1);
+    const { container, rerender } = render(
+      <Sparkline values={week} ghost={month} tips={[]} label="l" rtl />,
+    );
+    const before = paths(container);
+    rerender(
+      <Sparkline values={week} ghost={[...month.slice(0, 29), 1e9]} tips={[]} label="l" rtl />,
+    );
+    expect(paths(container)).toEqual(before);
+    rerender(
+      <Sparkline values={[5, 9, 3, 70, 2, 8, 6]} ghost={month} tips={[]} label="l" rtl />,
+    );
+    expect(paths(container)[1]).not.toEqual(before[1]);
+    expect(paths(container)[2]).not.toEqual(before[2]); // the dashed line rescaled too
+  });
+
+  /** A year in a chart narrower than its days (320 px), with its picks kept like a caller does. */
+  function year(rtl: boolean) {
+    const days = Array.from({ length: 366 }, (_, i) => i);
+    const picks: (number | null)[] = [];
+    function Chart() {
+      const [selected, setSelected] = useState<number | null>(null);
+      return (
+        <Sparkline
+          values={days}
+          tips={days.map((day) => ({ title: `day ${String(day)}` }))}
+          label="year"
+          dayLabel="days"
+          rtl={rtl}
+          selected={selected}
+          onSelect={(next) => {
+            picks.push(next);
+            setSelected(next);
+          }}
+        />
+      );
+    }
+    render(<Chart />);
+    const slider = screen.getByRole('slider', { name: 'days' });
+    vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 320, height: 96 }),
+    );
+    return { slider, picks };
+  }
+
+  it('is one control a keyboard walks day by day, arrows as the eye sees them', async () => {
+    const user = userEvent.setup();
+    const { slider, picks } = year(true);
+    expect(document.querySelectorAll('[role="tooltip"]')).toHaveLength(0);
+    await user.tab();
+    expect(slider).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(slider).toHaveAttribute('aria-valuenow', '1');
+    expect(slider).toHaveAttribute('aria-valuetext', 'day 0');
+    for (let day = 1; day < 366; day += 1) await user.keyboard('{ArrowLeft}'); // RTL: ← is later
+    expect(picks).toEqual(Array.from({ length: 366 }, (_, i) => i));
+    expect(slider).toHaveAttribute('aria-valuetext', 'day 365');
+    await user.keyboard('{ArrowLeft}');
+    expect(slider).toHaveAttribute('aria-valuenow', '366'); // the last day stays the last
+    await user.keyboard('{ArrowRight}{Home}{End}');
+    expect(picks.slice(-3)).toEqual([364, 0, 365]);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('day 365');
+    await user.keyboard('{Escape}');
+    expect(slider).not.toHaveAttribute('aria-valuenow');
+  });
+
+  it('picks the day under a finger, more days than pixels, first day at the start side', () => {
+    const rtl = year(true);
+    fireEvent.pointerDown(rtl.slider, { clientX: 319.9, pointerType: 'touch' });
+    fireEvent.pointerDown(rtl.slider, { clientX: 0, pointerType: 'touch' });
+    expect(rtl.picks).toEqual([0, 365]);
+    cleanup();
+    const ltr = year(false);
+    fireEvent.pointerDown(ltr.slider, { clientX: 0, pointerType: 'touch' });
+    fireEvent.pointerMove(ltr.slider, { clientX: 0.5, pointerType: 'touch', buttons: 1 });
+    expect(ltr.picks).toEqual([0, 1]); // half a pixel on is the next day
   });
 });
 

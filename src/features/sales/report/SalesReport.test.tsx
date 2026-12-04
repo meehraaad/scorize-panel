@@ -8,7 +8,9 @@ import { salesReportOf } from '@/mocks/salesReport';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { PHONE_QUERY } from '@/lib/useMediaQuery';
-import { rangeProblem } from './api';
+import { queryClient } from '@/lib/api/queryClient';
+import { MANAGER_KEY } from '../api/manager';
+import { BUILD_WAIT_MS, rangeProblem } from './api';
 
 /** This test runs at a phone's width (below `sm`). */
 function onPhone() {
@@ -68,8 +70,8 @@ describe('sales report', () => {
     expect(screen.getByText('مدت مشاورهٔ غیرحضوری هنوز ثبت نمی‌شود')).toBeInTheDocument();
     expect(screen.getByText(/^مبلغ‌های دلار آمریکا نرخ تبدیل ندارند/)).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
-    ).toHaveAttribute('href', '/api/sales/v1/manager/report/export/?period=month');
+      screen.getByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
+    ).toBeVisible();
     expect(screen.getByRole('region', { name: 'فعالیت‌ها' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'فروش و قرارداد' })).toBeInTheDocument();
   });
@@ -259,7 +261,7 @@ describe('sales report', () => {
       await screen.findByText('بازهٔ گزارش حداکثر ۳۶۶ روز است. بازهٔ کوتاه‌تری انتخاب کنید.'),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
+      screen.queryByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
     ).not.toBeInTheDocument();
   });
 
@@ -297,7 +299,7 @@ describe('sales report', () => {
       await screen.findByText('گزارش بارگذاری نشد', {}, { timeout: 8000 }),
     ).toBeInTheDocument();
     expect(screen.getByText('req-42')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /اکسل/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /اکسل/ })).not.toBeInTheDocument();
     fail = false;
     await user.click(screen.getByRole('button', { name: 'تلاش دوباره' }));
     expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
@@ -344,7 +346,7 @@ describe('sales report', () => {
     expect(asked).toBe(2);
   }, 15_000);
 
-  it('says the report is busy after a minute of building, and tries again (phase 4)', async () => {
+  it('says the report is busy after four minutes of building, and tries again (review P2-5)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
     let building = true;
@@ -358,7 +360,7 @@ describe('sales report', () => {
     loginAs(REZA);
     renderApp('/sales/manager/report');
     await screen.findByText(/در حال آماده شدن است/);
-    await vi.advanceTimersByTimeAsync(62_000);
+    await vi.advanceTimersByTimeAsync(BUILD_WAIT_MS + 6_000);
     expect(
       await screen.findByText(
         'گزارش این بازه در حال آماده شدن است. چند ثانیهٔ دیگر دوباره تلاش کنید.',
@@ -368,6 +370,205 @@ describe('sales report', () => {
     await user.click(screen.getByRole('button', { name: 'تلاش دوباره' }));
     expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
   }, 15_000);
+
+  it('drops the numbers at once when lang refuses a refetch (review P1)', async () => {
+    let refuse = false;
+    let asked = 0;
+    server.use(
+      http.get(REPORT, ({ request }) => {
+        asked += 1;
+        return refuse
+          ? HttpResponse.json({ detail: 'x' }, { status: 403 })
+          : HttpResponse.json(salesReportOf(new URL(request.url).searchParams));
+      }),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
+    ).toBeVisible();
+    // The key was taken away; the session itself is still good.
+    refuse = true;
+    await queryClient.refetchQueries({ queryKey: [...MANAGER_KEY, 'report'] });
+    expect(await screen.findByText('شما به گزارش فروش دسترسی ندارید.')).toBeInTheDocument();
+    expect(screen.queryByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'تلاش دوباره' })).not.toBeInTheDocument();
+    const cached = queryClient.getQueriesData({ queryKey: [...MANAGER_KEY, 'report'] });
+    expect(cached.every(([, data]) => data === undefined)).toBe(true);
+    const after = asked;
+    await new Promise((resolve) => setTimeout(resolve, 3500)); // past a stale poll's 3 s
+    expect(asked).toBe(after);
+  }, 15_000);
+
+  it('keeps the numbers through a server error, with a warning and a retry', async () => {
+    let fail = false;
+    server.use(
+      http.get(REPORT, ({ request }) =>
+        fail
+          ? HttpResponse.json({ detail: 'x' }, { status: 500 })
+          : HttpResponse.json(salesReportOf(new URL(request.url).searchParams)),
+      ),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
+    fail = true;
+    await queryClient
+      .refetchQueries({ queryKey: [...MANAGER_KEY, 'report'] }, { throwOnError: false })
+      .catch(() => {});
+    expect(
+      await screen.findByText(
+        'به‌روز کردن گزارش ناموفق بود. اعداد زیر از آخرین بارگذاری‌اند.',
+        {},
+        { timeout: 8000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'تلاش دوباره' })).toBeInTheDocument();
+  }, 15_000);
+
+  it('keeps waiting while lang builds for a minute and a half, then shows the report', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let building = true;
+    server.use(
+      http.get(REPORT, ({ request }) =>
+        building
+          ? HttpResponse.json({ code: 'report_building' }, { status: 202 })
+          : HttpResponse.json(salesReportOf(new URL(request.url).searchParams)),
+      ),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    await screen.findByText(/در حال آماده شدن است/);
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(screen.getByText(/در حال آماده شدن است/)).toBeInTheDocument();
+    building = false;
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
+    expect(screen.queryByText('گزارش بارگذاری نشد')).not.toBeInTheDocument();
+  }, 15_000);
+
+  it('stops at once when lang’s build failed, and says so', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let asked = 0;
+    server.use(
+      http.get(REPORT, () =>
+        ++asked === 1
+          ? HttpResponse.json({ code: 'report_building' }, { status: 202 })
+          : HttpResponse.json({ code: 'report_failed' }, { status: 500 }),
+      ),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    expect(
+      await screen.findByText('ساختن گزارش این بازه انجام نشد. یک دقیقهٔ دیگر دوباره تلاش کنید.', {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'تلاش دوباره' })).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(asked).toBe(2);
+  }, 15_000);
+
+  it('stops asking when the page is left mid-build', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let asked = 0;
+    server.use(
+      http.get(REPORT, () => {
+        asked += 1;
+        return HttpResponse.json({ code: 'report_building' }, { status: 202 });
+      }),
+    );
+    loginAs(REZA);
+    const router = renderApp('/sales/manager/report');
+    await screen.findByText(/در حال آماده شدن است/);
+    await router.navigate('/sales/manager');
+    await vi.advanceTimersByTimeAsync(2_000);
+    const left = asked;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(asked).toBe(left);
+  }, 15_000);
+
+  it('downloads the Excel file once lang has built it, one download at a time', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    const saved: string[] = [];
+    const created = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report');
+    const revoked = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
+    onTestFinished(() => {
+      created.mockRestore();
+      revoked.mockRestore();
+      click.mockRestore();
+    });
+    const sinces: (string | null)[] = [];
+    server.use(
+      http.get(`${REPORT}export/`, ({ request }) => {
+        sinces.push(new URL(request.url).searchParams.get('since'));
+        return sinces.length < 3
+          ? HttpResponse.json(
+              { code: 'report_building', since: '2026-12-04T20:00:00+03:30' },
+              { status: 202 },
+            )
+          : new HttpResponse(new Blob(['xlsx']), {
+              headers: {
+                'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition':
+                  'attachment; filename="sales-report-2026-12-01-2026-12-04.xlsx"',
+              },
+            });
+      }),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    await user.click(
+      await screen.findByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
+    );
+    // One download at a time: the button is a spinner until the file comes.
+    expect(
+      await screen.findByRole('status', { name: 'در حال آماده کردن فایل اکسل…' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
+    ).not.toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(4_000);
+    await waitFor(() => {
+      expect(saved).toEqual(['sales-report-2026-12-01-2026-12-04.xlsx']);
+    });
+    // lang's own `since`, echoed on each poll (never the browser's clock).
+    expect(sinces).toEqual([null, '2026-12-04T20:00:00+03:30', '2026-12-04T20:00:00+03:30']);
+    expect(
+      await screen.findByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
+    ).toBeVisible();
+  }, 15_000);
+
+  it('reads one day of product sales at a time and steps to the next (review P2-7)', async () => {
+    const user = userEvent.setup();
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    const days = await screen.findByRole('slider', { name: 'فروش هر روز' });
+    days.focus();
+    await user.keyboard('{Home}');
+    const previous = screen.getByRole('button', { name: 'روز قبل' });
+    const next = screen.getByRole('button', { name: 'روز بعد' });
+    expect(previous).toBeDisabled();
+    const first = days.getAttribute('aria-valuetext');
+    expect(first).toMatch(/فروش محصولات: .+ تومان/);
+    await user.click(next);
+    expect(days).toHaveAttribute('aria-valuenow', '2');
+    expect(days.getAttribute('aria-valuetext')).not.toBe(first);
+    expect(previous).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'بستن این روز' }));
+    expect(screen.queryByRole('button', { name: 'روز بعد' })).not.toBeInTheDocument();
+  });
 
   it('says a refused range is refused instead of loading forever (F06)', async () => {
     server.use(http.get(REPORT, () => HttpResponse.json({ to: ['x'] }, { status: 400 })));
@@ -394,7 +595,7 @@ describe('sales report', () => {
     await user.click(screen.getByRole('option', { name: /کمپین وبینار آلمان/ }));
     // While k1 loads, the last view's numbers are gone (and so is its export link).
     expect(screen.queryByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /اکسل/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /اکسل/ })).not.toBeInTheDocument();
     expect(await screen.findByText('۹ قرارداد از ۱۸۰ لید')).toBeInTheDocument();
   });
 

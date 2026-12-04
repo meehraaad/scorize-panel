@@ -3598,7 +3598,11 @@
       "title": "Product sales",
       "chart": "Product sales per day, {{from}} to {{to}}",
       "best": "Best: {{day}}, {{amount}}",
-      "tipDay": "Product sales: {{amount}} toman"
+      "tipDay": "Product sales: {{amount}} toman",
+      "days": "Sales each day",
+      "previousDay": "Previous day",
+      "nextDay": "Next day",
+      "closeDay": "Close this day"
     },
     "phone": {
       "button": "{{label}}, {{range}}",
@@ -3634,7 +3638,8 @@
       "forbidden": "You don’t have access to the sales report.",
       "code": "If it keeps happening, give support this code:",
       "retry": "Try again",
-      "stale": "Updating the report failed. The numbers below are from the last load."
+      "stale": "Updating the report failed. The numbers below are from the last load.",
+      "buildFailed": "This range’s report couldn’t be built. Try again in a minute."
     },
     "journey": {
       "subtitle": "The {{n}} contracts signed in this range, from first touch to signing",
@@ -3748,6 +3753,11 @@
         "futureStart": "The compared range hasn't started yet. Choose one that starts today or earlier.",
         "tooLong": "The compared range is at most {{n}} days. Choose a shorter one."
       }
+    },
+    "exportState": {
+      "working": "Preparing the Excel file…",
+      "failed": "The Excel file couldn’t be prepared. Try again.",
+      "busy": "The Excel file isn’t ready yet. Try again in a few minutes."
     }
   }
 }

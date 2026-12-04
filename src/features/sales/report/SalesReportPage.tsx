@@ -1,20 +1,21 @@
-import { useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
-import { IconLink } from '@/components/ui/IconButton';
+import { IconButton } from '@/components/ui/IconButton';
 import { Notice } from '@/components/ui/Notice';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PeriodFilter } from '@/components/ui/PeriodFilter';
 import {
   compareProblem,
+  isBuildFailed,
+  isRefused,
   MAX_RANGE_DAYS,
   REPORT_PERIODS,
-  reportExportHref,
   reportFilterOf,
   reportSearchOf,
   rangeProblem,
@@ -22,8 +23,11 @@ import {
   salesReportQuery,
   type ReportFilter,
 } from './api';
+import { useReportExport } from './reportExport';
 import { stalePoll, stillUpdating } from './staleReport';
 import { ApiError } from '@/lib/api/client';
+import { toast } from '@/lib/toast';
+import { MANAGER_KEY } from '../api/manager';
 import { useComparison } from './compare';
 import { ComparePicker } from './ComparePicker';
 import { today, useReportFormat } from './format';
@@ -48,11 +52,39 @@ export default function SalesReportPage() {
   // numbers stand in while it loads (its sections wait instead).
   const options = salesReportQuery(filter);
   const query = useQuery({ ...options, refetchInterval: stalePoll });
-  const data = problem || otherProblem ? undefined : query.data;
+  // lang refused the reader (a key taken away since): nothing loaded before stays on screen.
+  const refused = isRefused(query.error);
+  const data = problem || otherProblem || refused ? undefined : query.data;
+  const client = useQueryClient();
+  const { queryKey } = options;
+  const kept = query.dataUpdatedAt > 0;
+  useEffect(() => {
+    if (!refused) return;
+    // Dropped from the cache too: this view's numbers (kept, not refetched in a loop) and every
+    // other view's that nothing shows, so going back can't show them either.
+    client.getQueryCache().find({ queryKey, exact: true })?.setState({
+      data: undefined,
+      dataUpdatedAt: 0,
+    });
+    client.removeQueries({
+      queryKey: [...MANAGER_KEY, 'report'],
+      predicate: (cached) => cached.getObserversCount() === 0,
+    });
+    // `kept`: once dropped, nothing is left to drop (the key is a new array on each render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refused, kept, client]);
   // lang is building this view's first numbers, or newer ones than those shown (BACKEND.md).
   const building = !data && query.failureReason instanceof ReportBuilding && !query.isError;
   const updating = stillUpdating(options.queryKey, data);
   const format = useReportFormat();
+  // A refused download refetches the page's numbers, so a key taken away drops them (above).
+  const exported = useReportExport(filter, () => void query.refetch());
+  useEffect(() => {
+    if (exported.state === 'failed' || exported.state === 'busy') {
+      toast.error(t(`report.exportState.${exported.state}`));
+      exported.dismiss();
+    }
+  }, [exported, t]);
   const comparison = useComparison(data, filter.compare);
   const [picking, setPicking] = useState(false);
 
@@ -129,10 +161,9 @@ export default function SalesReportPage() {
               onPick={change}
             />
             {data && (
-              <IconLink
-                icon="download"
-                href={reportExportHref(filter)}
-                aria-label={t('report.export')}
+              <ExportButton
+                working={exported.state === 'working'}
+                onClick={() => void exported.start()}
               />
             )}
           </div>
@@ -159,7 +190,7 @@ export default function SalesReportPage() {
         <Notice tone="error">
           {t(`report.compare.problems.${otherProblem}`, { n: format.number(MAX_RANGE_DAYS) })}
         </Notice>
-      ) : !data && query.isError ? (
+      ) : refused || (!data && query.isError) ? (
         <LoadFailed error={query.error} retry={() => void query.refetch()} />
       ) : !data ? (
         <>
@@ -209,6 +240,26 @@ export default function SalesReportPage() {
   );
 }
 
+/** The Excel file: a download icon, a spinner while lang prepares it (polled, `reportExport.ts`). */
+function ExportButton({ working, onClick }: { working: boolean; onClick: () => void }) {
+  const { t } = useTranslation('sales');
+  if (!working)
+    return <IconButton icon="download" aria-label={t('report.export')} onClick={onClick} />;
+  return (
+    <span
+      role="status"
+      aria-label={t('report.exportState.working')}
+      data-tip={t('report.exportState.working')}
+      className="tip flex size-11 flex-none items-center justify-center"
+    >
+      <span
+        aria-hidden="true"
+        className="size-5 animate-spin rounded-full border-2 border-track border-t-primary motion-reduce:animate-none"
+      />
+    </span>
+  );
+}
+
 /** lang is building the numbers: a quiet pill (the approved «Building» board), above the skeleton or the stale numbers. */
 function BuildState({
   children,
@@ -239,8 +290,9 @@ function BuildState({
 function LoadFailed({ error, retry }: { error: unknown; retry: () => void }) {
   const { t } = useTranslation('sales');
   const status = error instanceof ApiError ? error.status : null;
-  const reason =
-    error instanceof ReportBuilding || status === 503
+  const reason = isBuildFailed(error)
+    ? 'buildFailed'
+    : error instanceof ReportBuilding || status === 503
       ? 'busy'
       : status === 403
         ? 'forbidden'

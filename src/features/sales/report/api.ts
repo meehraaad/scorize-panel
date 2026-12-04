@@ -325,44 +325,79 @@ function queryString(filter: ReportFilter) {
 
 export const REPORT_API = `${MANAGER_API}/report/`;
 
+/** lang refused the reader (401/403): what they saw before is no longer theirs to see. */
+export const isRefused = (error: unknown): error is ApiError =>
+  error instanceof ApiError && (error.status === 401 || error.status === 403);
+
 /** lang is building this view's first numbers (202 `report_building`): ask again shortly. */
 export class ReportBuilding extends Error {
-  constructor(readonly retryAfter: number) {
+  constructor(
+    readonly retryAfter: number,
+    /** The view being built: its wait is measured from its first 202. */
+    readonly view: string,
+  ) {
     super('report_building');
   }
 }
 
-// Polls 1, 2, then every 3 s: 21 of them fill a minute (the stale numbers' polling: `staleReport.ts`).
-const BUILD_POLLS = 21;
+/** lang's worker failed to build the numbers (500 `report_failed`): asking again soon won't help. */
+export const isBuildFailed = (error: unknown): error is ApiError =>
+  error instanceof ApiError &&
+  error.status === 500 &&
+  (error.body as { code?: unknown } | null)?.code === 'report_failed';
+
+/**
+ * How long a build is waited for: lang's job may wait in the queue, then runs up to its 120 s
+ * soft limit (its queries stop at 110 s and the failure is told as `report_failed`); a job lost
+ * with its worker is queued again when its 180 s lease ends (lang `api/sales/tasks.py`). Four
+ * minutes cover the queue, the run and one such re-queue; past them the page says it's busy.
+ */
+export const BUILD_WAIT_MS = 240_000;
+/** Polls 1, 2, 3, 4, then every 5 s (lang's `Retry-After` is 1). */
+const BUILD_POLL_MAX_S = 5;
+// When each view's build was first answered 202 in the current load.
+const buildingSince = new Map<string, number>();
+
+/** Whether to ask again for a view lang is still building, else for any other failure. */
+export function keepPolling(failureCount: number, error: unknown) {
+  if (isBuildFailed(error)) return false;
+  if (!(error instanceof ReportBuilding)) return retryRule(failureCount, error);
+  if (failureCount === 0 || !buildingSince.has(error.view))
+    buildingSince.set(error.view, Date.now());
+  return Date.now() - (buildingSince.get(error.view) ?? 0) < BUILD_WAIT_MS;
+}
+
+export const pollDelay = (attempt: number, error: unknown) =>
+  error instanceof ReportBuilding
+    ? Math.min(Math.max(error.retryAfter, attempt + 1), BUILD_POLL_MAX_S) * 1000
+    : retryDelayRule(attempt, error);
 
 /**
  * One view's report. The consultation kind only picks what the funnel shows (lang sends both kinds
  * either way), so it isn't part of the request. No placeholder: while another view loads, its
  * sections wait rather than show the last view's numbers under the new filter's title.
  * lang never builds a report in the request (BACKEND.md): a first build answers 202 and is polled
- * (the query stays pending, so the skeleton stays) for a minute; the page polls stale numbers
- * (`staleReport.ts`). The same GET is the poll, so there is no job to name or guess.
+ * (the query stays pending, so the skeleton stays) for BUILD_WAIT_MS; a failed build stops it at
+ * once. The page polls stale numbers (`staleReport.ts`). The same GET is the poll, so there is no
+ * job to name or guess.
  */
 export const salesReportQuery = (filter: ReportFilter) => {
   const asked: ReportFilter = { ...filter, kind: '' };
+  const view = queryString(asked);
   return queryOptions({
     queryKey: [...MANAGER_KEY, 'report', asked],
     queryFn: async ({ signal }) => {
       const { ok, status, data, requestId, retryAfter } = await request(
-        `${API_BASE}${REPORT_API}?${queryString(asked)}`,
+        `${API_BASE}${REPORT_API}?${view}`,
         { signal },
       );
-      if (status === 202) throw new ReportBuilding(retryAfter || 1);
+      if (status === 202) throw new ReportBuilding(retryAfter || 1, view);
       if (!ok) throw new ApiError(status, data, requestId, retryAfter);
       return data as SalesReport;
     },
     enabled: !rangeProblem(filter) && !compareProblem(filter),
-    retry: (failureCount, error) =>
-      error instanceof ReportBuilding ? failureCount < BUILD_POLLS : retryRule(failureCount, error),
-    retryDelay: (attempt, error) =>
-      error instanceof ReportBuilding
-        ? Math.min(Math.max(error.retryAfter, attempt + 1), 3) * 1000
-        : retryDelayRule(attempt, error),
+    retry: keepPolling,
+    retryDelay: pollDelay,
   });
 };
 
@@ -374,7 +409,7 @@ export function reportPageQuery(search: URLSearchParams) {
 
 /** The same view as a spreadsheet (lang `manager/report/export/`), built from the parsed filter only. */
 export const reportExportHref = (filter: ReportFilter) =>
-  `/api${MANAGER_API}/report/export/?${queryString(filter)}`;
+  `${API_BASE}${MANAGER_API}/report/export/?${queryString(filter)}`;
 
 /** `part / whole`, or null when there is nothing to divide by (shown as «—»). */
 export const rate = (part: number, whole: number) => (whole > 0 ? part / whole : null);

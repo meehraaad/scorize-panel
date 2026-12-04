@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { ChartTip, type Tip } from '@/components/charts/ChartTip';
 import { MarkedColumns } from '@/components/charts/MarkedColumns';
@@ -9,6 +9,7 @@ import { StackedColumns } from '@/components/charts/StackedColumns';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { rate, type SalesReport } from './api';
 import type { Comparison } from './compare';
 import { buckets, bucketSize } from './days';
@@ -612,6 +613,16 @@ function ProductsCard({ report, comparison }: { report: SalesReport; comparison:
     (top, day) => (!top || day.amount > top.amount ? day : top),
     undefined,
   );
+  // The day picked on the chart (a tap, a drag, the keyboard): read and stepped below it.
+  const [picked, setPicked] = useState<number | null>(null);
+  const day = picked === null ? undefined : products.days[picked];
+  const lines = (i: number) => {
+    const amount = products.days[i]?.amount ?? 0;
+    return [
+      t('report.products.tipDay', { amount: format.money(amount) }),
+      ...(then ? [comparison.before(format.money(then.days[i]?.amount ?? 0)) ?? ''] : []),
+    ];
+  };
   return (
     <Panel title={t('report.products.title')}>
       <span className="-mt-2 flex items-baseline gap-1.5">
@@ -627,39 +638,77 @@ function ProductsCard({ report, comparison }: { report: SalesReport; comparison:
       <Sparkline
         values={products.days.map((day) => day.amount)}
         ghost={then?.days.map((day) => day.amount)}
-        tips={products.days.map((day, i) => ({
-          title: format.dayShort(day.day),
-          lines: [
-            t('report.products.tipDay', { amount: format.money(day.amount) }),
-            ...(then ? [comparison.before(format.money(then.days[i]?.amount ?? 0)) ?? ''] : []),
-          ],
-        }))}
+        tips={products.days.map((one, i) => ({ title: format.dayShort(one.day), lines: lines(i) }))}
         rtl={i18n.dir() === 'rtl'}
+        dayLabel={t('report.products.days')}
+        selected={picked}
+        onSelect={setPicked}
         label={t('report.products.chart', {
           from: first ? format.dayShort(first.day) : '',
           to: last ? format.dayShort(last.day) : '',
         })}
       />
-      {first && last && (
-        <div className="flex justify-between gap-2 text-caption text-text-2">
-          <span>{format.dayShort(first.day)}</span>
-          {then ? (
-            <span className="text-center">
-              {t('report.compare.dashed', { other: comparison.name })}
-            </span>
-          ) : (
-            best &&
-            best.amount > 0 && (
-              <span className="text-center">
-                {t('report.products.best', {
-                  day: format.dayShort(best.day),
-                  amount: format.money(best.amount),
-                })}
+      {day && picked !== null ? (
+        <div className="-mb-2 flex items-center gap-1">
+          <IconButton
+            icon="chevronStart"
+            aria-label={t('report.products.previousDay')}
+            disabled={picked === 0}
+            onClick={() => {
+              setPicked(picked - 1);
+            }}
+          />
+          <p
+            aria-live="polite"
+            className="m-0 flex min-w-0 flex-1 flex-col text-center text-caption"
+          >
+            <b className="text-label font-bold">{format.dayShort(day.day)}</b>
+            {lines(picked).map((line) => (
+              <span key={line} className="text-text-2">
+                {line}
               </span>
-            )
-          )}
-          <span>{format.dayShort(last.day)}</span>
+            ))}
+          </p>
+          <IconButton
+            icon="chevronEnd"
+            aria-label={t('report.products.nextDay')}
+            disabled={picked === products.days.length - 1}
+            onClick={() => {
+              setPicked(picked + 1);
+            }}
+          />
+          <IconButton
+            icon="close"
+            tone="muted"
+            aria-label={t('report.products.closeDay')}
+            onClick={() => {
+              setPicked(null);
+            }}
+          />
         </div>
+      ) : (
+        first &&
+        last && (
+          <div className="flex justify-between gap-2 text-caption text-text-2">
+            <span>{format.dayShort(first.day)}</span>
+            {then ? (
+              <span className="text-center">
+                {t('report.compare.dashed', { other: comparison.name })}
+              </span>
+            ) : (
+              best &&
+              best.amount > 0 && (
+                <span className="text-center">
+                  {t('report.products.best', {
+                    day: format.dayShort(best.day),
+                    amount: format.money(best.amount),
+                  })}
+                </span>
+              )
+            )}
+            <span>{format.dayShort(last.day)}</span>
+          </div>
+        )
       )}
     </Panel>
   );
