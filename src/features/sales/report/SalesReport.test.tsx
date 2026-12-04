@@ -68,7 +68,9 @@ describe('sales report', () => {
     // Calls aren't stored in lang yet; money in a currency without a rate is named, not counted.
     expect(screen.getByText(/از مرکز تلفن به سیستم نمی‌آید/)).toBeInTheDocument();
     expect(screen.getByText('مدت مشاورهٔ غیرحضوری هنوز ثبت نمی‌شود')).toBeInTheDocument();
-    expect(screen.getByText(/^مبلغ‌های دلار آمریکا نرخ تبدیل ندارند/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^بازهٔ اصلی — مبلغ‌های دلار آمریکا نرخ تبدیل ندارند/),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
     ).toBeVisible();
@@ -403,6 +405,38 @@ describe('sales report', () => {
     await new Promise((resolve) => setTimeout(resolve, 3500)); // past a stale poll's 3 s
     expect(asked).toBe(after);
   }, 15_000);
+
+  it.each([401, 403])('clears loaded reports when Excel returns %i', async (status) => {
+    const user = userEvent.setup();
+    const asked = vi.fn();
+    server.use(
+      http.get(REPORT, ({ request }) => {
+        asked();
+        return HttpResponse.json(salesReportOf(new URL(request.url).searchParams));
+      }),
+      http.get(`${REPORT}export/`, () => new HttpResponse(null, { status })),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید');
+    await user.click(screen.getByText('۳ قرارداد دورافتاده (بیش از ۲ سال) جدا شد'));
+    expect(screen.getByRole('link', { name: 'سارا محمدی' })).toBeVisible();
+
+    const prefix = [...MANAGER_KEY, 'report'];
+    queryClient.setQueryData([...prefix, 'another-view'], { private: 'another result' });
+    const requestsBeforeDownload = asked.mock.calls.length;
+    const exportButton = screen.getByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' });
+    await user.click(exportButton);
+
+    expect(await screen.findByText('شما به گزارش فروش دسترسی ندارید.')).toBeVisible();
+    expect(screen.queryByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).not.toBeInTheDocument();
+    expect(screen.queryByText('سارا محمدی')).not.toBeInTheDocument();
+    expect(exportButton).not.toBeInTheDocument();
+    expect(
+      queryClient.getQueriesData({ queryKey: prefix }).every(([, data]) => data === undefined),
+    ).toBe(true);
+    expect(asked).toHaveBeenCalledTimes(requestsBeforeDownload);
+  });
 
   it('keeps the numbers through a server error, with a warning and a retry', async () => {
     let fail = false;
@@ -775,6 +809,30 @@ describe('sales report', () => {
     expect(screen.getAllByText('قبل: ۴۹')).toHaveLength(2); // the funnel's end and the contracts
     expect(screen.getByText(/ستون کم‌رنگ: همان روزِ دورهٔ قبل/)).toBeInTheDocument();
     expect(screen.getByText(/در برابر/)).toBeInTheDocument();
+  });
+
+  it('identifies missing exchange rates in the comparison period and hides financial growth', async () => {
+    server.use(
+      http.get(REPORT, ({ request }) => {
+        const search = new URL(request.url).searchParams;
+        const report = salesReportOf(search);
+        return HttpResponse.json({
+          ...report,
+          missing_rates: [],
+          compare: salesReportOf(search, true),
+        });
+      }),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report?compare=previous');
+
+    const warning = await screen.findByText(
+      /^بازهٔ مقایسه — مبلغ‌های دلار آمریکا نرخ تبدیل ندارند/,
+    );
+    const card = warning.closest('section');
+    expect(card).not.toBeNull();
+    expect(within(card!).queryByRole('img', { name: /٪ (بیشتر|کمتر) از دورهٔ قبل/ })).toBeNull();
+    expect(screen.queryByText(/^بازهٔ اصلی — مبلغ‌های/)).not.toBeInTheDocument();
   });
 
   it('picks a comparison from its popover, and «بدون مقایسه» takes it away', async () => {

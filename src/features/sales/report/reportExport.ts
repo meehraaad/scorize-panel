@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, NetworkError, REQUEST_ID_HEADER } from '@/lib/api/client';
+import { NetworkError } from '@/lib/api/client';
 import i18n from '@/lib/i18n';
-import { BUILD_WAIT_MS, isRefused, reportExportHref, type ReportFilter } from './api';
+import { BUILD_WAIT_MS, reportExportHref, type ReportFilter } from './api';
 
 /*
  * The report as an Excel file (lang `manager/report/export/`, BACKEND.md). lang builds its parts
- * on the worker, never in the request, so the download is polled like the page: 202 with a
- * `since` (lang's clock), asked again with it until the file comes. Two downloads, and the page,
- * wait on the same build.
+ * on the worker. Like the page, the download polls 202; it sends the server's `since` back
+ * on each poll so identical downloads can share the same workbook.
  */
 
 export type ExportState = 'idle' | 'working' | 'failed' | 'busy' | 'refused';
@@ -77,20 +76,15 @@ export async function downloadReport(
       save(await response.blob(), fileNameOf(response));
       return 'idle';
     }
-    const error = new ApiError(
-      response.status,
-      await response.json().catch(() => null),
-      response.headers.get(REQUEST_ID_HEADER),
-    );
-    return isRefused(error) ? 'refused' : 'failed';
+    if (response.status === 401 || response.status === 403) return 'refused';
+    return response.status === 503 ? 'busy' : 'failed';
   }
 }
 
 /**
  * The export button's state: one download at a time, cancelled when the page goes away.
- * `onRefused`: lang refused the reader (the page drops what it shows).
  */
-export function useReportExport(filter: ReportFilter, onRefused: () => void) {
+export function useReportExport(filter: ReportFilter) {
   const [state, setState] = useState<ExportState>('idle');
   const running = useRef<AbortController | null>(null);
   useEffect(
@@ -107,7 +101,6 @@ export function useReportExport(filter: ReportFilter, onRefused: () => void) {
     try {
       const ended = await downloadReport(filter, controller.signal);
       setState(ended);
-      if (ended === 'refused') onRefused();
     } catch {
       if (!controller.signal.aborted) setState('failed');
     } finally {

@@ -3590,7 +3590,9 @@
       "collected": "Collected",
       "left": "Left",
       "chart": "{{rate}} of the contract amounts collected",
-      "missingRates": "{{currencies}} amounts have no exchange rate and are left out of this section.",
+      "currentPeriod": "Current period",
+      "comparisonPeriod": "Comparison period",
+      "missingRates": "{{period}} — {{currencies}} amounts are excluded from the totals because exchange rates are missing.",
       "tipLine": "{{label}}: {{amount}} toman",
       "tipNote": "The contracts signed in this range, and the instalments of those contracts paid so far."
     },
