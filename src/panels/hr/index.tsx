@@ -40,7 +40,7 @@ import {
   rulesQuery,
   writerRatesQuery,
 } from '@/features/hr/pay/api';
-import { hrPath } from '@/features/hr/paths';
+import { hrPath, movesPath } from '@/features/hr/paths';
 import { teamQuery, teamsQuery } from '@/features/hr/teams/api';
 import { queryClient } from '@/lib/api/queryClient';
 import { OFFICE_HOURS_PERMISSION, hasAnyPermission, hasPermission } from '@/lib/auth/roles';
@@ -127,13 +127,6 @@ export const hrPanel: PanelDefinition = {
       icon: 'user',
     },
     {
-      id: 'moves',
-      to: 'moves',
-      label: 'panels.hr.nav.moves',
-      icon: 'list',
-      permission: HR_PERMISSION,
-    },
-    {
       id: 'attendance',
       to: 'attendance',
       label: 'panels.hr.nav.attendance',
@@ -202,11 +195,11 @@ export const hrPanel: PanelDefinition = {
       path: 'staff',
       ...lazyPage(() => import('@/features/hr/StaffPage'), ['hr'], {
         guard: hrOnly,
-        // «تیم‌ها» (`?view=teams`): the teams' cards.
-        data: ({ request }) => [
-          staffQuery(),
-          new URL(request.url).searchParams.get('view') === 'teams' && teamsQuery,
-        ],
+        // «تیم‌ها» (`?view=teams`): the teams' cards; «استخدام و جدایی» (`?view=moves`): the moves.
+        data: ({ request }) => {
+          const view = new URL(request.url).searchParams.get('view');
+          return [staffQuery(), view === 'teams' && teamsQuery, view === 'moves' && movesQuery];
+        },
         skeleton: 'list',
       }),
     },
@@ -230,14 +223,8 @@ export const hrPanel: PanelDefinition = {
         skeleton: 'detail',
       }),
     },
-    {
-      path: 'moves',
-      ...lazyPage(() => import('@/features/hr/MovesPage'), ['hr'], {
-        guard: hrOnly,
-        data: () => [movesQuery],
-        skeleton: 'list',
-      }),
-    },
+    // Joinings and leavings are a tab of the staff page now: old links open it there.
+    { path: 'moves', loader: () => redirect(movesPath) },
     // Attendance (once its own panel, whose addresses redirect here): the day, the month per
     // person and the settings, each a sub-tab.
     {

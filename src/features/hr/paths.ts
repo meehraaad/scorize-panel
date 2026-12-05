@@ -19,3 +19,6 @@ export const teamPath = (team: string) => `${HR_ROOT}/staff/teams/${encodeURICom
 
 /** The staff page on its teams view. */
 export const teamsPath = `${HR_ROOT}/staff?view=teams`;
+
+/** The staff page on its joinings-and-leavings view. */
+export const movesPath = `${HR_ROOT}/staff?view=moves`;

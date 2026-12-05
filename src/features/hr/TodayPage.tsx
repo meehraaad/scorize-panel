@@ -15,7 +15,7 @@ import { todayQuery } from './api';
 import { Alerts, TaskSummary } from './components/TaskStatus';
 import { PersonLink } from './components/PersonLink';
 import { CONTRACT_TONE, dayOf, daysUntil } from './format';
-import { hrPath } from './paths';
+import { movesPath } from './paths';
 
 const ATTENDANCE = ['present', 'late', 'absent', 'pending'] as const;
 
@@ -39,7 +39,7 @@ export default function TodayPage() {
         id="hr-moves"
         title={t('today.moves')}
         end={
-          <Link to={hrPath('moves')} className="text-sm font-semibold text-primary-text">
+          <Link to={movesPath} className="text-sm font-semibold text-primary-text">
             {t('today.allMoves')}
           </Link>
         }

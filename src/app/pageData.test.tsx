@@ -236,7 +236,7 @@ const PAGES: PageCase[] = [
     '/hr/staff?view=teams',
     '/hr/staff/teams/sales',
     '/hr/staff/3',
-    '/hr/moves',
+    '/hr/staff?view=moves',
     '/hr/attendance',
     '/hr/attendance/month',
     '/hr/attendance/settings',
