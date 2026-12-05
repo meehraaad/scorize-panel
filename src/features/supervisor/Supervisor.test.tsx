@@ -196,7 +196,9 @@ describe('case pages in the executive panel', () => {
 
     // Only an application in Germany has the switch.
     await user.click(screen.getByRole('button', { name: /اپلای‌ها/ }));
-    await user.click(await screen.findByRole('button', { name: 'ویرایش اپلای University of Toronto' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'ویرایش اپلای University of Toronto' }),
+    );
     dialog = await screen.findByRole('dialog', { name: 'ویرایش اپلای' });
     expect(within(dialog).queryByRole('switch', { name: /از طریق یونی‌اسیست/ })).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'انصراف' }));

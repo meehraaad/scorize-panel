@@ -162,7 +162,9 @@ export function ApplicationDialog({
       {uniAssist && (
         <Switch
           label={t('appDialog.uniAssist')}
-          description={t(uniAssist.ready ? 'appDialog.uniAssistHint' : 'appDialog.uniAssistMissing')}
+          description={t(
+            uniAssist.ready ? 'appDialog.uniAssistHint' : 'appDialog.uniAssistMissing',
+          )}
           checked={viaUniAssist}
           onChange={setViaUniAssist}
         />

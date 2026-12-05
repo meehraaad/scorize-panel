@@ -26,7 +26,10 @@ export function UniAssistCard({ caseId, account }: { caseId: number; account: Un
   return (
     <Card aria-labelledby="uni-assist-title" className="flex flex-col gap-3 px-5 py-5 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="uni-assist-title" className="m-0 flex items-center gap-2 font-display text-lg font-bold">
+        <h2
+          id="uni-assist-title"
+          className="m-0 flex items-center gap-2 font-display text-lg font-bold"
+        >
           <Icon name="lock" size={20} />
           {t('uniAssist.title')}
         </h2>
