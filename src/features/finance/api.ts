@@ -104,7 +104,6 @@ export interface Account extends MaskedAccount {
   auto_settle: boolean;
   /** Tomans; 0: nothing settles by itself. */
   auto_settle_max: number;
-  sms_senders: string[];
   manager: Named;
   description: string;
 }

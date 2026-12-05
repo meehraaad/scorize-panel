@@ -292,10 +292,6 @@
     "capNote": "Above this amount a person always confirms. The change is logged in your name.",
     "senders": "Allowed SMS senders",
     "sendersHint": "A message from any other sender is refused, even if it looks like the bank's.",
-    "addSender": "Sender",
-    "addSenderAction": "Add",
-    "removeSender": "Remove the sender {{sender}}",
-    "senderInvalid": "Latin letters, digits and + only (up to 32).",
     "deactivate": "Turn off",
     "deactivateHint": "Its open invoices move to another account first.",
     "deactivateConfirm": "Turn this account off? Sellers won't see it any more.",
@@ -355,7 +351,9 @@
       "holder": "Holder, who decides",
       "name": "In the name of",
       "currency": "Currency"
-    }
+    },
+    "removeSender": "Remove the sender {{sender}}",
+    "addSenderAction": "Add"
   },
   "accountDialog": {
     "newTitle": "New account",
@@ -1311,8 +1309,6 @@
     "capLabel": "Auto-confirm cap",
     "capEdit": "Change the cap",
     "smsCard": "Bank SMS",
-    "sendersLabel": "Allowed senders",
-    "addSender": "Add",
     "detailsCard": "Details",
     "iban": "IBAN",
     "cardNumber": "Card number",

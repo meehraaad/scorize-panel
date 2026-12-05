@@ -12,7 +12,7 @@ import { toast } from '@/lib/toast';
 import { devicesQuery, type Account, type Device, type Pairing } from '../api';
 import { financeError } from '../errors';
 import { useFinanceFormat } from '../format';
-import { useEditAccount, usePairing, useRevokeDevice } from '../mutations';
+import { usePairing, useRevokeDevice } from '../mutations';
 import { SideCard } from './AccountParts';
 import type { GuideStepId } from './shortcutGuide/steps';
 
@@ -130,100 +130,7 @@ export function DevicesCard({
           ))}
         </ul>
       )}
-      <Senders account={account} />
     </SideCard>
-  );
-}
-
-/** «فرستنده‌های مجاز»: the bank's sender ids, and a dashed «+ افزودن» that opens a small field. */
-function Senders({ account }: { account: Account }) {
-  const { t } = useTranslation('finance');
-  const edit = useEditAccount();
-  const [open, setOpen] = useState(false);
-  const [value, setValue] = useState('');
-  const save = (sms_senders: string[], then?: () => void) =>
-    edit.mutate(
-      { id: account.id, sms_senders },
-      {
-        onSuccess: () => {
-          toast.success(t('accounts.saved'));
-          then?.();
-        },
-        onError: (error) => toast.error(t(financeError(error))),
-      },
-    );
-  return (
-    <div className="flex flex-col gap-2.5">
-      <span className="text-[13px] text-text-2">{t('account.sendersLabel')}</span>
-      <ul className="m-0 flex list-none flex-wrap items-center gap-2 p-0">
-        {account.sms_senders.map((sender) => (
-          <li
-            key={sender}
-            dir="ltr"
-            className="group flex h-9 items-center gap-1 rounded-full bg-canvas ps-3.5 pe-1.5 text-[13px] font-semibold"
-          >
-            {sender}
-            <button
-              type="button"
-              aria-label={t('accounts.removeSender', { sender })}
-              disabled={edit.isPending}
-              onClick={() => save(account.sms_senders.filter((item) => item !== sender))}
-              className="flex size-6 items-center justify-center rounded-full text-text-3 hover:bg-surface hover:text-danger"
-            >
-              <Icon name="close" size={13} />
-            </button>
-          </li>
-        ))}
-        {account.sms_senders.length < 5 && !open && (
-          <li>
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className="flex h-9 items-center gap-1 rounded-full border border-dashed border-line-3 px-3.5 text-[13px] text-text-2 hover:text-text"
-            >
-              <Icon name="plus" size={14} />
-              {t('account.addSender')}
-            </button>
-          </li>
-        )}
-      </ul>
-      {open && (
-        <form
-          className="flex items-center gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const sender = value.trim();
-            if (!/^[A-Za-z0-9+]{1,32}$/.test(sender)) {
-              toast.error(t('accounts.senderInvalid'));
-              return;
-            }
-            save([...new Set([...account.sms_senders, sender])], () => {
-              setValue('');
-              setOpen(false);
-            });
-          }}
-        >
-          <input
-            autoFocus
-            dir="ltr"
-            aria-label={t('accounts.addSender')}
-            maxLength={32}
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            className="h-10 min-w-0 flex-1 rounded-full bg-canvas px-4 text-sm outline-none focus-visible:outline-2 focus-visible:outline-focus"
-          />
-          <Button type="submit" disabled={!value.trim() || edit.isPending}>
-            {t('accounts.addSenderAction')}
-          </Button>
-          <IconButton
-            icon="close"
-            tone="muted"
-            aria-label={t('cancel')}
-            onClick={() => setOpen(false)}
-          />
-        </form>
-      )}
-    </div>
   );
 }
 
