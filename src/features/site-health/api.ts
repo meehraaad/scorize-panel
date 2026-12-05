@@ -14,7 +14,7 @@ interface RequestStats {
 export interface SiteHealth {
   checked_at: string;
   dependencies: Record<'database' | 'session_cache', boolean>;
-  queues: Record<'celery' | 'realtime' | 'ai', string | null>;
+  queues: Record<'celery' | 'realtime' | 'ai' | 'reports', string | null>;
   probes: {
     target: ProbeTarget;
     checked_at: string | null;

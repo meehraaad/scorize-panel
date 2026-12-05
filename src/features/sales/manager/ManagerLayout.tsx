@@ -14,6 +14,7 @@ const SECTIONS = [
   { id: 'approvals', to: 'manager/approvals' },
   { id: 'contract', to: 'manager/contract' },
   { id: 'team', to: 'manager/team' },
+  { id: 'report', to: 'manager/report' },
   { id: 'commission', to: 'manager/commission' },
   { id: 'consultations', to: 'manager/consultations', end: false },
   { id: 'followUps', to: 'manager/follow-ups' },
@@ -29,11 +30,12 @@ const OFF = new Set<string>([
   ...(ON_SERVER.customerTags ? [] : ['tags']),
   ...(PHONE_SECTIONS.length ? [] : ['phone']),
   ...(ON_SERVER.pathwaysManagement ? [] : ['pathways']),
+  ...(ON_SERVER.salesReport ? [] : ['report']),
 ]);
 
 /**
  * The sales manager's section: lead assignment, the agreement desk, the contract builder, team
- * report, commission rules, consultation types, follow-ups, board stages, customer tags, migration pathways and the office
+ * report, the sales report, commission rules, consultation types, follow-ups, board stages, customer tags, migration pathways and the office
  * phone line.
  */
 export default function ManagerLayout() {

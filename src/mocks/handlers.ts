@@ -33,6 +33,7 @@ import { resetSalesMocks, salesHandlers } from './sales';
 import { agreementHandlers, resetAgreementMocks } from './agreement';
 import { salesCustomerHandlers } from './salesCustomer';
 import { managerHandlers, resetManagerMocks } from './salesManager';
+import { salesReportHandlers } from './salesReport';
 import { resetSupervisorMocks, supervisorHandlers } from './supervisor';
 import { resetTaskMocks, taskHandlers } from './tasks';
 import { executiveHandlers, resetExecutiveMocks } from './executive';
@@ -506,6 +507,7 @@ export const handlers = [
   ...salesCustomerHandlers,
   ...agreementHandlers,
   ...managerHandlers,
+  ...salesReportHandlers,
   ...taskHandlers,
   ...supervisorHandlers,
   ...handoffHandlers,

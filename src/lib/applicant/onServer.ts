@@ -53,7 +53,8 @@ export type ServerFeature =
   | 'clientServices'
   | 'clientErrors'
   | 'siteHealth'
-  | 'acquisition';
+  | 'acquisition'
+  | 'salesReport';
 
 const DEFAULTS: Record<ServerFeature, boolean> = {
   /** Voice messages in tickets: Django checks audio attachments (shamrad/lang `common/uploads.py`). */
@@ -66,6 +67,13 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
   clientErrors: false,
   siteHealth: false,
   acquisition: false,
+  /**
+   * «گزارش فروش» (lang docs/sales-report/PLAN.md): the manager's «گزارش» tab and the founders'
+   * menu item, on `GET /sales/v1/manager/report/` and its `export/` (lang `feat/sales-report`).
+   * Needs `makemigrations apply` + `migrate` (`Contract.terminated_at`); deploy Django first. Off:
+   * no tab and no menu item.
+   */
+  salesReport: true,
   /**
    * `GET /supervisor/v1/services/mine/`: the services a supervisor or visa expert owns (lang
    * `claude/ecstatic-edison-jzr50i`, docs/client-services.md phase 4), behind Django's

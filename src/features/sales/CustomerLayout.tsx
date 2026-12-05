@@ -16,6 +16,7 @@ import { customerQuery, type ProductCategory } from './api';
 import { CustomerHead } from './components/CustomerHead';
 import { CustomerSide } from './components/CustomerSide';
 import { CustomerTabs } from './components/CustomerTabs';
+import { OldCrmNotice } from './components/OldCrmNotice';
 import { customerPath, salesPath, type LogIntent } from './paths';
 import { useCustomerId } from './useCustomerId';
 
@@ -99,6 +100,7 @@ export default function CustomerLayout() {
   return (
     <PageStack>
       <BackLink to={salesPath('leads')}>{t('customer.back')}</BackLink>
+      <OldCrmNotice />
       <div className="flex items-start gap-7">
         <div className="flex min-w-0 flex-1 flex-col gap-4 lg:gap-6">
           <CustomerHead

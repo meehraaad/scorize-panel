@@ -105,10 +105,27 @@ import { gzipSync } from 'node:zlib';
 // Node 24 margin (2026-12-02).
 // JS 208.0: no code change; the merge of test (invoice redesign, supervisor pages moved) into the
 // finance redesign is 207.4 locally and CI (Node 24) measured 207.8 on PR #236 (2026-12-02).
+// JS 208.4 / CSS 25.8: the sales report (lang docs/sales-report), behind `salesReport`: its two routes'
+// data (the filter parsed from the address, one query) and the founders' menu item; six chart tokens in
+// both themes and the funnel's and cards' classes. The page, its charts and the range sheet stay lazy.
+// 207.3 → 208.0 JS and 25.0 → 25.7 CSS locally, plus CI's Node 24 margin (2026-12-03).
+// JS 208.5: the funnel's end (contract / product / writing) read from the address on first load, as its
+// start and source are; its picker and texts stay lazy. 208.3 → 208.41 locally (2026-12-04).
+// JS 208.7: the sales report's prefetched query waits on lang's cold build (202 `report_building`,
+// its retry rule); the stale numbers' polling and texts stay lazy. 208.41 → 208.63 locally (2026-12-04).
+// CSS 26.0: the lead funnel's branches (round 2, phase 5): the branch labels, the phone's branch list
+// and the four branch colours (once, in :root), in the one stylesheet every page loads; the page's code
+// stays lazy. 25.771 → 25.854 locally, plus CI's Node 24 margin (2026-12-04).
+// JS 208.9: the report's comparison (`compare`, `cfrom`, `cto`) read from the address on first load, and
+// its icon in the shared map; the picker, chips and texts stay lazy. 208.63 → 208.84 locally (2026-12-04).
 // CSS 25.6: the accounts page as a wallet (cards, the money rail, the balance curve's fills and
 // strokes, the stacked phone cards); every page stays lazy, 25.2 → 25.5 locally plus CI's margin
 // (2026-12-04).
-const BUDGET_KB = { js: 208.0, css: 25.6 };
+// JS 208.5 / CSS 26.6: test (the accounts wallet, the board, the supervisor panel retired) merged into the
+// sales report: 208.1 / 26.3 locally, plus CI's Node 24 margin; the report's styles and the wallet's add up
+// in the one stylesheet every page loads (2026-12-04).
+// JS 208.8: CI (Node 24) measured that merge just over 208.5 (2026-12-04).
+const BUDGET_KB = { js: 208.8, css: 26.6 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

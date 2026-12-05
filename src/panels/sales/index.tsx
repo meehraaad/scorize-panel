@@ -51,6 +51,7 @@ import { hasAnyPermission, hasPermission } from '@/lib/auth/roles';
 import { sessionQuery } from '@/lib/auth/session';
 import { idParam, keepOnSearchChange, lazyPage } from '@/lib/router/lazyPage';
 import { salesSourcesQuery } from '@/lib/leads/api';
+import { reportPageQuery } from '@/features/sales/report/api';
 import { notebookQuery } from '@/lib/notes/api';
 import { SALES_API } from '@/lib/sales/api';
 import { callRatingsQuery } from '@/lib/sales/callRatings';
@@ -368,6 +369,22 @@ export const salesPanel: PanelDefinition = {
             skeleton: 'dashboard',
           }),
         },
+        // «گزارش فروش» (lang docs/sales-report): the same page as the founders' menu item. Its
+        // filters live in the search, which the page's own query follows.
+        ...(ON_SERVER.salesReport
+          ? [
+              {
+                path: 'report',
+                shouldRevalidate: keepOnSearchChange,
+                ...lazyPage(() => import('@/features/sales/report/SalesReportPage'), [], {
+                  // Its own guard too: the section's runs beside this prefetch, not before it.
+                  guard: managerOnly,
+                  data: ({ request }) => [reportPageQuery(new URL(request.url).searchParams)],
+                  skeleton: 'dashboard',
+                }),
+              },
+            ]
+          : []),
         {
           // One seller's month, from the team page's leaderboard (S75).
           path: 'team/:seller',
