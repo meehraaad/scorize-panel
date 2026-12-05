@@ -1,7 +1,7 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { BackLink } from '@/components/ui/BackLink';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -180,16 +180,10 @@ export default function AccountPage() {
             aria-labelledby="account-ledger"
             className="flex flex-col overflow-hidden rounded-[26px] border border-hair bg-surface"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-4 lg:px-6">
+            <div className="px-5 pt-5 pb-4 lg:px-6">
               <h2 id="account-ledger" className="m-0 font-display text-[17px] font-extrabold">
                 {t('account.ledger')}
               </h2>
-              <Link
-                to={`/finance/transactions?account=${String(account.id)}`}
-                className="text-sm font-semibold text-primary-text underline-offset-4 hover:underline"
-              >
-                {t('account.allInTransactions')}
-              </Link>
             </div>
             {ledger.isPending ? (
               <div className="p-5">
