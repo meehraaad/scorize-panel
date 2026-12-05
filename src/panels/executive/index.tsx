@@ -6,28 +6,17 @@ import { getRoles } from '@/lib/auth/roles';
 import { sessionQuery, useSession } from '@/lib/auth/session';
 import { lazyPage, prefetchQueries } from '@/lib/router/lazyPage';
 import { hubAddressFor } from '@/lib/tasks/api';
-import { reportsPage, servicesPage, todayPage } from './supervisorPages';
+import { reportsPage, servicesPage } from './supervisorPages';
 import type { PanelDefinition } from '../types';
 import { customerWorkspaceRoute } from './customer/routes';
 import { managerNavItem, managerRoute } from './manager';
 import { writingRoutes } from './writing';
 
 const session = () => queryClient.query({ ...sessionQuery, staleTime: 'static' });
-const HIDE_WRITING = new Set(['writing']);
-const WRITING_ONLY = new Set([
-  'customers',
-  'today',
-  'services',
-  'reports',
-  'tickets',
-  'manager',
-  'board',
-]);
-const NO_HIDDEN = new Set<string>();
+const HIDE_ORDERS = new Set(['orders']);
+const WRITING_ONLY = new Set(['customers', 'services', 'reports', 'tickets', 'manager', 'board']);
 // The supervisor panel's pages read the supervisor API: writers without a supervisor role don't see them.
-const SUPERVISOR_PAGES = ['today', 'services', 'reports'];
-const HIDE_SUPERVISOR = new Set(SUPERVISOR_PAGES);
-const HIDE_WRITING_AND_SUPERVISOR = new Set(['writing', ...SUPERVISOR_PAGES]);
+const HIDE_ORDERS_AND_SUPERVISOR = new Set(['orders', 'services', 'reports']);
 
 export const executivePanel: PanelDefinition = {
   id: 'executive',
@@ -42,9 +31,7 @@ export const executivePanel: PanelDefinition = {
     const user = useSession();
     const roles = user ? getRoles(user) : [];
     if (!roles.includes('executive')) return WRITING_ONLY;
-    const supervisor = roles.includes('supervisor');
-    if (roles.includes('writer')) return supervisor ? NO_HIDDEN : HIDE_SUPERVISOR;
-    return supervisor ? HIDE_WRITING : HIDE_WRITING_AND_SUPERVISOR;
+    return roles.includes('supervisor') ? HIDE_ORDERS : HIDE_ORDERS_AND_SUPERVISOR;
   },
   navigation: [
     {
@@ -55,13 +42,6 @@ export const executivePanel: PanelDefinition = {
       icon: 'user',
     },
     // The supervisor panel's own pages, moved here as that panel is retired.
-    {
-      id: 'today',
-      to: 'today',
-      label: 'panels.supervisor.nav.today',
-      tab: 'panels.supervisor.tabs.today',
-      icon: 'home',
-    },
     ...(ON_SERVER.clientServices
       ? [
           {
@@ -73,9 +53,9 @@ export const executivePanel: PanelDefinition = {
         ]
       : []),
     {
-      id: 'writing',
-      to: 'writing',
-      label: 'panels.executive.nav.writing',
+      id: 'orders',
+      to: 'orders',
+      label: 'panels.executive.nav.orders',
       tab: 'panels.executive.nav.orders',
       icon: 'pen',
     },
@@ -102,6 +82,7 @@ export const executivePanel: PanelDefinition = {
       },
     },
     { path: 'work', loader: () => redirect('/executive') },
+    { path: 'today', loader: () => redirect('/executive') },
     {
       path: 'board',
       ...lazyPage(
@@ -141,8 +122,7 @@ export const executivePanel: PanelDefinition = {
           },
         },
         customerWorkspaceRoute,
-        // The retired supervisor panel's home, monthly report and «my services».
-        { path: 'today', ...todayPage },
+        // The retired supervisor panel's monthly report and «my services».
         { path: 'reports', ...reportsPage },
         { path: 'services', ...servicesPage },
         {

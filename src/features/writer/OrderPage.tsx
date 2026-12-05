@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router';
 import { BackLink } from '@/components/ui/BackLink';
 import { PageColumns, PageStack } from '@/components/ui/PageColumns';
+import { getRoles } from '@/lib/auth/roles';
+import { useUser } from '@/lib/auth/session';
 import { openOrderChat } from '@/lib/supervisor/caseChats';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { orderQuery, type OrderData } from './api';
@@ -21,7 +23,8 @@ import { WRITING_QUEUE } from './paths';
  * Design: canvas V8 "نگارش · یک سفارش (نسخه‌ها و اصلاح)" (WriterOrder).
  */
 export default function OrderPage() {
-  const { t } = useTranslation('writer');
+  const { t } = useTranslation(['writer', 'common']);
+  const hasCustomers = getRoles(useUser()).includes('executive');
   const id = Number(useParams().id);
   const { data } = useSuspenseQuery(orderQuery(id));
   const [search, setSearch] = useSearchParams();
@@ -43,7 +46,9 @@ export default function OrderPage() {
 
   return (
     <PageStack>
-      <BackLink to={WRITING_QUEUE}>{t('order.back')}</BackLink>
+      <BackLink to={hasCustomers ? '/executive/customers' : WRITING_QUEUE}>
+        {hasCustomers ? t('common:panels.executive.nav.customers') : t('order.back')}
+      </BackLink>
       <OrderDetails order={data} />
     </PageStack>
   );

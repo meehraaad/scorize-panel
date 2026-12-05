@@ -60,7 +60,6 @@ const accountsSeed = (): Account[] => [
     sellable: true,
     auto_settle: false,
     auto_settle_max: 0,
-    sms_senders: ['+989000001234'],
     manager: { id: 16, name: 'امیر عابدی' },
     description: '',
   },
@@ -80,7 +79,6 @@ const accountsSeed = (): Account[] => [
     sellable: true,
     auto_settle: false,
     auto_settle_max: 0,
-    sms_senders: [],
     manager: { id: 30, name: 'فاطمه صادقی' },
     description: '',
   },
@@ -100,7 +98,6 @@ const accountsSeed = (): Account[] => [
     sellable: false,
     auto_settle: false,
     auto_settle_max: 0,
-    sms_senders: [],
     manager: { id: 16, name: 'امیر عابدی' },
     description: '',
   },
@@ -678,7 +675,6 @@ export const financeHandlers = [
       bank: '',
       is_default: false,
       sellable: false,
-      sms_senders: [],
     };
     accounts = [...accounts, account];
     return HttpResponse.json(account, { status: 201 });

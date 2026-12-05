@@ -1,3 +1,3 @@
-export const WRITING_QUEUE = '/executive/writing';
+export const WRITING_QUEUE = '/executive/orders';
 
-export const orderPath = (id: number) => `${WRITING_QUEUE}/orders/${String(id)}`;
+export const orderPath = (id: number) => `/executive/writing/orders/${String(id)}`;

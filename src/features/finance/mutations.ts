@@ -110,7 +110,6 @@ export interface AccountWrite {
   sellable?: boolean;
   auto_settle?: boolean;
   auto_settle_max?: number;
-  sms_senders?: string[];
   description?: string;
   /** Its card's colour; '' goes back to its bank's. */
   color?: CardTone | '';

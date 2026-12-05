@@ -20,34 +20,6 @@ describe('case pages in the executive panel', () => {
     localStorage.setItem('scorize.mock.session', String(MARYAM));
   });
 
-  it('today: deadlines board, waiting cases and links by stage', async () => {
-    renderApp('/executive/today');
-    expect(
-      await screen.findByRole('heading', { name: 'سلام مریم، ۷ پرونده منتظر شماست' }),
-    ).toBeInTheDocument();
-
-    const board = screen.getByRole('region', { name: 'ددلاین‌های پیش رو' });
-    const stanford = within(board).getByText('Stanford University').closest('li');
-    expect(stanford).not.toBeNull();
-    expect(within(stanford as HTMLElement).getByText('فی پرداخت نشده')).toBeInTheDocument();
-    expect(within(board).getByText('منتظر تأیید متقاضی')).toBeInTheDocument();
-
-    const waiting = screen.getByRole('region', { name: 'پرونده‌های منتظر شما' });
-    const items = within(waiting).getAllByRole('listitem');
-    // Urgent work first.
-    expect(within(items[0] as HTMLElement).getByText(/فوری/)).toBeInTheDocument();
-    expect(within(waiting).getByRole('link', { name: 'علی نوری' })).toHaveAttribute(
-      'href',
-      '/supervisor/files/1219',
-    );
-
-    const stages = screen.getByRole('navigation', { name: 'پرونده‌ها بر اساس مرحله' });
-    expect(within(stages).getByRole('link', { name: /در حال اپلای/ })).toHaveAttribute(
-      'href',
-      '/executive/customers?stage=applying',
-    );
-  });
-
   it('reports tab: the shared notebook, with the old supervisor note moved in', async () => {
     const user = userEvent.setup();
     renderApp(`${SARA}/reports`);
@@ -258,7 +230,8 @@ describe('old supervisor panel addresses', () => {
   });
 
   it.each([
-    ['/supervisor', '/executive/today'],
+    ['/supervisor', '/executive/customers'],
+    ['/supervisor/today', '/executive/customers'],
     ['/supervisor/files?stage=applying', '/executive/customers'],
     ['/supervisor/reports', '/executive/reports'],
     ['/supervisor/manager/team', '/executive/manager/team'],

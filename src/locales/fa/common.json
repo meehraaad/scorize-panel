@@ -70,7 +70,6 @@
       "nav": {
         "label": "منوی پنل اجرا",
         "customers": "مشتری‌ها",
-        "writing": "سفارش‌های نگارش",
         "orders": "سفارش‌ها",
         "tickets": "تیکت‌ها",
         "tasks": "وظایف",
@@ -107,12 +106,12 @@
         "tasks": "کارها",
         "calendar": "تقویم",
         "staff": "کارکنان",
-        "moves": "استخدام و جدایی",
         "attendance": "حضور و غیاب",
         "pay": "حقوق و پاداش",
         "access": "دسترسی‌ها",
         "board": "برد",
-        "phoneHours": "تلفن"
+        "phoneHours": "تلفن",
+        "settings": "تنظیمات"
       },
       "tabs": {
         "today": "امروز",

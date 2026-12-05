@@ -2,6 +2,7 @@ import { waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { queryClient } from '@/lib/api/queryClient';
 import i18n from '@/lib/i18n';
+import { withoutExecutivePanel } from '@/mocks/handlers';
 import { renderApp } from '@/test/renderApp';
 import '@/test/server';
 
@@ -52,6 +53,7 @@ const ERFAN = 105; // a customer with history, purchases and payments (src/mocks
 interface PageCase {
   path: string;
   user: number;
+  writerOnly?: boolean;
   /** Requests allowed to start after the page renders, each with the reason. */
   later?: { key: string; why: string }[];
 }
@@ -188,7 +190,6 @@ const PAGES: PageCase[] = [
   // Executive panel.
   ...[
     '/executive/customers',
-    '/executive/today',
     '/executive/reports',
     '/executive/services',
     '/executive/customers/1240/desk/124000',
@@ -205,10 +206,8 @@ const PAGES: PageCase[] = [
     '/executive/tickets',
     '/executive/tickets?department=writing',
   ].map((path) => ({ path, user: MARYAM })),
-  ...['/executive/writing', '/executive/writing/orders/1240'].map((path) => ({
-    path,
-    user: MARYAM,
-  })),
+  { path: '/executive/orders', user: MARYAM, writerOnly: true },
+  { path: '/executive/writing/orders/1240', user: MARYAM },
   // Founders panel.
   ...[
     '/founders',
@@ -237,7 +236,7 @@ const PAGES: PageCase[] = [
     '/hr/staff?view=teams',
     '/hr/staff/teams/sales',
     '/hr/staff/3',
-    '/hr/moves',
+    '/hr/staff?view=moves',
     '/hr/attendance',
     '/hr/attendance/month',
     '/hr/attendance/settings',
@@ -246,10 +245,10 @@ const PAGES: PageCase[] = [
     '/hr/pay/results',
     '/hr/pay/kpis',
     '/hr/pay/rules',
-    '/hr/access',
-    '/hr/access/groups',
-    '/hr/access/keys',
-    '/hr/access/history',
+    '/hr/settings/access',
+    '/hr/settings/access/groups',
+    '/hr/settings/access/keys',
+    '/hr/settings/access/history',
   ].map((path) => ({ path, user: AMIR })),
   // Finance panel (src/mocks/finance.ts): Amir holds every key, Fatemeh reviews and reads reports.
   ...[
@@ -350,8 +349,9 @@ describe('page data loads with the page, not after it', () => {
     await i18n.changeLanguage('fa');
   });
 
-  it.each(PAGES)('$path', async ({ path, user, later = [] }) => {
+  it.each(PAGES)('$path', async ({ path, user, writerOnly, later = [] }) => {
     localStorage.setItem('scorize.mock.session', String(user));
+    if (writerOnly) withoutExecutivePanel(user);
     const { fetches, location } = await openAndRecord(path);
 
     // The page itself opened (no redirect to login or elsewhere).

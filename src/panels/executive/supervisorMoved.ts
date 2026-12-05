@@ -13,8 +13,8 @@ const HOME = '/executive';
 
 /** The old panel's pages and where the executive panel shows the same. */
 const PAGES: Record<string, string> = {
-  '': '/executive/today',
-  today: '/executive/today',
+  '': '/executive/customers',
+  today: '/executive/customers',
   files: '/executive/customers',
   tickets: '/executive/tickets',
   services: '/executive/services',

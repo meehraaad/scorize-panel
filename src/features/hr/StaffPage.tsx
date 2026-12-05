@@ -21,12 +21,13 @@ import { CONTRACT_TONE, STATE_TONE, dayOf } from './format';
 
 const NewStaffDialog = lazy(() => import('./components/NewStaffDialog'));
 const TeamsView = lazy(() => import('./teams/TeamsView'));
+const MovesView = lazy(() => import('./MovesView'));
 
 type Filter = 'all' | Exclude<StaffState, 'active'>;
 const FILTERS: readonly Filter[] = ['all', 'trial', 'joining', 'leaving', 'inactive'];
-type View = 'list' | 'chart' | 'teams';
-const VIEWS: readonly View[] = ['list', 'chart', 'teams'];
-/** The view in the address (`?view=teams`), so a team's page links back to it. */
+type View = 'list' | 'chart' | 'teams' | 'moves';
+const VIEWS: readonly View[] = ['list', 'chart', 'teams', 'moves'];
+/** The view in the address (`?view=teams`, `?view=moves`), so a team's page links back to it. */
 const viewOf = (params: URLSearchParams): View => {
   const value = params.get('view');
   return VIEWS.find((view) => view === value) ?? 'list';
@@ -36,7 +37,8 @@ const viewOf = (params: URLSearchParams): View => {
  * Everyone who works here (canvas "کارکنان"): position, team, direct manager, the contract in
  * force, whether the attendance terminal knows them, and a joining or leaving under way. "Left"
  * also lists the people who no longer work here. A new staff member starts here. «تیم‌ها»: each
- * team's state from its people's tasks (teams/TeamsView.tsx).
+ * team's state from its people's tasks (teams/TeamsView.tsx). «استخدام و جدایی»: the joinings and
+ * leavings under way (MovesView.tsx; `/hr/moves` redirects there).
  */
 export default function StaffPage() {
   const { t } = useTranslation('hr');
@@ -92,6 +94,10 @@ export default function StaffPage() {
       {view === 'teams' ? (
         <Suspense fallback={<SkeletonRows rows={4} />}>
           <TeamsView />
+        </Suspense>
+      ) : view === 'moves' ? (
+        <Suspense fallback={<SkeletonRows rows={4} />}>
+          <MovesView />
         </Suspense>
       ) : view === 'chart' ? (
         <Card aria-label={t('chart.label')}>
