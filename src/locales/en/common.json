@@ -110,7 +110,8 @@
         "pay": "Pay and rewards",
         "access": "Access",
         "board": "Board",
-        "phoneHours": "Phone"
+        "phoneHours": "Phone",
+        "settings": "Settings"
       },
       "tabs": {
         "today": "Today",

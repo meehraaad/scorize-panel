@@ -71,7 +71,7 @@ const holders = (permission: string | readonly string[]) => async () => {
     permission !== OFFICE_HOURS_PERMISSIONS &&
     hasPermission(me, OFFICE_HOURS_PERMISSION)
   )
-    return redirect('/hr/phone-hours');
+    return redirect('/hr/settings/phone-hours');
   return redirect(START_PATH);
 };
 const hrOnly = holders(HR_PERMISSION);
@@ -79,6 +79,19 @@ const payOnly = holders(PAY_PERMISSION);
 const attendanceOnly = holders(ATTENDANCE_PERMISSION);
 const accessOnly = holders(STAFF_ACCESS_PERMISSION);
 const phoneHoursOnly = holders(OFFICE_HOURS_PERMISSIONS);
+const SETTINGS_PERMISSIONS = [...OFFICE_HOURS_PERMISSIONS, STAFF_ACCESS_PERMISSION] as const;
+const settingsOnly = holders(SETTINGS_PERMISSIONS);
+/** «تنظیمات» opens on the phone hours, else the access, whichever the user may open. */
+const firstSetting = async () => {
+  const me = await queryClient.query({ ...sessionQuery, staleTime: 'static' });
+  return redirect(
+    hrPath(
+      me && ON_SERVER.officeHours && hasAnyPermission(me, OFFICE_HOURS_PERMISSIONS)
+        ? 'settings/phone-hours'
+        : 'settings/access',
+    ),
+  );
+};
 
 /**
  * Human resources, for holders of `can_manage_support_staff` (design: "HR panel" canvas v2): HR's
@@ -133,19 +146,6 @@ export const hrPanel: PanelDefinition = {
       icon: 'clock',
       permission: ATTENDANCE_PERMISSION,
     },
-    // The office line's hours (the same page as Sales' phone tab): attendance reads its workdays
-    // from them. HR's hours key, or the phone key.
-    ...(ON_SERVER.officeHours
-      ? [
-          {
-            id: 'phone-hours',
-            to: 'phone-hours',
-            label: 'panels.hr.nav.phoneHours',
-            icon: 'phone',
-            permission: OFFICE_HOURS_PERMISSIONS,
-          } as const,
-        ]
-      : []),
     {
       id: 'pay',
       to: 'pay',
@@ -153,12 +153,14 @@ export const hrPanel: PanelDefinition = {
       icon: 'chart',
       permission: PAY_PERMISSION,
     },
+    // «تنظیمات»: the office line's hours (the same page as Sales' phone tab: attendance reads its
+    // workdays from them) and the staff's access, each a sub-tab for its own key.
     {
-      id: 'access',
-      to: 'access',
-      label: 'panels.hr.nav.access',
-      icon: 'lock',
-      permission: STAFF_ACCESS_PERMISSION,
+      id: 'settings',
+      to: 'settings',
+      label: 'panels.hr.nav.settings',
+      icon: 'settings',
+      permission: SETTINGS_PERMISSIONS,
     },
   ],
   // Each route lists what its page shows first (docs/performance.md, "Page data").
@@ -259,18 +261,6 @@ export const hrPanel: PanelDefinition = {
         },
       ],
     },
-    ...(ON_SERVER.officeHours
-      ? [
-          {
-            path: 'phone-hours',
-            ...lazyPage(() => import('@/features/sales/manager/OfficeHoursPage'), ['sales'], {
-              guard: phoneHoursOnly,
-              data: () => [officeHoursQuery],
-              skeleton: 'form',
-            }),
-          },
-        ]
-      : []),
     // Pay and KPIs: this month's scores, the groups' score plans, the month's pay, the settings;
     // the detailed pages (values, KPIs, rules) stay reachable from them.
     {
@@ -332,46 +322,72 @@ export const hrPanel: PanelDefinition = {
         },
       ],
     },
-    // Access (management > access's pages): HR gives staff keys and groups within limits; the API
-    // keeps superusers, one's own access and protected keys out of reach.
+    // «تنظیمات»: its first sub-tab the user may open; the old addresses open the same pages.
     {
-      path: 'access',
-      ...lazyPage(() => import('@/features/access/AccessLayout'), ['access'], {
-        guard: accessOnly,
-      }),
+      path: 'settings',
+      ...lazyPage(() => import('@/features/hr/SettingsLayout'), [], { guard: settingsOnly }),
       children: [
+        { index: true, loader: firstSetting },
+        ...(ON_SERVER.officeHours
+          ? [
+              {
+                path: 'phone-hours',
+                ...lazyPage(() => import('@/features/sales/manager/OfficeHoursPage'), ['sales'], {
+                  guard: phoneHoursOnly,
+                  data: () => [officeHoursQuery],
+                  skeleton: 'form',
+                }),
+              },
+            ]
+          : []),
+        // Access (management > access's pages): HR gives staff keys and groups within limits; the API
+        // keeps superusers, one's own access and protected keys out of reach.
         {
-          index: true,
-          ...lazyPage(() => import('@/features/access/PeoplePage'), [], {
-            data: ({ request }) => [
-              peopleQuery(peopleFilterOf(new URL(request.url).searchParams)),
-              sectionsQuery,
-            ],
-            skeleton: 'list',
+          path: 'access',
+          ...lazyPage(() => import('@/features/access/AccessLayout'), ['access'], {
+            guard: accessOnly,
           }),
-        },
-        {
-          path: 'groups',
-          ...lazyPage(() => import('@/features/access/GroupsPage'), [], {
-            data: () => [groupsQuery, keysQuery()],
-            skeleton: 'list',
-          }),
-        },
-        {
-          path: 'keys',
-          ...lazyPage(() => import('@/features/access/KeysPage'), [], {
-            data: () => [keysQuery(), groupsQuery],
-            skeleton: 'list',
-          }),
-        },
-        {
-          path: 'history',
-          ...lazyPage(() => import('@/features/access/HistoryPage'), [], {
-            data: () => [accessHistoryQuery(1), keysQuery()],
-            skeleton: 'list',
-          }),
+          children: [
+            {
+              index: true,
+              ...lazyPage(() => import('@/features/access/PeoplePage'), [], {
+                data: ({ request }) => [
+                  peopleQuery(peopleFilterOf(new URL(request.url).searchParams)),
+                  sectionsQuery,
+                ],
+                skeleton: 'list',
+              }),
+            },
+            {
+              path: 'groups',
+              ...lazyPage(() => import('@/features/access/GroupsPage'), [], {
+                data: () => [groupsQuery, keysQuery()],
+                skeleton: 'list',
+              }),
+            },
+            {
+              path: 'keys',
+              ...lazyPage(() => import('@/features/access/KeysPage'), [], {
+                data: () => [keysQuery(), groupsQuery],
+                skeleton: 'list',
+              }),
+            },
+            {
+              path: 'history',
+              ...lazyPage(() => import('@/features/access/HistoryPage'), [], {
+                data: () => [accessHistoryQuery(1), keysQuery()],
+                skeleton: 'list',
+              }),
+            },
+          ],
         },
       ],
+    },
+    { path: 'phone-hours', loader: () => redirect(hrPath('settings/phone-hours')) },
+    {
+      path: 'access/*',
+      loader: ({ params }) =>
+        redirect(hrPath(['settings/access', params['*']].filter(Boolean).join('/'))),
     },
   ],
 };
