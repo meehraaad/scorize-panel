@@ -122,7 +122,7 @@ describe('the redesigned finance panel', () => {
 
     await user.click(showAll);
     expect(within(ledger).getByText('خرج 9')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'بعدی', exact: true }));
+    await user.click(screen.getByRole('button', { name: 'بعدی' }));
 
     expect(await within(ledger).findByText('انتقال قدیمی')).toBeInTheDocument();
   });
