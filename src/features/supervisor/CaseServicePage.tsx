@@ -26,6 +26,8 @@ import { ApplicationDialog } from './components/ApplicationDialog';
 import { ApplicationTable } from './components/ApplicationTable';
 import { BotBar } from './components/BotBar';
 import { ProfessorEmails } from './components/ProfessorEmails';
+import { UniAssistCard } from './components/UniAssistCard';
+import { uniAssistSwitch } from './components/uniAssistSwitch';
 import { OwnerDialog, StagePicker, VisaResults } from './components/ServicesCard';
 import { casePath } from './paths';
 import { useCaseId } from './useCaseId';
@@ -240,11 +242,17 @@ function Admission({ caseId, detail }: { caseId: number; detail: ServiceDetail }
       ) : (
         <ApplicationTable applications={applications} onEdit={setEditing} />
       )}
+      {data.uni_assist?.available && service.country === data.uni_assist.country && (
+        <div className="px-5 pb-5 lg:px-8">
+          <UniAssistCard caseId={caseId} account={data.uni_assist} />
+        </div>
+      )}
       <ApplicationDialog
         key={editing === undefined ? 'closed' : `app-${String(editing?.id ?? 'new')}`}
         caseId={caseId}
         application={editing ?? null}
         {...(service.country ? { service: service.id } : {})}
+        {...uniAssistSwitch(data, editing, service.country)}
         open={editing !== undefined}
         onClose={() => setEditing(undefined)}
       />

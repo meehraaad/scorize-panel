@@ -181,6 +181,40 @@ describe('case pages in the executive panel', () => {
     expect(within(logins).getByText('Sc0rize-1240!')).toBeInTheDocument();
   });
 
+  it('applications: one uni-assist login, copied to the German applications ticked for it', async () => {
+    const user = userEvent.setup();
+    renderApp(`${SARA}/desk/applications`);
+    await user.click(await screen.findByRole('button', { name: 'اطلاعات ورود' }));
+    const card = await screen.findByRole('region', { name: 'حساب یونی‌اسیست' });
+    await user.click(within(card).getByRole('button', { name: 'ثبت حساب' }));
+    let dialog = await screen.findByRole('dialog', { name: 'حساب یونی‌اسیست' });
+    await user.type(within(dialog).getByLabelText('نام کاربری'), 'sara@uni-assist.de');
+    await user.type(within(dialog).getByLabelText('رمز عبور'), 'Ua-1240');
+    await user.type(within(dialog).getByLabelText('لینک اپلای'), 'https://my.uni-assist.de/');
+    await user.click(within(dialog).getByRole('button', { name: 'ذخیره‌ی حساب' }));
+    expect(await within(card).findByText('sara@uni-assist.de')).toBeInTheDocument();
+
+    // Only an application in Germany has the switch.
+    await user.click(screen.getByRole('button', { name: /اپلای‌ها/ }));
+    await user.click(
+      await screen.findByRole('button', { name: 'ویرایش اپلای University of Toronto' }),
+    );
+    dialog = await screen.findByRole('dialog', { name: 'ویرایش اپلای' });
+    expect(within(dialog).queryByRole('switch', { name: /از طریق یونی‌اسیست/ })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'انصراف' }));
+
+    // The mock gives the contract's countries in turn: RWTH Aachen's is Germany.
+    await user.click(screen.getByRole('button', { name: 'ویرایش اپلای RWTH Aachen' }));
+    dialog = await screen.findByRole('dialog', { name: 'ویرایش اپلای' });
+    await user.click(within(dialog).getByRole('switch', { name: /از طریق یونی‌اسیست/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'ذخیره‌ی تغییرات' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await user.click(screen.getByRole('button', { name: 'اطلاعات ورود' }));
+    expect(await screen.findByText('روی ۱ اپلای')).toBeInTheDocument();
+  });
+
   it("tickets: a case's old tickets address opens its chat over the case file", async () => {
     renderApp(`${SARA_CASE}/tickets`);
     expect(await screen.findByRole('dialog', { name: 'سارا محمدی' })).toBeInTheDocument();

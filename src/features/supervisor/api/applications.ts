@@ -48,15 +48,43 @@ export interface CaseApplication {
   note: string | null;
   /** The destination it's for (SVC9); missing from an older Django. */
   country?: string | null;
+  /** Sent through uni-assist: the case's uni-assist login is its login. Missing from an older Django. */
+  uni_assist?: boolean;
+  /** For Germany, so it may be sent through uni-assist. */
+  germany?: boolean;
 }
 
 /**
  * What the side editor sends (create or update). `service`: a new one added from an admission
  * service's tab is for that service's country (SVC9).
  */
-export type ApplicationInput = Omit<CaseApplication, 'id' | 'approval' | 'country'> & {
+export type ApplicationInput = Omit<
+  CaseApplication,
+  'id' | 'approval' | 'country' | 'uni_assist' | 'germany'
+> & {
   service?: number;
+  /** Germany only: Django refuses it for another country (`not_germany`). */
+  uni_assist?: boolean;
 };
+
+/**
+ * The case's one uni-assist login (Germany, lang apply/uni_assist.py): entered once, copied to each
+ * application ticked «از طریق یونی‌اسیست», and again whenever it changes.
+ */
+export interface UniAssistAccount {
+  username: string;
+  password: string;
+  url: string;
+}
+
+export interface UniAssist extends UniAssistAccount {
+  /** Germany is a destination of the case. */
+  available: boolean;
+  /** Applications sent through it. */
+  applications: number;
+  /** Germany's name as applications and services show it. */
+  country: string | null;
+}
 
 export interface Credential {
   label: string;
@@ -71,6 +99,8 @@ export interface CaseApplications {
   emails: { sent: number; total: number; replied: number };
   /** The application accounts the team made (also kept after the panel closes). */
   credentials: Credential[];
+  /** Missing from an older Django. */
+  uni_assist?: UniAssist;
 }
 
 export const applicationsQuery = (id: number) =>
