@@ -39,7 +39,7 @@ const FIRST_ROWS = 8;
  * «یک حساب» (design board «یک حساب»): the account as its card in its own colour (our balance, this
  * month's in and out), whether it agrees with the bank (the chain of messages and «با یک جمله
  * توضیح بدهید»), the latest of what our books moved on it with the balance after each, and three
- * side cards: sales and auto-confirm, its bank SMS (phones, pairing, senders), and its details
+ * side cards: sales and auto-confirm, its bank SMS (phones and pairing), and its details
  * (edit, history, turning it off). Django: `accounts/<id>/`, `overview/`, `accounts/<id>/ledger/`,
  * `flow/` (the gap, with the reports key).
  */
