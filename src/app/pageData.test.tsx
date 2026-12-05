@@ -245,10 +245,10 @@ const PAGES: PageCase[] = [
     '/hr/pay/results',
     '/hr/pay/kpis',
     '/hr/pay/rules',
-    '/hr/access',
-    '/hr/access/groups',
-    '/hr/access/keys',
-    '/hr/access/history',
+    '/hr/settings/access',
+    '/hr/settings/access/groups',
+    '/hr/settings/access/keys',
+    '/hr/settings/access/history',
   ].map((path) => ({ path, user: AMIR })),
   // Finance panel (src/mocks/finance.ts): Amir holds every key, Fatemeh reviews and reads reports.
   ...[

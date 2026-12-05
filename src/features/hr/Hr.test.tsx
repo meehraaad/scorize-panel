@@ -173,11 +173,11 @@ describe('HR panel', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     const router = renderApp('/hr');
-    const [phone] = await screen.findAllByRole('link', { name: 'تلفن' });
-    if (!phone) throw new Error('no «تلفن» link');
-    await user.click(phone);
+    const [settings] = await screen.findAllByRole('link', { name: 'تنظیمات' });
+    if (!settings) throw new Error('no «تنظیمات» link');
+    await user.click(settings);
     expect(await screen.findByRole('heading', { name: 'ساعت کاری تلفن' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/hr/phone-hours');
+    expect(router.state.location.pathname).toBe('/hr/settings/phone-hours');
     const week = screen.getByRole('region', { name: 'ساعت پاسخ‌گویی' });
     await user.click(within(week).getByRole('switch', { name: /^شنبه/ }));
     await user.click(screen.getByRole('button', { name: 'ذخیره‌ی ساعت‌ها' }));
@@ -186,20 +186,20 @@ describe('HR panel', () => {
     expect(saved.week.map((row) => row.day)).toContain('sat');
   });
 
-  it('hides «تلفن» from HR without the hours key', async () => {
+  it('hides «تنظیمات» from HR without the hours or access key', async () => {
     await amirWith('can_manage_support_staff');
     renderApp('/hr');
     expect(await screen.findByRole('heading', { name: 'امروز', level: 1 })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'تلفن' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'تنظیمات' })).not.toBeInTheDocument();
   });
 
   it('opens just the hours page for the hours key alone', async () => {
     await amirWith('can_manage_office_hours');
     const router = renderApp('/hr');
     expect(await screen.findByRole('heading', { name: 'ساعت کاری تلفن' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/hr/phone-hours');
+    expect(router.state.location.pathname).toBe('/hr/settings/phone-hours');
     // On a phone its one section is a tab of the bottom bar, not a lone «بیشتر».
-    const links = screen.getAllByRole('link', { name: 'تلفن' });
+    const links = screen.getAllByRole('link', { name: 'تنظیمات' });
     expect(links.some((link) => link.closest('nav')?.className.includes('bottom-0'))).toBe(true);
   });
 

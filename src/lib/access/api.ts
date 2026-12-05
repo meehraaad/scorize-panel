@@ -15,7 +15,7 @@ export const ACCESS_API = '/access/v1';
 export const STAFF_ACCESS_PERMISSION = 'manage_staff_access';
 /** Where the pages live: the management panel (founders), and HR's access section. */
 export const ACCESS_PATH = '/founders/access';
-export const HR_ACCESS_PATH = '/hr/access';
+export const HR_ACCESS_PATH = '/hr/settings/access';
 export const ACCESS_KEY = ['access'] as const;
 
 export interface KeyArea {
