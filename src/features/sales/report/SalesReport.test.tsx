@@ -826,12 +826,14 @@ describe('sales report', () => {
     loginAs(REZA);
     renderApp('/sales/manager/report?compare=previous');
 
-    const warning = await screen.findByText(
-      /^بازهٔ مقایسه — مبلغ‌های دلار آمریکا نرخ تبدیل ندارند/,
-    );
-    const card = warning.closest('section');
-    if (!card) throw new Error('Expected the comparison warning inside a report section');
-    expect(within(card).queryByRole('img', { name: /٪ (بیشتر|کمتر) از دورهٔ قبل/ })).toBeNull();
+    const contracts = await screen.findByRole('region', { name: 'مبلغ قراردادها' });
+    const products = screen.getByRole('region', { name: 'فروش محصولات' });
+    expect(
+      within(contracts).getByText(/^بازهٔ مقایسه — مبلغ‌های دلار آمریکا نرخ تبدیل ندارند/),
+    ).toBeVisible();
+    for (const card of [contracts, products]) {
+      expect(within(card).queryByRole('img', { name: /٪ (بیشتر|کمتر) از دورهٔ قبل/ })).toBeNull();
+    }
     expect(screen.queryByText(/^بازهٔ اصلی — مبلغ‌های/)).not.toBeInTheDocument();
   });
 
