@@ -6,16 +6,26 @@ import { getRoles } from '@/lib/auth/roles';
 import { sessionQuery } from '@/lib/auth/session';
 import { idParam, lazyPage } from '@/lib/router/lazyPage';
 
+const session = () => queryClient.query({ ...sessionQuery, staleTime: 'static' });
+
 async function writersOnly() {
-  const user = await queryClient.query({ ...sessionQuery, staleTime: 'static' });
+  const user = await session();
   return user && !getRoles(user).includes('writer') ? redirect('/executive') : null;
 }
 
+async function queueGuard() {
+  const user = await session();
+  const roles = user ? getRoles(user) : [];
+  if (roles.includes('executive')) return redirect('/executive/customers');
+  return roles.includes('writer') ? null : redirect('/executive');
+}
+
 export const writingRoutes: RouteObject[] = [
+  { path: 'writing', loader: () => replace('/executive') },
   {
-    path: 'writing',
+    path: 'orders',
     ...lazyPage(() => import('@/features/writer/QueuePage'), ['writer'], {
-      guard: writersOnly,
+      guard: queueGuard,
       data: () => [queueQuery('mine', 1)],
       skeleton: 'list',
     }),

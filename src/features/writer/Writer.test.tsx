@@ -11,6 +11,29 @@ import { toasts } from '@/test/toasts';
 
 const MARYAM = 2; // also a writer (src/mocks/writer.ts)
 
+function useWriterOnlySession() {
+  server.use(
+    http.get('/api/profile/auth/v1/whoami/', () =>
+      HttpResponse.json({
+        id: MARYAM,
+        first_name: 'مریم',
+        last_name: 'کاظمی',
+        email: null,
+        phone_number: null,
+        staff: null,
+        is_superuser: false,
+        permissions: [{ codename: 'can_write_sop' }],
+        group_permissions: [],
+        applicant: null,
+        is_country_supervisor: false,
+        executive_panel: true,
+        last_workspace: 'writer',
+        workspace_mode: 'always',
+      } satisfies SessionUser),
+    ),
+  );
+}
+
 describe('Executive writing orders', () => {
   beforeEach(async () => {
     localStorage.clear();
@@ -21,11 +44,12 @@ describe('Executive writing orders', () => {
 
   it('lists the orders waiting on the writer, soonest due first', async () => {
     const user = userEvent.setup();
+    useWriterOnlySession();
     const router = renderApp('/writer');
     expect(
       await screen.findByRole('heading', { name: 'سلام مریم، ۴ سفارش منتظر شماست' }),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/executive/writing');
+    expect(router.state.location.pathname).toBe('/executive/orders');
     const list = screen.getByRole('region', { name: 'منتظر من' });
     const rows = within(list).getAllByRole('listitem');
     expect(rows).toHaveLength(4);
@@ -83,31 +107,12 @@ describe('Executive writing orders', () => {
   });
 
   it('preserves order access for a writer without the broader Executive role', async () => {
-    server.use(
-      http.get('/api/profile/auth/v1/whoami/', () =>
-        HttpResponse.json({
-          id: MARYAM,
-          first_name: 'مریم',
-          last_name: 'کاظمی',
-          email: null,
-          phone_number: null,
-          staff: null,
-          is_superuser: false,
-          permissions: [{ codename: 'can_write_sop' }],
-          group_permissions: [],
-          applicant: null,
-          is_country_supervisor: false,
-          executive_panel: true,
-          last_workspace: 'writer',
-          workspace_mode: 'always',
-        } satisfies SessionUser),
-      ),
-    );
+    useWriterOnlySession();
     const router = renderApp('/executive/customers/1240/desk/writing');
     expect(
       await screen.findByRole('heading', { name: 'سلام مریم، ۴ سفارش منتظر شماست' }),
     ).toBeVisible();
-    expect(router.state.location.pathname).toBe('/executive/writing');
+    expect(router.state.location.pathname).toBe('/executive/orders');
     const nav = within(screen.getByRole('banner')).getByRole('navigation', {
       name: 'منوی پنل اجرا',
     });
@@ -115,6 +120,6 @@ describe('Executive writing orders', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/executive/writing']);
+    ).toEqual(['/executive/orders']);
   });
 });

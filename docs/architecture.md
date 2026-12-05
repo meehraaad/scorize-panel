@@ -182,9 +182,10 @@ Design: canvas "Scorize Seller Panel", row 11 (اعلان بارگذاری).
 tabs and the FAQ in a sheet; `tickets` dictionary, `TicketsConfig`: endpoint, page
 path, `viewer: applicant | staff`) ← `panels/<panel>/` (passes its config; the applicant panel's is
 `panels/applicant/tickets.ts`). Staff open case and writing order conversations in the floating
-chat (`features/supervisor/chat/CaseChatDock.tsx`). Executive's Writing orders use the
-`writer/v1/orders/<id>/tickets` endpoint. Old `/panel/writer/` links redirect into Executive,
-where bookmarked conversations open over their order.
+chat (`features/supervisor/chat/CaseChatDock.tsx`). Writing order conversations use the
+`writer/v1/orders/<id>/tickets` endpoint. Executive users find writing purchases in Customers.
+Writers without Customers access use the Orders queue. Old `/panel/writer/` links redirect into
+Executive, where bookmarked conversations open over their order.
 
 ### Writing forms
 

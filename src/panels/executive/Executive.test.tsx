@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
@@ -12,6 +12,19 @@ beforeEach(async () => {
   await i18n.changeLanguage('en');
   localStorage.setItem('scorize.mock.session', '2');
 });
+
+it.each(['/executive/today', '/executive/writing', '/executive/orders'])(
+  'opens Customers from %s without the retired tabs',
+  async (path) => {
+    const router = renderApp(path);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/executive/customers'));
+    const nav = within(await screen.findByRole('banner')).getByRole('navigation', {
+      name: 'Executive Panel menu',
+    });
+    expect(within(nav).getByRole('link', { name: 'Customers' })).toBeVisible();
+    expect(within(nav).queryByRole('link', { name: /^(Today|Orders|Writing orders)$/ })).toBeNull();
+  },
+);
 
 it('opens the writing conversation in a floating window and restores an unsent reply', async () => {
   const user = userEvent.setup();

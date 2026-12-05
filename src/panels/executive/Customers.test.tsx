@@ -120,7 +120,9 @@ it('narrows writing to one kind and drops that choice when the service changes',
   await waitFor(() => expect(router.state.location.search).toBe('?service=writing&writing=cv'));
   await user.click(screen.getByRole('button', { name: 'پذیرش' }));
   await waitFor(() => expect(router.state.location.search).toBe('?service=admission'));
-  expect(screen.queryByRole('button', { name: 'All writing' })).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'All writing' })).not.toBeInTheDocument(),
+  );
 });
 
 it("puts one owner's services in a single pill that opens to each kind and country", async () => {
