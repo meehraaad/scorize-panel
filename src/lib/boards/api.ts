@@ -7,7 +7,7 @@ import type { TasksPanel } from '@/lib/tasks/api';
  * they name and order; cards that are their tasks. A card only arranges a task: moving or removing
  * it never changes the task. Only the board's owner reads it.
  *
- * `team` (meeting0 round 2): the panel's team board «برد تیم» (supervisor, executive, HR). Everyone
+ * `team` (meeting0 round 2): the panel's team board «برد تیم» (executive, HR). Everyone
  * in the panel sees it; its admin keeps the columns and puts tasks on it (`can_manage`); each person
  * moves their own cards (`can_move`). The server checks all of it again.
  */
@@ -58,7 +58,7 @@ export interface MyBoard {
 }
 
 /** The panels with a team board of tasks (sales and marketing have their own team boards). */
-export const TEAM_BOARD_PANELS: readonly BoardPanel[] = ['supervisor', 'executive', 'hr'];
+export const TEAM_BOARD_PANELS: readonly BoardPanel[] = ['executive', 'hr'];
 
 /** The composer's choice of a column: my board's and the team board's (null: the panel has none). */
 export interface ColumnChoices {

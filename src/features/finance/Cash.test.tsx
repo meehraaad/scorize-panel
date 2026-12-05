@@ -25,9 +25,7 @@ describe('cash boxes, in «حساب‌ها و صندوق‌ها»', () => {
   it('shows each currency, who holds what, the waiting handover and the history', async () => {
     loginAs(AMIR);
     renderApp('/finance/accounts?view=accounts');
-    expect(
-      await screen.findByRole('heading', { name: 'حساب‌ها و صندوق‌ها', level: 1 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'دارایی‌ها', level: 1 })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'دلار نقد' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'یورو نقد' })).toBeInTheDocument();
     expect(screen.getAllByText(/در راه$/).length).toBeGreaterThan(0);
@@ -46,23 +44,47 @@ describe('cash boxes, in «حساب‌ها و صندوق‌ها»', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/accounts?view=accounts');
-    await user.click(await screen.findByRole('button', { name: 'تحویل نقد' }));
-    const dialog = await screen.findByRole('dialog', { name: 'ثبت تحویل' });
-    await user.selectOptions(within(dialog).getByLabelText('از صندوق'), 'صندوق دفتر، امیر عابدی');
+    await user.click(await screen.findByRole('button', { name: 'انتقال' }));
+    const dialog = await screen.findByRole('dialog', { name: 'انتقال' });
+    await user.selectOptions(
+      within(dialog).getByLabelText('از حساب'),
+      'صندوق دفتر، امیر عابدی · دلار',
+    );
     // $5,000 in the box, $2,000 already on its way to Maryam.
     expect(within(dialog).getByText(/در راه است/)).toBeInTheDocument();
-    await user.selectOptions(within(dialog).getByLabelText('به'), 'صندوق مریم، مریم صادقی');
+    await user.selectOptions(within(dialog).getByLabelText('به'), 'صندوق مریم، مریم صادقی · دلار');
     await user.type(within(dialog).getByLabelText('مبلغ'), '3500');
-    expect(within(dialog).getByText(/بیشتر از موجودی صندوق است/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/بیشتر از موجودی است/)).toBeInTheDocument();
     // Grouped as typed.
     expect(within(dialog).getByLabelText('مبلغ')).toHaveValue('3,500');
     await user.clear(within(dialog).getByLabelText('مبلغ'));
     await user.type(within(dialog).getByLabelText('مبلغ'), '1000');
-    await user.click(within(dialog).getByRole('button', { name: 'ثبت تحویل' }));
+    await user.click(within(dialog).getByRole('button', { name: 'ثبت انتقال' }));
     expect(await toasts().findByText('ثبت شد. منتظر قبول مریم صادقی است.')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getAllByText('منتظر جواب مریم صادقی')).toHaveLength(2);
     });
+  });
+
+  it('exchanges between two of my own accounts at once, saying what arrived', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/accounts?view=accounts');
+    await user.click(await screen.findByRole('button', { name: 'انتقال' }));
+    const dialog = await screen.findByRole('dialog', { name: 'انتقال' });
+    await user.selectOptions(
+      within(dialog).getByLabelText('از حساب'),
+      'صندوق دفتر، امیر عابدی · دلار',
+    );
+    await user.selectOptions(within(dialog).getByLabelText('به'), 'Sparkasse، امیر عابدی · یورو');
+    expect(within(dialog).getByText(/پول همین حالا جابه‌جا می‌شود/)).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('مبلغ'), '1000');
+    await user.click(within(dialog).getByRole('button', { name: 'ثبت انتقال' }));
+    // Between two currencies, what arrived is needed.
+    expect(within(dialog).getByText('مبلغ رسیده را بنویسید.')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('مبلغ رسیده به یورو'), '900');
+    await user.click(within(dialog).getByRole('button', { name: 'ثبت انتقال' }));
+    expect(await toasts().findByText('انتقال انجام شد.')).toBeInTheDocument();
   });
 
   it('cancels a waiting handover', async () => {

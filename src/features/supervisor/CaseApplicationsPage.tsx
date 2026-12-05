@@ -15,6 +15,8 @@ import { ApplicationDialog } from './components/ApplicationDialog';
 import { ApplicationTable } from './components/ApplicationTable';
 import { ProfessorEmails } from './components/ProfessorEmails';
 import { BotBar } from './components/BotBar';
+import { UniAssistCard } from './components/UniAssistCard';
+import { uniAssistSwitch } from './components/uniAssistSwitch';
 import { useCaseId } from './useCaseId';
 
 type View = 'applications' | 'emails' | 'logins';
@@ -78,12 +80,16 @@ export default function CaseApplicationsPage() {
         </Card>
       )}
       {view === 'emails' && <ProfessorEmails caseId={id} replied={data.emails.replied} />}
+      {view === 'logins' && data.uni_assist?.available && (
+        <UniAssistCard caseId={id} account={data.uni_assist} />
+      )}
       {view === 'logins' && <Logins credentials={data.credentials} />}
 
       <ApplicationDialog
         key={editing === undefined ? 'closed' : `app-${String(editing?.id ?? 'new')}`}
         caseId={id}
         application={editing ?? null}
+        {...uniAssistSwitch(data, editing)}
         open={editing !== undefined}
         onClose={() => setEditing(undefined)}
       />

@@ -33,35 +33,13 @@ describe('the finance redesign’s next phases', () => {
     expect(splitProfit(-5, 20, { 1: '100' }).partners).toEqual({});
   });
 
-  it('sets a writer’s rate and lists it under its kind', async () => {
-    const user = userEvent.setup();
-    loginAs(AMIR);
-    renderApp('/finance/settings/writers');
-    const rates = await screen.findByRole('region', { name: 'نرخ‌ها' });
-    expect(within(rates).getByText('مینا نویسنده')).toBeInTheDocument();
-    const form = screen.getByRole('region', { name: 'نرخ تازه' });
-    await user.click(within(form).getByRole('radio', { name: 'یک نویسنده' }));
-    await user.selectOptions(within(form).getByLabelText('نویسنده'), '42');
-    await user.type(within(form).getByLabelText('مبلغ هر سفارش'), '4500000');
-    await user.click(within(form).getByRole('button', { name: 'ثبت نرخ' }));
-    expect(await toasts().findByText('نرخ ثبت شد.')).toBeInTheDocument();
-    expect(await within(rates).findByText('نگار کاظمی')).toBeInTheDocument();
-  });
-
-  it('keeps the writers’ rates from someone with no expense key', async () => {
-    loginAs(FATEMEH);
-    renderApp('/finance/settings/writers');
-    // Sent to the first finance page she may open instead.
-    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'نرخ تازه' })).toBeNull();
-  });
-
   it('shows the net worth and the holdings, and adds one', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/accounts?view=all');
-    const hero = await screen.findByRole('region', { name: 'ارزش خالص شرکت · امروز' });
-    expect(within(hero).getByRole('img', { name: 'ترکیب دارایی‌ها' })).toBeInTheDocument();
+    // One page: the money, its net worth in a line, and the holdings under it.
+    expect(await screen.findByText('ارزش خالص شرکت')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'نقد در دست ما' })).toBeInTheDocument();
     expect(await screen.findByText('سکهٔ امامی')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /ثبت دارایی/ }));
     const dialog = await screen.findByRole('dialog', { name: 'ثبت دارایی' });
@@ -76,7 +54,8 @@ describe('the finance redesign’s next phases', () => {
     localStorage.setItem('scorize.mock.session', '7');
     renderApp('/finance/accounts?view=all');
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByRole('region', { name: 'ارزش خالص شرکت · امروز' })).toBeNull();
+    expect(screen.queryByText('ارزش خالص شرکت')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'ذخیره‌ها' })).toBeNull();
   });
 
   it('closes a month once its open item is settled, then shows what was booked', async () => {

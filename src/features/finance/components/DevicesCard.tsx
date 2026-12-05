@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { TogglePill } from '@/components/ui/Choices';
@@ -14,6 +14,26 @@ import { financeError } from '../errors';
 import { useFinanceFormat } from '../format';
 import { useEditAccount, usePairing, useRevokeDevice } from '../mutations';
 import { SideCard } from './AccountParts';
+import type { GuideStepId } from './shortcutGuide/steps';
+
+const ShortcutGuideDialog = lazy(() => import('./shortcutGuide/ShortcutGuideDialog'));
+
+/** The pictured guide (layout A of the canvas «راهنمای میانبر آیفون»), loaded when opened. */
+function Guide({
+  start,
+  code,
+  onClose,
+}: {
+  start?: GuideStepId;
+  code?: string;
+  onClose: () => void;
+}) {
+  return (
+    <Suspense fallback={null}>
+      <ShortcutGuideDialog start={start ?? 'install'} code={code ?? null} onClose={onClose} />
+    </Suspense>
+  );
+}
 
 /**
  * «گوشی‌های پیامک بانک» of the picked bank account: the iPhones whose «اسکورایز پیامک» Shortcut
@@ -41,6 +61,7 @@ export function DevicesCard({
   );
   const [adding, setAdding] = useState(false);
   const [code, setCode] = useState<Pairing | null>(null);
+  const [guide, setGuide] = useState(false);
   const pairing = usePairing();
   // A holder pairs only accounts they hold, so the extras are this account's holder's other ones.
   const others = accounts.filter(
@@ -58,19 +79,26 @@ export function DevicesCard({
     <SideCard
       title={t('account.smsCard')}
       action={
-        !adding &&
-        !code &&
-        account.is_active && (
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="min-h-11 rounded-full px-2 text-[13px] font-bold text-primary-text hover:underline"
-          >
-            {t('devices.add')}
-          </button>
-        )
+        <div className="flex items-center gap-1">
+          <IconButton
+            icon="help"
+            aria-label={t('devices.guide.open')}
+            className="text-text-2"
+            onClick={() => setGuide(true)}
+          />
+          {!adding && !code && account.is_active && (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="min-h-11 rounded-full px-2 text-[13px] font-bold text-primary-text hover:underline"
+            >
+              {t('devices.add')}
+            </button>
+          )}
+        </div>
       }
     >
+      {guide && <Guide onClose={() => setGuide(false)} />}
       {code && <PairingCode pairing={code} onDone={() => setCode(null)} />}
 
       {adding && (
@@ -226,6 +254,7 @@ export function PairingCode({ pairing, onDone }: { pairing: Pairing; onDone: () 
   const left = useSecondsLeft(pairing.expires_at);
   const clock = `${f.digits(String(Math.floor(left / 60)))}:${f.digits(String(left % 60).padStart(2, '0'))}`;
   const expired = left === 0;
+  const [guide, setGuide] = useState(false);
   return (
     <section
       aria-labelledby="pairing-title"
@@ -270,9 +299,22 @@ export function PairingCode({ pairing, onDone }: { pairing: Pairing; onDone: () 
         <li>{t('devices.step2')}</li>
         <li>{pairing.device ? t('devices.step3Again') : t('devices.step3')}</li>
       </ol>
-      <Button variant="quiet" onClick={onDone}>
-        {expired ? t('devices.close') : t('devices.done')}
-      </Button>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button variant="quiet" onClick={() => setGuide(true)}>
+          <Icon name="image" size={18} />
+          {t('devices.guide.openShort')}
+        </Button>
+        <Button variant="quiet" onClick={onDone}>
+          {expired ? t('devices.close') : t('devices.done')}
+        </Button>
+      </div>
+      {guide && (
+        <Guide
+          start={pairing.device ? 'open' : 'install'}
+          {...(expired ? {} : { code: pairing.code })}
+          onClose={() => setGuide(false)}
+        />
+      )}
     </section>
   );
 }

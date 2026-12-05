@@ -91,7 +91,12 @@ function HistoryRow({ row }: { row: Handover }) {
         {t('cash.fromTo', { from: sideName(row.from), to: sideName(row.to) })}
       </span>
       <span className="text-end font-semibold tabular-nums lg:text-center">
-        {m.money(row.amount, row.currency)}
+        {row.to_currency === row.currency
+          ? m.money(row.amount, row.currency)
+          : t('cash.exchanged', {
+              amount: m.money(row.amount, row.currency),
+              received: m.money(row.received, row.to_currency),
+            })}
       </span>
       <span className="text-text-2 max-lg:text-xs max-lg:leading-5">
         <span className="lg:hidden">

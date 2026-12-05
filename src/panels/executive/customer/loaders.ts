@@ -2,6 +2,7 @@ import { redirect, type LoaderFunctionArgs } from 'react-router';
 import {
   activityQuery,
   applicationsQuery,
+  caseNotebook,
   caseQuery,
   documentsQuery,
   serviceQuery,
@@ -10,6 +11,7 @@ import { orderQuery } from '@/features/writer/api';
 import { queryClient } from '@/lib/api/queryClient';
 import { getRoles } from '@/lib/auth/roles';
 import { sessionQuery } from '@/lib/auth/session';
+import { notebookQuery } from '@/lib/notes/api';
 import { idParam, prefetchQueries, type PageQuery } from '@/lib/router/lazyPage';
 import {
   customerReportQuery,
@@ -24,7 +26,15 @@ import { canOpenCaseTabs } from './caseTabs';
 import { mailWorkspaceQuery, searchWorkspaceQuery } from './serviceToolsApi';
 
 type Page =
-  'frame' | 'desk' | 'service' | 'tasks' | 'contract' | 'information' | 'documents' | 'reports';
+  | 'frame'
+  | 'desk'
+  | 'applications'
+  | 'service'
+  | 'tasks'
+  | 'contract'
+  | 'information'
+  | 'documents'
+  | 'reports';
 
 export type WorkspaceLoader = (page: Page, args: LoaderFunctionArgs) => Promise<Response | null>;
 
@@ -71,6 +81,10 @@ export const loadWorkspacePage: WorkspaceLoader = async (page, { params }) => {
     if (service !== undefined)
       return redirect(customerWorkspacePath(id, `desk/${String(service)}`));
     if (file) prefetchQueries([applicationsQuery(file.id)]);
+  } else if (page === 'applications') {
+    // Every application of the case, the bot, the professors' emails and the application logins.
+    if (file) prefetchQueries([applicationsQuery(file.id)]);
+    else return redirect(customerWorkspacePath(id, 'desk'));
   } else if (page === 'service') {
     prefetchQueries(serviceQueries(workspace, params.service));
   } else if (page === 'tasks') {
@@ -80,7 +94,11 @@ export const loadWorkspacePage: WorkspaceLoader = async (page, { params }) => {
       contract: [financeQuery(id)],
       information: [workspaceInfoQuery(id)],
       documents: [documentsQuery(file.id)],
-      reports: [customerReportQuery(id), activityQuery(file.id, 1)],
+      reports: [
+        customerReportQuery(id),
+        activityQuery(file.id, 1),
+        notebookQuery(caseNotebook(file.id)),
+      ],
     };
     prefetchQueries(requests[page]);
   } else if (!canOpenCaseTabs(user, workspace)) {

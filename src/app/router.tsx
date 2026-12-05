@@ -35,6 +35,7 @@ import { setPreloadRoutes } from '@/lib/router/preload';
 import { callRatingsQuery } from '@/lib/sales/callRatings';
 import { toPathways } from '@/panels/pathwayRoutes';
 import { writerRedirects } from '@/panels/executive/writing';
+import { supervisorRedirects } from '@/panels/executive/supervisorRedirects';
 import { PANELS, canOpen, panelsFor, preferredPanel, startTarget } from '@/panels/registry';
 import { panelHref, type PanelDefinition } from '@/panels/types';
 import { ErrorPage, NotFoundPage, SectionError } from './ErrorPage';
@@ -101,9 +102,6 @@ function panelRoutes(panel: PanelDefinition): RouteObject {
       if (!user) return toLogin(request);
       // No role for this panel: go to one the user can open (the API refuses the data anyway).
       if (!canOpen(user, panel)) return redirect(START_PATH);
-      // A retired panel: its pages open in the panel that replaced it.
-      const moved = panel.retiredFor?.(user) ? await panel.movedTo?.(new URL(request.url)) : null;
-      if (moved) return redirect(moved);
       prefetchFrame(panel, user);
       return null;
     },
@@ -299,6 +297,7 @@ const pageRoutes: RouteObject[] = [
   { path: 'founders/pathways', loader: toPathways },
   { path: 'founders/pathways/:id', loader: toPathways },
   ...writerRedirects,
+  ...supervisorRedirects,
   ...PANELS.map(panelRoutes),
   // The assessment preview pages: development, and the test server's build
   // (VITE_ASSESSMENT_PREVIEW=true). Production builds drop them; Django also refuses

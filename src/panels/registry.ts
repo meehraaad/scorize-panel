@@ -9,7 +9,6 @@ import { foundersPanel } from './founders';
 import { hrPanel } from './hr';
 import { marketingPanel } from './marketing';
 import { salesPanel } from './sales';
-import { supervisorPanel } from './supervisor';
 import type { PanelDefinition } from './types';
 
 /**
@@ -17,7 +16,6 @@ import type { PanelDefinition } from './types';
  * Order is the default priority: staff land in their work panel, everyone else in the applicant one.
  */
 export const PANELS: readonly PanelDefinition[] = [
-  supervisorPanel,
   executivePanel,
   salesPanel,
   financePanel,
@@ -39,15 +37,18 @@ type Workspace = Pick<SessionUser, 'last_workspace' | 'workspace_mode'>;
 const saveWorkspace = (change: Partial<Workspace>) =>
   api('/profile/auth/v1/workspace/', { method: 'PATCH', body: change });
 
+// The writer and supervisor panels were folded into the executive panel: their saved choice opens it.
 const savedPanel = (user: SessionUser) =>
-  user.last_workspace === 'writer' ? 'executive' : user.last_workspace;
+  user.last_workspace === 'writer' || user.last_workspace === 'supervisor'
+    ? 'executive'
+    : user.last_workspace;
 
 const hasPanelRole = (roles: Role[], panel: PanelDefinition) =>
   roles.includes(panel.id) || (panel.id === 'executive' && roles.includes('writer'));
 
 export function panelsFor(user: SessionUser): PanelDefinition[] {
   const roles = getRoles(user);
-  return PANELS.filter((panel) => hasPanelRole(roles, panel) && !panel.retiredFor?.(user));
+  return PANELS.filter((panel) => hasPanelRole(roles, panel));
 }
 
 /**

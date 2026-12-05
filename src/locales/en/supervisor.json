@@ -347,6 +347,9 @@
     "university": "University",
     "degree": "Degree",
     "program": "Programme",
+    "uniAssist": "Through uni-assist",
+    "uniAssistHint": "The case's uni-assist user name, password and link are copied to this application.",
+    "uniAssistMissing": "The case's uni-assist account isn't saved yet; enter it under Login details.",
     "deadline": "Deadline",
     "currency": "Fee currency",
     "noFee": "No fee",
@@ -378,6 +381,22 @@
     "show": "Show {{label}}",
     "hide": "Hide {{label}}",
     "copy": "Copy {{label}}"
+  },
+  "uniAssist": {
+    "title": "uni-assist account",
+    "add": "Add account",
+    "edit": "Edit account",
+    "empty": "German universities that take applications through uni-assist share one account. Save it here once and it is copied to every application sent through uni-assist.",
+    "username": "User name",
+    "password": "Password",
+    "url": "Application link",
+    "urlPlaceholder": "https://my.uni-assist.de/",
+    "urlInvalid": "The link must start with https://.",
+    "open": "Open uni-assist",
+    "used": "On {{n}} applications",
+    "dialogHint": "Saving also updates every application sent through uni-assist.",
+    "save": "Save account",
+    "saved": "uni-assist account saved and updated on {{n}} applications."
   },
   "activity": {
     "title": "Activity",

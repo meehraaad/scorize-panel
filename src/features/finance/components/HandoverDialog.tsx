@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
-import { ChoiceGroup, TextAreaField } from '@/components/ui/Choices';
+import { TextAreaField } from '@/components/ui/Choices';
 import { Dialog } from '@/components/ui/Dialog';
 import { AmountField } from '@/components/ui/AmountField';
 import { Icon } from '@/components/ui/Icon';
 import { fieldErrors } from '@/lib/api/fieldErrors';
+import { useUser } from '@/lib/auth/session';
 import { toast } from '@/lib/toast';
 import type { CashData, Currency, HandoverOption } from '../api';
 import { financeError } from '../errors';
@@ -20,73 +21,73 @@ function useSideLabel() {
 }
 
 /**
- * «ثبت تحویل» (canvas board 7): the currency, the giving box (mine, or any for finance), the
- * receiver (a box of the same currency, or that currency's bank account) and the amount, never above
- * what the box can still hand over. The rate is optional and only for the record. Nothing moves
- * until the receiver accepts. Django: `handovers/` POST.
+ * «انتقال» (canvas board 7): from any wallet the person may give from (theirs, or any for finance)
+ * to any other active one, cash box or bank account. In one currency, one amount, never above what
+ * the giver can still hand over, and an optional rate for the record; between two currencies (dollars
+ * sold for tomans) also what arrived, in the receiver's unit. It waits for the receiver to accept,
+ * except between two of the person's own wallets, where it moves at once. Django: `handovers/` POST.
  */
 export default function HandoverDialog({ data, onClose }: { data: CashData; onClose: () => void }) {
   const { t } = useTranslation('finance');
   const m = useFinanceFormat();
   const label = useSideLabel();
+  const me = useUser().staff?.id;
   const give = useGiveCash();
-  // Only currencies with a cash box: one side of a handover is always one.
-  const currencies = [...new Set(data.give_from.map((side) => side.currency))].filter((value) =>
-    data.give_to.some((side) => side.currency === value && side.kind === 'cash'),
-  );
-  // The currency of a box the person can give from (theirs), else the first foreign one.
-  const [currency, setCurrency] = useState<Currency | null>(
-    data.give_from.find((side) => side.kind === 'cash' && currencies.includes(side.currency))
-      ?.currency ??
-      currencies.find((value) => value !== 'toman') ??
-      currencies[0] ??
-      null,
-  );
-  const sources = data.give_from.filter((side) => side.currency === currency);
+  const unit = (currency: Currency) => t(`currency.${currency}`);
+  const named = (side: HandoverOption) => `${label(side)} · ${unit(side.currency)}`;
+  const sources = data.give_from;
   const [from, setFrom] = useState('');
-  // One choice is no choice: a lone box or receiver is picked already.
+  // One choice is no choice: a lone wallet or receiver is picked already.
   const giver =
     sources.find((side) => String(side.id) === from) ??
     (sources.length === 1 ? sources[0] : undefined);
-  const receivers = data.give_to.filter(
-    (side) =>
-      side.currency === currency &&
-      side.id !== giver?.id &&
-      (giver?.kind === 'cash' || side.kind === 'cash'),
-  );
+  const receivers = data.give_to.filter((side) => side.id !== giver?.id);
   const [to, setTo] = useState('');
   const receiver =
     receivers.find((side) => String(side.id) === to) ??
     (receivers.length === 1 ? receivers[0] : undefined);
+  const exchange =
+    giver !== undefined && receiver !== undefined && giver.currency !== receiver.currency;
+  // Django's `answerer`: between two of my own wallets no one else is asked, so it moves at once.
+  const own = me !== undefined && giver?.holder?.id === me && receiver?.holder?.id === me;
   const [amount, setAmount] = useState<number | null>(null);
+  const [received, setReceived] = useState<number | null>(null);
   const [rate, setRate] = useState<number | null>(null);
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
   const box = data.holders.flatMap((holder) => holder.boxes).find((item) => item.id === giver?.id);
   const tooMuch = giver !== undefined && amount !== null && amount > giver.available;
   const wrong = fieldErrors(give.error);
-  const dirty = amount !== null || rate !== null || note.trim() !== '';
-
-  const pickCurrency = (value: Currency) => {
-    setCurrency(value);
-    setFrom('');
-    setTo('');
-  };
+  const dirty = amount !== null || received !== null || rate !== null || note.trim() !== '';
+  // Tomans per unit, as the two amounts say it (one side in tomans).
+  const impliedRate =
+    exchange && amount && received
+      ? giver.currency === 'toman'
+        ? { rate: Math.round(amount / received), currency: receiver.currency }
+        : receiver.currency === 'toman'
+          ? { rate: Math.round(received / amount), currency: giver.currency }
+          : null
+      : null;
 
   const send = () => {
     setTried(true);
-    if (!giver || !receiver || !amount || tooMuch) return;
+    if (!giver || !receiver || !amount || tooMuch || (exchange && !received)) return;
     give.mutate(
       {
         from: giver.id,
         to: receiver.id,
         amount,
-        rate: currency !== 'toman' && rate ? rate : undefined,
+        received: exchange && received ? received : undefined,
+        rate: !exchange && giver.currency !== 'toman' && rate ? rate : undefined,
         note: note.trim() || undefined,
       },
       {
-        onSuccess: () => {
-          toast.success(t('cash.give.saved', { name: receiver.holder?.name ?? receiver.title }));
+        onSuccess: (done) => {
+          toast.success(
+            done.state === 'accepted'
+              ? t('cash.give.moved')
+              : t('cash.give.saved', { name: receiver.holder?.name ?? receiver.title }),
+          );
           onClose();
         },
         onError: (error) => {
@@ -126,19 +127,6 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
       }
     >
       <div className="flex flex-col gap-4">
-        {currencies.length > 1 && (
-          <ChoiceGroup
-            legend={t('cash.give.currency')}
-            hideLegend
-            look="trio"
-            value={currency}
-            onChange={pickCurrency}
-            options={currencies.map((value) => ({
-              value,
-              label: `${t(`currencyMark.${value}`, { defaultValue: '' })} ${t(`currency.${value}`)}`,
-            }))}
-          />
-        )}
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
           <SideSelect
             caption={t('cash.give.fromShort')}
@@ -152,7 +140,7 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
               setFrom(value);
               setTo('');
             }}
-            options={sources.map((side) => ({ value: String(side.id), label: label(side) }))}
+            options={sources.map((side) => ({ value: String(side.id), label: named(side) }))}
           />
           <Icon name="chevronEnd" size={22} className="text-primary-text" />
           <SideSelect
@@ -161,12 +149,12 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
             value={receiver ? String(receiver.id) : ''}
             placeholder={t('cash.give.pickTo')}
             name={receiver ? label(receiver) : null}
-            detail={null}
+            detail={receiver ? unit(receiver.currency) : null}
             highlight
             disabled={!giver}
             error={Boolean(wrong.to) || (tried && Boolean(giver) && !receiver)}
             onChange={setTo}
-            options={receivers.map((side) => ({ value: String(side.id), label: label(side) }))}
+            options={receivers.map((side) => ({ value: String(side.id), label: named(side) }))}
           />
         </div>
         {wrong.to && <p className="m-0 text-sm text-danger">{t('cash.give.toRefused')}</p>}
@@ -175,8 +163,8 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
           size="lg"
           className="text-end text-[26px] font-extrabold"
           trailing={
-            currency ? (
-              <span className="px-3 text-sm text-text-2">{t(`currency.${currency}`)}</span>
+            giver ? (
+              <span className="px-3 text-sm text-text-2">{unit(giver.currency)}</span>
             ) : undefined
           }
           value={amount}
@@ -193,9 +181,30 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
               : undefined
           }
         />
-        {currency && currency !== 'toman' && (
+        {exchange && (
           <AmountField
-            label={t('cash.give.rate', { unit: t(`currency.${currency}`) })}
+            label={t('cash.give.received', { unit: unit(receiver.currency) })}
+            size="lg"
+            className="text-end text-[26px] font-extrabold"
+            trailing={<span className="px-3 text-sm text-text-2">{unit(receiver.currency)}</span>}
+            value={received}
+            onChange={setReceived}
+            error={
+              wrong.received || (tried && !received) ? t('cash.give.receivedNeeded') : undefined
+            }
+            hint={
+              impliedRate
+                ? t('cash.give.impliedRate', {
+                    unit: unit(impliedRate.currency),
+                    rate: m.toman(impliedRate.rate),
+                  })
+                : t('cash.give.receivedHint')
+            }
+          />
+        )}
+        {giver && !exchange && giver.currency !== 'toman' && (
+          <AmountField
+            label={t('cash.give.rate', { unit: unit(giver.currency) })}
             hint={
               rate && amount
                 ? t('cash.give.rateValue', { amount: m.toman(rate * amount) })
@@ -213,13 +222,15 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
           onChange={(event) => setNote(event.target.value)}
         />
         <p className="m-0 flex items-start gap-2 rounded-[14px] bg-info-tint px-4 py-3 text-[13px] leading-6 text-info">
-          <Icon name="clock" size={18} className="mt-0.5 flex-none" />
-          {receiver
-            ? t('cash.give.explain', {
-                name: receiver.holder?.name ?? receiver.title,
-                giver: giver?.holder?.name ?? giver?.title ?? '',
-              })
-            : t('cash.give.explainPlain')}
+          <Icon name={own ? 'check' : 'clock'} size={18} className="mt-0.5 flex-none" />
+          {own
+            ? t('cash.give.explainOwn')
+            : receiver
+              ? t('cash.give.explain', {
+                  name: receiver.holder?.name ?? receiver.title,
+                  giver: giver?.holder?.name ?? giver?.title ?? '',
+                })
+              : t('cash.give.explainPlain')}
         </p>
       </div>
     </Dialog>

@@ -55,7 +55,8 @@
       "session_cache": "Session cache",
       "celery": "Celery jobs",
       "realtime": "Realtime queue",
-      "ai": "AI queue"
+      "ai": "AI queue",
+      "reports": "Reports queue"
     },
     "providers": {
       "login_sms": "Failed login messages",

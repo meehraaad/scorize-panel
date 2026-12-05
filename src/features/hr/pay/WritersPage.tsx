@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AmountField } from '@/components/ui/AmountField';
 import { Button } from '@/components/ui/Button';
@@ -7,23 +7,29 @@ import { ChoiceGroup, SelectField } from '@/components/ui/Choices';
 import { ConfirmIconButton } from '@/components/ui/ConfirmIconButton';
 import { Icon } from '@/components/ui/Icon';
 import { LazyDatePicker } from '@/components/ui/LazyDatePicker';
-import { PageStack } from '@/components/ui/PageColumns';
-import { PageHeader } from '@/components/ui/PageHeader';
+import { ApiError } from '@/lib/api/client';
 import { parseValue, toValue } from '@/lib/calendar';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
-import { SideCard } from './components/AccountParts';
-import { financeError } from './errors';
-import { writerRatesQuery, type WriterRate } from './nextApi';
-import { useDeleteWriterRate, useNewWriterRate } from './nextMutations';
+import { writerRatesQuery, type WriterRate } from './api';
+import { useDeleteWriterRate, useNewWriterRate } from './mutations';
+
+/** The API's refusals (`rate_exists`, `used`) in the page's words; anything else is the general error. */
+function errorKey(error: unknown) {
+  const code = error instanceof ApiError ? (error.body as { code?: unknown } | null)?.code : null;
+  if (code === 'rate_exists') return 'pay.writers.errors.rate_exists' as const;
+  if (code === 'used') return 'pay.writers.errors.used' as const;
+  return 'error' as const;
+}
 
 /**
- * «دستمزد نویسنده‌ها» (mockup «صفحه‌های تازه»): what a writer earns for each delivered order of a
- * kind, the kind's default and each writer's own, from a day on. «پرداختنی‌ها» prices a month's
- * delivered orders with the rate in force on each one's delivery day. Django: `writers/rates/`.
+ * «نویسنده‌ها» under «حقوق و پاداش» (moved from finance's «دستمزد نویسنده‌ها», same mockup
+ * «صفحه‌های تازه»): what a writer earns for each delivered order of a kind, the kind's default and
+ * each writer's own, from a day on. Finance's «پرداختنی‌ها» prices a month's delivered orders with
+ * the rate in force on each one's delivery day, and pays them. Django: `api/hr/v1/writer-rates/`.
  */
 export default function WritersPage() {
-  const { t } = useTranslation('finance');
+  const { t } = useTranslation('hr');
   const f = useFormat();
   const { data } = useSuspenseQuery(writerRatesQuery);
   const remove = useDeleteWriterRate();
@@ -37,8 +43,8 @@ export default function WritersPage() {
   );
 
   return (
-    <PageStack>
-      <PageHeader title={t('writers.title')} subtitle={t('writers.subtitle')} />
+    <div className="flex flex-col gap-4">
+      <p className="m-0 max-w-2xl text-sm text-text-2">{t('pay.writers.subtitle')}</p>
       <div className="flex flex-wrap items-start gap-5">
         <section
           aria-labelledby="writer-rates"
@@ -46,9 +52,9 @@ export default function WritersPage() {
         >
           <div className="flex items-baseline justify-between px-6 pt-5 pb-4">
             <h2 id="writer-rates" className="m-0 font-display text-[18px] font-extrabold">
-              {t('writers.rates')}
+              {t('pay.writers.rates')}
             </h2>
-            <span className="text-[13px] text-text-2">{t('writers.perOrder')}</span>
+            <span className="text-[13px] text-text-2">{t('pay.writers.perOrder')}</span>
           </div>
           {data.kinds.map((kind) => {
             const rates = data.rates.filter((rate) => rate.kind === kind.value);
@@ -66,9 +72,9 @@ export default function WritersPage() {
                     <Icon name="pen" size={18} />
                   </span>
                   <span className="flex-1 font-extrabold">{kindName(kind.value)}</span>
-                  <span className="text-[12px] text-text-2">{t('writers.default')}</span>
+                  <span className="text-[12px] text-text-2">{t('pay.writers.default')}</span>
                   <strong className="min-w-32 text-end tabular-nums">
-                    {base ? f.number(base.amount) : t('writers.noDefault')}
+                    {base ? f.number(base.amount) : t('pay.writers.noDefault')}
                   </strong>
                   <span className="w-9" />
                 </div>
@@ -89,29 +95,25 @@ export default function WritersPage() {
                       </span>
                       <span className="flex-1">{rate.writer.name}</span>
                       <span className="text-[12px] text-text-2">
-                        {t('writers.since', { date: f.dateShort(`${rate.starts}T12:00:00`) })}
+                        {t('pay.writers.since', { date: f.dateShort(`${rate.starts}T12:00:00`) })}
                       </span>
                       <strong className="min-w-32 text-end tabular-nums">
                         {f.number(rate.amount)}
                       </strong>
-                      {data.may_change ? (
-                        <ConfirmIconButton
-                          icon="close"
-                          aria-label={t('writers.remove', {
-                            kind: kindName(rate.kind),
-                            name: rate.writer.name,
-                          })}
-                          disabled={remove.isPending}
-                          onConfirm={() =>
-                            remove.mutate(rate.id, {
-                              onSuccess: () => toast.success(t('writers.removed')),
-                              onError: (error) => toast.error(t(financeError(error))),
-                            })
-                          }
-                        />
-                      ) : (
-                        <span className="w-9" />
-                      )}
+                      <ConfirmIconButton
+                        icon="close"
+                        aria-label={t('pay.writers.remove', {
+                          kind: kindName(rate.kind),
+                          name: rate.writer.name,
+                        })}
+                        disabled={remove.isPending}
+                        onConfirm={() =>
+                          remove.mutate(rate.id, {
+                            onSuccess: () => toast.success(t('pay.writers.removed')),
+                            onError: (error) => toast.error(t(errorKey(error))),
+                          })
+                        }
+                      />
                     </div>
                   );
                 })}
@@ -121,24 +123,22 @@ export default function WritersPage() {
           {missing.length > 0 && (
             <p className="m-0 flex items-center gap-2.5 border-t border-hair bg-warn-tint px-6 py-3.5 text-[13px] text-warn">
               <Icon name="alert" size={18} className="flex-none" />
-              {t('writers.missing', { kinds: f.list(missing.map((kind) => kindName(kind.value))) })}
+              {t('pay.writers.missing', {
+                kinds: f.list(missing.map((kind) => kindName(kind.value))),
+              })}
             </p>
           )}
         </section>
-        {data.may_change ? (
-          <div className="flex-[1_1_360px]">
-            <NewRate kinds={data.kinds.map((kind) => kind.value)} writers={data.writers} />
-          </div>
-        ) : (
-          <p className="m-0 flex-[1_1_360px] text-sm text-text-2">{t('writers.readOnly')}</p>
-        )}
+        <div className="flex-[1_1_360px]">
+          <NewRate kinds={data.kinds.map((kind) => kind.value)} writers={data.writers} />
+        </div>
       </div>
-    </PageStack>
+    </div>
   );
 }
 
 function NewRate({ kinds, writers }: { kinds: string[]; writers: { id: number; name: string }[] }) {
-  const { t } = useTranslation('finance');
+  const { t } = useTranslation('hr');
   const save = useNewWriterRate();
   const [forOne, setForOne] = useState<'all' | 'one'>('all');
   const [writer, setWriter] = useState('');
@@ -158,38 +158,45 @@ function NewRate({ kinds, writers }: { kinds: string[]; writers: { id: number; n
       },
       {
         onSuccess: () => {
-          toast.success(t('writers.saved'));
+          toast.success(t('pay.writers.saved'));
           setAmount(null);
         },
-        onError: (error) => toast.error(t(financeError(error))),
+        onError: (error) => toast.error(t(errorKey(error))),
       },
     );
   };
+  const titleId = useId();
   return (
-    <SideCard title={t('writers.new')}>
+    <section
+      aria-labelledby={titleId}
+      className="flex min-w-0 flex-col gap-4 rounded-[26px] border border-hair bg-surface p-5 lg:p-6"
+    >
+      <h2 id={titleId} className="m-0 font-display text-[17px] font-extrabold">
+        {t('pay.writers.new')}
+      </h2>
       <ChoiceGroup
-        legend={t('writers.for')}
+        legend={t('pay.writers.for')}
         look="duo"
         value={forOne}
         onChange={setForOne}
         options={[
-          { value: 'all', label: t('writers.forAll') },
-          { value: 'one', label: t('writers.forOne') },
+          { value: 'all', label: t('pay.writers.forAll') },
+          { value: 'one', label: t('pay.writers.forOne') },
         ]}
       />
       {forOne === 'one' && (
         <SelectField
-          label={t('writers.writer')}
+          label={t('pay.writers.writer')}
           value={writer}
           onChange={setWriter}
           options={[
-            { value: '', label: t('writers.pickWriter') },
+            { value: '', label: t('pay.writers.pickWriter') },
             ...writers.map((person) => ({ value: String(person.id), label: person.name })),
           ]}
         />
       )}
       <ChoiceGroup
-        legend={t('writers.kind')}
+        legend={t('pay.writers.kind')}
         look="pills"
         value={kind}
         onChange={setKind}
@@ -199,15 +206,15 @@ function NewRate({ kinds, writers }: { kinds: string[]; writers: { id: number; n
         }))}
       />
       <AmountField
-        label={t('writers.amount')}
+        label={t('pay.writers.amount')}
         size="lg"
         className="text-end text-[24px] font-extrabold shadow-[inset_0_0_0_2px_var(--primary)]"
-        trailing={<span className="px-3 text-sm text-text-2">{t('currency.toman')}</span>}
+        trailing={<span className="px-3 text-sm text-text-2">{t('pay.writers.currency')}</span>}
         value={amount}
         onChange={setAmount}
       />
-      <LazyDatePicker label={t('writers.starts')} value={starts} onChange={setStarts} />
-      <p className="m-0 text-[12px] leading-6 text-text-2">{t('writers.startsHint')}</p>
+      <LazyDatePicker label={t('pay.writers.starts')} value={starts} onChange={setStarts} />
+      <p className="m-0 text-[12px] leading-6 text-text-2">{t('pay.writers.startsHint')}</p>
       <Button
         size="lg"
         shape="rounded"
@@ -215,8 +222,8 @@ function NewRate({ kinds, writers }: { kinds: string[]; writers: { id: number; n
         disabled={!ready || save.isPending}
         onClick={send}
       >
-        {t('writers.save')}
+        {t('pay.writers.save')}
       </Button>
-    </SideCard>
+    </section>
   );
 }

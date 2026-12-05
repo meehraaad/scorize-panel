@@ -452,6 +452,11 @@
       }
     }
   },
+  "oldCrm": {
+    "notice": "You came here from the old version",
+    "back": "Back to the old version",
+    "close": "Close"
+  },
   "customer": {
     "recordings": {
       "call": "Recorded phone call",
@@ -1521,7 +1526,8 @@
       "commission": "Commission",
       "contract": "Contract",
       "phone": "Phone",
-      "consultations": "Consultations"
+      "consultations": "Consultations",
+      "report": "Report"
     },
     "assign": {
       "title": "{{n}} leads have no owner",
@@ -3340,5 +3346,420 @@
   "phoneLog": {
     "open": "Log a call with {{name}}, {{phone}}",
     "hint": "Open the call log, with the full number"
+  },
+  "report": {
+    "title": "Sales report",
+    "period": "Report range",
+    "periods": {
+      "month": "This month",
+      "last": "Last month",
+      "quarter": "Three months"
+    },
+    "range": "{{from}} to {{to}}",
+    "untilToday": "{{range}}, up to today",
+    "building": "Preparing the report for {{range}}; a few seconds",
+    "updating": "Updating…",
+    "updatedAt": "Numbers below from {{time}}",
+    "export": "Download the whole range’s report as Excel",
+    "sections": {
+      "activity": "Activity",
+      "journey": "The way to a contract",
+      "sales": "Sales and contracts"
+    },
+    "noRate": "—",
+    "billions": "{{n}} billion",
+    "millions": "{{n}} million",
+    "toman": "toman",
+    "funnel": {
+      "kicker": "Conversion funnel · tap a coloured part of the sentence to change the funnel",
+      "from": "From",
+      "to": "to",
+      "start": {
+        "lead": "leads",
+        "consultation": "consultations"
+      },
+      "startOption": {
+        "lead": "Leads",
+        "consultation": "Consultations"
+      },
+      "startHint": {
+        "lead": "From assigning a lead to a contract",
+        "consultation": "From a consultation session to a contract"
+      },
+      "startLabel": "Funnel start",
+      "sourceLabel": "Lead source",
+      "kindLabel": "Consultation kind",
+      "allSources": "all sources",
+      "search": "Search campaigns or sources",
+      "noMatch": "No source has this name.",
+      "groups": {
+        "campaign": "Campaigns",
+        "ads": "Ads",
+        "site": "The site"
+      },
+      "leads": "{{n}} leads",
+      "kinds": {
+        "all": "all consultations",
+        "in_person": "in person",
+        "online": "online",
+        "split": "in person and online, side by side"
+      },
+      "steps": {
+        "assigned": "Leads assigned",
+        "called": "Answered a call",
+        "consulted": "Had a consultation",
+        "all": "All consultations",
+        "in_person": "In-person consultation",
+        "online": "Online consultation"
+      },
+      "drops": {
+        "consulted": "{{n}} leads had no consultation",
+        "won": "{{n}} leads didn’t reach “{{end}}”",
+        "split": "{{inPerson}} in-person and {{online}} online didn’t reach “{{end}}”",
+        "calledSplit": "{{notCalled}} leads not called · {{unanswered}} leads not answered",
+        "kindWon": "{{n}} consultations didn’t reach “{{end}}”",
+        "all": "{{n}} consultations didn’t reach “{{end}}”"
+      },
+      "flags": {
+        "called": "Leads with at least one answered call (or a later step).",
+        "consulted": "Leads who paid for a consultation after they came in (or signed).",
+        "assigned": "Leads given to a seller in this range. The rest of the funnel follows these leads.",
+        "won": "Leads of this group who have signed by today, so it differs from the Contracts card.",
+        "held": "Paid consultations whose session fell in this range.",
+        "consultationWon": "Customers who signed after that session.",
+        "product": "Leads whose customer bought a product after the lead came in.",
+        "writing": "Leads whose customer paid for a writing order after the lead came in.",
+        "consultationEnd": {
+          "contract": "Customers who signed after that session.",
+          "product": "Customers who bought a product after that session.",
+          "writing": "Customers who ordered writing after that session."
+        }
+      },
+      "headline": {
+        "lead": "{{won}} × {{end}} from {{total}} leads",
+        "in_person": "In-person consultation to {{end}}",
+        "online": "Online consultation to {{end}}",
+        "both": "{{won}} × {{end}} from {{total}} consultations held",
+        "all": "{{won}} × {{end}} from {{total}} consultations held"
+      },
+      "pill": "{{kind}} {{rate}}",
+      "insight": {
+        "lead": "The biggest drop is between “{{from}}” and “{{to}}”: {{rate}} of the leads didn’t reach “{{to}}”.",
+        "in_person": "Of {{held}} in-person consultations, {{won}} reached “{{end}}” and {{lost}} didn’t.",
+        "online": "Of {{held}} online consultations, {{won}} reached “{{end}}” and {{lost}} didn’t.",
+        "both": "In-person consultations reached “{{end}}” {{inPerson}} of the time, online ones {{online}}.",
+        "best2": "After the first answered call, {{first}} ({{firstRate}}) and {{second}} ({{secondRate}}) brought the most “{{end}}”.",
+        "best1": "After the first answered call, {{first}} ({{firstRate}}) brought the most “{{end}}”.",
+        "waiting": "{{n}} leads haven’t taken a next step yet.",
+        "all": "One in {{every}} consultations reached “{{end}}”. For in person and online side by side, pick “in person and online, side by side” above.",
+        "allNone": "No consultation in this range reached “{{end}}”."
+      },
+      "aria": {
+        "lead": "Lead funnel: {{assigned}} leads, {{called}} called, {{consulted}} consultations, {{won}} × {{end}}",
+        "kind": "{{kind}} funnel: {{held}} sessions, {{won}} × {{end}}",
+        "both": "Consultation funnel: {{total}} consultations, {{inPerson}} in person with {{inPersonWon}} × {{end}} and {{online}} online with {{onlineWon}} × {{end}}",
+        "leadShort": "Lead funnel: {{assigned}} leads, {{called}} called, {{won}} × {{end}}",
+        "branches": "Lead funnel: {{assigned}} leads, {{called}} answered a call; then {{branches}}; {{won}} × {{end}}",
+        "branch": "{{n}} {{name}}",
+        "all": "Consultation funnel: {{held}} consultations held, {{won}} × {{end}}",
+        "join": ", "
+      },
+      "empty": {
+        "lead": "No leads were assigned in {{range}}",
+        "consultation": "No consultations were held in {{range}}",
+        "text": "This range has nothing to show yet.",
+        "action": "See last month"
+      },
+      "noSource": {
+        "title": "No leads came from “{{name}}” in this range",
+        "text": "Pick a longer range or another source."
+      },
+      "loading": "Loading the funnel",
+      "unknownSourceName": "unknown source",
+      "unknownSource": {
+        "title": "This source wasn’t found",
+        "text": "It may have been deleted, or the link is wrong."
+      },
+      "clearSource": "Show all sources",
+      "tips": {
+        "leads": "{{n}} leads",
+        "consultations": "{{n}} consultations",
+        "ofLeads": "{{rate}} of {{total}} assigned leads",
+        "ofConsultations": "{{rate}} of {{total}} consultations",
+        "band": "From “{{from}}” to “{{to}}”",
+        "reachedLeads": "{{n}} leads went on ({{rate}})",
+        "reachedConsultations": "{{n}} consultations reached “{{end}}” ({{rate}})",
+        "notCalled": "{{n}} leads haven’t been called yet",
+        "unanswered": "{{n}} leads were called but didn’t answer",
+        "byKind": "Consultations by kind",
+        "toContract": "From consultation to {{end}}",
+        "kindShare": "{{kind}}: {{n}} consultations ({{rate}})",
+        "kindWon": "{{kind}}: {{won}} × {{end}} from {{held}} consultations ({{rate}})",
+        "ended": "{{n}} × {{end}}",
+        "ofCalled": "{{rate}} of {{total}} called leads",
+        "branchWon": "{{name}}: {{won}} × {{end}} from {{leads}} leads ({{rate}})",
+        "branchShare": "{{name}}: {{n}} leads ({{rate}})",
+        "people": "{{n}} people",
+        "peopleWon": "{{won}} of {{people}} people reached “{{end}}”"
+      },
+      "endLabel": "Funnel end",
+      "end": {
+        "contract": "contract",
+        "product": "product purchase",
+        "writing": "writing order"
+      },
+      "endHint": {
+        "contract": "A lead or consultation that signed",
+        "product": "A paid product after the start",
+        "writing": "A paid writing order after the start"
+      },
+      "kindHint": {
+        "split": "Two flows next to each other"
+      },
+      "branchColumn": "Next step after the first answered call",
+      "branches": {
+        "consultation": "Consultation",
+        "visit": "Office visit",
+        "follow_up": "Another call or message",
+        "direct": "Straight to “{{end}}”",
+        "none": "No next step yet"
+      },
+      "branchRate": {
+        "rate": "{{rate}} to “{{end}}”",
+        "all": "all “{{end}}”"
+      },
+      "branchNote": {
+        "lost": "{{n}} didn’t",
+        "none": "Not followed up since the first call"
+      },
+      "branchFlags": {
+        "consultation": "Leads whose next step after the first answered call was paying for a consultation.",
+        "visit": "Leads whose next step was a visit to the office.",
+        "follow_up": "Leads whose next step was another call, message or email. An unanswered call isn’t a step.",
+        "direct": "Leads that reached “{{end}}” before any other step.",
+        "none": "Leads with no step since their first answered call, however recent.",
+        "column": "Each called lead once, at the first step it took after its first answered call.",
+        "all": "Every paid consultation held in this range, in person and online.",
+        "allWon": "People who reached “{{end}}” after a consultation; someone with two sessions counts once."
+      }
+    },
+    "consultations": {
+      "title": "Consultations",
+      "subtitle": "Each day, in person and online",
+      "chart": "Consultations per day: {{inPerson}} in person and {{online}} online",
+      "rates": "How many reached a contract",
+      "average": "An online consultation takes <b>{{minutes}} minutes</b> on average",
+      "noAverage": "Online consultations' length isn't recorded yet",
+      "rateCount": "{{n}} contracts",
+      "tipKind": "{{kind}}: {{n}} consultations",
+      "tipTotal": "{{n}} consultations in all",
+      "tipRate": "{{held}} consultations held, {{won}} signed ({{rate}})"
+    },
+    "calls": {
+      "title": "Phone calls",
+      "subtitle": "Total time in this range, and the average call",
+      "incoming": "Incoming",
+      "leads": "Calls to leads",
+      "average": "Average call",
+      "hours": "{{hours}} h {{minutes}} min",
+      "minutes": "{{minutes}} min",
+      "chart": "Total call time: incoming {{incoming}}, to leads {{leads}}",
+      "notRecorded": "Call counts and times don't come from the phone system yet; this fills in once it's connected."
+    },
+    "split": {
+      "title": "Incoming calls: new and existing customers",
+      "chip": "Awaiting a decision",
+      "line": "New {{new}} · existing {{old}}",
+      "aria": "{{new}} new customers and {{old}} existing customers",
+      "note": "The sales manager called this split meaningless; it stays faded until decided."
+    },
+    "contracts": {
+      "title": "Contracts",
+      "won": "signed",
+      "cancelled": "{{n}} contracts cancelled",
+      "chart": "Contracts per day: {{won}} signed and {{cancelled}} cancelled",
+      "legend": "Red number: contracts cancelled that day",
+      "week": "Week of {{day}}",
+      "tipWon": "{{n}} contracts signed",
+      "tipCancelled": "{{n}} contracts cancelled"
+    },
+    "money": {
+      "title": "Contract amounts",
+      "collectedShare": "collected",
+      "total": "Total",
+      "collected": "Collected",
+      "left": "Left",
+      "chart": "{{rate}} of the contract amounts collected",
+      "currentPeriod": "Current period",
+      "comparisonPeriod": "Comparison period",
+      "missingRates": "{{period}} — {{currencies}} amounts are excluded from the totals because exchange rates are missing.",
+      "tipLine": "{{label}}: {{amount}} toman",
+      "tipNote": "The contracts signed in this range, and the instalments of those contracts paid so far."
+    },
+    "products": {
+      "title": "Product sales",
+      "chart": "Product sales per day, {{from}} to {{to}}",
+      "best": "Best: {{day}}, {{amount}}",
+      "tipDay": "Product sales: {{amount}} toman",
+      "days": "Sales each day",
+      "previousDay": "Previous day",
+      "nextDay": "Next day",
+      "closeDay": "Close this day"
+    },
+    "phone": {
+      "button": "{{label}}, {{range}}",
+      "other": "Another range",
+      "from": "From",
+      "to": "To",
+      "show": "Show the report",
+      "close": "Close",
+      "days": ", {{range}}",
+      "tooLong": "At most {{n}} days"
+    },
+    "percent": "{{n}}%",
+    "clock": "{{minutes}}:{{seconds}}",
+    "notRecorded": "Not recorded yet",
+    "listJoin": ", ",
+    "tooLong": "A report covers at most {{n}} days. Choose a shorter range.",
+    "currencies": {
+      "e": "euro",
+      "u": "US dollar",
+      "c": "Canadian dollar",
+      "p": "pound"
+    },
+    "rangeProblem": {
+      "invalid": "This range has a day that doesn’t exist. Pick both days again.",
+      "reversed": "The last day is before the first. Fix the range.",
+      "futureStart": "The first day hasn’t come yet. Pick a range that starts today or earlier."
+    },
+    "error": {
+      "title": "The report didn’t load",
+      "failed": "Check your internet connection and try again.",
+      "refused": "This range or filter wasn’t accepted. Pick another range.",
+      "busy": "This range’s report is being prepared. Try again in a few seconds.",
+      "forbidden": "You don’t have access to the sales report.",
+      "code": "If it keeps happening, give support this code:",
+      "retry": "Try again",
+      "stale": "Updating the report failed. The numbers below are from the last load.",
+      "buildFailed": "This range’s report couldn’t be built. Try again in a minute."
+    },
+    "journey": {
+      "subtitle": "The {{n}} contracts signed in this range, from first touch to signing",
+      "median": "Median",
+      "typical": "Typical average",
+      "days": "days",
+      "empty": "No contracts were signed in this range.",
+      "time": {
+        "title": "How long it took",
+        "subtitle": "From the first touch to the contract's day",
+        "outliers": "{{n}} outlying contracts ({{over}}) set apart",
+        "outliersHint": "Contracts that took far longer than usual aren't in the typical average, but they are in the chart.",
+        "overDays": "over {{n}} days",
+        "overMonths": "over {{n}} months",
+        "overYears": "over {{n}} years",
+        "customerDays": "{{n}} days",
+        "buckets": {
+          "week": "Up to 7 days",
+          "month": "8–30 days",
+          "quarter": "1–3 months",
+          "half": "3–6 months",
+          "year": "6–12 months",
+          "two_years": "1–2 years",
+          "more": "Over 2 years"
+        },
+        "tip": "{{n}} contracts",
+        "tipOutliers": "{{n}} outlying",
+        "chart": "Contracts by time from the first touch: {{list}}",
+        "chartItem": "{{label}}: {{n}}",
+        "stripes": "Striped: outlying, in the chart but not in the typical average",
+        "lastLead": "From the last lead to the contract",
+        "lastLeadValue": "median <b>{{median}}</b> days · typical average <b>{{typical}}</b> days",
+        "definition": "First touch: the earliest of the account's creation, the first lead, the first contact, a campaign sign-up, a paid consultation and an office visit."
+      },
+      "touches": {
+        "title": "How many touches to a contract",
+        "subtitle": "Every answered call, message, consultation and visit up to the contract's day",
+        "unit": "touches",
+        "most": "{{n}}+",
+        "tip": "{{label}} touches: {{n}} contracts",
+        "tipMost": "{{n}} touches or more: {{count}} contracts",
+        "chart": "Contracts by number of touches, from {{from}} to 10 or more; median {{median}}",
+        "mix": "Per contract, on average",
+        "mixChart": "Touches per contract: {{list}}",
+        "mixItem": "{{n}} {{kind}}",
+        "kinds": {
+          "calls": "calls",
+          "messages": "messages",
+          "consultations": "consultations",
+          "incoming": "incoming calls",
+          "visits": "visits"
+        },
+        "unanswered": "Besides, <b>{{n}}</b> unanswered attempts per contract; not counted as touches."
+      }
+    },
+    "compare": {
+      "title": "Compare with",
+      "with": "Compare with:",
+      "off": "Compare",
+      "choices": {
+        "none": "No comparison",
+        "previous": "Previous period",
+        "year": "Same days last year",
+        "range": "Another range"
+      },
+      "short": {
+        "none": "No comparison",
+        "previous": "Previous period",
+        "year": "Last year",
+        "range": "Another range"
+      },
+      "hints": {
+        "none": "This range only",
+        "previous": "As many days, right before this range",
+        "previousDays": "{{range}}, right before this range",
+        "year": "The same days, a year earlier",
+        "range": "Choose two days (at most 366 days)"
+      },
+      "word": {
+        "previous": "Before",
+        "year": "Last year",
+        "range": "Other range"
+      },
+      "name": {
+        "previous": "the previous period",
+        "year": "last year",
+        "range": "the other range"
+      },
+      "before": "{{word}}: {{value}}",
+      "against": "{{range}}, against {{other}}",
+      "thisRange": "This range: {{range}}",
+      "same": "No change",
+      "points": "{{n}} pts",
+      "days": "{{n}} days",
+      "aria": {
+        "up": "{{text}} more than {{other}}",
+        "down": "{{text}} less than {{other}}",
+        "same": "No change from {{other}}"
+      },
+      "better": "▲ Better",
+      "worse": "▼ Worse",
+      "meaning": "Colour means better or worse, not up or down: more cancellations are red, a shorter way to a contract green.",
+      "ghost": "Faint column: the same day of {{other}}",
+      "dashed": "Dashed: {{other}}",
+      "dashedStep": "Dashed bar: the same step in {{other}}",
+      "rangeNote": "At most {{n}} days. Days are matched in order: day 1 with day 1.",
+      "show": "Show comparison",
+      "problems": {
+        "invalid": "The compared range has no valid days. Choose both days again.",
+        "reversed": "In the compared range, the last day is before the first.",
+        "futureStart": "The compared range hasn't started yet. Choose one that starts today or earlier.",
+        "tooLong": "The compared range is at most {{n}} days. Choose a shorter one."
+      }
+    },
+    "exportState": {
+      "working": "Preparing the Excel file…",
+      "failed": "The Excel file couldn’t be prepared. Try again.",
+      "busy": "The Excel file isn’t ready yet. Try again in a few minutes."
+    }
   }
 }

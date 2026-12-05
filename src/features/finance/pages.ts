@@ -7,7 +7,6 @@ export interface FinanceSection {
     | 'flow'
     | 'currency'
     | 'templates'
-    | 'writers'
     | 'partners';
   /** Relative to the panel root (`/finance`). */
   to: string;
@@ -34,8 +33,8 @@ export function assetView(
 ) {
   if (asked === 'accounts' && accounts) return 'accounts';
   if (asked === 'stores' && (reports || managesAll)) return 'stores';
-  if (reports) return 'all';
-  return managesAll ? 'stores' : 'accounts';
+  // One page: everything by default for whoever sees holdings, else the money alone.
+  return reports || managesAll ? 'all' : 'accounts';
 }
 const ANY = [...TRANSACTION_KEYS] as const;
 
@@ -63,12 +62,11 @@ export const ASSET_SECTIONS = [
 /** Owners close a month and split its profit (lang `MonthClose`). */
 export const CLOSE_KEY = 'can_close_month';
 
-/** «تنظیمات» (from the account menu): the main currency and rates, the bank-SMS templates, the
- * writers' rates, and the partners and their shares. */
+/** «تنظیمات» (from the account menu): the main currency and rates, the bank-SMS templates, and the
+ * partners and their shares. Writers' rates are in HR («حقوق و پاداش» → «نویسنده‌ها»). */
 export const SETTINGS_SECTIONS = [
   { id: 'currency', to: 'settings', permission: ANY },
   { id: 'templates', to: 'settings/templates', permission: ALL_ACCOUNTS },
-  { id: 'writers', to: 'settings/writers', permission: EXPENSES },
   { id: 'partners', to: 'settings/partners', permission: [REPORTS, CLOSE_KEY] },
 ] as const satisfies readonly FinanceSection[];
 

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
-import { withoutExecutivePanel } from '@/mocks/handlers';
 import '@/test/server';
 
 const MARYAM = 2; // supervisor (src/mocks/supervisor.ts)
@@ -13,13 +12,11 @@ describe('supervisor reports and CSV import', () => {
     localStorage.clear();
     await i18n.changeLanguage('fa');
     localStorage.setItem('scorize.mock.session', String(MARYAM));
-    // Her case files open here only without the executive panel (panels/supervisor/toExecutive.ts).
-    withoutExecutivePanel(MARYAM);
   });
 
   it('reports the month: numbers, chart, countries, follow-ups', async () => {
     const user = userEvent.setup();
-    renderApp('/supervisor/reports');
+    renderApp('/executive/reports');
     expect(await screen.findByRole('heading', { name: 'گزارش‌ها', level: 1 })).toBeInTheDocument();
     const summary = screen.getByRole('region', { name: 'خلاصه‌ی بازه' });
     expect(within(summary).getByText('اپلای ارسال‌شده')).toBeInTheDocument();
@@ -38,7 +35,7 @@ describe('supervisor reports and CSV import', () => {
     );
     expect(
       screen.getByRole('link', { name: 'دیدن پرونده‌هایی که ربات‌شان خاموش است' }),
-    ).toHaveAttribute('href', '/supervisor/files?bot=off');
+    ).toHaveAttribute('href', '/executive/customers');
     expect(screen.getByRole('link', { name: 'خروجی اکسل' })).toHaveAttribute(
       'href',
       '/api/supervisor/v1/reports/export/?period=month',
@@ -55,7 +52,7 @@ describe('supervisor reports and CSV import', () => {
   it('imports results from a CSV after showing what changes', async () => {
     // Let a wrong file through the picker, as a drop would.
     const user = userEvent.setup({ applyAccept: false });
-    renderApp('/supervisor/files');
+    renderApp('/executive/customers');
     await user.click(await screen.findByRole('button', { name: 'ورود نتایج از CSV' }));
     const dialog = await screen.findByRole('dialog', { name: 'ورود نتایج از CSV' });
 
@@ -92,7 +89,7 @@ describe('supervisor reports and CSV import', () => {
     if (close) await user.click(close);
 
     // The case shows the new results.
-    renderApp('/supervisor/files/1240/applications');
+    renderApp('/executive/customers/1240/desk/applications');
     expect(await screen.findByText('Uppsala University')).toBeInTheDocument();
   });
 });

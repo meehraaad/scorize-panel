@@ -69,6 +69,15 @@ versions V6/V7 for the applicant panel.
   that invoice (`contract/payment/Purchase.tsx`). A dialog that lives in the search (`?sell=`, `?sold=`)
   goes on a route with `shouldRevalidate: keepOnSearchChange` (`lib/router/lazyPage.ts`), so opening it
   doesn't refetch the page under it.
+- **The sales report** («گزارش فروش», `features/sales/report/`; lang docs/sales-report): one page at
+  `/sales/manager/report` and `/founders/sales-report`; its whole view lives in the address
+  (`reportFilterOf` / `reportSearchOf`), so both routes use `keepOnSearchChange` and `reportPageQuery`. The
+  funnel's filter is its title (`FunnelFilter`), its chart pure geometry (`funnelGeometry.ts`); rates and
+  averages are worked out here from the server's counts. A range past 366 days isn't asked for (`tooLong`).
+  A cold report is polled on 202 (`ReportBuilding`), stale numbers every 3 s for a minute (`staleReport.ts`),
+  never in a hidden tab. The branching funnel, the journey (`Journey.tsx`) and the comparison (`ComparePicker`,
+  `compare.tsx`; a delta's colour says better or worse, `goodWhen`) draw with the shared `components/charts/`
+  (`Histogram`, `StackBar`, `Ghost`, `Delta`, the funnel).
 - **Links from API data** go through `safeHref()` (`src/lib/url.ts`). The CSP (`security-headers.conf`)
   allows no inline scripts except the hashed boot script in `index.html`.
 

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
-import { withoutExecutivePanel } from '@/mocks/handlers';
 import '@/test/server';
 import { toasts } from '@/test/toasts';
 
@@ -14,6 +13,8 @@ vi.mock('@/lib/applicant/onServer', async (original) => {
 });
 
 const MARYAM = 2; // supervisor with can_assign_supervisor (src/mocks/handlers.ts)
+// Her case's customer page in the executive panel (the mock serves it under the case's id).
+const SARA = '/executive/customers/1240';
 
 describe('client services (SVC2)', () => {
   beforeEach(async () => {
@@ -24,8 +25,7 @@ describe('client services (SVC2)', () => {
 
   it('lists the case services and hands the visa to the visa team', async () => {
     const user = userEvent.setup();
-    withoutExecutivePanel(MARYAM); // case files open here only without it
-    renderApp('/supervisor/files/1240');
+    renderApp(`${SARA}/reports`);
     const card = await screen.findByRole('region', { name: 'خدمت‌ها' });
     const rows = within(card).getAllByRole('listitem');
     expect(rows.map((row) => row.textContent)).toEqual([
@@ -58,11 +58,7 @@ describe('client services (SVC2)', () => {
   });
 
   it('opens a tab per service with its owner, stages and tool (SVC9)', async () => {
-    const user = userEvent.setup();
-    withoutExecutivePanel(MARYAM); // case files open here only without it
-    renderApp('/supervisor/files/1240');
-    const nav = await screen.findByRole('navigation', { name: 'خدمت‌های این پرونده' });
-    await user.click(within(nav).getByRole('link', { name: /ویزا · کانادا/ }));
+    renderApp(`${SARA}/desk/124050`);
 
     const tab = await screen.findByRole('region', { name: 'ویزا · کانادا' });
     expect(within(tab).getByText('بی‌مسئول')).toBeInTheDocument();
@@ -74,8 +70,7 @@ describe('client services (SVC2)', () => {
 
   it('an admission tab lists its country’s applications and adds one for that country', async () => {
     const user = userEvent.setup();
-    withoutExecutivePanel(MARYAM); // case files open here only without it
-    renderApp('/supervisor/files/1240/services/124001');
+    renderApp(`${SARA}/desk/124001`);
     const tool = await screen.findByRole('region', { name: 'اپلای‌های آلمان' });
     const before = within(tool).getAllByRole('row').length;
     await user.click(within(tool).getByRole('button', { name: 'افزودن اپلای' }));
@@ -103,8 +98,7 @@ describe('client services (SVC2)', () => {
 
   it('moves a visa service to another stage and shows its visa results (SVC4)', async () => {
     const user = userEvent.setup();
-    withoutExecutivePanel(MARYAM); // case files open here only without it
-    renderApp('/supervisor/files/1240');
+    renderApp(`${SARA}/reports`);
     const card = await screen.findByRole('region', { name: 'خدمت‌ها' });
     expect(within(card).getAllByText('مدارک ویزا')).toHaveLength(2);
     await user.click(within(card).getByRole('button', { name: 'مرحله‌ی ویزا · آلمان' }));
@@ -127,7 +121,7 @@ describe('client services (SVC2)', () => {
   });
 
   it('lists the services the supervisor owns, unread first (SVC4)', async () => {
-    renderApp('/supervisor/services');
+    renderApp('/executive/services');
     const list = await screen.findByRole('region', { name: 'خدمت‌هایی که مسئولشان هستید' });
     const rows = within(list).getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('سارا محمدی');
@@ -183,8 +177,7 @@ describe('client services (SVC2)', () => {
   });
 
   it('shows the admission stage, read from the case, without a stage button (SVC6)', async () => {
-    withoutExecutivePanel(MARYAM); // case files open here only without it
-    renderApp('/supervisor/files/1240');
+    renderApp(`${SARA}/reports`);
     const card = await screen.findByRole('region', { name: 'خدمت‌ها' });
     expect(within(card).getAllByText('اپلای')).toHaveLength(2);
     expect(within(card).queryByRole('button', { name: 'مرحله‌ی پذیرش · کانادا' })).toBeNull();
@@ -192,8 +185,7 @@ describe('client services (SVC2)', () => {
 
   it('records a visa result and the visa service moves on', async () => {
     const user = userEvent.setup();
-    withoutExecutivePanel(MARYAM); // case files open here only without it
-    renderApp('/supervisor/files/1240');
+    renderApp(`${SARA}/reports`);
     const card = await screen.findByRole('region', { name: 'خدمت‌ها' });
     await user.click(within(card).getByRole('button', { name: 'مرحله‌ی ویزا · کانادا' }));
     const dialog = await screen.findByRole('dialog', { name: 'مرحله‌ی ویزا · کانادا' });

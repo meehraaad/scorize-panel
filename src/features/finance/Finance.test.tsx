@@ -326,6 +326,51 @@ describe('finance panel', () => {
     server.events.removeAllListeners();
   });
 
+  it('walks through the iPhone guide, with the pairing code on its step', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/accounts/1?section=phones');
+    const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
+    await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
+    await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
+    const code = await within(phones).findByRole('region', { name: 'کد اتصال گوشی' });
+    await user.click(within(code).getByRole('button', { name: 'راهنمای تصویری' }));
+    const guide = await screen.findByRole('dialog', { name: 'راهنمای اتصال آیفون' });
+    expect(within(guide).getByText('مرحلهٔ ۱ از ۶')).toBeInTheDocument();
+    // Not signed yet: no download, the way round instead.
+    expect(await within(guide).findByText(/فایل میانبر هنوز آماده نیست/)).toBeInTheDocument();
+    expect(within(guide).queryByRole('link', { name: 'دانلود میانبر' })).toBeNull();
+    expect(within(guide).getByRole('button', { name: 'قبلی' })).toBeDisabled();
+    await user.click(within(guide).getByRole('button', { name: 'بعدی' }));
+    await user.click(within(guide).getByRole('button', { name: 'بعدی' }));
+    expect(
+      within(guide).getByRole('heading', { name: 'کد اتصال را وارد کنید' }),
+    ).toBeInTheDocument();
+    expect(within(guide).getByLabelText('کد اتصال')).toHaveTextContent('4829 1736');
+    await user.click(within(guide).getByRole('button', { name: 'بعدی' }));
+    await user.click(within(guide).getByRole('button', { name: 'بعدی' }));
+    await user.click(within(guide).getByRole('button', { name: 'بعدی' }));
+    await user.click(within(guide).getByRole('button', { name: 'تمام' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'راهنمای اتصال آیفون' })).toBeNull();
+    });
+  });
+
+  it('downloads the signed Shortcut from the guide once it is there', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    server.use(
+      http.head('/api/finance/v1/devices/shortcut/', () => new HttpResponse(null, { status: 200 })),
+    );
+    renderApp('/finance/accounts/1?section=phones');
+    const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
+    await user.click(within(phones).getByRole('button', { name: 'راهنمای اتصال آیفون' }));
+    const guide = await screen.findByRole('dialog', { name: 'راهنمای اتصال آیفون' });
+    const link = await within(guide).findByRole('link', { name: 'دانلود میانبر' });
+    expect(link).toHaveAttribute('href', '/api/finance/v1/devices/shortcut/');
+    expect(link).toHaveAttribute('download', 'scorize-sms.shortcut');
+  });
+
   it('adds other accounts to a new phone only when asked', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);

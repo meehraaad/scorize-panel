@@ -30,6 +30,12 @@ export const customerWorkspaceRoute: RouteObject = {
           loader: load('desk'),
         },
         {
+          // «همه‌ی اپلای‌ها و ایمیل‌ها» of an admission tab (the old case file's applications tab).
+          path: 'applications',
+          ...lazyPage(() => import('@/features/supervisor/CaseApplicationsPage')),
+          loader: load('applications'),
+        },
+        {
           path: ':service',
           ...lazyPage(() => import('./DeskServicePage')),
           loader: load('service'),
@@ -66,7 +72,7 @@ export const customerWorkspaceRoute: RouteObject = {
     },
     {
       path: 'reports',
-      ...lazyPage(() => import('./CustomerReportsPage')),
+      ...lazyPage(() => import('./CustomerReportsPage'), ['notes']),
       loader: load('reports'),
     },
   ],

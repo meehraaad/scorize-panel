@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { api } from '@/lib/api/client';
+import { api, API_BASE } from '@/lib/api/client';
 import { monthRange, type CalendarKind } from '@/lib/calendar';
 
 /**
@@ -444,6 +444,26 @@ export const devicesQuery = queryOptions({
   queryFn: ({ signal }) => api<Device[]>(`${FINANCE_API}/devices/`, { signal }),
 });
 
+/**
+ * The signed «اسکورایز پیامک» Shortcut (lang `devices.ShortcutView`; the test copy on the build
+ * server). A plain link, so Safari on the iPhone saves it and opens it in Shortcuts.
+ */
+export const shortcutHref = `${API_BASE}${FINANCE_API}/devices/shortcut/`;
+
+/** Whether the signed file is there yet (404 `shortcut_missing` until it is signed on a Mac). */
+export const shortcutReadyQuery = queryOptions({
+  queryKey: [...DEVICES_KEY, 'shortcut'],
+  queryFn: async ({ signal }) => {
+    const response = await fetch(shortcutHref, {
+      method: 'HEAD',
+      credentials: 'same-origin',
+      signal,
+    });
+    return response.ok;
+  },
+  staleTime: Infinity,
+});
+
 /** One forwarded bank SMS (lang `BankSms`): never its text in a list. */
 export interface BankSms {
   id: number;
@@ -736,14 +756,20 @@ export interface HandoverOption extends HandoverSide {
 }
 
 /**
- * Cash given from one box to another of the same currency. It waits until the receiver says they
- * got it; only then does the money move. `rate` (tomans per unit that day) is only for the record.
+ * «انتقال»: money moved between any two of our wallets (cash boxes, bank accounts), in one currency
+ * or exchanged into another (`received`, in `to_currency`). It waits until the receiver says they
+ * got it (between two of the recorder's own wallets it moves at once). `rate` (tomans per unit that
+ * day) is only for the record.
  */
 export interface Handover {
   id: number;
   state: HandoverState;
+  /** In the giver's unit (`currency`). */
   amount: number;
   currency: Currency;
+  /** What the receiver got, in its unit (`to_currency`); `amount` in one currency. */
+  received: number;
+  to_currency: Currency;
   from: HandoverSide;
   to: HandoverSide;
   rate: number | null;

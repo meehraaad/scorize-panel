@@ -52,13 +52,15 @@
         "assistant": "دستیار تحلیلی",
         "messages": "پیام‌ها",
         "access": "دسترسی‌ها",
-        "siteHealth": "سلامت سایت"
+        "siteHealth": "سلامت سایت",
+        "salesReport": "گزارش فروش"
       },
       "tabs": {
         "assistant": "دستیار",
         "messages": "پیام‌ها",
         "access": "دسترسی",
-        "siteHealth": "سلامت سایت"
+        "siteHealth": "سلامت سایت",
+        "salesReport": "گزارش فروش"
       },
       "description": "دستیار تحلیلی، پیام‌ها و دسترسی‌ها"
     },

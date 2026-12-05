@@ -22,7 +22,8 @@ import { ON_SERVER } from '@/lib/applicant/onServer';
 import { queryClient } from '@/lib/api/queryClient';
 import { FOUNDERS_PERMISSION, MESSAGES_PERMISSIONS, hasPermission } from '@/lib/auth/roles';
 import { START_PATH, sessionQuery, useUser, type SessionUser } from '@/lib/auth/session';
-import { idParam, lazyPage } from '@/lib/router/lazyPage';
+import { idParam, keepOnSearchChange, lazyPage } from '@/lib/router/lazyPage';
+import { reportPageQuery } from '@/features/sales/report/api';
 import type { NavItem, PanelDefinition } from '../types';
 
 const assistantPage = () => import('@/features/assistant/AssistantPage');
@@ -37,6 +38,8 @@ export function managementHome(user: SessionUser) {
   if (ON_SERVER.accessPage && user.is_superuser) return '/founders/access';
   if (ON_SERVER.siteHealth && hasPermission(user, FOUNDERS_PERMISSION))
     return '/founders/site-health';
+  if (ON_SERVER.salesReport && hasPermission(user, FOUNDERS_PERMISSION))
+    return '/founders/sales-report';
   return null;
 }
 
@@ -72,6 +75,18 @@ const NAVIGATION: NavItem[] = [
           to: 'site-health',
           label: 'panels.founders.nav.siteHealth',
           tab: 'panels.founders.tabs.siteHealth',
+          icon: 'chart',
+          permission: FOUNDERS_PERMISSION,
+        } satisfies NavItem,
+      ]
+    : []),
+  ...(ON_SERVER.salesReport
+    ? [
+        {
+          id: 'sales-report',
+          to: 'sales-report',
+          label: 'panels.founders.nav.salesReport',
+          tab: 'panels.founders.tabs.salesReport',
           icon: 'chart',
           permission: FOUNDERS_PERMISSION,
         } satisfies NavItem,
@@ -148,6 +163,20 @@ export const foundersPanel: PanelDefinition = {
             ...lazyPage(() => import('@/features/site-health/SiteHealthPage'), ['telemetry'], {
               guard: assistantOnly,
               data: () => [siteHealthQuery()],
+              skeleton: 'dashboard',
+            }),
+          },
+        ]
+      : []),
+    // «گزارش فروش»: the sales manager's report page (lang docs/sales-report), for the founders.
+    ...(ON_SERVER.salesReport
+      ? [
+          {
+            path: 'sales-report',
+            shouldRevalidate: keepOnSearchChange,
+            ...lazyPage(() => import('@/features/sales/report/SalesReportPage'), ['sales'], {
+              guard: assistantOnly,
+              data: ({ request }) => [reportPageQuery(new URL(request.url).searchParams)],
               skeleton: 'dashboard',
             }),
           },

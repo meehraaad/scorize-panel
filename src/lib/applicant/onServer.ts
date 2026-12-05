@@ -54,7 +54,7 @@ export type ServerFeature =
   | 'clientErrors'
   | 'siteHealth'
   | 'acquisition'
-  | 'supervisorRetired';
+  | 'salesReport';
 
 const DEFAULTS: Record<ServerFeature, boolean> = {
   /** Voice messages in tickets: Django checks audio attachments (shamrad/lang `common/uploads.py`). */
@@ -68,12 +68,12 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
   siteHealth: false,
   acquisition: false,
   /**
-   * The supervisor panel is retired for everyone in the executive panel: it leaves their switcher
-   * and its pages open in the executive panel. Needs lang's one set of supervisor and executive
-   * tasks (`api/staff/v1/panels.py` `SAME_TASKS`), or the system's supervisor tasks would be
-   * missing from the executive lists. Off: both panels, as before.
+   * «گزارش فروش» (lang docs/sales-report/PLAN.md): the manager's «گزارش» tab and the founders'
+   * menu item, on `GET /sales/v1/manager/report/` and its `export/` (lang `feat/sales-report`).
+   * Needs `makemigrations apply` + `migrate` (`Contract.terminated_at`); deploy Django first. Off:
+   * no tab and no menu item.
    */
-  supervisorRetired: false,
+  salesReport: true,
   /**
    * `GET /supervisor/v1/services/mine/`: the services a supervisor or visa expert owns (lang
    * `claude/ecstatic-edison-jzr50i`, docs/client-services.md phase 4), behind Django's

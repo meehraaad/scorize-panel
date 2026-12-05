@@ -29,8 +29,6 @@ const CODES = [
   'no_rate',
   'already_paid',
   'recurring_off',
-  'rate_exists',
-  'used',
   'duplicate',
   'unread',
   'other_account',

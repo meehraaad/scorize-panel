@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
 import { payWriter } from '@/mocks/financeBoard';
 import { renderApp } from '@/test/renderApp';
-import '@/test/server';
+import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 
 const AMIR = 6; // every finance key (src/mocks/finance*.ts)
@@ -85,12 +86,61 @@ describe('the redesigned finance panel', () => {
     expect(within(ledger).getByText('پیامک بانک', { exact: false })).toBeInTheDocument();
   });
 
+  it('shows an account below zero calmly: a tile to look at and the reason on its page', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('/api/finance/v1/overview/', () =>
+        HttpResponse.json({
+          main_currency: 'usd',
+          total: 9_000,
+          missing_rates: [],
+          month: '1405-09',
+          accounts: [
+            {
+              account: {
+                id: 1,
+                name: 'ملت، حساب اصلی',
+                title: 'ملت، حساب اصلی',
+                bank: 'ملت',
+                tail: '4421',
+                currency: 'toman',
+              },
+              holder: { id: 16, name: 'امیر عابدی' },
+              balance: -18_400_000,
+              in_main: -153,
+              in: 88_000_000,
+              out: 121_000_000,
+              check: 'ok',
+              difference: null,
+              gap: null,
+              last_sms_at: null,
+              phones: 1,
+              sellable: true,
+              auto_settle: false,
+              auto_settle_max: 0,
+              is_default: true,
+              open_asks: 0,
+              trend: [43_000_000, 20_000_000, -18_400_000],
+            },
+          ],
+          cash: { currencies: [], holders: [], waiting: [], give_from: [], give_to: [] },
+        }),
+      ),
+    );
+    loginAs(AMIR);
+    renderApp('/finance/accounts?view=accounts');
+    const needs = await screen.findByRole('region', { name: 'منتظر نگاه شما' });
+    await user.click(within(needs).getByRole('link', { name: /«ملت، حساب اصلی» زیر صفر است/ }));
+    expect(
+      await screen.findByRole('heading', { name: /زیر صفر است/, level: 2 }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /به .*۱۸٬۴۰۰٬۰۰۰.* امروز رسید/ })).toBeInTheDocument();
+  });
+
   it('sends the old addresses to the new pages', async () => {
     loginAs(AMIR);
     renderApp('/finance/cash');
-    expect(
-      await screen.findByRole('heading', { name: 'حساب‌ها و صندوق‌ها', level: 1 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'دارایی‌ها', level: 1 })).toBeInTheDocument();
   });
 
   it('forecasts the month’s end and reminds a seller of a late instalment', async () => {
