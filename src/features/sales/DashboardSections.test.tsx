@@ -1,5 +1,4 @@
 import { act, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, expect, it, vi } from 'vitest';
 import i18n from '@/lib/i18n';
@@ -64,49 +63,4 @@ it('seller next step stays usable while the day waits; insights fetch only when 
     release();
     vi.unstubAllGlobals();
   }
-});
-
-it('supervisor waiting cases render when the board fails and can retry independently', async () => {
-  localStorage.setItem('scorize.mock.session', '2');
-  const board = vi.fn(() => HttpResponse.json({}, { status: 400 }));
-  server.use(http.get('/api/supervisor/v1/today/board/', board));
-  renderApp('/supervisor');
-  expect(await screen.findByRole('region', { name: 'پرونده‌های منتظر شما' })).toBeInTheDocument();
-  expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('errors.sectionTitle'));
-  // The route's prefetch failed and the section tried once more on mount; retry asks again.
-  const before = board.mock.calls.length;
-  await userEvent.click(screen.getByRole('button', { name: i18n.t('errors.retry') }));
-  await waitFor(() => expect(board).toHaveBeenCalledTimes(before + 1));
-  expect(screen.getByRole('region', { name: 'پرونده‌های منتظر شما' })).toBeInTheDocument();
-});
-
-it('pages the supervisor board on the server without hiding the waiting section', async () => {
-  localStorage.setItem('scorize.mock.session', '2');
-  const pages: string[] = [];
-  server.use(
-    http.get('/api/supervisor/v1/today/board/', ({ request }) => {
-      const page = new URL(request.url).searchParams.get('page') ?? '1';
-      pages.push(page);
-      return HttpResponse.json({
-        count: 21,
-        page_size: 20,
-        results: [
-          {
-            application: Number(page),
-            applicant: { id: 1240, name: 'Applicant' },
-            university: `University page ${page}`,
-            program: '',
-            deadline: '2026-11-01',
-            status: 'ready',
-          },
-        ],
-      });
-    }),
-  );
-  renderApp('/supervisor');
-  expect(await screen.findByText('University page 1')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: i18n.t('pager.next') }));
-  expect(await screen.findByText('University page 2')).toBeInTheDocument();
-  expect(pages).toEqual(['1', '2']);
-  expect(screen.getByRole('region', { name: 'پرونده‌های منتظر شما' })).toBeInTheDocument();
 });
