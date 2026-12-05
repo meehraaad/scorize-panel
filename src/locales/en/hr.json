@@ -82,7 +82,8 @@
     "views": {
       "list": "List",
       "chart": "Org chart",
-      "teams": "Teams"
+      "teams": "Teams",
+      "moves": "Joining and leaving"
     }
   },
   "chart": {
@@ -151,8 +152,6 @@
     "cancelled": "Cancelled"
   },
   "moves": {
-    "title": "Joining and leaving",
-    "subtitle": "Each step is a task for whoever does it; tick it to close it",
     "filter": "Show",
     "all": "All",
     "empty": "No joining or leaving under way."
