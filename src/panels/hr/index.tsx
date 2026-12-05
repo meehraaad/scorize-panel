@@ -38,6 +38,7 @@ import {
   plansQuery,
   resultsQuery,
   rulesQuery,
+  writerRatesQuery,
 } from '@/features/hr/pay/api';
 import { hrPath } from '@/features/hr/paths';
 import { teamQuery, teamsQuery } from '@/features/hr/teams/api';
@@ -308,6 +309,14 @@ export const hrPanel: PanelDefinition = {
           ...lazyPage(() => import('@/features/hr/pay/PlanPage'), [], {
             data: () => [plansQuery, catalogQuery, optionsQuery],
             skeleton: 'detail',
+          }),
+        },
+        // What a writer earns per delivered order (moved from finance; finance still pays it).
+        {
+          path: 'writers',
+          ...lazyPage(() => import('@/features/hr/pay/WritersPage'), [], {
+            data: () => [writerRatesQuery],
+            skeleton: 'list',
           }),
         },
         // The month's pay and the settings once had their own pages: both are on «ماه» now.

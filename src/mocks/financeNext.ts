@@ -1,16 +1,9 @@
 import { http, HttpResponse } from 'msw';
-import type {
-  Asset,
-  AssetPrice,
-  CloseData,
-  CloseItem,
-  Partner,
-  WriterRate,
-} from '@/features/finance/nextApi';
+import type { Asset, AssetPrice, CloseData, CloseItem, Partner } from '@/features/finance/nextApi';
 import { forbidden, storage } from './session';
 
 /**
- * The finance redesign's next phases (lang `NEXT-PLAN.md`): writers' rates, a pasted bank SMS,
+ * The finance redesign's next phases (lang `NEXT-PLAN.md`): a pasted bank SMS,
  * holdings and the net worth, and a month's close. In-memory, reset with the session; Amir (a
  * superuser) holds every key, Fatemeh only reads the reports.
  */
@@ -22,7 +15,6 @@ const owner = () => me() === AMIR;
 const reader = () => me() === AMIR || me() === FATEMEH;
 const conflict = (code: string) => HttpResponse.json({ detail: code, code }, { status: 409 });
 
-let rates: WriterRate[] = [];
 let assets: Asset[] = [];
 let prices: AssetPrice[] = [];
 let partners: Partner[] = [];
@@ -33,35 +25,6 @@ let pasted: string[] = [];
 let nextId = 9000;
 
 export function resetFinanceNextMocks() {
-  rates = [
-    {
-      id: 1,
-      writer: null,
-      kind: 'sop',
-      amount: 4_000_000,
-      starts: '2025-01-01',
-      by: 'امیر',
-      at: '2025-01-01T08:00:00Z',
-    },
-    {
-      id: 2,
-      writer: { id: 41, name: 'مینا نویسنده' },
-      kind: 'sop',
-      amount: 5_000_000,
-      starts: '2025-06-01',
-      by: 'امیر',
-      at: '2025-06-01T08:00:00Z',
-    },
-    {
-      id: 3,
-      writer: null,
-      kind: 'cv',
-      amount: 1_500_000,
-      starts: '2025-01-01',
-      by: 'امیر',
-      at: '2025-01-01T08:00:00Z',
-    },
-  ];
   assets = [
     {
       id: 1,
@@ -223,59 +186,6 @@ function closeData(month: string): CloseData {
 }
 
 export const financeNextHandlers = [
-  http.get(`${API}/writers/rates/`, () =>
-    reader()
-      ? HttpResponse.json({
-          rates,
-          writers: [
-            { id: 41, name: 'مینا نویسنده' },
-            { id: 42, name: 'نگار کاظمی' },
-          ],
-          kinds: ['sop', 'cv', 'recommendation', 'ps', 'ds', 'pl'].map((value) => ({
-            value,
-            label: value,
-          })),
-          may_change: owner(),
-        })
-      : forbidden(),
-  ),
-  http.post(`${API}/writers/rates/`, async ({ request }) => {
-    if (!owner()) return forbidden();
-    const body = (await request.json()) as {
-      writer: number | null;
-      kind: string;
-      amount: number;
-      starts: string;
-    };
-    if (
-      rates.some(
-        (rate) =>
-          (rate.writer?.id ?? null) === body.writer &&
-          rate.kind === body.kind &&
-          rate.starts === body.starts,
-      )
-    )
-      return conflict('rate_exists');
-    const rate: WriterRate = {
-      id: ++nextId,
-      writer: body.writer
-        ? { id: body.writer, name: body.writer === 41 ? 'مینا نویسنده' : 'نگار کاظمی' }
-        : null,
-      kind: body.kind,
-      amount: body.amount,
-      starts: body.starts,
-      by: 'امیر',
-      at: new Date().toISOString(),
-    };
-    rates = [rate, ...rates];
-    return HttpResponse.json(rate, { status: 201 });
-  }),
-  http.delete<{ id: string }>(`${API}/writers/rates/:id/`, ({ params }) => {
-    if (!owner()) return forbidden();
-    rates = rates.filter((rate) => rate.id !== Number(params.id));
-    return new HttpResponse(null, { status: 204 });
-  }),
-
   http.post<{ id: string }>(`${API}/accounts/:id/sms/paste/`, async ({ request }) => {
     const body = (await request.json()) as { text: string; preview?: boolean };
     const amount = Number(/واریز:([\d,]+)/.exec(body.text)?.[1]?.replaceAll(',', '') ?? NaN) / 10;

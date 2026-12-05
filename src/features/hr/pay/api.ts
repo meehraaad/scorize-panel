@@ -421,3 +421,28 @@ export const planPreviewQuery = (body: PlanInput) =>
     queryFn: ({ signal }) =>
       api<PlanPreview>(`${HR_API}/kpi-plans/preview/`, { method: 'POST', body, signal }),
   });
+
+// «نویسنده‌ها»: what a writer earns per delivered order (lang `api/hr/v1/writers.py`, the model
+// `finance.WriterRate`). Finance prices and pays a month's orders with them (its «پرداختنی‌ها»).
+
+export interface WriterRate {
+  id: number;
+  /** Null: the kind's default. */
+  writer: { id: number; name: string } | null;
+  kind: string;
+  amount: number;
+  starts: string;
+  by: string;
+  at: string;
+}
+
+export interface WriterRatesData {
+  rates: WriterRate[];
+  writers: { id: number; name: string }[];
+  kinds: { value: string; label: string }[];
+}
+
+export const writerRatesQuery = queryOptions({
+  queryKey: [...PAY_KEY, 'writer-rates'],
+  queryFn: ({ signal }) => api<WriterRatesData>(`${HR_API}/writer-rates/`, { signal }),
+});

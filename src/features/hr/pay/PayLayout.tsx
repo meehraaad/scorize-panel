@@ -13,14 +13,16 @@ const SECTIONS = [
   { id: 'month', to: '', end: true },
   { id: 'plans', to: 'plans', end: false },
   { id: 'rules', to: 'rules', end: true },
+  { id: 'writers', to: 'writers', end: true },
 ] as const;
 
 /**
- * «حقوق و پاداش» (canvas "حقوق و پاداش ساده"): three tabs. «ماه»: a month's scores and pay in one
+ * «حقوق و پاداش» (canvas "حقوق و پاداش ساده"): four tabs. «ماه»: a month's scores and pay in one
  * table, in three steps (check the numbers, show staff, pay). «قاعده‌ها»: each group's rule in a
- * sentence. «پاداش و تنبیه»: the rules that turn scores and KPIs into money on the slip. Insurance,
- * tax and the objection days sit behind the gear; the rarer detailed pages (`results`, `kpis`) are
- * linked from there.
+ * sentence. «پاداش و تنبیه»: the rules that turn scores and KPIs into money on the slip.
+ * «نویسنده‌ها»: what a writer earns per delivered order (finance pays it). Insurance, tax and the
+ * objection days sit behind the gear; the rarer detailed pages (`results`, `kpis`) are linked from
+ * there.
  */
 export default function PayLayout() {
   const { t } = useTranslation('hr');

@@ -54,8 +54,6 @@
     "no_rate": "The main currency has no rate yet; enter its rate first.",
     "already_paid": "This month of this payment is already booked.",
     "recurring_off": "This recurring payment is turned off.",
-    "rate_exists": "This writer already has a rate for this kind from that day.",
-    "used": "A paid month used this rate; enter a new one from a later day instead.",
     "duplicate": "This message is here already (the phone sent it).",
     "unread": "No template of this account reads this text; paste the whole message as the bank sent it.",
     "other_account": "This message is for another card or account.",
@@ -434,7 +432,52 @@
     "revoked": "Phone revoked.",
     "codeBox": "The code, to type in the Shortcut · {{clock}} left",
     "rePairShort": "Reconnect",
-    "once": "Works once."
+    "once": "Works once.",
+    "guide": {
+      "title": "Connect an iPhone",
+      "open": "How to connect an iPhone",
+      "openShort": "Guide with pictures",
+      "stepOf": "Step {{n}} of {{total}}",
+      "back": "Back",
+      "next": "Next",
+      "finish": "Done",
+      "download": "Download the Shortcut",
+      "downloadHint": "Open this page on the iPhone itself, in Safari.",
+      "notReady": "The Shortcut file isn't ready yet. Until it is, ask the technical manager for its iCloud link and open that on the iPhone.",
+      "yourCode": "Your connection code",
+      "steps": {
+        "install": {
+          "title": "Install the Shortcut",
+          "body": "Download «Scorize SMS» on this iPhone, open it and tap Add Shortcut. It needs iOS 17 or later, with iCloud Drive on.",
+          "alt": "An iPhone showing the Add Shortcut screen"
+        },
+        "open": {
+          "title": "Open it once by hand",
+          "body": "In the Shortcuts app, tap «Scorize SMS». It asks for the connection code.",
+          "alt": "The Shortcuts app with the Shortcut's tile being tapped"
+        },
+        "code": {
+          "title": "Enter the connection code",
+          "body": "Type the panel's 8-digit code into the Shortcut until it says «✅ Connected». The code works once, for 15 minutes.",
+          "alt": "An iPhone with a code prompt and a number pad"
+        },
+        "contact": {
+          "title": "Save the bank's sender",
+          "body": "Save each bank's SMS sender as a contact: the automation only knows contacts.",
+          "alt": "An iPhone with a new contact card for the bank's sender"
+        },
+        "automation": {
+          "title": "Make a Message automation",
+          "body": "Automation → Message → Sender: that contact → Run Immediately. Action: Run Shortcut «Scorize SMS» with Shortcut Input. Don't filter on «واریز».",
+          "alt": "The Shortcuts Automation tab with a Message automation running the Shortcut"
+        },
+        "test": {
+          "title": "Test it",
+          "body": "The bank's next SMS should show up in bank deposits. If it doesn't, check the contact and the automation again.",
+          "alt": "A bank SMS on an iPhone with a check mark beside it"
+        }
+      }
+    }
   },
   "templates": {
     "title": "Bank SMS templates",
@@ -998,7 +1041,6 @@
     "templates": "Bank message templates",
     "month": "Month",
     "obligations": "Receivables and payables",
-    "writers": "Writers' rates",
     "partners": "Partners and shares"
   },
   "settings": {
@@ -1355,7 +1397,8 @@
       "title": "Writing · {{name}}",
       "meta": "{{n}} orders delivered",
       "missing": "No rate for {{kinds}}",
-      "rates": "Rates →"
+      "rates": "Rates →",
+      "ratesByHr": "HR sets the rates."
     }
   },
   "recurring": {
@@ -1382,31 +1425,6 @@
     "ps": "Personal statement",
     "ds": "Diversity statement",
     "pl": "Professors list"
-  },
-  "writers": {
-    "title": "Writers' rates",
-    "subtitle": "Each delivered order is priced at the rate on its delivery day: the writer's own, else the kind's default.",
-    "rates": "Rates",
-    "perOrder": "Tomans per order",
-    "default": "Default",
-    "noDefault": "No rate",
-    "since": "From {{date}}",
-    "missing": "{{kinds}} has no rate yet: its orders are named in payables without an amount, never as 0.",
-    "new": "New rate",
-    "for": "For",
-    "forAll": "Everyone's default",
-    "forOne": "One writer",
-    "writer": "Writer",
-    "pickWriter": "Pick a writer",
-    "kind": "Kind of order",
-    "amount": "Amount per order",
-    "starts": "From",
-    "startsHint": "A new rate from that day on; past months keep theirs.",
-    "save": "Save the rate",
-    "saved": "Rate saved.",
-    "remove": "Remove the {{kind}} rate of {{name}}",
-    "removed": "Rate removed.",
-    "readOnly": "Only a manager of every expense changes rates."
   },
   "partners": {
     "title": "Partners and shares",

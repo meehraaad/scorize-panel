@@ -14,6 +14,10 @@ import { useUser } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { ALL_EXPENSES_PERMISSION, OWN_EXPENSES_PERMISSION, type Currency } from './api';
+
+/** Writers' rates are set in HR: its key (human_resource.manage_pay) and page (features don't import each other). */
+const PAY_PERMISSION = 'manage_pay';
+const WRITER_RATES_PATH = '/hr/pay/writers';
 import {
   obligationsQuery,
   type ObligationsData,
@@ -351,6 +355,8 @@ function Payables({
   const { t } = useTranslation('finance');
   const f = useFormat();
   const m = useFinanceFormat();
+  // Writers' rates are set in HR (`human_resource.manage_pay`): a link only for those who may.
+  const setsRates = hasAnyPermission(useUser(), [PAY_PERMISSION]);
   const totals = data.totals.payables;
   const all = totals.paid + totals.left;
   const toman: Currency = 'toman';
@@ -481,12 +487,16 @@ function Payables({
                       row.missing.map((kind) => t(`writingKind.${kind}`, { defaultValue: kind })),
                     ),
                   })}{' '}
-                  <Link
-                    to="/finance/settings/writers"
-                    className="font-bold underline-offset-4 hover:underline"
-                  >
-                    {t('obligations.writer.rates')}
-                  </Link>
+                  {setsRates ? (
+                    <Link
+                      to={WRITER_RATES_PATH}
+                      className="font-bold underline-offset-4 hover:underline"
+                    >
+                      {t('obligations.writer.rates')}
+                    </Link>
+                  ) : (
+                    t('obligations.writer.ratesByHr')
+                  )}
                 </span>
               )}
             </span>

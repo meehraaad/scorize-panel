@@ -521,7 +521,7 @@ describe('sales report', () => {
     const router = renderApp('/sales/manager/report');
     await screen.findByText(/در حال آماده شدن است/);
     await router.navigate('/sales/manager');
-    await vi.advanceTimersByTimeAsync(2_000);
+    await waitFor(() => expect(screen.queryByText(/در حال آماده شدن است/)).not.toBeInTheDocument());
     const left = asked;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(asked).toBe(left);

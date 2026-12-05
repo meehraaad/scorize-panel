@@ -19,6 +19,7 @@ import type {
   Slip,
   SlipLine,
   Totals,
+  WriterRate,
 } from '@/features/hr/pay/api';
 import { payMonth } from '@/features/hr/pay/api';
 import { hrAllowed, payStaff } from './hr';
@@ -129,6 +130,8 @@ interface MockResult {
 }
 
 let nextId = 100;
+/** «نویسنده‌ها» (lang `api/hr/v1/writers.py`): Mina has her own SOP rate. */
+let rates: WriterRate[] = [];
 let kpis: Kpi[] = [];
 let rules: PayRule[] = [];
 let results = new Map<string, MockResult>();
@@ -141,6 +144,35 @@ const STAFF_USERS = new Set([2, 3, 4, 6]);
 const monthKey = (month: PayMonth) => `${String(month.year)}:${String(month.month)}`;
 
 export function resetHrPayMocks() {
+  rates = [
+    {
+      id: 1,
+      writer: null,
+      kind: 'sop',
+      amount: 4_000_000,
+      starts: '2025-01-01',
+      by: 'امیر',
+      at: '2025-01-01T08:00:00Z',
+    },
+    {
+      id: 2,
+      writer: { id: 41, name: 'مینا نویسنده' },
+      kind: 'sop',
+      amount: 5_000_000,
+      starts: '2025-06-01',
+      by: 'امیر',
+      at: '2025-06-01T08:00:00Z',
+    },
+    {
+      id: 3,
+      writer: null,
+      kind: 'cv',
+      amount: 1_500_000,
+      starts: '2025-01-01',
+      by: 'امیر',
+      at: '2025-01-01T08:00:00Z',
+    },
+  ];
   kpis = [manualKpi(1, 'تماس موفق', 300, 3, 'تماس'), manualKpi(2, 'قرارداد', 8, 1, 'قرارداد')];
   rules = [];
   results = new Map();
@@ -750,6 +782,58 @@ const wrongPassword = () =>
 const staffAllowed = () => STAFF_USERS.has(storage.get() ?? 0);
 
 export const hrPayHandlers = [
+  http.get(`${API}/writer-rates/`, () =>
+    hrAllowed()
+      ? HttpResponse.json({
+          rates,
+          writers: [
+            { id: 41, name: 'مینا نویسنده' },
+            { id: 42, name: 'نگار کاظمی' },
+          ],
+          kinds: ['sop', 'cv', 'recommendation', 'ps', 'ds', 'pl'].map((value) => ({
+            value,
+            label: value,
+          })),
+        })
+      : forbidden(),
+  ),
+  http.post(`${API}/writer-rates/`, async ({ request }) => {
+    if (!hrAllowed()) return forbidden();
+    const body = (await request.json()) as {
+      writer: number | null;
+      kind: string;
+      amount: number;
+      starts: string;
+    };
+    if (
+      rates.some(
+        (rate) =>
+          (rate.writer?.id ?? null) === body.writer &&
+          rate.kind === body.kind &&
+          rate.starts === body.starts,
+      )
+    )
+      return HttpResponse.json({ detail: 'rate_exists', code: 'rate_exists' }, { status: 409 });
+    const rate: WriterRate = {
+      id: ++nextId,
+      writer: body.writer
+        ? { id: body.writer, name: body.writer === 41 ? 'مینا نویسنده' : 'نگار کاظمی' }
+        : null,
+      kind: body.kind,
+      amount: body.amount,
+      starts: body.starts,
+      by: 'امیر',
+      at: new Date().toISOString(),
+    };
+    rates = [rate, ...rates];
+    return HttpResponse.json(rate, { status: 201 });
+  }),
+  http.delete<{ id: string }>(`${API}/writer-rates/:id/`, ({ params }) => {
+    if (!hrAllowed()) return forbidden();
+    rates = rates.filter((rate) => rate.id !== Number(params.id));
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   // Read with my password, on every visit (400 when wrong).
   http.post(`${API}/me/kpis/`, async ({ request }) => {
     if (!staffAllowed()) return forbidden();
