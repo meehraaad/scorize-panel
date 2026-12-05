@@ -36,6 +36,7 @@ import type {
   BotSettings,
   BotSettingsChange,
   BotStopReason,
+  UniAssistAccount,
 } from '@/features/supervisor/api';
 import type { Degree } from '@/lib/applicant/approval';
 import { APPLICATION_RESULTS, type ApplicationResult } from '@/lib/applications';
@@ -96,7 +97,19 @@ interface MockCase {
   messages: TicketMessage[];
   unread: number;
   services: CaseService[];
+  /** The case's one uni-assist login (lang apply/uni_assist.py). */
+  uni_assist: UniAssistAccount;
 }
+
+/** Germany's name as Django shows it (uni-assist is for German universities only). */
+const GERMANY = 'آلمان';
+
+/** A row as Django sends it: `germany` and `uni_assist` from the stored application. */
+const applicationRow = (app: CaseApplication): CaseApplication => ({
+  ...app,
+  uni_assist: app.uni_assist ?? false,
+  germany: app.country === GERMANY,
+});
 
 // ── Seed data ────────────────────────────────────────────────────────────────────────────────
 
@@ -570,6 +583,7 @@ function buildCase(seed: CaseSeed): MockCase {
       result,
       approval,
       note: note ?? null,
+      uni_assist: false,
     }),
   );
   const [uploaded, required] = seed.docs;
@@ -763,6 +777,7 @@ function buildCase(seed: CaseSeed): MockCase {
     messages,
     unread: seed.unread ?? 0,
     services: servicesOf(seed),
+    uni_assist: { username: '', password: '', url: '' },
   };
 }
 
@@ -1857,13 +1872,43 @@ export const supervisorHandlers = [
         problems: item.data.bot.problems,
         stopped,
       },
-      applications: item.applications,
+      applications: item.applications.map(applicationRow),
       emails: {
         sent,
         total: item.emails.length,
         replied: item.emails.filter((email) => email.status === 'replied').length,
       },
-      credentials: item.credentials,
+      credentials: [
+        ...(item.uni_assist.username
+          ? [
+              { label: 'uni-assist · نام کاربری', value: item.uni_assist.username, secret: false },
+              { label: 'uni-assist · رمز عبور', value: item.uni_assist.password, secret: true },
+            ]
+          : []),
+        ...item.credentials,
+      ],
+      uni_assist: {
+        ...item.uni_assist,
+        available:
+          item.data.contract.countries.includes(GERMANY) ||
+          item.applications.some((app) => app.country === GERMANY),
+        applications: item.applications.filter((app) => app.uni_assist).length,
+        country: GERMANY,
+      },
+    });
+  }),
+
+  http.patch(`${API}/cases/:id/uni-assist/`, async ({ params, request }) => {
+    const item = caseOr404(params);
+    if (item instanceof Response) return item;
+    item.uni_assist = (await request.json()) as UniAssistAccount;
+    const applications = item.applications.filter((app) => app.uni_assist).length;
+    record(item, `${SUPERVISOR_NAME} حساب یونی‌اسیست را ذخیره کرد`);
+    return HttpResponse.json({
+      ...item.uni_assist,
+      available: true,
+      applications,
+      country: GERMANY,
     });
   }),
 
@@ -1879,6 +1924,8 @@ export const supervisorHandlers = [
     if (from !== undefined && !service)
       return HttpResponse.json({ service: ['invalid'] }, { status: 400 });
     const country = service?.country ?? item.data.contract.countries[0] ?? null;
+    if (values.uni_assist && country !== GERMANY)
+      return HttpResponse.json({ uni_assist: ['not_germany'] }, { status: 400 });
     item.applications.push({ ...values, country, id: newId(), approval: 'pending' });
     record(item, `${SUPERVISOR_NAME} اپلای ${values.university} را اضافه کرد`);
     return new HttpResponse(null, { status: 201 });
@@ -1890,6 +1937,8 @@ export const supervisorHandlers = [
     const app = item.applications.find((entry) => entry.id === Number(params['app']));
     if (!app) return notFound();
     const values = (await request.json()) as ApplicationInput;
+    if (values.uni_assist && app.country !== GERMANY)
+      return HttpResponse.json({ uni_assist: ['not_germany'] }, { status: 400 });
     const resultChanged = values.result !== app.result;
     Object.assign(app, values);
     record(

@@ -1,7 +1,13 @@
 import { api } from '@/lib/api/client';
 import { useSupervisorMutation } from './case';
 import { SUPERVISOR_API } from './common';
-import type { ApplicationInput, BotSettings, BotSettingsChange } from './applications';
+import type {
+  ApplicationInput,
+  BotSettings,
+  BotSettingsChange,
+  UniAssist,
+  UniAssistAccount,
+} from './applications';
 
 /**
  * The mutations of `./applications`, apart from its queries: the routes' page data imports those, so
@@ -41,6 +47,16 @@ export function useSaveBotSettings(id: number) {
     api<BotSettings>(`${SUPERVISOR_API}/cases/${String(id)}/bot/settings/`, {
       method: 'PATCH',
       body: change,
+    }),
+  );
+}
+
+/** Saves the case's uni-assist login; Django copies it to every application sent through it. */
+export function useSaveUniAssist(id: number) {
+  return useSupervisorMutation((account: UniAssistAccount) =>
+    api<UniAssist>(`${SUPERVISOR_API}/cases/${String(id)}/uni-assist/`, {
+      method: 'PATCH',
+      body: account,
     }),
   );
 }

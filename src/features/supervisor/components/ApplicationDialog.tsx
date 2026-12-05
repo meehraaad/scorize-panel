@@ -5,6 +5,7 @@ import { SelectField, TextAreaField } from '@/components/ui/Choices';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { Dialog } from '@/components/ui/Dialog';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
+import { Switch } from '@/components/ui/Switch';
 import { TextField } from '@/components/ui/TextField';
 import type { Degree } from '@/lib/applicant/approval';
 import {
@@ -36,6 +37,7 @@ export function ApplicationDialog({
   caseId,
   application,
   service,
+  uniAssist,
   open,
   onClose,
 }: {
@@ -44,6 +46,11 @@ export function ApplicationDialog({
   application: CaseApplication | null;
   /** Added from an admission service's tab: for that service's country (SVC9). */
   service?: number;
+  /**
+   * The «از طریق یونی‌اسیست» switch, for an application in Germany: `ready` once the case's
+   * uni-assist login is saved. Absent: no switch.
+   */
+  uniAssist?: { ready: boolean };
   open: boolean;
   onClose: () => void;
 }) {
@@ -63,6 +70,7 @@ export function ApplicationDialog({
   const [payment, setPayment] = useState<FeePayment>(application?.payment ?? 'pending');
   const [result, setResult] = useState<ApplicationResult | ''>(application?.result ?? '');
   const [note, setNote] = useState(application?.note ?? '');
+  const [viaUniAssist, setViaUniAssist] = useState(application?.uni_assist ?? false);
   const [confirming, setConfirming] = useState(false);
 
   const amount = Number(toLatinNumber(fee));
@@ -80,6 +88,7 @@ export function ApplicationDialog({
       result: result || null,
       note: note.trim() || null,
       ...(service !== undefined && !application ? { service } : {}),
+      ...(uniAssist ? { uni_assist: viaUniAssist } : {}),
     };
     save.mutate(
       { application: application?.id ?? null, values },
@@ -150,6 +159,14 @@ export function ApplicationDialog({
           onChange={(event) => setProgram(event.target.value)}
         />
       </div>
+      {uniAssist && (
+        <Switch
+          label={t('appDialog.uniAssist')}
+          description={t(uniAssist.ready ? 'appDialog.uniAssistHint' : 'appDialog.uniAssistMissing')}
+          checked={viaUniAssist}
+          onChange={setViaUniAssist}
+        />
+      )}
       <DatePicker
         label={t('appDialog.deadline')}
         value={deadline}
