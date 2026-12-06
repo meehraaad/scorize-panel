@@ -219,7 +219,7 @@ export default function StaffPage() {
           />
 
           <Card aria-label={t('staff.label')}>
-            <div className="flex flex-wrap items-end gap-3 px-5 pt-5 lg:px-8">
+            <div className="flex flex-col gap-3 px-5 pt-5 lg:px-8">
               <FilterTabs
                 label={t('staff.filter')}
                 value={filter}
@@ -239,72 +239,113 @@ export default function StaffPage() {
                   };
                 })}
               />
-              {teams.length > 0 && (
-                <div className="w-40">
-                  <SelectField
-                    label={t('form.team')}
-                    value={teamFilter}
-                    onChange={setTeamFilter}
-                    options={[
-                      { value: '', label: t('staff.all') },
-                      ...teams.map((team) => ({ value: team, label: t(`team.${team}`) })),
-                    ]}
-                  />
-                </div>
-              )}
-              <SearchField
-                className="min-w-56 flex-1"
-                label={t('staff.search')}
-                placeholder={t('staff.searchHint')}
-                value={search}
-                onChange={setSearch}
-              />
+              <div className="flex flex-wrap items-end gap-3">
+                <SearchField
+                  className="min-w-56 flex-1"
+                  label={t('staff.search')}
+                  placeholder={t('staff.searchHint')}
+                  value={search}
+                  onChange={setSearch}
+                />
+                {teams.length > 0 && (
+                  <div className="w-44 flex-none">
+                    <SelectField
+                      label={t('form.team')}
+                      value={teamFilter}
+                      onChange={setTeamFilter}
+                      options={[
+                        { value: '', label: t('staff.all') },
+                        ...teams.map((team) => ({ value: team, label: t(`team.${team}`) })),
+                      ]}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
             {filter === 'inactive' && everyone.isPending ? (
               <EmptyState variant="padded">{t('loading')}</EmptyState>
             ) : rows.length === 0 ? (
               <EmptyState variant="padded">{t('staff.empty')}</EmptyState>
             ) : (
-              <ul aria-label={t('staff.list')} className="m-0 list-none p-0 pt-3 pb-3">
-                {rows.map((row) => (
-                  <StaffItem
-                    key={row.id}
-                    row={row}
-                    tasks={pulse.people_tasks[String(row.id)]}
-                    canPay={canPay}
-                    slip={slipsByStaff.get(row.id)}
-                    result={resultByStaff.get(row.id)}
-                    onOpenSlip={setOpenSlipId}
-                  />
-                ))}
-              </ul>
-            )}
-            {canPay && payroll.data && payroll.data.slips.length > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-hair px-5 py-3 text-sm font-bold lg:px-8">
-                <span>{t('pay.payroll.totals')}</span>
-                <div className="flex flex-wrap items-center gap-4 tabular-nums">
-                  <span className="text-text-2">
-                    {t('pay.month.col.base')}: {f.number(payroll.data.totals.base)}
-                  </span>
-                  <span className="text-good">
-                    +{f.number(
-                      payroll.data.totals.rewards_total ??
-                        Math.max(payroll.data.totals.gross - payroll.data.totals.base, 0),
-                    )}
-                  </span>
-                  <span className="text-text-2">
-                    −{f.number(
-                      payroll.data.totals.deductions_total ??
-                        payroll.data.totals.insurance +
-                          payroll.data.totals.tax +
-                          payroll.data.totals.deduction +
-                          payroll.data.totals.after_tax,
-                    )}
-                  </span>
-                  <span className="text-base font-extrabold">
-                    {t('toman', { amount: f.number(payroll.data.totals.net) })}
-                  </span>
-                </div>
+              <div className="mt-4 overflow-x-auto px-3 pb-4 lg:px-6">
+                <table className="w-full min-w-[720px] border-collapse text-[14px]">
+                  <caption className="sr-only">{t('staff.list')}</caption>
+                  <thead>
+                    <tr className="border-b border-hair text-[12px] text-text-2">
+                      <th className="px-3 py-2.5 text-start font-semibold">
+                        {t('pay.month.col.person')}
+                      </th>
+                      <th className="px-3 py-2.5 text-start font-semibold">
+                        {t('profile.tasks.title')}
+                      </th>
+                      {canPay && (
+                        <>
+                          <th className="px-3 py-2.5 text-end font-semibold">
+                            {t('pay.month.col.score')}
+                          </th>
+                          <th className="px-3 py-2.5 text-end font-semibold">
+                            {t('pay.month.col.base')}
+                          </th>
+                          <th className="px-3 py-2.5 text-end font-semibold">
+                            {t('pay.month.col.plus')}
+                          </th>
+                          <th className="px-3 py-2.5 text-end font-semibold">
+                            {t('pay.month.col.minus')}
+                          </th>
+                          <th className="px-3 py-2.5 text-end font-semibold">
+                            {t('pay.month.col.net')}
+                          </th>
+                        </>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => (
+                      <StaffTableRow
+                        key={row.id}
+                        row={row}
+                        tasks={pulse.people_tasks[String(row.id)]}
+                        canPay={canPay}
+                        slip={slipsByStaff.get(row.id)}
+                        result={resultByStaff.get(row.id)}
+                        onOpenSlip={setOpenSlipId}
+                      />
+                    ))}
+                  </tbody>
+                  {canPay && payroll.data && payroll.data.slips.length > 0 && (
+                    <tfoot>
+                      <tr className="border-t-2 border-hair font-bold tabular-nums">
+                        <td className="px-3 py-3" colSpan={3}>
+                          {t('pay.payroll.totals')}
+                        </td>
+                        <td className="px-3 py-3 text-end text-text-2">
+                          {f.number(payroll.data.totals.base)}
+                        </td>
+                        <td className="px-3 py-3 text-end text-good">
+                          {f.number(
+                            payroll.data.totals.rewards_total ??
+                              Math.max(payroll.data.totals.gross - payroll.data.totals.base, 0),
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-end text-text-2">
+                          {f.number(
+                            payroll.data.totals.deductions_total ??
+                              payroll.data.totals.insurance +
+                                payroll.data.totals.tax +
+                                payroll.data.totals.deduction +
+                                payroll.data.totals.after_tax,
+                          )}
+                        </td>
+                        <td className="px-3 py-3 text-end text-[15px] font-extrabold">
+                          {f.number(payroll.data.totals.net)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+                {canPay && payroll.data && payroll.data.slips.length > 0 && (
+                  <p className="m-0 mt-2 px-3 text-xs text-text-2">{t('pay.month.tomanNote')}</p>
+                )}
               </div>
             )}
           </Card>
@@ -349,8 +390,10 @@ function PulseCard({
 }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
-  const hasAlerts =
-    pulse.alerts.length > 0 || pulse.ending.length > 0 || pulse.birthdays.length > 0;
+  const topAlerts = pulse.alerts.slice(0, 3);
+  const topEnding = pulse.ending.slice(0, 2);
+  const topBirthdays = pulse.birthdays.slice(0, 2);
+  const hasHighlights = topAlerts.length > 0 || topEnding.length > 0 || topBirthdays.length > 0;
   return (
     <section aria-label={t('profile.pulse.title')} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -430,13 +473,13 @@ function PulseCard({
           },
         ]}
       />
-      {hasAlerts && (
+      {hasHighlights && (
         <div className="flex flex-wrap items-center gap-2">
-          {pulse.alerts.map((alert) => (
+          {topAlerts.map((alert) => (
             <Link
               key={alert.team}
               to={teamPath(alert.team)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-danger-tint px-3 py-1 text-xs font-semibold text-danger"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-xs font-semibold text-danger shadow-panel hover:bg-danger-tint"
             >
               <Icon name="alert" size={14} />
               {t('alerts.teamOverdue', {
@@ -445,21 +488,21 @@ function PulseCard({
               })}
             </Link>
           ))}
-          {pulse.ending.slice(0, 3).map((item) => (
+          {topEnding.map((item) => (
             <Link
               key={`end-${String(item.staff.id)}`}
               to={personPath(item.staff.id)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-warn-tint px-3 py-1 text-xs font-semibold text-warn"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-xs font-semibold text-warn shadow-panel hover:bg-warn-tint"
             >
               <Icon name="document" size={14} />
               {item.staff.name} · {t('today.inDays', { n: f.number(daysUntil(item.end)) })}
             </Link>
           ))}
-          {pulse.birthdays.slice(0, 3).map((item) => (
+          {topBirthdays.map((item) => (
             <Link
               key={`bday-${String(item.staff.id)}`}
               to={personPath(item.staff.id)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-xs font-semibold text-primary-text"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-xs font-semibold text-primary-text shadow-panel hover:bg-tint"
             >
               {item.staff.name} ·{' '}
               {daysUntil(item.day) === 0
@@ -473,7 +516,7 @@ function PulseCard({
   );
 }
 
-function StaffItem({
+function StaffTableRow({
   row,
   tasks,
   canPay,
@@ -493,83 +536,97 @@ function StaffItem({
   const sub = [row.position?.name, row.team && t(`team.${row.team}`)].filter(Boolean).join(' · ');
   const plus = slip ? slipRewards(slip) : 0;
   const minus = slip ? slipDeductions(slip) : 0;
+  const numCell = 'px-3 py-3 text-end tabular-nums whitespace-nowrap';
+  const showStateChip = row.state !== 'active';
+
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-hair px-5 py-3 first:border-t-0 lg:px-8">
-      <div className="min-w-0 flex-[1_1_220px]">
-        <PersonLink id={row.id} name={row.name} face={row.face} sub={sub} form={row.onboarding} />
-      </div>
-      <span className="min-w-0 flex-[0_1_150px] truncate text-sm text-text-2">
-        {row.manager ? t('staff.manager', { name: row.manager.name }) : ''}
-      </span>
-      <span className="flex flex-wrap items-center gap-1.5">
-        {tasks && tasks.overdue > 0 && (
-          <Chip tone="danger" small>
-            {t('profile.rowOverdue', { n: f.number(tasks.overdue) })}
-          </Chip>
-        )}
-        {tasks && tasks.on_time !== null && (
-          <Chip tone="neutral" small>
-            {t('profile.rowOnTime', { n: f.number(Math.round(tasks.on_time)) })}
-          </Chip>
-        )}
-        {row.contract && (
-          <Chip tone={CONTRACT_TONE[row.contract.kind]} small>
-            {row.contract.end
-              ? t('staff.contractUntil', {
-                  kind: t(`contract.${row.contract.kind}`),
-                  day: f.dateShort(dayOf(row.contract.end)),
-                })
-              : t(`contract.${row.contract.kind}`)}
-          </Chip>
-        )}
-        {row.state !== 'active' && row.state !== 'trial' && (
-          <Chip tone={STATE_TONE[row.state]} small dot>
-            {row.move
-              ? t('staff.moveProgress', {
-                  kind: t(`state.${row.state}`),
-                  done: f.number(row.move.done),
-                  total: f.number(row.move.total),
-                })
-              : t(`state.${row.state}`)}
-          </Chip>
-        )}
-        {ON_SERVER.hrOnboarding &&
-          row.onboarding &&
-          row.onboarding.status !== 'approved' &&
-          row.onboarding.status !== 'cancelled' && (
-            <Chip tone={row.onboarding.status === 'submitted' ? 'info' : 'neutral'} small>
-              {t(`onboarding.chip.${row.onboarding.status}`)}
+    <tr className="border-t border-hair hover:bg-canvas/60">
+      <td className="px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <PersonLink id={row.id} name={row.name} face={row.face} sub={sub} form={row.onboarding} />
+          {showStateChip && (
+            <Chip tone={STATE_TONE[row.state]} small dot>
+              {row.move
+                ? t('staff.moveProgress', {
+                    kind: t(`state.${row.state}`),
+                    done: f.number(row.move.done),
+                    total: f.number(row.move.total),
+                  })
+                : t(`state.${row.state}`)}
             </Chip>
           )}
-        {row.is_active && !row.device && (
-          <Chip tone="warn" small>
-            {t('staff.noDevice')}
-          </Chip>
-        )}
-      </span>
-      {canPay && slip && (
-        <div className="ms-auto flex flex-wrap items-center gap-3 text-sm tabular-nums">
-          <span className="font-bold">
-            {slip.kpi_score === null ? '—' : f.number(Math.round(slip.kpi_score))}
-          </span>
-          {result && result.missing > 0 && (
-            <Chip tone="warn" small>
-              {t('pay.results.missing', { n: f.number(result.missing) })}
+          {ON_SERVER.hrOnboarding &&
+            row.onboarding &&
+            row.onboarding.status !== 'approved' &&
+            row.onboarding.status !== 'cancelled' && (
+              <Chip tone={row.onboarding.status === 'submitted' ? 'info' : 'neutral'} small>
+                {t(`onboarding.chip.${row.onboarding.status}`)}
+              </Chip>
+            )}
+          {!showStateChip && row.contract?.kind === 'trial' && (
+            <Chip tone={CONTRACT_TONE.trial} small>
+              {t('contract.trial')}
             </Chip>
           )}
-          <span className="text-text-2">{f.number(slip.base)}</span>
-          {plus > 0 && <span className="text-good">+{f.number(plus)}</span>}
-          {minus > 0 && <span className="text-text-2">−{f.number(minus)}</span>}
-          <button
-            type="button"
-            className="min-h-11 font-extrabold text-primary-text"
-            aria-label={t('pay.month.open', { name: slip.staff.name })}
-            onClick={() => onOpenSlip(slip.id)}
-          >
-            {f.number(slip.net)}
-          </button>
         </div>
+      </td>
+      <td className="px-3 py-2.5 whitespace-nowrap">
+        {tasks && (tasks.overdue > 0 || tasks.on_time !== null) ? (
+          <div className="flex flex-col gap-0.5 text-xs">
+            {tasks.overdue > 0 && (
+              <span className="font-semibold text-danger">
+                {t('profile.rowOverdue', { n: f.number(tasks.overdue) })}
+              </span>
+            )}
+            {tasks.on_time !== null && (
+              <span className="text-text-2">
+                {t('profile.rowOnTime', { n: f.number(Math.round(tasks.on_time)) })}
+              </span>
+            )}
+          </div>
+        ) : (
+          <span className="text-xs text-text-2">—</span>
+        )}
+      </td>
+      {canPay && (
+        <>
+          <td className={numCell}>
+            <div className="flex flex-col items-end gap-0.5">
+              <span className="font-bold">
+                {slip && slip.kpi_score !== null ? f.number(Math.round(slip.kpi_score)) : '—'}
+              </span>
+              {result && result.missing > 0 && (
+                <span className="text-[11px] font-medium text-warn">
+                  {t('pay.results.missing', { n: f.number(result.missing) })}
+                </span>
+              )}
+            </div>
+          </td>
+          <td className={`${numCell} text-text-2`}>
+            {slip && slip.base > 0 ? f.number(slip.base) : '—'}
+          </td>
+          <td className={`${numCell} ${plus > 0 ? 'font-medium text-good' : 'text-text-2'}`}>
+            {plus > 0 ? `+${f.number(plus)}` : '—'}
+          </td>
+          <td className={`${numCell} text-text-2`}>
+            {minus > 0 ? `−${f.number(minus)}` : '—'}
+          </td>
+          <td className={numCell}>
+            {slip ? (
+              <button
+                type="button"
+                className="min-h-10 rounded-lg px-2 font-extrabold text-primary-text hover:bg-tint"
+                aria-label={t('pay.month.open', { name: slip.staff.name })}
+                onClick={() => onOpenSlip(slip.id)}
+              >
+                {f.number(slip.net)}
+              </button>
+            ) : (
+              <span className="text-text-2">—</span>
+            )}
+          </td>
+        </>
       )}
-    </li>
+    </tr>
   );
 }

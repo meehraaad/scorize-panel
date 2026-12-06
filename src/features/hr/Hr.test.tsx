@@ -203,8 +203,10 @@ describe('HR panel', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/hr/staff');
-    const list = await screen.findByRole('list', { name: 'کارکنان' });
-    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    const table = await screen.findByRole('table', { name: 'کارکنان' });
+    const body = table.querySelector('tbody');
+    if (!body) throw new Error('no staff table body');
+    expect(within(body).getAllByRole('row')).toHaveLength(3);
     await user.click(screen.getByRole('button', { name: 'کارمند جدید' }));
     const dialog = await screen.findByRole('dialog', { name: 'کارمند جدید' });
     // HR gives the names (the invite greets them); the ID card number is the hire's to type.
