@@ -56,7 +56,8 @@ export const queryClient: QueryClient = new QueryClient({
 });
 
 // Django words some fields in the request's language (Accept-Language), and the mappers name
-// countries and join lists in it: fetch again in the new language.
+// countries and join lists in it: fetch again in the new language. A query whose key names its
+// language (`meta.languageKeyed`) is left alone: the new language reads its own key.
 i18n.on('languageChanged', () => {
-  void queryClient.invalidateQueries();
+  void queryClient.invalidateQueries({ predicate: (query) => query.meta?.languageKeyed !== true });
 });

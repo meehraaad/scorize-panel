@@ -287,6 +287,13 @@ export const salesReportHandlers = [
     const to = search.get('to') ?? '';
     if (search.get('period') === 'range' && from && to && daysBetween(from, to) > 366)
       return HttpResponse.json({ to: ['Choose at most a year.'] }, { status: 400 });
+    // «به‌روزرسانی گزارش» (lang BACKEND.md «Refresh»): `refresh=1` answers 202 with a `since` to
+    // send back; the poll that sends it gets numbers built from then on.
+    if (search.get('refresh') === '1')
+      return HttpResponse.json(
+        { detail: 'x', code: 'report_building', since: new Date().toISOString() },
+        { status: 202, headers: { 'Retry-After': '1' } },
+      );
     const report = salesReportOf(search);
     const other = comparedRange(search, report.from, report.to);
     if (other) {

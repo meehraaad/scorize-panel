@@ -51,7 +51,7 @@ import { hasAnyPermission, hasPermission } from '@/lib/auth/roles';
 import { sessionQuery } from '@/lib/auth/session';
 import { idParam, keepOnSearchChange, lazyPage } from '@/lib/router/lazyPage';
 import { salesSourcesQuery } from '@/lib/leads/api';
-import { reportPageQuery } from '@/features/sales/report/api';
+import { reportPageQuery } from '@/features/sales/report/query';
 import { notebookQuery } from '@/lib/notes/api';
 import { SALES_API } from '@/lib/sales/api';
 import { callRatingsQuery } from '@/lib/sales/callRatings';
@@ -379,7 +379,7 @@ export const salesPanel: PanelDefinition = {
                 ...lazyPage(() => import('@/features/sales/report/SalesReportPage'), [], {
                   // Its own guard too: the section's runs beside this prefetch, not before it.
                   guard: managerOnly,
-                  data: ({ request }) => [reportPageQuery(new URL(request.url).searchParams)],
+                  data: ({ request }) => [reportPageQuery(new URL(request.url))],
                   skeleton: 'dashboard',
                 }),
               },

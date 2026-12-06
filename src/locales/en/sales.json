@@ -3760,6 +3760,33 @@
       "working": "Preparing the Excel file…",
       "failed": "The Excel file couldn’t be prepared. Try again.",
       "busy": "The Excel file isn’t ready yet. Try again in a few minutes."
+    },
+    "job": {
+      "report": {
+        "preparing": "Building report…",
+        "ready": "Report ready",
+        "failed": "Report not built"
+      },
+      "file": {
+        "preparing": "Building Excel…",
+        "ready": "Excel ready",
+        "failed": "Excel not built"
+      },
+      "timedOut": "Timed out",
+      "open": "View",
+      "download": "Download",
+      "fileName": "Sales report Excel file",
+      "against": "against {{other}}",
+      "code": "Support code {{code}}",
+      "forbidden": "No access",
+      "tooLong": "Range over {{n}} days",
+      "maxDays": "366",
+      "refused": "Filter not accepted"
+    },
+    "refresh": "Refresh report",
+    "built": {
+      "today": "Built today at {{time}}",
+      "other": "Built {{day}} at {{time}}"
     }
   }
 }

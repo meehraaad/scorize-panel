@@ -82,6 +82,8 @@ export function clearPersistedCache() {
   // (each restores only its own owner's saved state).
   void import('@/lib/sales/contactDrafts').then((drafts) => drafts.clearContactDrafts());
   void import('@/lib/supervisor/caseChats').then((chats) => chats.clearCaseChats());
+  // Reports being built and files kept in memory for the tray (lib/jobs, loaded with the first job).
+  void import('@/lib/jobs/jobs').then((jobs) => jobs.clearJobs());
   saved = null;
   user = null;
   try {

@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
@@ -19,15 +19,16 @@ import {
   reportFilterOf,
   reportSearchOf,
   rangeProblem,
-  ReportBuilding,
-  salesReportQuery,
+  EXPORT_JOB,
+  REPORT_JOB,
+  reportJobKey,
+  reportViewOf,
   type ReportFilter,
 } from './api';
-import { useReportExport } from './reportExport';
-import { stalePoll, stillUpdating } from './staleReport';
+import { salesReportQuery } from './query';
+import { startExportJob, startReportJob } from './reportJobs';
 import { ApiError } from '@/lib/api/client';
-import { toast } from '@/lib/toast';
-import { MANAGER_KEY } from '../api/manager';
+import { JobTimedOut, useJob, watchJob } from '@/lib/jobs/jobs';
 import { useComparison } from './compare';
 import { ComparePicker } from './ComparePicker';
 import { today, useReportFormat } from './format';
@@ -49,36 +50,32 @@ export default function SalesReportPage() {
   const problem = rangeProblem(filter);
   const otherProblem = compareProblem(filter);
   // A range lang would refuse isn't asked. Only this view's own answer is shown: no other view's
-  // numbers stand in while it loads (its sections wait instead).
-  const exported = useReportExport(filter);
-  const exportRefused = exported.state === 'refused';
-  const options = salesReportQuery(filter);
-  const query = useQuery({
-    ...options,
-    ...(exportRefused ? { enabled: false } : {}),
-    refetchInterval: stalePoll,
-  });
-  const refused = exportRefused || isRefused(query.error);
+  // numbers stand in while it loads (its sections wait instead). The numbers are a snapshot: only
+  // «به‌روزرسانی گزارش» replaces them (query.ts).
+  const { pathname } = useLocation();
+  const returnTo = `${pathname}?${reportViewOf(filter)}`;
+  const query = useQuery(salesReportQuery(filter, pathname));
+  // lang refused the report or its file (reportJobs.ts puts the refusal on every report query).
+  const refused = isRefused(query.error);
   const data = problem || otherProblem || refused ? undefined : query.data;
-  const client = useQueryClient();
-  useEffect(() => {
-    if (!refused) return;
-    const reports = { queryKey: [...MANAGER_KEY, 'report'] };
-    void client.cancelQueries(reports, { revert: false });
-    for (const cached of client.getQueryCache().findAll(reports)) {
-      cached.setState({ data: undefined, dataUpdatedAt: 0 });
-    }
-    client.removeQueries({ ...reports, type: 'inactive' });
-  }, [refused, client]);
-  const building = !data && query.failureReason instanceof ReportBuilding && !query.isError;
-  const updating = stillUpdating(options.queryKey, data);
+  // This view's build and file: while on screen they're said here, not in the corner tray.
+  const reportKey = reportJobKey(REPORT_JOB, filter);
+  const exportKey = reportJobKey(EXPORT_JOB, filter);
+  useEffect(() => watchJob(reportKey), [reportKey]);
+  useEffect(() => watchJob(exportKey), [exportKey]);
+  const reportJob = useJob(reportKey);
+  const exporting = useJob(exportKey)?.state === 'preparing';
+  const building = !data && reportJob?.state === 'preparing' && reportJob.waited;
+  const updating = !!data && reportJob?.state === 'preparing';
+  // A refresh that failed here (its job is gone: this page says it), for this view only.
+  const [refreshFailed, setRefreshFailed] = useState<string | null>(null);
+  const refresh = () => {
+    setRefreshFailed(null);
+    startReportJob(filter, { refresh: true, returnTo }).catch(() => {
+      setRefreshFailed(reportKey);
+    });
+  };
   const format = useReportFormat();
-  useEffect(() => {
-    if (exported.state === 'failed' || exported.state === 'busy') {
-      toast.error(t(`report.exportState.${exported.state}`));
-      exported.dismiss();
-    }
-  }, [exported, t]);
   const comparison = useComparison(data, filter.compare);
   const [picking, setPicking] = useState(false);
 
@@ -156,13 +153,36 @@ export default function SalesReportPage() {
             />
             {data && (
               <ExportButton
-                working={exported.state === 'working'}
-                onClick={() => void exported.start()}
+                working={exporting}
+                onClick={() => void startExportJob(filter, returnTo).catch(() => undefined)}
               />
             )}
           </div>
         }
       />
+      {data && (
+        <div className="-mt-3 flex flex-wrap items-center gap-2.5">
+          {updating ? (
+            <>
+              <BuildState tone="tint">{t('report.updating')}</BuildState>
+              <span className="text-label text-text-2">
+                {t('report.updatedAt', { time: format.time(data.built_at) })}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1.5 text-label text-text-2">
+                <Icon name="clock" size={16} />
+                {format.built(data.built_at)}
+              </span>
+              <Button variant="outline" onClick={refresh}>
+                <Icon name="retry" size={17} />
+                {t('report.refresh')}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
       {data?.compare && (
         <p className="-mt-3 mb-0 flex flex-wrap items-center gap-2 text-label text-text-2">
           <span className="rounded-full bg-good-tint px-2 text-caption font-bold text-good">
@@ -184,7 +204,7 @@ export default function SalesReportPage() {
         <Notice tone="error">
           {t(`report.compare.problems.${otherProblem}`, { n: format.number(MAX_RANGE_DAYS) })}
         </Notice>
-      ) : refused || (!data && query.isError) ? (
+      ) : refused || (!data && query.isError && !building) ? (
         <LoadFailed error={query.error} refused={refused} retry={() => void query.refetch()} />
       ) : !data ? (
         <>
@@ -195,27 +215,19 @@ export default function SalesReportPage() {
         </>
       ) : (
         <>
-          {updating && (
-            <BuildState tone="tint">
-              {t('report.updating')}
-              <span className="font-normal text-text-2">
-                {t('report.updatedAt', { time: format.time(data.built_at) })}
-              </span>
-            </BuildState>
-          )}
-          {(query.isError || (data.stale && !updating)) && (
+          {!updating && (refreshFailed === reportKey || data.stale) && (
             <Notice tone="warn">
               <span className="flex flex-wrap items-center justify-between gap-2">
                 {t('report.error.stale')}
-                <Button variant="outline" onClick={() => void query.refetch()}>
+                <Button variant="outline" onClick={refresh}>
                   {t('report.error.retry')}
                 </Button>
               </span>
             </Notice>
           )}
-          {/* Stale numbers stay readable but quieter until the new ones come; the controls still work. */}
+          {/* The old numbers stay readable but quieter until the new ones come; the controls still work. */}
           <div
-            className={`flex flex-col gap-7 transition-opacity lg:gap-10 ${updating ? 'opacity-60' : ''}`}
+            className={`flex flex-col gap-7 transition-opacity lg:gap-10 ${updating ? 'opacity-50' : ''}`}
           >
             <Funnel filter={filter} report={data} onChange={change} comparison={comparison} />
             <ActivitySection report={data} comparison={comparison} />
@@ -296,7 +308,7 @@ function LoadFailed({
     ? 'forbidden'
     : isBuildFailed(error)
       ? 'buildFailed'
-      : error instanceof ReportBuilding || status === 503
+      : error instanceof JobTimedOut || status === 503
         ? 'busy'
         : status === 400
           ? 'refused'
