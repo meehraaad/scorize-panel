@@ -321,7 +321,49 @@ export const financeBoardHandlers = [
           ? listed.filter(waitingRow)
           : listed.filter((row) => IN_KINDS.has(row.kind) === (tab === 'in'));
     const accounts = [...new Map(all.map((row) => [row.account.id, row.account])).values()];
-    return HttpResponse.json({ ...pageOf(request, shown, 30), counts, month: MONTH, accounts });
+    const from = params.get('from');
+    const to = params.get('to');
+    const period =
+      from && to
+        ? { kind: 'range', from, to, month: null }
+        : { kind: 'month', from: '2026-11-22', to: '2026-12-06', month: MONTH };
+    // lang's `summary`: paid payments and incomes in, expenses and unexplained withdrawals out.
+    const counted = (kinds: string[]) => listed.filter((row) => kinds.includes(row.kind));
+    const side = (kinds: string[]) => {
+      const rows = counted(kinds);
+      return {
+        amount: rows.reduce((sum, row) => sum + usd(row.amount, row.currency), 0),
+        count: rows.length,
+      };
+    };
+    const money = { in: side(['payment', 'income']), out: side(['expense', 'withdrawal']) };
+    const units = [...new Set(listed.map((row) => row.currency))];
+    const real = (currency: Currency, kinds: string[]) =>
+      counted(kinds)
+        .filter((row) => row.currency === currency)
+        .reduce((sum, row) => sum + row.amount, 0);
+    const receipts = counted(['receipt']).length;
+    const deposits = counted(['deposit']).length;
+    const summary = {
+      main_currency: 'usd',
+      ...money,
+      net: money.in.amount - money.out.amount,
+      currencies: units.map((currency) => {
+        const income = real(currency, ['payment', 'income']);
+        const spent = real(currency, ['expense', 'withdrawal']);
+        return { currency, in: income, out: spent, net: income - spent };
+      }),
+      missing_rates: [],
+      pending: { count: receipts + deposits, receipts, deposits },
+    };
+    return HttpResponse.json({
+      ...pageOf(request, shown, 30),
+      counts,
+      month: MONTH,
+      period,
+      ...(tab !== 'waiting' && receivedState() ? { summary } : {}),
+      accounts,
+    });
   }),
 
   http.get(`${API}/overview/`, () => {

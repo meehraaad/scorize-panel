@@ -5,7 +5,6 @@ import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { ChoiceGroup, TextAreaField } from '@/components/ui/Choices';
 import { Notice } from '@/components/ui/Notice';
-import { TagList } from '@/components/ui/Tags';
 import { TextField } from '@/components/ui/TextField';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
@@ -28,6 +27,7 @@ import {
   otherWordOf,
   rolesFor,
   rolesFromParts,
+  splitLines,
   templateProblem,
   type Role,
 } from '../smsParts';
@@ -52,7 +52,7 @@ const ROLE_CLASS: Record<Role, string> = {
 };
 
 /**
- * One template in the builder (canvas board 6): its sample and senders, the marks on the sample's
+ * One template in the builder (canvas board 6): its sample, the marks on the sample's
  * tokens, and the dry run on every sample. A dry run stores nothing. Saving an active template makes
  * a new version (deposits keep the one that read them); only a saved draft whose first sample reads,
  * and that no other active template also reads, can be activated (Django checks both again).
@@ -77,8 +77,6 @@ export function TemplateBuilder({
   const archive = useArchiveTemplate();
   const [name, setName] = useState(template?.name ?? '');
   const [unit, setUnit] = useState<SmsUnit>(template?.unit ?? 'rial');
-  const [senders, setSenders] = useState<string[]>(template?.senders ?? []);
-  const [sender, setSender] = useState('');
   const [sample, setSample] = useState(template?.samples[0] ?? startSample);
   const [extras, setExtras] = useState<string[]>(template?.samples.slice(1) ?? []);
   const [extra, setExtra] = useState('');
@@ -139,26 +137,25 @@ export function TemplateBuilder({
   // The sample was edited after it was read: the marks belong to the old text, so nothing is tried or saved.
   const stale = tokens !== null && readText !== null && sample !== readText;
   const ready = tokens !== null && missing.length === 0 && !problem && !stale;
-  const body = { name: name.trim(), unit, senders, parts, samples };
+  const body = { name: name.trim(), unit, parts, samples };
   const dirty =
     !template ||
     JSON.stringify(body) !==
       JSON.stringify({
         name: template.name,
         unit: template.unit,
-        senders: template.senders,
         parts: baseline ?? template.parts,
         samples: template.samples,
       });
 
-  // The dry run follows the marks, the unit, the senders and the samples (a moment after the last change).
-  const key = JSON.stringify([parts, unit, senders, samples]);
+  // The dry run follows the marks, the unit and the samples (a moment after the last change).
+  const key = JSON.stringify([parts, unit, samples]);
   useEffect(() => {
     if (!ready) return;
     const id = ++run.current;
     const timer = window.setTimeout(() => {
       dryRun.mutate(
-        { parts, unit, senders, samples, template: template?.id },
+        { parts, unit, samples, template: template?.id },
         { onSuccess: (answer) => id === run.current && setResult(answer) },
       );
     }, 400);
@@ -216,42 +213,6 @@ export function TemplateBuilder({
             onChange={setUnit}
             options={UNITS.map((value) => ({ value, label: t(`templates.units.${value}`) }))}
           />
-        </div>
-        <div className="flex flex-col gap-2">
-          <TagList
-            label={t('templates.senders')}
-            tags={senders}
-            latin
-            removeLabel={(tag) => t('accounts.removeSender', { sender: tag })}
-            onRemove={(tag) => setSenders(senders.filter((item) => item !== tag))}
-            disabled={archived}
-          />
-          <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const value = sender.trim();
-              if (!value || value.length > 32) return;
-              setSenders([...new Set([...senders, value])].sort());
-              setSender('');
-            }}
-          >
-            <div className="min-w-48 flex-1">
-              <TextField
-                label={t('templates.addSender')}
-                hint={t('templates.senderHint')}
-                dir="ltr"
-                latinDigits
-                maxLength={32}
-                value={sender}
-                disabled={archived}
-                onChange={(event) => setSender(event.target.value)}
-              />
-            </div>
-            <Button variant="outline" type="submit" disabled={!sender.trim() || archived}>
-              {t('accounts.addSenderAction')}
-            </Button>
-          </form>
         </div>
         <TextAreaField
           label={t('templates.sample')}
@@ -515,7 +476,7 @@ export function TemplateBuilder({
               </Button>
               {template?.status === 'draft' && (
                 <Button
-                  disabled={dirty || !reads || senders.length === 0 || activate.isPending}
+                  disabled={dirty || !reads || activate.isPending}
                   onClick={() =>
                     activate.mutate(template.id, {
                       onSuccess: () => toast.success(t('templates.activated')),
@@ -542,10 +503,8 @@ export function TemplateBuilder({
               )}
             </div>
           )}
-          {template?.status === 'draft' && !archived && (dirty || senders.length === 0) && (
-            <span className="text-xs text-text-2">
-              {t(dirty ? 'templates.saveFirst' : 'templates.senderFirst')}
-            </span>
+          {template?.status === 'draft' && !archived && dirty && (
+            <span className="text-xs text-text-2">{t('templates.saveFirst')}</span>
           )}
         </Card>
       )}
@@ -553,18 +512,8 @@ export function TemplateBuilder({
   );
 }
 
-/** The sample's tokens line by line, each with its index (line breaks themselves are not shown). */
-function splitLines(tokens: SmsToken[]) {
-  const lines: { token: SmsToken; index: number }[][] = [[]];
-  tokens.forEach((token, index) => {
-    if (token.kind === 'nl') lines.push([]);
-    else lines.at(-1)?.push({ token, index });
-  });
-  return lines.filter((line) => line.length > 0);
-}
-
 /** The sample's tokens to tap, one row per line of the message. */
-const TokenGrid = memo(function TokenGrid({
+export const TokenGrid = memo(function TokenGrid({
   lines,
   covered,
   roles,

@@ -24,16 +24,15 @@ import {
   devicesQuery,
   templatesQuery,
   unreadSmsQuery,
+  type Account,
   type Currency,
-  type Pairing,
   type TemplateStatus,
 } from './api';
 import { SideCard } from './components/AccountParts';
-import { PairingCode } from './components/DevicesCard';
+import { SetupLauncher } from './components/DevicesCard';
 import { CURRENCY_TINT } from './currencyTint';
 import { financeError } from './errors';
 import { useFinanceFormat } from './format';
-import { usePairing } from './mutations';
 import { settingsQuery, type Rate } from './settingsApi';
 import { useMainCurrency, useNewRate, type RateWrite } from './settingsMutations';
 
@@ -154,10 +153,9 @@ function Phones() {
   const m = useFinanceFormat();
   const devices = useQuery(devicesQuery);
   const accounts = useQuery(accountsQuery);
-  const pairing = usePairing();
   const [picking, setPicking] = useState(false);
   const [account, setAccount] = useState('');
-  const [code, setCode] = useState<Pairing | null>(null);
+  const [setupFor, setSetupFor] = useState<Account | null>(null);
   // When the page opened: a phone quiet for a day since then is shown in amber.
   const [now] = useState(() => Date.now());
   if (!devices.data) return null;
@@ -166,25 +164,19 @@ function Phones() {
     (item) => item.is_active && item.kind === 'account',
   );
   const day = 24 * 60 * 60 * 1000;
-  const make = () =>
-    pairing.mutate(
-      { wallets: [Number(account)] },
-      {
-        onSuccess: (made) => {
-          setCode(made);
-          setPicking(false);
-          setAccount('');
-        },
-        onError: (error) => toast.error(t(financeError(error))),
-      },
-    );
+  const make = () => {
+    const chosen = pairable.find((item) => String(item.id) === account) ?? null;
+    if (!chosen) return;
+    setSetupFor(chosen);
+    setPicking(false);
+    setAccount('');
+  };
   return (
     <SideCard
       title={t('settings.phones.title')}
       action={
         pairable.length > 0 &&
-        !picking &&
-        !code && (
+        !picking && (
           <Button shape="rounded" onClick={() => setPicking(true)}>
             {t('settings.phones.connect')}
           </Button>
@@ -205,7 +197,7 @@ function Phones() {
               ]}
             />
           </div>
-          <Button disabled={!account || pairing.isPending} onClick={make}>
+          <Button disabled={!account} onClick={make}>
             {t('settings.phones.make')}
           </Button>
           <IconButton
@@ -263,7 +255,7 @@ function Phones() {
           })}
         </ul>
       )}
-      {code && <PairingCode pairing={code} onDone={() => setCode(null)} />}
+      {setupFor && <SetupLauncher account={setupFor} onClose={() => setSetupFor(null)} />}
     </SideCard>
   );
 }

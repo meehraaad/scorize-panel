@@ -285,9 +285,23 @@ describe('finance panel', () => {
     expect(await toasts().findByText('۱ فاکتور منتقل و حساب غیرفعال شد.')).toBeInTheDocument();
   });
 
-  it('connects a phone to the picked account with a one-time code, and again', async () => {
+  const IN_SMS = 'بانک ملت\nواریز:12,000,000ریال\nحساب:*4421\nمانده:87,450,000\n0908-14:32';
+  const OUT_SMS = IN_SMS.replace('واریز', 'برداشت');
+
+  /** Opens the setup popup of an account and goes to the step with `heading`. */
+  async function openSetup(path: string, goTo = 0) {
     const user = userEvent.setup();
     loginAs(AMIR);
+    renderApp(path);
+    const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
+    await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
+    const popup = await screen.findByRole('dialog', { name: 'اتصال گوشی و پیامک' });
+    for (let step = 0; step < goTo; step += 1)
+      await user.click(within(popup).getByRole('button', { name: 'بعدی' }));
+    return { user, phones, popup };
+  }
+
+  it('opens the setup popup straight from «اتصال گوشی» and makes the code on step 3', async () => {
     const sent: unknown[] = [];
     server.events.on('request:start', ({ request }) => {
       if (request.method === 'POST' && request.url.endsWith('/devices/pairings/'))
@@ -296,130 +310,99 @@ describe('finance panel', () => {
           .json()
           .then((body: unknown) => sent.push(body));
     });
-    renderApp('/finance/accounts/1');
-    // The phones are in the account's «پیامک بانک» card.
-    const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
-    expect(within(phones).getByText(/۲ پیام خوانده نشد/)).toBeInTheDocument();
-    await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
-    // The account is already chosen: the form names it and can be sent as it is.
-    const form = within(phones).getByRole('form', { name: /اتصال گوشی به ملت/ });
-    expect(within(form).queryByRole('checkbox')).toBeNull();
-    await user.click(within(form).getByRole('button', { name: 'ساخت کد اتصال' }));
-    const code = await within(phones).findByRole('region', { name: 'کد اتصال گوشی' });
-    expect(within(code).getByLabelText('کد اتصال')).toHaveTextContent('4829 1736');
-    expect(within(code).getByText(/برای ملت/)).toBeInTheDocument();
-    expect(within(code).getByRole('button', { name: 'کپی کد اتصال' })).toBeInTheDocument();
-    expect(within(code).getByText(/فقط یک بار کار می‌کند/)).toBeInTheDocument();
+    const { popup } = await openSetup('/finance/accounts/2?section=phones', 2);
+    expect(within(popup).getByText(/مرحلهٔ ۳ از ۶/)).toBeInTheDocument();
+    const code = await within(popup).findByLabelText('کد اتصال');
+    expect(code).toHaveTextContent('4829 1736');
+    expect(within(popup).getByRole('button', { name: 'کپی کد اتصال' })).toBeInTheDocument();
+    expect(within(popup).getByText(/۱۵ دقیقه و فقط یک بار/)).toBeInTheDocument();
+    // The code belongs to this account's setup: the phone it pairs becomes the setup's phone.
     await waitFor(() => {
-      expect(sent).toEqual([{ wallets: [1] }]);
-    });
-    await user.click(within(code).getByRole('button', { name: 'وصل شد' }));
-    expect(within(phones).queryByRole('region', { name: 'کد اتصال گوشی' })).toBeNull();
-
-    await user.click(within(phones).getByRole('button', { name: 'اتصال دوباره‌ی آیفون دفتر' }));
-    const again = await within(phones).findByRole('region', { name: 'کد اتصال دوباره' });
-    expect(within(again).getByText(/کلید قبلی این گوشی دیگر کار نمی‌کند/)).toBeInTheDocument();
-    // A re-pair names only the phone: it keeps its own accounts.
-    await waitFor(() => {
-      expect(sent.at(-1)).toEqual({ device: 1 });
+      expect(sent).toEqual([{ wallets: [2], setup: 2 }]);
     });
     server.events.removeAllListeners();
   });
 
-  it('walks through the iPhone guide, with the pairing code on its step', async () => {
+  it('shows a connected phone and re-pairs it from its row, on the code step', async () => {
+    const sent: unknown[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST' && request.url.endsWith('/devices/pairings/'))
+        void request
+          .clone()
+          .json()
+          .then((body: unknown) => sent.push(body));
+    });
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/accounts/1?section=phones');
     const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
-    await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
-    await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
-    const code = await within(phones).findByRole('region', { name: 'کد اتصال گوشی' });
-    await user.click(within(code).getByRole('button', { name: 'راهنمای تصویری' }));
-    const guide = await screen.findByRole('dialog', { name: 'راهنمای اتصال آیفون' });
-    expect(within(guide).getByText('مرحلهٔ ۱ از ۶')).toBeInTheDocument();
-    // Not signed yet: no download, the way round instead.
-    expect(await within(guide).findByText(/فایل میانبر هنوز آماده نیست/)).toBeInTheDocument();
-    expect(within(guide).queryByRole('link', { name: 'دانلود میانبر' })).toBeNull();
-    expect(within(guide).getByRole('button', { name: 'قبلی' })).toBeDisabled();
-    await user.click(within(guide).getByRole('button', { name: 'بعدی' }));
-    await user.click(within(guide).getByRole('button', { name: 'بعدی' }));
-    expect(
-      within(guide).getByRole('heading', { name: 'کد اتصال را وارد کنید' }),
-    ).toBeInTheDocument();
-    expect(within(guide).getByLabelText('کد اتصال')).toHaveTextContent('4829 1736');
-    await user.click(within(guide).getByRole('button', { name: 'بعدی' }));
-    await user.click(within(guide).getByRole('button', { name: 'بعدی' }));
-    await user.click(within(guide).getByRole('button', { name: 'بعدی' }));
-    await user.click(within(guide).getByRole('button', { name: 'تمام' }));
+    expect(within(phones).getByText(/۲ پیام خوانده نشد/)).toBeInTheDocument();
+    await user.click(within(phones).getByRole('button', { name: 'اتصال دوباره‌ی آیفون دفتر' }));
+    const popup = await screen.findByRole('dialog', { name: 'اتصال گوشی و پیامک' });
+    expect(await within(popup).findByLabelText('کد اتصال')).toHaveTextContent('4829 1736');
+    // A re-pair names only the phone: it keeps its own accounts.
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'راهنمای اتصال آیفون' })).toBeNull();
+      expect(sent).toEqual([{ device: 1, setup: 1 }]);
     });
+    server.events.removeAllListeners();
   });
 
-  it('downloads the signed Shortcut from the guide once it is there', async () => {
-    const user = userEvent.setup();
-    loginAs(AMIR);
+  it('downloads the signed Shortcut in the first step once it is there', async () => {
     server.use(
       http.head('/api/finance/v1/devices/shortcut/', () => new HttpResponse(null, { status: 200 })),
     );
-    renderApp('/finance/accounts/1?section=phones');
-    const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
-    await user.click(within(phones).getByRole('button', { name: 'راهنمای اتصال آیفون' }));
-    const guide = await screen.findByRole('dialog', { name: 'راهنمای اتصال آیفون' });
-    const link = await within(guide).findByRole('link', { name: 'دانلود میانبر' });
+    const { popup } = await openSetup('/finance/accounts/2?section=phones');
+    const link = await within(popup).findByRole('link', {
+      name: 'دانلود فایل scorize-sms.shortcut',
+    });
     expect(link).toHaveAttribute('href', '/api/finance/v1/devices/shortcut/');
     expect(link).toHaveAttribute('download', 'scorize-sms.shortcut');
   });
 
-  it('adds other accounts to a new phone only when asked', async () => {
-    const user = userEvent.setup();
-    loginAs(AMIR);
-    const sent: unknown[] = [];
-    server.events.on('request:start', ({ request }) => {
-      if (request.method === 'POST' && request.url.endsWith('/devices/pairings/'))
-        void request
-          .clone()
-          .json()
-          .then((body: unknown) => sent.push(body));
-    });
-    renderApp('/finance/accounts/1?section=phones');
-    const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
-    await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
-    const more = within(phones).getByRole('button', { name: 'حساب‌های دیگر این گوشی' });
-    expect(more).toHaveAttribute('aria-expanded', 'false');
-    await user.click(more);
-    // Only the other active bank accounts: no cash box, not the picked one.
-    const extras = within(phones).getAllByRole('checkbox');
-    expect(extras).toHaveLength(1);
-    await user.click(within(phones).getByRole('checkbox', { name: /سامان/ }));
+  it('says the file is not signed yet in the first step', async () => {
+    const { popup } = await openSetup('/finance/accounts/2?section=phones');
+    expect(await within(popup).findByText(/فایل میانبر هنوز آماده نیست/)).toBeInTheDocument();
+    expect(within(popup).queryByRole('link', { name: /scorize-sms/ })).toBeNull();
+  });
+
+  it('uses the stored template that reads the two pasted messages', async () => {
+    const { user, popup } = await openSetup('/finance/accounts/2?section=phones', 5);
+    await user.type(within(popup).getByLabelText('نمونهٔ واریز'), IN_SMS);
+    await user.type(within(popup).getByLabelText('نمونهٔ برداشت'), OUT_SMS);
+    await user.click(within(popup).getByRole('button', { name: 'بررسی پیامک‌ها' }));
+    expect(await within(popup).findByText('این قالب هر دو پیامک را می‌خواند:')).toBeInTheDocument();
+    expect(within(popup).getByRole('radio', { name: /بانک ملت/ })).toBeChecked();
+    await user.click(within(popup).getByRole('button', { name: 'استفاده از این قالب' }));
+    expect(await toasts().findByText('قالب برای این حساب فعال شد.')).toBeInTheDocument();
     expect(
-      within(phones).getByRole('button', { name: /حساب‌های دیگر این گوشی \(۱\)/ }),
+      await within(popup).findByText(/هر دو پیامک را می‌خواند و برای این حساب فعال است/),
     ).toBeInTheDocument();
-    await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
-    expect(
-      await within(phones).findByText(/برای ملت، حساب اصلی و سامان، فروش/),
-    ).toBeInTheDocument();
-    await waitFor(() => {
-      expect(sent).toEqual([{ wallets: [1, 2] }]);
-    });
-    server.events.removeAllListeners();
+    // This account has no phone yet: the popup says so rather than waiting for a message.
+    expect(within(popup).getByText(/گوشی هنوز وصل نیست/)).toBeInTheDocument();
+  });
+
+  it('makes the template in the popup when no stored one reads the messages', async () => {
+    const { user, popup } = await openSetup('/finance/accounts/2?section=phones', 5);
+    const bank = 'بانک تازه\nواریز:5,000,000ریال\nحساب:*7777';
+    await user.type(within(popup).getByLabelText('نمونهٔ واریز'), bank);
+    await user.type(within(popup).getByLabelText('نمونهٔ برداشت'), bank.replace('واریز', 'برداشت'));
+    await user.click(within(popup).getByRole('button', { name: 'بررسی پیامک‌ها' }));
+    expect(await within(popup).findByText('قالبی پیدا نشد؛ همین‌جا بسازید')).toBeInTheDocument();
+    // Mark the three things, then both messages are read and it can be saved.
+    const mark = async (text: string, role: string) => {
+      await user.click(await within(popup).findByRole('button', { name: new RegExp(`^${text}،`) }));
+      await user.click(within(popup).getByRole('radio', { name: role }));
+    };
+    await mark('واریز', 'نشانهٔ واریز');
+    await mark('5,000,000', 'مبلغ');
+    await mark('\\*7777', 'کارت یا حساب');
+    expect(await within(popup).findByText('واریز: خوانده می‌شود')).toBeInTheDocument();
+    expect(await within(popup).findByText('برداشت: خوانده می‌شود')).toBeInTheDocument();
+    await user.click(within(popup).getByRole('button', { name: 'ذخیره و فعال کردن' }));
+    expect(await toasts().findByText('قالب برای این حساب فعال شد.')).toBeInTheDocument();
   });
 
   it('shows only the account’s own phones', async () => {
-    const user = userEvent.setup();
-    loginAs(AMIR);
-    renderApp('/finance/accounts/1?section=phones');
-    const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
-    expect(within(phones).getByText('آیفون دفتر')).toBeInTheDocument();
-    await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
-    await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
-    expect(
-      await within(phones).findByRole('region', { name: 'کد اتصال گوشی' }),
-    ).toBeInTheDocument();
-  });
-
-  it('shows another account’s own phones, none of the first one’s', async () => {
-    const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/finance/accounts/2?section=phones');
     const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
@@ -427,25 +410,17 @@ describe('finance panel', () => {
     expect(
       within(phones).getByText(/هنوز گوشی‌ای پیامک این حساب را نمی‌فرستد/),
     ).toBeInTheDocument();
-    await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
-    expect(within(phones).getByRole('form', { name: /اتصال گوشی به سامان/ })).toBeInTheDocument();
   });
 
-  it('keeps the picked account when a pairing fails', async () => {
-    const user = userEvent.setup();
-    loginAs(AMIR);
+  it('keeps the popup open when the code can not be made', async () => {
     server.use(
       http.post('*/finance/v1/devices/pairings/', () =>
         HttpResponse.json({ detail: 'x' }, { status: 503 }),
       ),
     );
-    renderApp('/finance/accounts/1?section=phones');
-    const phones = await screen.findByRole('region', { name: 'پیامک بانک' });
-    await user.click(within(phones).getByRole('button', { name: 'اتصال گوشی' }));
-    await user.click(within(phones).getByRole('button', { name: 'ساخت کد اتصال' }));
+    const { popup } = await openSetup('/finance/accounts/2?section=phones', 2);
     expect(await toasts().findByText('انجام نشد. دوباره امتحان کنید.')).toBeInTheDocument();
-    expect(within(phones).getByRole('form', { name: /اتصال گوشی به ملت/ })).toBeInTheDocument();
-    expect(within(phones).getByRole('button', { name: 'ساخت کد اتصال' })).toBeEnabled();
+    expect(popup).toBeInTheDocument();
   });
 
   it('gives a cash box no phones tab', async () => {
@@ -498,15 +473,8 @@ describe('finance panel', () => {
     // One template reads the bank's withdrawals too: the same message with «برداشت».
     expect(await screen.findByText('همین پیام به‌صورت برداشت (خروجی):')).toBeInTheDocument();
     expect(screen.getByText('خوانده می‌شود')).toBeInTheDocument();
-    // Activating needs the bank's sender, saved first.
-    expect(screen.getByRole('button', { name: 'فعال کردن قالب' })).toBeDisabled();
-    await user.type(screen.getByLabelText('شمارهٔ فرستنده'), '+989000001234');
-    await user.click(screen.getAllByRole('button', { name: 'افزودن' })[0] as HTMLElement);
-    await user.click(screen.getByRole('button', { name: 'ذخیرهٔ پیش‌نویس' }));
-    expect(await toasts().findByText('قالب ذخیره شد.')).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'فعال کردن قالب' })).toBeEnabled();
-    });
+    // A saved draft that reads its sample can be activated.
+    expect(screen.getByRole('button', { name: 'فعال کردن قالب' })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'فعال کردن قالب' }));
     expect(await toasts().findByText('قالب فعال شد.')).toBeInTheDocument();
   });

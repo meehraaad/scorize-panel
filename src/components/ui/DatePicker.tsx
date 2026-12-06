@@ -392,12 +392,17 @@ export function Calendar({
           </div>
           {weeks.map((week) => (
             <div key={week[0]?.toDateString()} role="row" className="grid grid-cols-7">
-              {week.map((date) => {
+              {week.map((date, column) => {
                 const inMonth = toCalendar(date, cal.kind).month === month.month;
                 const isSelected =
                   (pickedDay !== null && sameDay(date, pickedDay)) ||
                   (ranged && other !== null && sameDay(date, other));
                 const between = lit !== null && date > lit[0] && date < lit[1];
+                // The band between the two days is as tall and as round as a day's circle: it
+                // starts and ends round at the edges of a week, and runs into each chosen day.
+                const spread = lit !== null && !sameDay(lit[0], lit[1]);
+                const opens = spread && sameDay(date, lit[0]) && column < 6;
+                const closes = spread && sameDay(date, lit[1]) && column > 0;
                 const isToday = sameDay(date, today);
                 const enabled = allowed(date);
                 const friday = cal.kind === 'persian' && date.getDay() === 5;
@@ -406,7 +411,15 @@ export function Calendar({
                     key={date.toDateString()}
                     role="gridcell"
                     aria-selected={isSelected || between}
-                    className={`flex items-center justify-center ${between ? 'bg-tint' : ''}`}
+                    className={`relative my-0.5 flex h-11 items-center justify-center ${
+                      between
+                        ? `bg-tint ${column === 0 ? 'rounded-s-full' : ''} ${column === 6 ? 'rounded-e-full' : ''}`
+                        : ''
+                    } ${opens ? 'before:absolute before:inset-y-0 before:end-0 before:w-1/2 before:bg-tint' : ''} ${
+                      closes
+                        ? 'before:absolute before:inset-y-0 before:start-0 before:w-1/2 before:bg-tint'
+                        : ''
+                    }`}
                   >
                     <button
                       type="button"
@@ -416,7 +429,7 @@ export function Calendar({
                       aria-disabled={!enabled || undefined}
                       onClick={() => choose(date)}
                       onPointerEnter={ranged && anchor ? () => setHovered(date) : undefined}
-                      className={`flex size-11 items-center justify-center rounded-full text-[15px] tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${
+                      className={`relative flex size-11 items-center justify-center rounded-full text-[15px] tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${
                         isSelected
                           ? 'bg-primary font-bold text-on-primary'
                           : !enabled

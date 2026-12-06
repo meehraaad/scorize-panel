@@ -1,5 +1,5 @@
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { lazy, Suspense, useMemo, useState, useTransition } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
@@ -14,6 +14,7 @@ import { Pager } from '@/components/ui/Pager';
 import { Sheet } from '@/components/ui/Sheet';
 import { hasAnyPermission } from '@/lib/auth/roles';
 import { useUser } from '@/lib/auth/session';
+import { toValue } from '@/lib/calendar';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { DESKTOP_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
 import {
@@ -24,7 +25,6 @@ import {
   type Currency,
 } from './api';
 import {
-  monthQuery,
   transactionFilterOf,
   transactionsQuery,
   TRANSACTION_TABS,
@@ -35,14 +35,16 @@ import { DepositDetail } from './components/DepositDetail';
 import { MonthPill } from './components/MonthPill';
 import { ReceiptDetail } from './components/ReceiptDetail';
 import { useFinanceFormat } from './format';
+import { middleOf } from './monthValue';
 
 const ExplainDialog = lazy(() => import('./components/ExplainDialog'));
 const ExpenseDialog = lazy(() => import('./components/ExpenseDialog'));
 const ReceivedDetailDialog = lazy(() => import('./components/ReceivedDetailDialog'));
 const HandoverForm = lazy(() => import('./components/HandoverLauncher'));
+const DateRangeDialog = lazy(() => import('@/components/ui/DateRangeDialog'));
 
-/** The month's totals above the list (design board «تراکنش‌ها»): in and out with their counts, and
- * the net on the dark card. */
+/** The totals above the list (design board «تراکنش‌ها»): in and out with their counts, and the net
+ * on the dark card, for the account, days and search chosen (lang's `summary`). */
 const TOTALS = [
   { key: 'in', icon: 'arrowDown', tile: 'bg-good-tint text-good' },
   { key: 'out', icon: 'arrowUp', tile: 'bg-danger-tint text-danger' },
@@ -83,10 +85,10 @@ export default function TransactionsPage() {
   const filter = transactionFilterOf(params);
   const { data, isFetching } = useSuspenseQuery(transactionsQuery(filter));
   const seesReports = hasAnyPermission(user, [REPORTS_PERMISSION]);
-  const month = useQuery({
-    ...monthQuery(filter.month),
-    enabled: seesReports && filter.tab !== 'waiting',
-  });
+  const totals = data.summary;
+  // A new account, period or search loads in a transition: the old list stays, the totals don't.
+  const [loading, startLoading] = useTransition();
+  const [picking, setPicking] = useState(false);
   const booksExpenses = hasAnyPermission(user, [ALL_EXPENSES_PERMISSION, OWN_EXPENSES_PERMISSION]);
   const handsOver = hasAnyPermission(user, ACCOUNTS_PERMISSIONS);
   // `?open=<row key>` (`r48217`, `w12`): that row opens with the page.
@@ -101,17 +103,20 @@ export default function TransactionsPage() {
   const pages = Math.max(1, Math.ceil(data.count / data.page_size));
   const change = (values: Record<string, string | null>) => {
     select(null);
-    setParams(
-      (current) => {
-        if (!('open' in values)) current.delete('open');
-        for (const [key, value] of Object.entries(values))
-          if (value === null || value === '') current.delete(key);
-          else current.set(key, value);
-        return current;
-      },
-      { replace: true },
-    );
+    startLoading(() => {
+      setParams(
+        (current) => {
+          if (!('open' in values)) current.delete('open');
+          for (const [key, value] of Object.entries(values))
+            if (value === null || value === '') current.delete(key);
+            else current.set(key, value);
+          return current;
+        },
+        { replace: true },
+      );
+    });
   };
+  const ranged = data.period.kind === 'range';
   const waitingMine = data.results.filter((row) => row.status === 'waiting_me');
   // A receipt or deposit opens in the pane beside the list; anything else opens its dialog over
   // the page, so the pane keeps what it showed (the receipt waiting for me and its warning).
@@ -166,10 +171,55 @@ export default function TransactionsPage() {
             {t('transactions.title')}
           </h1>
           {filter.tab !== 'waiting' && (
-            <MonthPill
-              value={data.month}
-              onChange={(value) => change({ month: value, page: null })}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <MonthPill
+                value={data.period.month ?? data.month}
+                quiet={ranged}
+                onChange={(value) => change({ month: value, from: null, to: null, page: null })}
+              />
+              <button
+                type="button"
+                aria-pressed={ranged}
+                aria-haspopup="dialog"
+                onClick={() => setPicking(true)}
+                className={`inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-focus ${
+                  ranged
+                    ? 'bg-primary text-on-primary'
+                    : 'bg-surface shadow-[inset_0_0_0_1px_var(--line-2)] hover:shadow-[inset_0_0_0_1px_var(--line-3)]'
+                }`}
+              >
+                <Icon name="calendar" size={16} />
+                {ranged
+                  ? data.period.from === data.period.to
+                    ? f.dateShort(data.period.from)
+                    : t('transactions.range', {
+                        from: f.dateShort(data.period.from),
+                        to: f.dateShort(data.period.to),
+                      })
+                  : t('transactions.customRange')}
+              </button>
+              {ranged && (
+                <button
+                  type="button"
+                  aria-label={t('transactions.clearRange')}
+                  onClick={() => change({ from: null, to: null, page: null })}
+                  className="inline-flex size-11 items-center justify-center rounded-full text-text-2 hover:bg-track focus-visible:outline-2 focus-visible:outline-focus"
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              )}
+              {picking && (
+                <Suspense fallback={null}>
+                  <DateRangeDialog
+                    from={filter.from}
+                    to={filter.to}
+                    max={toValue(new Date(), false)}
+                    onPick={(from, to) => change({ month: null, from, to, page: null })}
+                    onClose={() => setPicking(false)}
+                  />
+                </Suspense>
+              )}
+            </div>
           )}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -188,15 +238,15 @@ export default function TransactionsPage() {
         </div>
       </header>
 
-      {!!month.data?.missing_rates.length && filter.tab !== 'waiting' && (
+      {!!totals?.missing_rates.length && !loading && (
         <Notice tone="warn">
           {t('month.missingRates', {
-            currencies: month.data.missing_rates.map((code) => t(`currency.${code}`)).join('، '),
+            currencies: totals.missing_rates.map((code) => t(`currency.${code}`)).join('، '),
           })}
         </Notice>
       )}
-      {month.data && filter.tab !== 'waiting' && (
-        <dl className="m-0 grid grid-cols-3 gap-2 sm:gap-3">
+      {totals && (
+        <dl className="m-0 grid grid-cols-3 gap-2 sm:gap-3" aria-busy={loading}>
           {TOTALS.map(({ key, icon, tile }) => (
             <div
               key={key}
@@ -214,19 +264,48 @@ export default function TransactionsPage() {
                 <dt className={`text-[12px] ${key === 'net' ? 'text-on-hero-2' : 'text-text-2'}`}>
                   {key === 'net'
                     ? t('transactions.net')
-                    : t(`transactions.totals.${key}`, { n: f.number(data.counts[key]) })}
+                    : t(`transactions.totals.${key}`, {
+                        n: loading ? '…' : f.number(totals[key].count),
+                      })}
                 </dt>
                 <dd className="m-0 truncate text-[15px] leading-tight font-extrabold tabular-nums sm:text-[22px]">
-                  <TotalAmount
-                    amount={month.data.profit[key]}
-                    currency={month.data.main_currency}
-                    signed={key === 'net'}
-                  />
+                  {loading ? (
+                    <span
+                      aria-hidden="true"
+                      className={`block h-6 w-24 animate-pulse rounded-lg ${key === 'net' ? 'bg-white/15' : 'bg-track'}`}
+                    />
+                  ) : (
+                    <TotalAmount
+                      amount={key === 'net' ? totals.net : totals[key].amount}
+                      currency={totals.main_currency}
+                      signed={key === 'net'}
+                    />
+                  )}
                 </dd>
               </div>
             </div>
           ))}
         </dl>
+      )}
+      {totals && !loading && (
+        <p className="m-0 text-[12px] text-text-2">
+          {t('transactions.scope', {
+            account:
+              data.accounts.find((item) => String(item.id) === filter.account)?.name ??
+              t('transactions.everyAccount'),
+            period: ranged
+              ? t('transactions.range', {
+                  from: f.dateShort(data.period.from),
+                  to: f.dateShort(data.period.to),
+                })
+              : f.monthYear(middleOf(data.period.month ?? data.month)),
+          })}
+          {totals.pending.count > 0 &&
+            ` ${t('transactions.pending', { n: f.number(totals.pending.count) })}`}
+        </p>
+      )}
+      {!totals && !seesReports && filter.tab !== 'waiting' && (
+        <p className="m-0 text-[12px] text-text-2">{t('transactions.noTotals')}</p>
       )}
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
