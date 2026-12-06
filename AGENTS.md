@@ -98,3 +98,6 @@ versions V6/V7 for the applicant panel.
 **Small changes** (text, a style, one component, a fix in a file or two): run only `pnpm lint` and
 `pnpm typecheck` on your side, then push. CI runs the rest, so don't wait for it or re-run it locally.
 Put several small asks in one PR rather than one PR each.
+
+- **Popups:** every modal `<dialog>` opens through `components/ui/useModal` (`Dialog`, `Sheet`, `StageDialog`, the date pickers, `CallRequest`, the agenda popup, the «بیشتر» sheet; `PanelSwitcher` is its own). The dim layer and the page's scroll lock are one CSS rule in `styles/index.css` (`::backdrop` loses custom properties on older iOS Safari, so never use `backdrop:bg-black/40`). The finance «اتصال گوشی و پیامک» popup (`features/finance/components/shortcutGuide/`: `SmsSetupDialog`, `SetupSamples`, `SetupTemplateMaker`) is the guide and the tool in one; opened without an account it asks which first.
+
