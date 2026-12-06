@@ -125,7 +125,9 @@ import { gzipSync } from 'node:zlib';
 // sales report: 208.1 / 26.3 locally, plus CI's Node 24 margin; the report's styles and the wallet's add up
 // in the one stylesheet every page loads (2026-12-04).
 // JS 208.8: CI (Node 24) measured that merge just over 208.5 (2026-12-04).
-const BUDGET_KB = { js: 208.8, css: 26.6 };
+// JS 209.0: the manager's contracts page route behind its switch and its one query builder; the
+// page, its dialogs and writes stay lazy. CI (Node 24) measured 208.9 (2026-12-06).
+const BUDGET_KB = { js: 209.0, css: 26.6 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
