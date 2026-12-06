@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/Button';
 import { SelectField } from '@/components/ui/Choices';
 import { Chip, type ChipTone } from '@/components/ui/Chip';
 import { Icon } from '@/components/ui/Icon';
-import { IconButton } from '@/components/ui/IconButton';
 import { Notice } from '@/components/ui/Notice';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -24,7 +23,6 @@ import {
   devicesQuery,
   templatesQuery,
   unreadSmsQuery,
-  type Account,
   type Currency,
   type TemplateStatus,
 } from './api';
@@ -32,7 +30,6 @@ import { SideCard } from './components/AccountParts';
 import { SetupLauncher } from './components/DevicesCard';
 import { CURRENCY_TINT } from './currencyTint';
 import { financeError } from './errors';
-import { useFinanceFormat } from './format';
 import { settingsQuery, type Rate } from './settingsApi';
 import { useMainCurrency, useNewRate, type RateWrite } from './settingsMutations';
 
@@ -144,18 +141,15 @@ export default function SettingsPage() {
 
 /**
  * «گوشی‌های پیامک بانک» (design board «تنظیمات»): each phone that forwards bank SMS, when it last
- * sent one and its bank, and «اتصال گوشی»: pick an account, get its one-time code here. Reconnecting
+ * sent one and its bank, and «اتصال گوشی»: the setup popup, whose first step asks which account. Reconnecting
  * or revoking a phone stays on the account's own page.
  */
 function Phones() {
   const { t } = useTranslation('finance');
   const f = useFormat();
-  const m = useFinanceFormat();
   const devices = useQuery(devicesQuery);
   const accounts = useQuery(accountsQuery);
-  const [picking, setPicking] = useState(false);
-  const [account, setAccount] = useState('');
-  const [setupFor, setSetupFor] = useState<Account | null>(null);
+  const [setting, setSetting] = useState(false);
   // When the page opened: a phone quiet for a day since then is shown in amber.
   const [now] = useState(() => Date.now());
   if (!devices.data) return null;
@@ -164,50 +158,18 @@ function Phones() {
     (item) => item.is_active && item.kind === 'account',
   );
   const day = 24 * 60 * 60 * 1000;
-  const make = () => {
-    const chosen = pairable.find((item) => String(item.id) === account) ?? null;
-    if (!chosen) return;
-    setSetupFor(chosen);
-    setPicking(false);
-    setAccount('');
-  };
   return (
     <SideCard
       title={t('settings.phones.title')}
       action={
-        pairable.length > 0 &&
-        !picking && (
-          <Button shape="rounded" onClick={() => setPicking(true)}>
+        pairable.length > 0 && (
+          <Button shape="rounded" onClick={() => setSetting(true)}>
             {t('settings.phones.connect')}
           </Button>
         )
       }
     >
       <p className="m-0 text-[13px] leading-6 text-text-2">{t('settings.phones.hint')}</p>
-      {picking && (
-        <div className="flex flex-wrap items-end gap-2 rounded-[18px] bg-canvas p-4">
-          <div className="min-w-40 flex-1">
-            <SelectField
-              label={t('settings.phones.pickAccount')}
-              value={account}
-              onChange={setAccount}
-              options={[
-                { value: '', label: '—' },
-                ...pairable.map((item) => ({ value: String(item.id), label: m.account(item) })),
-              ]}
-            />
-          </div>
-          <Button disabled={!account} onClick={make}>
-            {t('settings.phones.make')}
-          </Button>
-          <IconButton
-            icon="close"
-            tone="muted"
-            aria-label={t('cancel')}
-            onClick={() => setPicking(false)}
-          />
-        </div>
-      )}
       {active.length === 0 ? (
         <p className="m-0 text-sm text-text-2">{t('settings.phones.none')}</p>
       ) : (
@@ -255,7 +217,7 @@ function Phones() {
           })}
         </ul>
       )}
-      {setupFor && <SetupLauncher account={setupFor} onClose={() => setSetupFor(null)} />}
+      {setting && <SetupLauncher choices={pairable} onClose={() => setSetting(false)} />}
     </SideCard>
   );
 }

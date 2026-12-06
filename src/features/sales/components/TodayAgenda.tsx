@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useModal } from '@/components/ui/useModal';
+import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -307,16 +308,11 @@ function chosenOf(day: SellerCalendar, key: string): Chosen | undefined {
 
 /** The calendar's event card as a centred popup (closes on Escape or a click outside). */
 function DetailsPopup({ onClose, children }: { onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
+  const modal = useModal({ open: true, onClose });
   return (
     <dialog
-      ref={ref}
-      onClose={onClose}
-      onClick={(event) => event.target === event.currentTarget && ref.current?.close()}
-      className="m-auto w-[min(420px,calc(100vw-32px))] overflow-visible bg-transparent p-0 text-text backdrop:bg-black/40"
+      {...modal.props}
+      className="m-auto w-[min(420px,calc(100vw-32px))] overflow-visible bg-transparent p-0 text-text"
     >
       {children}
     </dialog>

@@ -25,6 +25,8 @@ import { usePairing, useSetupPhone } from '../../mutations';
 import { SetupSamples } from './SetupSamples';
 import { SETUP_IMAGES, SETUP_STEPS, type SetupStepId } from './steps';
 
+type StepDef = { id: 'account'; icon: 'wallet'; where: 'page' } | (typeof SETUP_STEPS)[number];
+const ACCOUNT_STEP = { id: 'account', icon: 'wallet', where: 'page' } as const;
 const PAIRING_SECONDS = 15 * 60;
 const POLL_MS = 4000;
 
@@ -37,23 +39,31 @@ const POLL_MS = 4000;
  * for the phone or for the first message.
  */
 export default function SmsSetupDialog({
-  account,
+  account: fixed,
+  choices = [],
   rePair = null,
   onClose,
 }: {
-  account: Account;
+  /** The account this popup is for; left out, the popup starts by asking which of `choices`. */
+  account?: Account;
+  choices?: Account[];
   rePair?: Device | null;
   onClose: () => void;
 }) {
   const { t } = useTranslation('finance');
   const f = useFormat();
   const m = useFinanceFormat();
-  const [index, setIndex] = useState(rePair ? SETUP_STEPS.findIndex((s) => s.id === 'code') : 0);
-  const step = SETUP_STEPS[index] ?? SETUP_STEPS[0];
-  const last = index === SETUP_STEPS.length - 1;
-  const image = SETUP_IMAGES[step.id];
+  const [pickedId, setPickedId] = useState<number | null>(null);
+  const account = fixed ?? choices.find((item) => item.id === pickedId) ?? null;
+  // Without an account the first step asks which one.
+  const steps: readonly StepDef[] = fixed ? SETUP_STEPS : [ACCOUNT_STEP, ...SETUP_STEPS];
+  const [index, setIndex] = useState(rePair ? steps.findIndex((s) => s.id === 'code') : 0);
+  const step = steps[index] ?? ACCOUNT_STEP;
+  const last = index === steps.length - 1;
+  const image = step.id === 'account' ? undefined : SETUP_IMAGES[step.id];
   const setup = useQuery({
-    ...smsSetupQuery(account.id),
+    ...smsSetupQuery(account?.id ?? 0),
+    enabled: account !== null,
     // Waiting for the phone (step 3) or for the first message (last step): ask again every few seconds.
     refetchInterval: (query) => {
       const data = query.state.data;
@@ -71,9 +81,9 @@ export default function SmsSetupDialog({
       size="center"
       onClose={onClose}
       title={t('devices.setup.title')}
-      subtitle={`${m.account(account)} · ${t('devices.guide.stepOf', {
+      subtitle={`${account ? `${m.account(account)} · ` : ''}${t('devices.guide.stepOf', {
         n: f.number(index + 1),
-        total: f.number(SETUP_STEPS.length),
+        total: f.number(steps.length),
       })}`}
       closeLabel={t('devices.close')}
       footer={
@@ -90,6 +100,7 @@ export default function SmsSetupDialog({
           <Button
             shape="rounded"
             className="flex-1 lg:flex-none lg:px-7"
+            disabled={account === null}
             onClick={() => (last ? onClose() : setIndex(index + 1))}
           >
             {last ? t('devices.guide.finish') : t('devices.guide.next')}
@@ -99,12 +110,13 @@ export default function SmsSetupDialog({
     >
       <div className="flex flex-col gap-4">
         <nav aria-label={t('devices.setup.progress')} className="flex gap-1.5">
-          {SETUP_STEPS.map((item, at) => (
+          {steps.map((item, at) => (
             <button
               key={item.id}
               type="button"
               aria-label={t(`devices.setup.steps.${item.id}.title`)}
               aria-current={at === index ? 'step' : undefined}
+              disabled={account === null && at > 0}
               onClick={() => setIndex(at)}
               className="group flex min-h-6 flex-1 items-center focus-visible:outline-2 focus-visible:outline-focus"
             >
@@ -129,16 +141,26 @@ export default function SmsSetupDialog({
           </Chip>
         </div>
 
-        {step.id !== 'samples' && step.id !== 'code' && (
+        {step.id === 'account' && (
+          <AccountStep choices={choices} picked={account?.id ?? null} onPick={setPickedId} />
+        )}
+        {step.id !== 'account' && step.id !== 'samples' && step.id !== 'code' && (
           <Picture step={step.id} image={image} icon={step.icon} n={f.number(index + 1)} />
         )}
         {step.id === 'install' && <Download />}
-        {step.id === 'code' && (
-          <CodeStep account={account} rePair={rePair} setup={data ?? null} image={image} />
+        {step.id === 'code' && account && (
+          <CodeStep
+            key={account.id}
+            account={account}
+            rePair={rePair}
+            setup={data ?? null}
+            image={image}
+          />
         )}
         {step.id === 'samples' &&
+          account &&
           (data ? (
-            <SetupSamples setup={data} account={account} />
+            <SetupSamples key={account.id} setup={data} account={account} />
           ) : (
             <p className="m-0 text-sm text-text-2">{t('devices.setup.loading')}</p>
           ))}
@@ -383,5 +405,46 @@ function CodeBox({ code, onNew, busy }: { code: Pairing; onNew: () => void; busy
         </Button>
       )}
     </>
+  );
+}
+
+/** The first step when the popup isn't tied to an account: which account's SMS this phone reads. */
+function AccountStep({
+  choices,
+  picked,
+  onPick,
+}: {
+  choices: Account[];
+  picked: number | null;
+  onPick: (id: number) => void;
+}) {
+  const { t } = useTranslation('finance');
+  const m = useFinanceFormat();
+  return (
+    <ul
+      role="radiogroup"
+      aria-label={t('devices.setup.steps.account.title')}
+      className="m-0 flex list-none flex-col gap-2 p-0"
+    >
+      {choices.map((item) => (
+        <li key={item.id}>
+          <label
+            className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 ${
+              picked === item.id
+                ? 'bg-tint shadow-[inset_0_0_0_2px_var(--primary)]'
+                : 'shadow-[inset_0_0_0_1px_var(--line-2)]'
+            }`}
+          >
+            <input
+              type="radio"
+              name="setup-account"
+              checked={picked === item.id}
+              onChange={() => onPick(item.id)}
+            />
+            <span className="min-w-0 flex-1 font-semibold">{m.account(item)}</span>
+          </label>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -471,6 +471,10 @@
         "samples": {
           "title": "Sample messages and the template",
           "body": "Copy one deposit SMS and one withdrawal SMS of this account from the phone and paste them here. If a template reads them it is used; if not, you make its template right here."
+        },
+        "account": {
+          "title": "Which account?",
+          "body": "Which bank account's SMS should this phone send? The rest of the steps are for that account."
         }
       },
       "samples": {
@@ -1101,9 +1105,7 @@
       "last": "Last SMS {{when}}",
       "never": "No SMS yet",
       "manage": "Manage →",
-      "connect": "Connect a phone",
-      "pickAccount": "For which account?",
-      "make": "Make a code"
+      "connect": "Connect a phone"
     },
     "subtitleBoard": "From the account menu · for the finance manager and owners",
     "templates": {

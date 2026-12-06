@@ -16,16 +16,23 @@ const SmsSetupDialog = lazy(() => import('./shortcutGuide/SmsSetupDialog'));
 /** The setup popup (guide and tool in one), loaded when opened. */
 export function SetupLauncher({
   account,
+  choices,
   rePair = null,
   onClose,
 }: {
-  account: Account;
+  account?: Account;
+  choices?: Account[];
   rePair?: Device | null;
   onClose: () => void;
 }) {
   return (
     <Suspense fallback={null}>
-      <SmsSetupDialog account={account} rePair={rePair} onClose={onClose} />
+      <SmsSetupDialog
+        {...(account ? { account } : {})}
+        {...(choices ? { choices } : {})}
+        rePair={rePair}
+        onClose={onClose}
+      />
     </Suspense>
   );
 }

@@ -132,7 +132,9 @@ import { gzipSync } from 'node:zlib';
 // every old address, the section row's segmented and underline looks, and the tag, route and
 // columns icons, the row scrolling its current tab into view; 209.0 → 209.7 locally, plus CI's margin
 // (2026-12-06).
-const BUDGET_KB = { js: 209.9, css: 26.6 };
+// JS 210.2: finance round 2: the setup popup (guide, pairing, samples and the template maker in one),
+// the transactions range filter and the shared modal hook (209.9 → 210.0 locally, plus CI's margin).
+const BUDGET_KB = { js: 210.2, css: 26.6 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

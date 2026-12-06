@@ -1,3 +1,4 @@
+import { useModal } from './useModal';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -71,8 +72,8 @@ export function DatePicker({
   const { t } = useTranslation();
   const f = useFormat();
   const id = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const modal = useModal({ open, onClose: () => setOpen(false) });
   const selected = parseValue(value);
   const message = error ?? hint;
 
@@ -82,11 +83,8 @@ export function DatePicker({
       : f.date(selected)
     : (placeholder ?? (time ? t('datePicker.chooseTime') : t('datePicker.choose')));
 
-  const show = () => {
-    setOpen(true);
-    dialog.current?.showModal();
-  };
-  const close = () => dialog.current?.close();
+  const show = () => setOpen(true);
+  const close = modal.close;
 
   return (
     <div className="flex flex-col gap-2">
@@ -134,11 +132,9 @@ export function DatePicker({
         </p>
       )}
       <dialog
-        ref={dialog}
         aria-label={label}
-        onClose={() => setOpen(false)}
-        onClick={(event) => event.target === event.currentTarget && close()}
-        className="m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-card bg-surface p-0 text-text shadow-hero backdrop:bg-black/40 sm:m-auto sm:w-[360px] sm:rounded-card"
+        {...modal.props}
+        className="m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-card bg-surface p-0 text-text shadow-hero sm:m-auto sm:w-[360px] sm:rounded-card"
       >
         {open && (
           <Calendar

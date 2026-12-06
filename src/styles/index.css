@@ -497,3 +497,17 @@
     }
   }
 }
+
+/*
+ * Every modal's dim layer, in one place. `::backdrop` sits outside the page's tree: on iOS Safari it
+ * does not inherit custom properties, so Tailwind's `backdrop:bg-black/40` (a `color-mix` of
+ * `var(--color-black)`) computed to nothing there and the page behind a popup was not dimmed. A plain
+ * colour has no variable to lose. The page behind a modal does not scroll either.
+ */
+dialog::backdrop {
+  background-color: rgb(0 0 0 / 0.4);
+}
+
+body:has(dialog[open]) {
+  overflow: hidden;
+}
