@@ -3640,6 +3640,7 @@
       "chart": "Contracts per day: {{won}} signed and {{cancelled}} cancelled",
       "legend": "Red number: contracts cancelled that day",
       "week": "Week of {{day}}",
+      "undated": "{{n}} active contracts have no activation date: counted in the funnel, but in no day.",
       "tipWon": "{{n}} contracts signed",
       "tipCancelled": "{{n}} contracts cancelled"
     },

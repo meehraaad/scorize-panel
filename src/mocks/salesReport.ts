@@ -294,6 +294,7 @@ export function salesReportOf(search: URLSearchParams, before = false): SalesRep
       cancelled: sum(cancelled),
       total_amount: scaled(before ? 7_100_000_000 : 8_420_000_000),
       collected: scaled(before ? 4_620_000_000 : 5_100_000_000),
+      undated: 0,
       days: days.map((day, n) => ({ day, won: won[n] ?? 0, cancelled: cancelled[n] ?? 0 })),
     },
     products: {
