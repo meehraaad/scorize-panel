@@ -25,6 +25,10 @@ interface Saved {
   state: DehydratedState;
 }
 
+/** Bank SMS samples of a setup popup: never written to the tab's storage, nor put back from it. */
+const isSensitive = (key: readonly unknown[]) =>
+  key[0] === 'finance' && key[1] === 'devices' && key[2] === 'setup';
+
 const storage = () => {
   try {
     return window.sessionStorage;
@@ -73,7 +77,13 @@ export function restoreCacheFor(id: number) {
   user = id;
   const restore = saved;
   saved = null;
-  if (restore?.user === id) hydrate(queryClient, restore.state);
+  // Older copies (saved before setup answers were kept out) may still hold bank samples.
+  if (restore?.user === id) {
+    hydrate(queryClient, {
+      ...restore.state,
+      queries: restore.state.queries.filter((query) => !isSensitive(query.queryKey)),
+    });
+  }
 }
 
 /** Logout and login: nothing from this account stays in the tab. */
@@ -99,6 +109,7 @@ function write() {
     shouldDehydrateQuery: (query) =>
       query.state.status === 'success' &&
       query.queryKey[0] !== 'session' &&
+      !isSensitive(query.queryKey) &&
       query.meta?.persist !== false,
   });
   const value: Saved = { build: BUILD, user, language: i18n.language, savedAt: Date.now(), state };

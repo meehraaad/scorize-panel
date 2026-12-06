@@ -22,6 +22,7 @@ import {
 import { financeError } from '../../errors';
 import { useFinanceFormat } from '../../format';
 import { usePairing, useSetupPhone } from '../../mutations';
+import { RetryLine } from './RetryLine';
 import { SetupSamples } from './SetupSamples';
 import { SETUP_IMAGES, SETUP_STEPS, type SetupStepId } from './steps';
 
@@ -161,6 +162,11 @@ export default function SmsSetupDialog({
           account &&
           (data ? (
             <SetupSamples key={account.id} setup={data} account={account} />
+          ) : setup.isError ? (
+            <RetryLine
+              message={t(financeError(setup.error))}
+              onRetry={() => void setup.refetch()}
+            />
           ) : (
             <p className="m-0 text-sm text-text-2">{t('devices.setup.loading')}</p>
           ))}
@@ -317,6 +323,12 @@ function CodeStep({
         >
           {code ? (
             <CodeBox code={code} onNew={make} busy={pairing.isPending} />
+          ) : pairing.isError ? (
+            <RetryLine
+              message={t(financeError(pairing.error))}
+              onRetry={make}
+              busy={pairing.isPending}
+            />
           ) : (
             <span className="text-sm text-text-2">{t('devices.setup.making')}</span>
           )}

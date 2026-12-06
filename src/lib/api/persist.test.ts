@@ -34,6 +34,34 @@ describe('query cache kept across a reload of the tab', () => {
     expect(second.queryClient.getQueryData(['session'])).toBeUndefined();
   });
 
+  it('never saves, nor puts back, a setup popup’s bank messages', async () => {
+    const marker = 'SYNTHETIC-BANK-SMS';
+    const key = ['finance', 'devices', 'setup', 2];
+    const first = await reload();
+    first.restoreCacheFor(7);
+    first.queryClient.setQueryData(['applicant', 'overview'], { stage: 'applying' });
+    first.queryClient.setQueryData(key, { samples: { in: marker } });
+    vi.advanceTimersByTime(1500);
+    expect(sessionStorage.getItem('scorize.cache')).not.toContain(marker);
+
+    // A copy saved before this rule: the sample is not restored.
+    const old = JSON.parse(sessionStorage.getItem('scorize.cache') ?? '{}') as {
+      state: { queries: unknown[] };
+    };
+    old.state.queries.push({
+      queryKey: key,
+      queryHash: JSON.stringify(key),
+      state: { data: { samples: { in: marker } }, status: 'success', dataUpdatedAt: Date.now() },
+    });
+    sessionStorage.setItem('scorize.cache', JSON.stringify(old));
+    const second = await reload();
+    second.restoreCacheFor(7);
+    expect(second.queryClient.getQueryData(key)).toBeUndefined();
+    expect(second.queryClient.getQueryData(['applicant', 'overview'])).toEqual({
+      stage: 'applying',
+    });
+  });
+
   it('never shows one account’s answers to another', async () => {
     const first = await reload();
     first.restoreCacheFor(7);

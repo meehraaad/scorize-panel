@@ -496,6 +496,8 @@ export const smsSetupQuery = (account: number) =>
     queryKey: setupKey(account),
     queryFn: ({ signal }) =>
       api<SmsSetup>(`${FINANCE_API}/accounts/${String(account)}/sms/setup/`, { signal }),
+    // Holds the holder's raw bank messages: never saved in the tab's storage (lib/api/persist).
+    meta: { persist: false },
   });
 
 export interface SetupCheck {

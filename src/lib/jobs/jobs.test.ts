@@ -74,6 +74,65 @@ describe('background jobs', () => {
     expect(jobOf('k')?.waited).toBe(true);
   });
 
+  it('waits the whole Retry-After even above 5 s, and ignores invalid ones', async () => {
+    const { spec, asked } = jobOfAnswers<string>([
+      wait(30),
+      wait(-4),
+      wait(Number.NaN),
+      { next: 'done', value: 'v' },
+    ]);
+    const done = startJob(spec);
+    await vi.runAllTimersAsync();
+    await expect(done).resolves.toBe('v');
+    const gaps = asked.slice(1).map((one, i) => one.at - (asked[i]?.at ?? 0));
+    expect(gaps).toEqual([30_000, 2000, 3000]);
+  });
+
+  it('does not ask again when the server’s wait is past the deadline', async () => {
+    const { spec, asked } = jobOfAnswers<string>([wait(90)], { deadlineMs: 20_000 });
+    const failed = expect(startJob(spec)).rejects.toBeInstanceOf(JobTimedOut);
+    await vi.advanceTimersByTimeAsync(25_000);
+    await failed;
+    expect(asked).toHaveLength(1);
+    expect(jobOf('k')?.state).toBe('timed_out');
+  });
+
+  it('times out a request that never answers, aborting it, and refuses a late file', async () => {
+    let seen: AbortSignal | undefined;
+    const onDone = vi.fn();
+    const hang: JobSpec<string> = {
+      key: 'k',
+      type: 't',
+      owner: 1,
+      deadlineMs: 10_000,
+      step: ({ signal }) => {
+        seen = signal;
+        return new Promise<JobStep<string>>(() => undefined);
+      },
+      describe: () => ({ title: 'x' }),
+      onDone,
+    };
+    const failed = expect(startJob(hang)).rejects.toBeInstanceOf(JobTimedOut);
+    await vi.advanceTimersByTimeAsync(11_000);
+    await failed;
+    expect(seen?.aborted).toBe(true);
+    expect(jobOf('k')?.state).toBe('timed_out');
+
+    // An answer that comes after the deadline is not kept.
+    const late: JobSpec<string> = {
+      ...hang,
+      step: () =>
+        new Promise<JobStep<string>>((resolve) =>
+          setTimeout(() => resolve({ next: 'done', value: 'v' }), 12_000),
+        ),
+    };
+    const lateFailed = expect(startJob(late)).rejects.toBeInstanceOf(JobTimedOut);
+    await vi.advanceTimersByTimeAsync(13_000);
+    await lateFailed;
+    expect(onDone).not.toHaveBeenCalled();
+    expect(jobOf('k')?.state).toBe('timed_out');
+  });
+
   it('shares one job between identical starts', async () => {
     const { spec, asked } = jobOfAnswers<string>([wait(), { next: 'done', value: 'v' }]);
     const one = startJob(spec);

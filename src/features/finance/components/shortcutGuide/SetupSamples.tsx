@@ -33,11 +33,22 @@ export function SetupSamples({ setup, account }: { setup: SmsSetup; account: Acc
   const dirty = DIRECTIONS.some((key) => texts[key].trim() !== saved(key).trim());
   const both = Boolean(setup.samples.in && setup.samples.out) && !dirty;
   const failed = (error: unknown) => toast.error(t(financeError(error)));
-  const check = () =>
+  const check = () => {
+    const sent = { in: texts.in.trim(), out: texts.out.trim() };
     save.mutate(
-      { version: setup.version, in: texts.in.trim(), out: texts.out.trim() },
-      { onError: failed },
+      { version: setup.version, ...sent },
+      {
+        onError: failed,
+        // The server saves the text normalised (digits, spacing): take that as the saved text, but
+        // only where the box still holds what was sent, so edits made meanwhile survive.
+        onSuccess: (state) =>
+          setTexts((now) => ({
+            in: now.in.trim() === sent.in ? (state.samples.in ?? '') : now.in,
+            out: now.out.trim() === sent.out ? (state.samples.out ?? '') : now.out,
+          })),
+      },
     );
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -51,7 +62,7 @@ export function SetupSamples({ setup, account }: { setup: SmsSetup; account: Acc
             maxLength={MAX_SAMPLE}
             dir="auto"
             value={texts[key]}
-            onChange={(event) => setTexts({ ...texts, [key]: event.target.value })}
+            onChange={(event) => setTexts((now) => ({ ...now, [key]: event.target.value }))}
           />
           {!dirty && setup.samples[key] && (
             <ReadLine

@@ -824,8 +824,11 @@ export const financeHandlers = [
     const found = setupOf(Number(params.id));
     const body = (await request.json()) as { version?: number; in?: string; out?: string };
     if (body.version !== undefined && body.version !== found.version) return conflict('stale');
-    if (body.in !== undefined) found.in = body.in || null;
-    if (body.out !== undefined) found.out = body.out || null;
+    // As lang's `sms_templates.normalise`: Persian and Arabic digits become ASCII.
+    const plain = (text: string) =>
+      text.replace(/[۰-۹٠-٩]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10));
+    if (body.in !== undefined) found.in = plain(body.in) || null;
+    if (body.out !== undefined) found.out = plain(body.out) || null;
     found.version += 1;
     return HttpResponse.json(setupState(Number(params.id)));
   }),

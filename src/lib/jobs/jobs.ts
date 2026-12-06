@@ -187,11 +187,34 @@ async function run<T>(key: string, spec: JobSpec<T>, signal: AbortSignal, starte
       throw new JobTimedOut();
     }
     let answer: JobStep<T>;
+    // The step (its request and its body) ends at the deadline too: a stalled one can't keep the job
+    // "preparing" for ever.
+    const stepEnd = new AbortController();
+    const forward = () => stepEnd.abort(signal.reason);
+    signal.addEventListener('abort', forward, { once: true });
+    const flags = { overdue: false };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Raced, so a step that ignores its signal can't hold the job past the deadline either.
+    const expired = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => {
+          flags.overdue = true;
+          stepEnd.abort(new JobTimedOut());
+          reject(new JobTimedOut());
+        },
+        Math.max(deadline - Date.now(), 0),
+      );
+    });
+    expired.catch(() => undefined);
     try {
-      answer = await spec.step({ signal, since, attempt });
+      answer = await Promise.race([spec.step({ signal: stepEnd.signal, since, attempt }), expired]);
       thrown = 0;
     } catch (error) {
       if (dropped()) throw error;
+      if (flags.overdue || Date.now() > deadline) {
+        end({ state: 'timed_out' });
+        throw new JobTimedOut();
+      }
       thrown += 1;
       if (thrown > THROWN_RETRIES) {
         end({ state: 'failed', error });
@@ -199,9 +222,17 @@ async function run<T>(key: string, spec: JobSpec<T>, signal: AbortSignal, starte
       }
       await sleep(Math.min(300 * 2 ** (thrown - 1), 1500), signal);
       continue;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', forward);
     }
     if (answer.next === 'done') {
       if (dropped()) throw new Error('aborted');
+      // Came after the deadline: the page has been told it timed out, so nothing is kept or saved.
+      if (flags.overdue || Date.now() > deadline) {
+        end({ state: 'timed_out' });
+        throw new JobTimedOut();
+      }
       const watched = isWatched(key);
       spec.onDone?.(answer.value, watched);
       // On screen already: its page shows it, so the tray has nothing to say.
@@ -215,9 +246,10 @@ async function run<T>(key: string, spec: JobSpec<T>, signal: AbortSignal, starte
     }
     if (answer.since) since = answer.since;
     if (!entries.get(key)?.job.waited) update(key, { waited: true });
+    // Our own backoff is capped; the server's wait (a cooldown can be 30 s) is not.
     const asked = Number(answer.retryAfter);
-    const delay =
-      Math.min(Math.max(Number.isFinite(asked) ? asked : 0, attempt + 1), POLL_MAX_S) * 1000;
+    const wanted = Number.isFinite(asked) && asked > 0 ? asked : 0;
+    const delay = Math.max(Math.min(attempt + 1, POLL_MAX_S), wanted) * 1000;
     if (Date.now() + delay > deadline) {
       await sleep(Math.max(deadline - Date.now(), 0), signal);
       end({ state: 'timed_out' });

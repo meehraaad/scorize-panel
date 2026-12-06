@@ -402,6 +402,33 @@ describe('finance panel', () => {
     expect(await toasts().findByText('قالب برای این حساب فعال شد.')).toBeInTheDocument();
   });
 
+  it('drops the old “reads” answer the moment the template changes', async () => {
+    const { user, popup } = await openSetup('/finance/accounts/2?section=phones', 5);
+    const bank = 'بانک تازه\nواریز:5,000,000ریال\nحساب:*7777';
+    await user.type(within(popup).getByLabelText('نمونهٔ واریز'), bank);
+    await user.type(within(popup).getByLabelText('نمونهٔ برداشت'), bank.replace('واریز', 'برداشت'));
+    await user.click(within(popup).getByRole('button', { name: 'بررسی پیامک‌ها' }));
+    for (const [text, role] of [
+      ['واریز', 'نشانهٔ واریز'],
+      ['5,000,000', 'مبلغ'],
+      ['\\*7777', 'کارت یا حساب'],
+    ] as const) {
+      await user.click(await within(popup).findByRole('button', { name: new RegExp(`^${text}،`) }));
+      await user.click(within(popup).getByRole('radio', { name: role }));
+    }
+    const save = within(popup).getByRole('button', { name: 'ذخیره و فعال کردن' });
+    await waitFor(() => {
+      expect(save).toBeEnabled();
+    });
+    await user.click(within(popup).getByRole('radio', { name: 'تومان' }));
+    // Before the new check answers: no green “reads”, nothing to activate.
+    expect(save).toBeDisabled();
+    expect(within(popup).queryByText('واریز: خوانده می‌شود')).toBeNull();
+    await waitFor(() => {
+      expect(save).toBeEnabled();
+    });
+  });
+
   it('shows only the account’s own phones', async () => {
     loginAs(AMIR);
     renderApp('/finance/accounts/2?section=phones');
@@ -421,6 +448,38 @@ describe('finance panel', () => {
     const { popup } = await openSetup('/finance/accounts/2?section=phones', 2);
     expect(await toasts().findByText('انجام نشد. دوباره امتحان کنید.')).toBeInTheDocument();
     expect(popup).toBeInTheDocument();
+    // Not left on «making»: a retry is there.
+    expect(await within(popup).findByRole('button', { name: 'تلاش دوباره' })).toBeInTheDocument();
+    expect(within(popup).queryByText('در حال ساختن کد…')).toBeNull();
+  });
+
+  it('makes the code on a retry in place after it failed once', async () => {
+    let calls = 0;
+    server.use(
+      http.post('*/finance/v1/devices/pairings/', () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json({ detail: 'x' }, { status: 503 })
+          : HttpResponse.json({
+              device: 1,
+              code: '4829 1736',
+              expires_at: new Date(Date.now() + 900_000).toISOString(),
+            });
+      }),
+    );
+    const { user, popup } = await openSetup('/finance/accounts/2?section=phones', 2);
+    await user.click(await within(popup).findByRole('button', { name: 'تلاش دوباره' }));
+    expect(await within(popup).findByLabelText('کد اتصال')).toHaveTextContent('4829 1736');
+  });
+
+  it('takes the server’s normalised samples as saved, so the check carries on', async () => {
+    const { user, popup } = await openSetup('/finance/accounts/2?section=phones', 5);
+    const persian = (text: string) =>
+      text.replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)] ?? digit);
+    await user.type(within(popup).getByLabelText('نمونهٔ واریز'), persian(IN_SMS));
+    await user.type(within(popup).getByLabelText('نمونهٔ برداشت'), persian(OUT_SMS));
+    await user.click(within(popup).getByRole('button', { name: 'بررسی پیامک‌ها' }));
+    expect(await within(popup).findByText('این قالب هر دو پیامک را می‌خواند:')).toBeInTheDocument();
   });
 
   it('gives a cash box no phones tab', async () => {

@@ -21,6 +21,7 @@ import {
   type Role,
 } from '../../smsParts';
 import { TokenGrid } from '../TemplateBuilder';
+import { RetryLine } from './RetryLine';
 
 const UNITS: readonly SmsUnit[] = ['rial', 'toman'];
 const DIRECTIONS: readonly SetupDirection[] = ['in', 'out'];
@@ -42,23 +43,26 @@ export function SetupTemplateMaker({ setup, account }: { setup: SmsSetup; accoun
   const [current, setCurrent] = useState<number | null>(null);
   const [unit, setUnit] = useState<SmsUnit>('rial');
   const [name, setName] = useState(account.title);
-  const [result, setResult] = useState<SetupCheck | null>(null);
+  // The answer of the check, with the exact input it read: any change makes it old at once.
+  const [checked, setChecked] = useState<{ key: string; answer: SetupCheck | null } | null>(null);
   const run = useRef(0);
   const failed = (error: unknown) => toast.error(t(financeError(error)));
 
   // The deposit sample's tokens, once for these two saved messages.
   const text = setup.samples.in;
-  useEffect(() => {
+  const loadTokens = () =>
     tokenise.mutate('in', {
       onSuccess: ({ tokens: found }) => {
         setTokens(found);
         setRoles(found.map(() => 'fixed'));
         setOther('');
         setCurrent(found.findIndex((token) => token.kind === 'num'));
-        setResult(null);
+        setChecked(null);
       },
       onError: failed,
     });
+  useEffect(() => {
+    loadTokens();
     // Again only when the saved deposit text changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
@@ -78,21 +82,33 @@ export function SetupTemplateMaker({ setup, account }: { setup: SmsSetup; accoun
   const token = current !== null && current >= 0 ? tokens?.[current] : undefined;
 
   // What the parts read of both messages, a moment after the last change. Nothing is stored.
-  const key = JSON.stringify([parts, unit]);
+  // The key also holds both saved messages, so a changed sample is read again.
+  const key = JSON.stringify([parts, unit, setup.samples.in, setup.samples.out]);
+  const runCheck = () => {
+    const id = ++run.current;
+    check.mutate(
+      { parts, unit },
+      {
+        onSuccess: (answer) => id === run.current && setChecked({ key, answer }),
+        onError: () => id === run.current && setChecked({ key, answer: null }),
+      },
+    );
+  };
   useEffect(() => {
     if (!ready) return;
-    const id = ++run.current;
-    const timer = window.setTimeout(() => {
-      check.mutate(
-        { parts, unit },
-        { onSuccess: (answer) => id === run.current && setResult(answer) },
-      );
-    }, 400);
-    return () => window.clearTimeout(timer);
+    const timer = window.setTimeout(runCheck, 400);
+    return () => {
+      window.clearTimeout(timer);
+      // A late answer for the old input is ignored.
+      run.current += 1;
+    };
     // `key` stands for its parts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, ready]);
 
+  const latest = checked?.key === key ? checked : null;
+  const result = latest?.answer ?? null;
+  const checkFailed = latest !== null && latest.answer === null;
   const reads = ready && result !== null && result.fits.in && result.fits.out;
 
   return (
@@ -101,6 +117,13 @@ export function SetupTemplateMaker({ setup, account }: { setup: SmsSetup; accoun
         <p className="m-0 text-sm leading-7 font-semibold">{t('devices.setup.maker.title')}</p>
         <p className="m-0 text-[13px] leading-6 text-text-2">{t('devices.setup.maker.hint')}</p>
       </div>
+      {!tokens && tokenise.isError && (
+        <RetryLine
+          message={t(financeError(tokenise.error))}
+          onRetry={loadTokens}
+          busy={tokenise.isPending}
+        />
+      )}
       {tokens && (
         <>
           <TokenGrid
@@ -173,6 +196,12 @@ export function SetupTemplateMaker({ setup, account }: { setup: SmsSetup; accoun
             </Notice>
           ) : problem ? (
             <Notice tone="warn">{t(`templates.problem.${problem}`)}</Notice>
+          ) : checkFailed ? (
+            <RetryLine
+              message={t('devices.setup.maker.checkFailed')}
+              onRetry={runCheck}
+              busy={check.isPending}
+            />
           ) : (
             <div className="flex flex-wrap items-center gap-2" role="status">
               {DIRECTIONS.map((direction) => (
