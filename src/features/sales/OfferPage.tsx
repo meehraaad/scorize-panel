@@ -815,7 +815,7 @@ function OfferForm({
   );
 }
 
-/** Back and next under a step; the last one holds the buttons that send the offer. */
+/** Back and next under a step, kept in view at the bottom while scrolling; the last holds send. */
 function StepButtons({
   back,
   next,
@@ -830,17 +830,19 @@ function StepButtons({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      {back ? (
-        <Button variant="outline" onClick={onBack}>
-          {back}
-        </Button>
-      ) : (
-        <span />
-      )}
-      <div className="flex flex-wrap gap-2">
-        {next && <Button onClick={onNext}>{next}</Button>}
-        {children}
+    <div className="sticky bottom-[calc(var(--panel-bottom,0px)+0.75rem)] z-20">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-card-sm border border-hair bg-surface px-4 py-3 shadow-panel lg:px-5">
+        {back ? (
+          <Button variant="outline" onClick={onBack}>
+            {back}
+          </Button>
+        ) : (
+          <span />
+        )}
+        <div className="flex flex-wrap gap-2">
+          {next && <Button onClick={onNext}>{next}</Button>}
+          {children}
+        </div>
       </div>
     </div>
   );
