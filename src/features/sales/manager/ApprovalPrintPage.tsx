@@ -26,7 +26,7 @@ export default function ApprovalPrintPage() {
         </BackLink>
         <Button onClick={() => window.print()}>{t('print.print')}</Button>
       </div>
-      <ContractSheet doc={doc} />
+      <ContractSheet doc={doc} markChanges />
     </div>
   );
 }

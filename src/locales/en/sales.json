@@ -1502,7 +1502,7 @@
     "forCustomer": "New contract for {{name}}",
     "change": "Change the contract",
     "previewTitle": "Contract preview",
-    "previewHint": "The page that is printed and signed; variables are coloured and this customer's clauses framed.",
+    "previewHint": "The page that is printed and signed; variables are coloured.",
     "previewBanner": {
       "title": "Contract preview",
       "hint": "View the full contract document while editing.",
