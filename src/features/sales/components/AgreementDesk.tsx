@@ -21,7 +21,7 @@ import { keyOf, useClauseNames } from '@/lib/contractText';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { agreementQuery, useAddRemark, useAgree, useAnswerRemark } from '../api';
-import { customerPath, salesPath } from '../paths';
+import { approvalsPath, customerPath } from '../paths';
 
 type Compare = 'previous' | 'standard';
 
@@ -277,7 +277,7 @@ function Actions({ agreement, customer }: { agreement: Agreement; customer: numb
     ) : null;
   if (agreement.you === 'manager' && agreement.state === 'submitted')
     return (
-      <Link to={salesPath('manager/approvals')} className={buttonClass('primary', 'self-start')}>
+      <Link to={approvalsPath()} className={buttonClass('primary', 'self-start')}>
         {t('agreement.review')}
       </Link>
     );

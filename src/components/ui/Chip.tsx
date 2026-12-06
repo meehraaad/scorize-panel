@@ -16,13 +16,20 @@ interface ChipProps {
   /** A status dot before the text (results, states); off for plain labels. */
   dot?: boolean;
   small?: boolean;
+  /** Only a ring in the tone's colour (an ended state beside its filled twin). */
+  outline?: boolean;
   children: ReactNode;
 }
 
 /** Status pill: "Accepted", "Paid", "Waiting for your approval". */
-export function Chip({ tone, dot = false, small = false, children }: ChipProps) {
+export function Chip({ tone, dot = false, small = false, outline = false, children }: ChipProps) {
   return (
     <span
+      style={
+        outline
+          ? { background: 'transparent', boxShadow: 'inset 0 0 0 1.5px currentColor' }
+          : undefined
+      }
       className={`inline-flex items-center gap-1.5 rounded-full font-medium whitespace-nowrap ${
         small ? 'h-6 px-2.5 text-xs' : 'h-7 px-3 text-[13px]'
       } ${TONES[tone]}`}

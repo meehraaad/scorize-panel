@@ -1,7 +1,6 @@
-import { queryOptions } from '@tanstack/react-query';
-import { API_BASE, ApiError, request } from '@/lib/api/client';
-import { retryDelayRule, retryRule } from '@/lib/api/queryClient';
-import { MANAGER_API, MANAGER_KEY } from '../api/manager';
+import { ApiError } from '@/lib/api/client';
+import i18n from '@/lib/i18n';
+import { MANAGER_API } from '../api/manager';
 
 /*
  * «گزارش فروش» (lang docs/sales-report/PLAN.md): activity, sales and the conversion funnel over a
@@ -105,6 +104,21 @@ export interface ReportSource {
   leads: number;
 }
 
+/** A contract source's group: `unknown` holds the wins whose source has no name any more. */
+export type ContractSourceGroup = SourceGroup | 'unknown';
+
+/**
+ * «منابع قراردادها», the reverse funnel (lang `report_data.contract_sources`): every contract won in
+ * the range, once, under the source of its credited won lead (`attribution: 'credited_lead'`, not
+ * the customer's first touch), whenever that lead came. Not filtered by the funnel's source or end.
+ * The counts add up to `total`, which is `contracts.won`; sorted by count, most first.
+ */
+export interface ContractSources {
+  total: number;
+  attribution: 'credited_lead';
+  sources: { code: string; name: string; group: ContractSourceGroup; count: number }[];
+}
+
 /** 4A's buckets of days from the first touch, in order (≤۷ روز … بیش از ۲ سال). */
 export const JOURNEY_BUCKETS = [
   'week',
@@ -180,9 +194,12 @@ export interface SalesReport {
     /** Tomans. */
     total_amount: number;
     collected: number;
+    /** Signed contracts with no activation date: counted in the funnel, in no day. */
+    undated?: number;
     days: { day: string; won: number; cancelled: number }[];
   };
   products: { total: number; days: { day: string; amount: number }[] };
+  contract_sources: ContractSources;
   /** The way to the range's contracts (4A, 4B; lang `api/sales/v1/journey.py`). */
   journey: Journey;
   /** Currencies left out of the money above for want of an exchange rate. */
@@ -316,29 +333,34 @@ export function reportSearchOf(filter: ReportFilter): Record<string, string | nu
   };
 }
 
-function queryString(filter: ReportFilter) {
+/** The view as lang is asked for it: the server's filters only (the consultation kind is the page's own). */
+export function reportViewOf(filter: ReportFilter) {
   const search = new URLSearchParams({ period: filter.period });
-  for (const [key, value] of Object.entries(reportSearchOf(filter)))
+  for (const [key, value] of Object.entries(reportSearchOf({ ...filter, kind: '' })))
     if (value && key !== 'period') search.set(key, value);
   return search.toString();
 }
 
 export const REPORT_API = `${MANAGER_API}/report/`;
+/**
+ * The report's own cache root, out of the sales keys: no sales change (a lead assigned, a payment)
+ * refreshes a report the person is reading (ROUND-3.md decision 1).
+ */
+export const REPORT_KEY = ['salesReport'] as const;
+
+/** The report's background jobs (reportJobs.ts): one per user, language, type and view. */
+export const REPORT_JOB = 'sales-report';
+export const EXPORT_JOB = 'sales-report-export';
+export const reportJobKey = (type: string, filter: ReportFilter, language = i18n.language) =>
+  `${type}:${language}:${reportViewOf(filter)}`;
+
+/** The view's place in the cache: only this view ever receives its numbers. */
+export const reportQueryKey = (filter: ReportFilter, language = i18n.language) =>
+  [...REPORT_KEY, language, { ...filter, kind: '' }] as const;
 
 /** lang refused the reader (401/403): what they saw before is no longer theirs to see. */
 export const isRefused = (error: unknown): error is ApiError =>
   error instanceof ApiError && (error.status === 401 || error.status === 403);
-
-/** lang is building this view's first numbers (202 `report_building`): ask again shortly. */
-export class ReportBuilding extends Error {
-  constructor(
-    readonly retryAfter: number,
-    /** The view being built: its wait is measured from its first 202. */
-    readonly view: string,
-  ) {
-    super('report_building');
-  }
-}
 
 /** lang's worker failed to build the numbers (500 `report_failed`): asking again soon won't help. */
 export const isBuildFailed = (error: unknown): error is ApiError =>
@@ -346,65 +368,8 @@ export const isBuildFailed = (error: unknown): error is ApiError =>
   error.status === 500 &&
   (error.body as { code?: unknown } | null)?.code === 'report_failed';
 
-/** The page and download poll for up to four minutes, including any time in the reports queue. */
+/** A build (or a file) is waited for up to four minutes, including any time in the reports queue. */
 export const BUILD_WAIT_MS = 240_000;
-/** Polls 1, 2, 3, 4, then every 5 s (lang's `Retry-After` is 1). */
-const BUILD_POLL_MAX_S = 5;
-// When each view's build was first answered 202 in the current load.
-const buildingSince = new Map<string, number>();
-
-/** Whether to ask again for a view lang is still building, else for any other failure. */
-export function keepPolling(failureCount: number, error: Error) {
-  if (isBuildFailed(error)) return false;
-  if (!(error instanceof ReportBuilding)) return retryRule(failureCount, error);
-  if (failureCount === 0 || !buildingSince.has(error.view))
-    buildingSince.set(error.view, Date.now());
-  return Date.now() - (buildingSince.get(error.view) ?? 0) < BUILD_WAIT_MS;
-}
-
-export const pollDelay = (attempt: number, error: Error) =>
-  error instanceof ReportBuilding
-    ? Math.min(Math.max(error.retryAfter, attempt + 1), BUILD_POLL_MAX_S) * 1000
-    : retryDelayRule(attempt, error);
-
-/**
- * One view's report. The consultation kind only picks what the funnel shows (lang sends both kinds
- * either way), so it isn't part of the request. No placeholder: while another view loads, its
- * sections wait rather than show the last view's numbers under the new filter's title.
- * lang never builds a report in the request (BACKEND.md): a first build answers 202 and is polled
- * (the query stays pending, so the skeleton stays) for BUILD_WAIT_MS; a failed build stops it at
- * once. The page polls stale numbers (`staleReport.ts`). The same GET is the poll, so there is no
- * job to name or guess.
- */
-export const salesReportQuery = (filter: ReportFilter) => {
-  const asked: ReportFilter = { ...filter, kind: '' };
-  const view = queryString(asked);
-  return queryOptions({
-    queryKey: [...MANAGER_KEY, 'report', asked],
-    queryFn: async ({ signal }) => {
-      const { ok, status, data, requestId, retryAfter } = await request(
-        `${API_BASE}${REPORT_API}?${view}`,
-        { signal },
-      );
-      if (status === 202) throw new ReportBuilding(retryAfter || 1, view);
-      if (!ok) throw new ApiError(status, data, requestId, retryAfter);
-      return data as SalesReport;
-    },
-    enabled: !rangeProblem(filter) && !compareProblem(filter),
-    retry: keepPolling,
-    retryDelay: pollDelay,
-  });
-};
-
-/** The routes' data: the address's view, none for a range lang refuses. */
-export function reportPageQuery(search: URLSearchParams) {
-  const filter = reportFilterOf(search);
-  return !rangeProblem(filter) && !compareProblem(filter) && salesReportQuery(filter);
-}
-
-/** The same view as a spreadsheet (lang `manager/report/export/`), built from the parsed filter only. */
-export const reportExportHref = (filter: ReportFilter) =>
-  `${API_BASE}${MANAGER_API}/report/export/?${queryString(filter)}`;
 
 /** `part / whole`, or null when there is nothing to divide by (shown as «—»). */
 export const rate = (part: number, whole: number) => (whole > 0 ? part / whole : null);

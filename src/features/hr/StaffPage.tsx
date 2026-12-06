@@ -19,13 +19,7 @@ import { hasPermission } from '@/lib/auth/roles';
 import { useUser } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { matchesSearch } from '@/lib/text';
-import {
-  HR_PERMISSION,
-  PAY_PERMISSION,
-  staffQuery,
-  type StaffRow,
-  type StaffState,
-} from './api';
+import { HR_PERMISSION, PAY_PERMISSION, staffQuery, type StaffRow, type StaffState } from './api';
 import { OrgChart } from './components/OrgChart';
 import {
   PayrollWorkflowCard,
@@ -44,12 +38,7 @@ import {
   type ResultRow,
   type Slip,
 } from './pay/api';
-import {
-  pulseQuery,
-  type PulseData,
-  type PulseTaskSummary,
-  type ReportPeriod,
-} from './profileApi';
+import { pulseQuery, type PulseData, type PulseTaskSummary, type ReportPeriod } from './profileApi';
 
 const NewStaffDialog = lazy(() => import('./components/NewStaffDialog'));
 const TeamsView = lazy(() => import('./teams/TeamsView'));
@@ -143,8 +132,7 @@ export default function StaffPage() {
 
   const rows = source.filter(
     (row) =>
-      (filter === 'all' ||
-        (filter === 'attention' ? needsAttention(row) : row.state === filter)) &&
+      (filter === 'all' || (filter === 'attention' ? needsAttention(row) : row.state === filter)) &&
       (!teamFilter || row.team === teamFilter) &&
       matchesSearch(
         search,
@@ -505,9 +493,7 @@ function PulseCard({
               className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-xs font-semibold text-primary-text shadow-panel hover:bg-tint"
             >
               {item.staff.name} ·{' '}
-              {daysUntil(item.day) === 0
-                ? t('today.birthdayToday')
-                : f.dateShort(dayOf(item.day))}
+              {daysUntil(item.day) === 0 ? t('today.birthdayToday') : f.dateShort(dayOf(item.day))}
             </Link>
           ))}
         </div>
@@ -608,9 +594,7 @@ function StaffTableRow({
           <td className={`${numCell} ${plus > 0 ? 'font-medium text-good' : 'text-text-2'}`}>
             {plus > 0 ? `+${f.number(plus)}` : '—'}
           </td>
-          <td className={`${numCell} text-text-2`}>
-            {minus > 0 ? `−${f.number(minus)}` : '—'}
-          </td>
+          <td className={`${numCell} text-text-2`}>{minus > 0 ? `−${f.number(minus)}` : '—'}</td>
           <td className={numCell}>
             {slip ? (
               <button

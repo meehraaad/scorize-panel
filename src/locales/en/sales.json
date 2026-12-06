@@ -1524,17 +1524,72 @@
     "nav": "Sales management sections",
     "section": {
       "assign": "Lead assignment",
-      "approvals": "Agreement desk",
       "team": "Team and lead sources",
       "followUps": "Follow-up health",
-      "stages": "Board stages",
-      "tags": "Customer tags",
-      "pathways": "Migration pathways",
+      "contracts": "Contracts",
+      "settings": "Settings",
       "commission": "Commission",
-      "contract": "Contract",
-      "phone": "Phone",
-      "consultations": "Consultations",
       "report": "Report"
+    },
+    "contractsArea": {
+      "nav": "Contracts sections",
+      "section": {
+        "templates": "Contract text",
+        "agreements": "Agreement desk",
+        "list": "Customers' contracts"
+      }
+    },
+    "settings": {
+      "nav": "Sales settings",
+      "section": {
+        "tags": "Tags",
+        "pathways": "Migration pathways",
+        "stages": "Board stages",
+        "consultations": "Consultations",
+        "phone": "Phone"
+      }
+    },
+    "register": {
+      "title": "Customers' contracts",
+      "subtitle": "Every contract with its status today. View only: statuses change where they always have.",
+      "statuses": "Contract status",
+      "all": "All",
+      "status": {
+        "1": "Under review",
+        "2": "Active",
+        "3": "Rejected",
+        "4": "Terminated",
+        "5": "On hold",
+        "6": "Finished",
+        "7": "End of contract"
+      },
+      "search": "Search",
+      "searchPlaceholder": "Name, phone or contract number",
+      "seller": "Seller",
+      "allSellers": "All sellers",
+      "noSeller": "No seller",
+      "clear": "Clear filters",
+      "found": "{{n}} contracts",
+      "column": {
+        "contract": "Contract",
+        "customer": "Customer",
+        "seller": "Seller",
+        "start": "Start date",
+        "amount": "Amount",
+        "status": "Status",
+        "open": "Open"
+      },
+      "number": "No. {{n}}",
+      "open": "Open",
+      "openLabel": "Open {{name}}'s file",
+      "empty": "No contracts yet",
+      "emptyHint": "A contract shows here with its status once the agreement desk approves it.",
+      "emptyFiltered": "No contracts match these filters",
+      "emptyFilteredHint": "Change the filters or the search.",
+      "error": "The contracts didn't load",
+      "errorHint": "Try again.",
+      "code": "Support code",
+      "retry": "Try again"
     },
     "assign": {
       "title": "{{n}} leads have no owner",
@@ -2680,11 +2735,6 @@
       "offHide": "Hide"
     },
     "sessions": {
-      "nav": "Consultation sections",
-      "section": {
-        "sessions": "Sessions",
-        "types": "Types and prices"
-      },
       "title": "Consultation sessions",
       "subtitle": "Every paid session of the team. Change a session's consultant right here.",
       "list": "Sessions",
@@ -2737,7 +2787,8 @@
         "past": "No past sessions.",
         "all": "No sessions booked yet.",
         "span": "No sessions on these days."
-      }
+      },
+      "open": "Bookings and sessions"
     },
     "import": {
       "open": "Add from CSV"
@@ -3548,7 +3599,9 @@
         "column": "Each called lead once, at the first step it took after its first answered call.",
         "all": "Every paid consultation held in this range, in person and online.",
         "allWon": "People who reached “{{end}}” after a consultation; someone with two sessions counts once."
-      }
+      },
+      "fromLeads": "{{end}} from these leads",
+      "cohortNote": "The funnel follows the leads assigned in this range; «Contract sources» counts every contract won in it, whenever its lead came."
     },
     "consultations": {
       "title": "Consultations",
@@ -3587,6 +3640,7 @@
       "chart": "Contracts per day: {{won}} signed and {{cancelled}} cancelled",
       "legend": "Red number: contracts cancelled that day",
       "week": "Week of {{day}}",
+      "undated": "{{n}} active contracts have no activation date: counted in the funnel, but in no day.",
       "tipWon": "{{n}} contracts signed",
       "tipCancelled": "{{n}} contracts cancelled"
     },
@@ -3648,6 +3702,7 @@
       "code": "If it keeps happening, give support this code:",
       "retry": "Try again",
       "stale": "Updating the report failed. The numbers below are from the last load.",
+      "older": "These are older saved numbers; they are being refreshed.",
       "buildFailed": "This range’s report couldn’t be built. Try again in a minute."
     },
     "journey": {
@@ -3764,9 +3819,70 @@
       }
     },
     "exportState": {
+      "stale": "The Excel file is an older saved copy and may be out of date.",
       "working": "Preparing the Excel file…",
       "failed": "The Excel file couldn’t be prepared. Try again.",
       "busy": "The Excel file isn’t ready yet. Try again in a few minutes."
+    },
+    "job": {
+      "report": {
+        "preparing": "Building report…",
+        "ready": "Report ready",
+        "failed": "Report not built"
+      },
+      "fileStale": "This is an older copy",
+      "file": {
+        "preparing": "Building Excel…",
+        "ready": "Excel ready",
+        "failed": "Excel not built"
+      },
+      "timedOut": "Timed out",
+      "open": "View",
+      "download": "Download",
+      "fileName": "Sales report Excel file",
+      "against": "against {{other}}",
+      "code": "Support code {{code}}",
+      "forbidden": "No access",
+      "tooLong": "Range over {{n}} days",
+      "maxDays": "366",
+      "refused": "Filter not accepted"
+    },
+    "refresh": "Refresh report",
+    "built": {
+      "today": "Built today at {{time}}",
+      "other": "Built {{day}} at {{time}}"
+    },
+    "contractSources": {
+      "title": "Contract sources",
+      "rule": "Each contract once, under the source of the lead its sale was credited to.",
+      "view": "View",
+      "chart": "Chart",
+      "list": "List",
+      "contracts": "contracts",
+      "total": "{{n}} contracts",
+      "caption": "{{n}} contracts in {{range}}, most first",
+      "columns": {
+        "source": "Source",
+        "group": "Kind",
+        "count": "Contracts",
+        "share": "Share"
+      },
+      "groups": {
+        "campaign": "Campaign",
+        "ads": "Team source",
+        "site": "System",
+        "unknown": "Unknown or deleted"
+      },
+      "unknownName": "Unknown or deleted",
+      "legendUnknown": "Unknown or deleted: the lead's source was never set or has been removed",
+      "rounding": "Shares are rounded from the raw counts, so they may not add up to 100.",
+      "new": "New",
+      "newAria": "No contracts from this source in {{other}}",
+      "row": "{{name}}, {{group}}: {{count}} contracts, {{share}}",
+      "empty": {
+        "title": "No contracts were won in {{range}}",
+        "text": "When a contract is won, its source shows here. No percentages are shown."
+      }
     }
   }
 }

@@ -1,4 +1,5 @@
-import { useId, useRef, useState, type SubmitEvent } from 'react';
+import { useModal } from '@/components/ui/useModal';
+import { useId, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { buttonClass } from '@/components/ui/buttonStyles';
@@ -39,10 +40,10 @@ export function CallRequestButton(props: CallRequestButtonProps) {
 }
 
 function CallRequestDialog({ label, className = '', ...form }: CallRequestButtonProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const modal = useModal({ open, onClose: () => setOpen(false) });
   const titleId = useId();
-  const close = () => dialog.current?.close();
+  const close = modal.close;
 
   return (
     <>
@@ -50,19 +51,14 @@ function CallRequestDialog({ label, className = '', ...form }: CallRequestButton
         type="button"
         aria-haspopup="dialog"
         className={className}
-        onClick={() => {
-          setOpen(true);
-          dialog.current?.showModal();
-        }}
+        onClick={() => setOpen(true)}
       >
         {label}
       </button>
       <dialog
-        ref={dialog}
         aria-labelledby={titleId}
-        onClose={() => setOpen(false)}
-        onClick={(event) => event.target === event.currentTarget && close()}
-        className="m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-card bg-surface p-0 text-text backdrop:bg-black/40 sm:m-auto sm:max-w-[480px] sm:rounded-card"
+        {...modal.props}
+        className="m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-card bg-surface p-0 text-text sm:m-auto sm:max-w-[480px] sm:rounded-card"
       >
         <div className="flex flex-col gap-[18px] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] sm:p-7">
           {open && <CallRequestForm titleId={titleId} onClose={close} {...form} />}

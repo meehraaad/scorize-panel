@@ -115,7 +115,7 @@ describe('customer tags (S49)', () => {
   it('manager: refuses the same word typed another way, adds a new tag', async () => {
     loginAs(REZA);
     const user = userEvent.setup();
-    renderApp('/sales/manager/tags');
+    renderApp('/sales/manager/settings/tags');
     // The new tag's field comes first; each tag on the list has its own.
     const [field] = await screen.findAllByRole('textbox', { name: 'نام برچسب' });
     if (!field) throw new Error('no name field');

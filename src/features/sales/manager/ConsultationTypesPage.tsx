@@ -22,7 +22,7 @@ import {
   type ConsultationTypeRow,
 } from '../api';
 import { useSalesFormat } from '../format';
-import { salesPath } from '../paths';
+import { settingsPath } from '../paths';
 
 type ModeFilter = 'all' | ConsultationMode;
 const MODE_FILTERS: readonly ModeFilter[] = ['all', 'in_person', 'online'];
@@ -60,10 +60,17 @@ export default function ConsultationTypesPage() {
         title={t('manager.consultations.title')}
         subtitle={t('manager.consultations.subtitle')}
         actions={
-          <Link to={salesPath('manager/consultations/new')} className={buttonClass('primary')}>
-            <Icon name="plus" size={18} />
-            {t('manager.consultations.new')}
-          </Link>
+          <>
+            {/* Bookings are daily work, not a setting: their own page, one click away. */}
+            <Link to={settingsPath('consultations/sessions')} className={buttonClass('outline')}>
+              <Icon name="calendar" size={18} />
+              {t('manager.sessions.open')}
+            </Link>
+            <Link to={settingsPath('consultations/new')} className={buttonClass('primary')}>
+              <Icon name="plus" size={18} />
+              {t('manager.consultations.new')}
+            </Link>
+          </>
         }
       />
       <StatGrid
@@ -182,7 +189,7 @@ function TypeCard({ item }: { item: ConsultationTypeRow }) {
 
   return (
     <Link
-      to={salesPath(`manager/consultations/${String(item.id)}`)}
+      to={settingsPath(`consultations/${String(item.id)}`)}
       className="flex h-full flex-col gap-4 rounded-2xl p-4 text-text shadow-[inset_0_0_0_1px_var(--line-2)] transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--primary)] lg:p-5"
     >
       <span className="flex items-start justify-between gap-3">

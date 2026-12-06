@@ -24,7 +24,7 @@ import {
   type TeamRange,
 } from '../api';
 import { useSalesFormat } from '../format';
-import { salesPath, sellerMonthPath } from '../paths';
+import { approvalsPath, salesPath, sellerMonthPath } from '../paths';
 
 const RANGES = ['month', 'last', 'quarter'] as const satisfies readonly TeamRange[];
 const LEADERBOARD = [
@@ -253,7 +253,7 @@ function Alerts({ alerts }: { alerts: TeamAlert[] }) {
             customer: alert.customer,
             n: f.number(alert.discount),
           }),
-          to: salesPath('manager/approvals'),
+          to: approvalsPath(),
         };
       case 'no_offer':
         return {

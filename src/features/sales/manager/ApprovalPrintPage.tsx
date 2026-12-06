@@ -6,7 +6,7 @@ import { BackLink } from '@/components/ui/BackLink';
 import { Button } from '@/components/ui/Button';
 import { approvalDocumentQuery } from '../api';
 import { ContractSheet } from '../components/ContractSheet';
-import { salesPath } from '../paths';
+import { approvalsPath } from '../paths';
 
 /**
  * An offer's contract before the manager approves it (S68), on a page of its own to print or save
@@ -21,7 +21,7 @@ export default function ApprovalPrintPage() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <BackLink to={`${salesPath('manager/approvals')}?draft=${String(id)}`}>
+        <BackLink to={approvalsPath(id)}>
           {t('manager.approvals.preview.back', { name: named(doc.customer.name) })}
         </BackLink>
         <Button onClick={() => window.print()}>{t('print.print')}</Button>

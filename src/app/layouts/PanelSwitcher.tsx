@@ -87,7 +87,7 @@ export function PanelSwitcher({ user, panel, panels }: Props) {
         }}
         // Modal sheet: a click on the backdrop lands on the dialog itself.
         onClick={(event) => event.target === event.currentTarget && close()}
-        className="fixed inset-x-0 top-auto bottom-0 z-50 m-0 w-full max-w-none rounded-t-[28px] bg-surface p-0 text-text shadow-[0_0_0_1px_var(--hair),0_24px_60px_rgb(27_16_32/0.18)] backdrop:bg-black/40 lg:absolute lg:inset-x-auto lg:start-0 lg:top-full lg:bottom-auto lg:mt-3 lg:w-[420px] lg:rounded-3xl"
+        className="fixed inset-x-0 top-auto bottom-0 z-50 m-0 w-full max-w-none rounded-t-[28px] bg-surface p-0 text-text shadow-[0_0_0_1px_var(--hair),0_24px_60px_rgb(27_16_32/0.18)] lg:absolute lg:inset-x-auto lg:start-0 lg:top-full lg:bottom-auto lg:mt-3 lg:w-[420px] lg:rounded-3xl"
       >
         <div className="flex flex-col gap-1 px-2 pt-3 pb-[calc(24px+env(safe-area-inset-bottom))] lg:p-2.5">
           <span

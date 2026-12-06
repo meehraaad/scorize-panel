@@ -266,7 +266,7 @@ const template = (
   family: `family-${String(fields.id)}`,
   version: 1,
   preset: '',
-  senders: [],
+  account: null,
   unit: 'rial',
   parts: [],
   samples: [],
@@ -289,7 +289,6 @@ const templatesSeed = (): SmsTemplate[] => [
     id: 1,
     name: 'بانک سامان',
     status: 'active',
-    senders: ['+989000009012'],
     parts: [
       { kind: 'fixed', text: 'بانک سامان\n' },
       { kind: 'direction', in: 'واریز', out: 'برداشت' },
@@ -354,6 +353,17 @@ const missingPresets = () =>
     .filter(([, preset]) => !templates.some((item) => item.preset === preset))
     .map(([name]) => name);
 let devices: Device[] = [];
+// «اتصال گوشی و پیامک» per account (lang `finance/sms_setup.py`): the pasted texts, the account's own
+// active template and when it was activated; the phone and the rest are derived as the server does.
+interface MockSetup {
+  version: number;
+  in: string | null;
+  out: string | null;
+  template: number | null;
+  activatedAt: string | null;
+  device: number | null;
+}
+let setups = new Map<number, MockSetup>();
 let changes: (AccountChange & { wallet: number })[] = [];
 let nextId = 1000;
 
@@ -379,6 +389,7 @@ export function resetFinanceMocks() {
     },
   ];
   changes = [];
+  setups = new Map();
   nextId = 1000;
 }
 resetFinanceMocks();
@@ -525,6 +536,87 @@ export const receivedState = (): ReceivedRow[] | null => (holds(REPORTS) ? recei
 
 /** Every account (null without the accounts key). */
 export const accountState = (): Account[] | null => (holds(ALL) ? accounts : null);
+
+const brief = (item: SmsTemplate) => ({
+  id: item.id,
+  name: item.name,
+  preset: item.preset,
+  account: item.account,
+  status: item.status,
+  unit: item.unit,
+});
+
+/** Which direction a template reads a text in, or null: the mock's own reader. */
+const readsIn = (item: SmsTemplate, text: string | null) =>
+  text ? readSample(item.parts, item.unit, text) : null;
+
+function setupOf(accountId: number): MockSetup {
+  const found = setups.get(accountId) ?? {
+    version: 1,
+    in: null,
+    out: null,
+    template: null,
+    activatedAt: null,
+    device: null,
+  };
+  setups.set(accountId, found);
+  return found;
+}
+
+function setupState(accountId: number) {
+  const found = setupOf(accountId);
+  const phone =
+    devices.find(
+      (device) => device.is_active && device.wallets.some((wallet) => wallet.id === accountId),
+    ) ?? null;
+  const usable = templates.filter(
+    (item) => item.status !== 'archived' && (item.account === null || item.account === accountId),
+  );
+  const active = usable.filter((item) => item.status === 'active');
+  const readBy = (direction: 'in' | 'out') => {
+    const text = found[direction];
+    const mine = active.filter((item) => item.account === accountId);
+    for (const item of [...mine, ...active.filter((other) => other.account === null)]) {
+      const reading = readsIn(item, text);
+      if (reading?.direction === direction) return { template: brief(item), reading };
+    }
+    return null;
+  };
+  const candidates = usable
+    .map((item) => {
+      const readings = {
+        in: readsIn(item, found.in),
+        out: readsIn(item, found.out),
+      };
+      return {
+        template: brief(item),
+        fits: { in: readings.in?.direction === 'in', out: readings.out?.direction === 'out' },
+        readings,
+      };
+    })
+    .filter((item) => item.fits.in || item.fits.out);
+  const own = templates.find((item) => item.account === accountId && item.status === 'active');
+  return {
+    account: accountId,
+    version: found.version,
+    phone: {
+      connected: phone !== null,
+      device: phone ? { id: phone.id, name: phone.name, last_seen_at: phone.last_seen_at } : null,
+      reusable: devices
+        .filter(
+          (device) => device.is_active && !device.wallets.some((wallet) => wallet.id === accountId),
+        )
+        .map((device) => ({ id: device.id, name: device.name })),
+    },
+    samples: { in: found.in, out: found.out },
+    read: { in: readBy('in'), out: readBy('out') },
+    candidates,
+    tied: false,
+    template: own ? brief(own) : null,
+    activated_at: found.activatedAt,
+    live: null,
+  };
+}
 
 export const financeHandlers = [
   http.get(`${API}/receipts/`, ({ request }) => {
@@ -723,6 +815,99 @@ export const financeHandlers = [
       ? HttpResponse.json({ detail: 'not ready', code: 'shortcut_missing' }, { status: 404 })
       : forbidden(),
   ),
+  http.get<{ id: string }>(`${API}/accounts/:id/sms/setup/`, ({ params }) => {
+    if (!holds(ALL) || !accounts.some((item) => String(item.id) === params.id)) return forbidden();
+    return HttpResponse.json(setupState(Number(params.id)));
+  }),
+  http.patch<{ id: string }>(`${API}/accounts/:id/sms/setup/`, async ({ params, request }) => {
+    if (!holds(ALL)) return forbidden();
+    const found = setupOf(Number(params.id));
+    const body = (await request.json()) as { version?: number; in?: string; out?: string };
+    if (body.version !== undefined && body.version !== found.version) return conflict('stale');
+    // As lang's `sms_templates.normalise`: Persian and Arabic digits become ASCII.
+    const plain = (text: string) =>
+      text.replace(/[۰-۹٠-٩]/g, (digit) => String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10));
+    if (body.in !== undefined) found.in = plain(body.in) || null;
+    if (body.out !== undefined) found.out = plain(body.out) || null;
+    found.version += 1;
+    return HttpResponse.json(setupState(Number(params.id)));
+  }),
+  http.post<{ id: string }>(`${API}/accounts/:id/sms/setup/phone/`, async ({ params, request }) => {
+    if (!holds(ALL)) return forbidden();
+    const { device } = (await request.json()) as { device: number };
+    const found = devices.find((other) => other.id === device);
+    const account = accounts.find((other) => String(other.id) === params.id);
+    if (!found || !account) return notFound();
+    found.wallets = [...found.wallets, masked(account)];
+    return HttpResponse.json(setupState(Number(params.id)));
+  }),
+  http.post<{ id: string }>(
+    `${API}/accounts/:id/sms/setup/tokenise/`,
+    async ({ params, request }) => {
+      if (!holds(ALL)) return forbidden();
+      const { direction } = (await request.json()) as { direction: 'in' | 'out' };
+      const text = setupOf(Number(params.id))[direction];
+      if (!text) return HttpResponse.json({ code: 'no_samples' }, { status: 400 });
+      return HttpResponse.json({ tokens: tokenise(text) });
+    },
+  ),
+  http.post<{ id: string }>(`${API}/accounts/:id/sms/setup/check/`, async ({ params, request }) => {
+    if (!holds(ALL)) return forbidden();
+    const body = (await request.json()) as { parts: SmsPart[]; unit: 'rial' | 'toman' };
+    const found = setupOf(Number(params.id));
+    const readings = {
+      in: readSample(body.parts, body.unit, found.in ?? ''),
+      out: readSample(body.parts, body.unit, found.out ?? ''),
+    };
+    return HttpResponse.json({
+      fits: { in: readings.in?.direction === 'in', out: readings.out?.direction === 'out' },
+      readings,
+    });
+  }),
+  http.post<{ id: string }>(
+    `${API}/accounts/:id/sms/setup/activate/`,
+    async ({ params, request }) => {
+      if (!holds(ALL)) return forbidden();
+      const accountId = Number(params.id);
+      const found = setupOf(accountId);
+      const body = (await request.json()) as {
+        version?: number;
+        template?: number;
+        parts?: SmsPart[];
+        unit?: 'rial' | 'toman';
+        name?: string;
+      };
+      if (body.version !== undefined && body.version !== found.version) return conflict('stale');
+      const source = templates.find((item) => item.id === body.template);
+      if (body.template !== undefined && !source) return notFound();
+      const parts = source?.parts ?? body.parts ?? [];
+      const unit = source?.unit ?? body.unit ?? 'rial';
+      if (
+        readSample(parts, unit, found.in ?? '')?.direction !== 'in' ||
+        readSample(parts, unit, found.out ?? '')?.direction !== 'out'
+      )
+        return HttpResponse.json({ code: 'sample_unread' }, { status: 400 });
+      templates = templates.map((item) =>
+        item.account === accountId && item.status === 'active'
+          ? { ...item, status: 'archived' as const }
+          : item,
+      );
+      templates = [
+        ...templates,
+        template({
+          id: ++nextId,
+          name: body.name || source?.name || 'SMS',
+          account: accountId,
+          status: 'active',
+          parts,
+          unit,
+        }),
+      ];
+      found.activatedAt = new Date().toISOString();
+      found.version += 1;
+      return HttpResponse.json(setupState(accountId));
+    },
+  ),
   http.post(`${API}/devices/pairings/`, async ({ request }) => {
     if (!holds(ALL)) return forbidden();
     const body = (await request.json()) as { wallets?: number[]; device?: number };
@@ -843,10 +1028,7 @@ export const financeHandlers = [
   }),
   http.post(`${API}/sms-templates/`, async ({ request }) => {
     if (!holds(ALL)) return forbidden();
-    const body = (await request.json()) as Pick<
-      SmsTemplate,
-      'name' | 'unit' | 'senders' | 'parts' | 'samples'
-    >;
+    const body = (await request.json()) as Pick<SmsTemplate, 'name' | 'unit' | 'parts' | 'samples'>;
     const made = template({ id: ++nextId, ...body });
     templates = [...templates, made];
     return HttpResponse.json(made, { status: 201 });
@@ -876,7 +1058,6 @@ export const financeHandlers = [
     const found = templates.find((other) => String(other.id) === params.id);
     if (!found) return notFound();
     if (found.status !== 'draft') return conflict('not_draft');
-    if (found.senders.length === 0) return conflict('no_sender');
     Object.assign(found, {
       status: 'active',
       activated_by: 'امیر عابدی',

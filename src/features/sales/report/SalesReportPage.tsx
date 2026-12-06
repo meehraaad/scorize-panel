@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
@@ -19,17 +19,19 @@ import {
   reportFilterOf,
   reportSearchOf,
   rangeProblem,
-  ReportBuilding,
-  salesReportQuery,
+  EXPORT_JOB,
+  REPORT_JOB,
+  reportJobKey,
+  reportViewOf,
   type ReportFilter,
 } from './api';
-import { useReportExport } from './reportExport';
-import { stalePoll, stillUpdating } from './staleReport';
+import { salesReportQuery } from './query';
+import { startExportJob, startReportJob } from './reportJobs';
 import { ApiError } from '@/lib/api/client';
-import { toast } from '@/lib/toast';
-import { MANAGER_KEY } from '../api/manager';
+import { JobTimedOut, useJob, watchJob } from '@/lib/jobs/jobs';
 import { useComparison } from './compare';
 import { ComparePicker } from './ComparePicker';
+import { ContractSources } from './ContractSources';
 import { today, useReportFormat } from './format';
 import { Funnel } from './Funnel';
 import { JourneySection } from './Journey';
@@ -49,36 +51,47 @@ export default function SalesReportPage() {
   const problem = rangeProblem(filter);
   const otherProblem = compareProblem(filter);
   // A range lang would refuse isn't asked. Only this view's own answer is shown: no other view's
-  // numbers stand in while it loads (its sections wait instead).
-  const exported = useReportExport(filter);
-  const exportRefused = exported.state === 'refused';
-  const options = salesReportQuery(filter);
-  const query = useQuery({
-    ...options,
-    ...(exportRefused ? { enabled: false } : {}),
-    refetchInterval: stalePoll,
-  });
-  const refused = exportRefused || isRefused(query.error);
+  // numbers stand in while it loads (its sections wait instead). The numbers are a snapshot: only
+  // «به‌روزرسانی گزارش» replaces them (query.ts).
+  const { pathname } = useLocation();
+  const returnTo = `${pathname}?${reportViewOf(filter)}`;
+  const query = useQuery(salesReportQuery(filter, pathname));
+  // lang refused the report or its file (reportJobs.ts puts the refusal on every report query).
+  const refused = isRefused(query.error);
   const data = problem || otherProblem || refused ? undefined : query.data;
-  const client = useQueryClient();
+  // This view's build and file: while on screen they're said here, not in the corner tray.
+  const reportKey = reportJobKey(REPORT_JOB, filter);
+  const exportKey = reportJobKey(EXPORT_JOB, filter);
+  useEffect(() => watchJob(reportKey), [reportKey]);
+  useEffect(() => watchJob(exportKey), [exportKey]);
+  const reportJob = useJob(reportKey);
+  const exporting = useJob(exportKey)?.state === 'preparing';
+  const building = !data && reportJob?.state === 'preparing' && reportJob.waited;
+  const updating = !!data && reportJob?.state === 'preparing';
+  // A refresh that failed here (its job is gone: this page says it), for this view only.
+  const [refreshFailed, setRefreshFailed] = useState<{ key: string; code: string | null } | null>(
+    null,
+  );
+  const refresh = () => {
+    setRefreshFailed(null);
+    startReportJob(filter, { refresh: true, returnTo }).catch((error: unknown) => {
+      const code = error instanceof ApiError && error.status >= 500 ? error.requestId : null;
+      setRefreshFailed({ key: reportKey, code });
+    });
+  };
+  // Numbers restored from a saved visit that were already the last copy (`stale`) start one refresh
+  // for this view: nothing else would, and the notice must not claim a failure nobody tried. One
+  // ask per view, so a failed one stops here and waits for «تلاش دوباره».
+  const askedRefresh = useRef<string | null>(null);
+  const restoredStale = !!data?.stale && !reportJob;
   useEffect(() => {
-    if (!refused) return;
-    const reports = { queryKey: [...MANAGER_KEY, 'report'] };
-    void client.cancelQueries(reports, { revert: false });
-    for (const cached of client.getQueryCache().findAll(reports)) {
-      cached.setState({ data: undefined, dataUpdatedAt: 0 });
-    }
-    client.removeQueries({ ...reports, type: 'inactive' });
-  }, [refused, client]);
-  const building = !data && query.failureReason instanceof ReportBuilding && !query.isError;
-  const updating = stillUpdating(options.queryKey, data);
+    if (!restoredStale || askedRefresh.current === reportKey) return;
+    askedRefresh.current = reportKey;
+    refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one ask per view, whatever else changes
+  }, [restoredStale, reportKey]);
+  const failedHere = refreshFailed?.key === reportKey ? refreshFailed : null;
   const format = useReportFormat();
-  useEffect(() => {
-    if (exported.state === 'failed' || exported.state === 'busy') {
-      toast.error(t(`report.exportState.${exported.state}`));
-      exported.dismiss();
-    }
-  }, [exported, t]);
   const comparison = useComparison(data, filter.compare);
   const [picking, setPicking] = useState(false);
 
@@ -121,48 +134,73 @@ export default function SalesReportPage() {
               : format.rangeText(data, filter.period)
             : undefined
         }
-        actions={
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <div className="max-sm:hidden">
-              <PeriodFilter
-                label={t('report.period')}
-                value={filter.period}
-                options={REPORT_PERIODS.map((value) => ({
-                  value,
-                  label: t(`report.periods.${value}`),
-                }))}
-                onChange={(period) => change({ period, from: '', to: '' })}
-                from={filter.from}
-                to={filter.to}
-                onRange={(from, to) => change({ period: 'range', from, to })}
-                max={today()}
-              />
-            </div>
-            {/* A phone: one button with the range, opening the range sheet. */}
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => setPicking(true)}
-              className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-surface px-4 text-[15px] font-semibold shadow-panel sm:hidden"
-            >
-              <span className="truncate">{phoneLabel}</span>
-              <Icon name="chevronDown" size={18} />
-            </button>
-            <ComparePicker
-              filter={filter}
-              from={data?.from ?? ''}
-              to={data?.to ?? ''}
-              onPick={change}
-            />
-            {data && (
-              <ExportButton
-                working={exported.state === 'working'}
-                onClick={() => void exported.start()}
-              />
+      />
+      {/* One row above the funnel (owner, round 3): when these numbers were built and the refresh on
+          one side, the range, the comparison and the file on the other. */}
+      <div className="-mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        {data && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            {updating ? (
+              <>
+                <BuildState tone="tint">{t('report.updating')}</BuildState>
+                <span className="text-label text-text-2">
+                  {t('report.updatedAt', { time: format.time(data.built_at) })}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1.5 text-label text-text-2">
+                  <Icon name="clock" size={16} />
+                  {format.built(data.built_at)}
+                </span>
+                <Button variant="outline" onClick={refresh}>
+                  <Icon name="retry" size={17} />
+                  {t('report.refresh')}
+                </Button>
+              </>
             )}
           </div>
-        }
-      />
+        )}
+        <div className="ms-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="max-sm:hidden">
+            <PeriodFilter
+              label={t('report.period')}
+              value={filter.period}
+              options={REPORT_PERIODS.map((value) => ({
+                value,
+                label: t(`report.periods.${value}`),
+              }))}
+              onChange={(period) => change({ period, from: '', to: '' })}
+              from={filter.from}
+              to={filter.to}
+              onRange={(from, to) => change({ period: 'range', from, to })}
+              max={today()}
+            />
+          </div>
+          {/* A phone: one button with the range, opening the range sheet. */}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setPicking(true)}
+            className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-surface px-4 text-[15px] font-semibold shadow-panel sm:hidden"
+          >
+            <span className="truncate">{phoneLabel}</span>
+            <Icon name="chevronDown" size={18} />
+          </button>
+          <ComparePicker
+            filter={filter}
+            from={data?.from ?? ''}
+            to={data?.to ?? ''}
+            onPick={change}
+          />
+          {data && (
+            <ExportButton
+              working={exporting}
+              onClick={() => void startExportJob(filter, returnTo).catch(() => undefined)}
+            />
+          )}
+        </div>
+      </div>
       {data?.compare && (
         <p className="-mt-3 mb-0 flex flex-wrap items-center gap-2 text-label text-text-2">
           <span className="rounded-full bg-good-tint px-2 text-caption font-bold text-good">
@@ -184,7 +222,7 @@ export default function SalesReportPage() {
         <Notice tone="error">
           {t(`report.compare.problems.${otherProblem}`, { n: format.number(MAX_RANGE_DAYS) })}
         </Notice>
-      ) : refused || (!data && query.isError) ? (
+      ) : refused || (!data && query.isError && !building) ? (
         <LoadFailed error={query.error} refused={refused} retry={() => void query.refetch()} />
       ) : !data ? (
         <>
@@ -195,29 +233,25 @@ export default function SalesReportPage() {
         </>
       ) : (
         <>
-          {updating && (
-            <BuildState tone="tint">
-              {t('report.updating')}
-              <span className="font-normal text-text-2">
-                {t('report.updatedAt', { time: format.time(data.built_at) })}
-              </span>
-            </BuildState>
-          )}
-          {(query.isError || (data.stale && !updating)) && (
+          {!updating && (failedHere || data.stale) && (
             <Notice tone="warn">
               <span className="flex flex-wrap items-center justify-between gap-2">
-                {t('report.error.stale')}
-                <Button variant="outline" onClick={() => void query.refetch()}>
+                <span>
+                  {failedHere ? t('report.error.stale') : t('report.error.older')}
+                  {failedHere?.code && ` ${t('report.error.code')} ${failedHere.code}`}
+                </span>
+                <Button variant="outline" onClick={refresh}>
                   {t('report.error.retry')}
                 </Button>
               </span>
             </Notice>
           )}
-          {/* Stale numbers stay readable but quieter until the new ones come; the controls still work. */}
+          {/* The old numbers stay readable but quieter until the new ones come; the controls still work. */}
           <div
-            className={`flex flex-col gap-7 transition-opacity lg:gap-10 ${updating ? 'opacity-60' : ''}`}
+            className={`flex flex-col gap-7 transition-opacity lg:gap-10 ${updating ? 'opacity-50' : ''}`}
           >
             <Funnel filter={filter} report={data} onChange={change} comparison={comparison} />
+            <ContractSources report={data} filter={filter} comparison={comparison} />
             <ActivitySection report={data} comparison={comparison} />
             <JourneySection report={data} comparison={comparison} />
             <SalesSection report={data} comparison={comparison} />
@@ -296,7 +330,7 @@ function LoadFailed({
     ? 'forbidden'
     : isBuildFailed(error)
       ? 'buildFailed'
-      : error instanceof ReportBuilding || status === 503
+      : error instanceof JobTimedOut || status === 503
         ? 'busy'
         : status === 400
           ? 'refused'

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useModal } from './useModal';
 import { useTranslation } from 'react-i18next';
 import { parseValue, toValue } from '@/lib/calendar';
 import { Calendar } from './DatePicker';
@@ -22,18 +22,13 @@ export default function DateRangeDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-  const close = () => dialog.current?.close();
+  const modal = useModal({ open: true, onClose });
+  const close = modal.close;
   return (
     <dialog
-      ref={dialog}
       aria-label={t('datePicker.rangeLabel')}
-      onClose={onClose}
-      onClick={(event) => event.target === event.currentTarget && close()}
-      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-card bg-surface p-0 text-text shadow-hero backdrop:bg-black/40 sm:m-auto sm:w-[360px] sm:rounded-card"
+      {...modal.props}
+      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-card bg-surface p-0 text-text shadow-hero sm:m-auto sm:w-[360px] sm:rounded-card"
     >
       <Calendar
         label={t('datePicker.rangeLabel')}

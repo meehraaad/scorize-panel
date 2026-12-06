@@ -384,6 +384,10 @@ function openMoves(): OpenMove[] {
 
 const find = (id: unknown) => staff.find((row) => row.id === Number(id));
 
+/** New-hire forms sent and waiting for HR (the day page's count, and the staff page's chip). */
+export const formsToReview = () =>
+  forms.filter((form) => form.status === 'submitted' && find(form.staff.id)?.is_active).length;
+
 function today(): HrToday {
   const active = staff.filter((row) => row.is_active);
   const states = active.map(stateOf);
@@ -399,9 +403,7 @@ function today(): HrToday {
       leaving: count('leaving'),
       total: active.length,
       no_device: active.filter((row) => !row.device).length,
-      forms_to_review: forms.filter(
-        (form) => form.status === 'submitted' && find(form.staff.id)?.is_active,
-      ).length,
+      forms_to_review: formsToReview(),
     },
     attendance: { present: 1, late: 1, absent: 0, pending: 1 },
     tasks: summed(active.map((row) => tasksOf(row.id))),
