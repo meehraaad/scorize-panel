@@ -46,6 +46,52 @@ describe('the redesigned finance panel', () => {
     expect(within(balances).queryByText(/••••/)).toBeNull();
   });
 
+  it('totals the account and days chosen, and picks a range in a calendar', async () => {
+    loginAs(AMIR);
+    renderApp('/finance/transactions');
+    expect(await screen.findByText(/^ورودی · /)).toBeInTheDocument();
+    expect(screen.getByText(/جمع‌ها برای همهٔ حساب‌ها در /)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'بازهٔ دلخواه' }));
+    expect(await screen.findByRole('dialog', { name: 'انتخاب بازه' })).toBeInTheDocument();
+  });
+
+  it('asks a range with its two days, never a month, and offers the way back', async () => {
+    const asked: URLSearchParams[] = [];
+    server.events.on('request:start', ({ request }) => {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith('/transactions/')) asked.push(url.searchParams);
+    });
+    loginAs(AMIR);
+    renderApp('/finance/transactions?from=2026-11-01&to=2026-12-01&month=1405-08');
+    expect(await screen.findByRole('button', { name: 'برگشت به ماه' })).toBeInTheDocument();
+    server.events.removeAllListeners();
+    expect(asked.at(-1)?.get('from')).toBe('2026-11-01');
+    expect(asked.at(-1)?.get('to')).toBe('2026-12-01');
+    expect(asked.at(-1)?.has('month')).toBe(false);
+    const pressed = screen.getAllByRole('button', { pressed: true });
+    expect(pressed.some((button) => /تا/.test(button.textContent))).toBe(true);
+  });
+
+  it('shows no totals to someone without the reports key, and says so', async () => {
+    server.use(
+      http.get('*/api/finance/v1/transactions/', () =>
+        HttpResponse.json({
+          count: 0,
+          page_size: 30,
+          results: [],
+          counts: { all: 0, in: 0, out: 0, waiting: 0 },
+          month: '1405-09',
+          period: { kind: 'month', from: '2026-11-22', to: '2026-12-06', month: '1405-09' },
+          accounts: [],
+        }),
+      ),
+    );
+    loginAs(AMIR);
+    renderApp('/finance/transactions');
+    await screen.findByText('این ماه تراکنشی نیست');
+    expect(screen.queryByText(/^ورودی · /)).toBeNull();
+  });
+
   it('puts the earlier month on the start side, pointing to it', async () => {
     loginAs(AMIR);
     renderApp('/finance');

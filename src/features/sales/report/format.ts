@@ -23,6 +23,15 @@ export function useReportFormat() {
       return t('report.percent', { n: f.number(value < 10 ? round1(value) : Math.round(value)) });
     },
     range,
+    /** When the numbers were built: «ساخته‌شده امروز ساعت ۱۰:۴۲», or with its day. */
+    built: (value: string) => {
+      const at = new Date(value);
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const day = `${String(at.getFullYear())}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+      return day === today()
+        ? t('report.built.today', { time: f.time(at) })
+        : t('report.built.other', { day: f.dateShort(at), time: f.time(at) });
+    },
     /** A moment's clock time: «۱۰:۴۲». */
     time: (value: string) => f.time(value),
     /** The header's line: the days, and «تا امروز» while the range is still running. */

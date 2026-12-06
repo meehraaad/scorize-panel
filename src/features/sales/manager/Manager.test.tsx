@@ -311,7 +311,7 @@ describe('sales manager section', () => {
   it('returning a draft needs a note; approving opens it for the customer', async () => {
     const user = userEvent.setup();
     loginAs(REZA);
-    renderApp('/sales/manager/approvals');
+    renderApp('/sales/manager/contracts/agreements');
     expect(
       await screen.findByRole('heading', { name: '۱ پیش‌نویس قرارداد منتظر شماست' }),
     ).toBeInTheDocument();
@@ -353,7 +353,7 @@ describe('sales manager section', () => {
 
     cleanup();
     loginAs(REZA);
-    renderApp('/sales/manager/approvals');
+    renderApp('/sales/manager/contracts/agreements');
     await user.click(await screen.findByRole('button', { name: /^عرفان ملکی/ }));
     const changes = await screen.findByRole('region', { name: 'تغییرات متن قرارداد' });
     expect(within(changes).getByText(/۳ بند با قرارداد استاندارد فرق دارد/)).toBeInTheDocument();
@@ -381,7 +381,7 @@ describe('sales manager section', () => {
 
     cleanup();
     loginAs(REZA);
-    renderApp('/sales/manager/approvals');
+    renderApp('/sales/manager/contracts/agreements');
     await user.click(await screen.findByRole('button', { name: /^عرفان ملکی/ }));
     expect(await screen.findByText(/یک بار برگشت خورده/)).toBeInTheDocument();
     expect(screen.getByText('قبلاً: 6')).toBeInTheDocument(); // the mock doesn't localize digits
@@ -658,7 +658,7 @@ describe('board stages (S48)', () => {
   it('the manager renames, adds a stage with a required note, and sellers see it on the board', async () => {
     const user = userEvent.setup();
     loginAs(REZA);
-    renderApp('/sales/manager/stages');
+    renderApp('/sales/manager/settings/stages');
     expect(
       await screen.findByRole('heading', { name: 'مرحله‌ها و فعالیت‌ها' }),
     ).toBeInTheDocument();
@@ -690,7 +690,7 @@ describe('board stages (S48)', () => {
   it('a stage that has cards asks where they go before it is removed', async () => {
     const user = userEvent.setup();
     loginAs(REZA);
-    renderApp('/sales/manager/stages');
+    renderApp('/sales/manager/settings/stages');
     await user.click(await screen.findByRole('button', { name: /^مشاوره شد/ }));
     expect(screen.getByText(/بعد از حذف باید مقصدشان را انتخاب کنید/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'حذف مرحله' }));
@@ -721,7 +721,7 @@ describe('system columns (meeting0 round 2)', () => {
   it('the manager renames «برنده» and moves it; it can not be removed', async () => {
     const user = userEvent.setup();
     loginAs(REZA);
-    renderApp('/sales/manager/stages');
+    renderApp('/sales/manager/settings/stages');
     const won = await screen.findByRole('button', { name: /^قرارداد شد/ });
     await user.click(won);
     expect(screen.queryByRole('button', { name: 'حذف مرحله' })).toBeNull();
@@ -749,7 +749,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('the manager adds a fixed clause, orders it and reads it in the versions', async () => {
     const user = userEvent.setup();
-    renderApp('/sales/manager/contract/standard?tab=text');
+    renderApp('/sales/manager/contracts/templates/standard?tab=text');
     // The editor's list comes first; the preview's sheet has the same heading.
     const clauses = await screen.findByRole('region', { name: 'متن قرارداد' });
     expect(within(clauses).getByText('ماده ۱: موضوع قرارداد')).toBeInTheDocument();
@@ -779,7 +779,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('rules are saved, and the desk holds the offer to them', async () => {
     const user = userEvent.setup();
-    renderApp('/sales/manager/contract/standard');
+    renderApp('/sales/manager/contracts/templates/standard');
     const rules = await screen.findByRole('region', { name: '۳. اختیار فروشنده' });
     const prepayment = within(rules).getByLabelText('کمترین پیش‌پرداخت (٪)');
     // Typed over the selected value: clearing first leaves «۰», and the caret the field puts back
@@ -790,7 +790,7 @@ describe('contract builder and agreement desk (S64)', () => {
     expect(await screen.findByText('تنظیمات ذخیره شد.')).toBeInTheDocument();
 
     cleanup();
-    renderApp('/sales/manager/approvals');
+    renderApp('/sales/manager/contracts/agreements');
     const figures = await screen.findByRole('region', { name: 'اعداد پیشنهاد' });
     expect(within(figures).getByText('کمترین ۵۰٪')).toBeInTheDocument();
     const parties = screen.getByRole('list', { name: 'موافقت‌ها' });
@@ -800,7 +800,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('a kind of contract is limited to countries and degrees (S73)', async () => {
     const user = userEvent.setup();
-    renderApp('/sales/manager/contract/standard');
+    renderApp('/sales/manager/contracts/templates/standard');
     const rules = await screen.findByRole('region', { name: '۲. این قرارداد برای چه کسانی است' });
     expect(within(rules).getByText(/همه‌ی کشورها/)).toBeInTheDocument();
     await user.click(within(rules).getByLabelText('ترکیه'));
@@ -810,7 +810,7 @@ describe('contract builder and agreement desk (S64)', () => {
     expect(await screen.findByText('تنظیمات ذخیره شد.')).toBeInTheDocument();
 
     cleanup();
-    renderApp('/sales/manager/contract/standard');
+    renderApp('/sales/manager/contracts/templates/standard');
     const saved = await screen.findByRole('region', { name: '۲. این قرارداد برای چه کسانی است' });
     expect(within(saved).getByLabelText('ترکیه')).toBeChecked();
     expect(within(saved).getByLabelText('آلمان')).not.toBeChecked();
@@ -819,7 +819,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('the preview shows a clause as it is typed, before it is saved (S68)', async () => {
     const user = userEvent.setup();
-    renderApp('/sales/manager/contract/standard?tab=text');
+    renderApp('/sales/manager/contracts/templates/standard?tab=text');
     const preview = await screen.findByRole('region', { name: 'پیش‌نمایش قرارداد' });
     expect(within(preview).getByText(/موضوع قرارداد/)).toBeInTheDocument();
     const clauses = screen.getByRole('region', { name: 'متن قرارداد' });
@@ -836,7 +836,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('the manager makes a second contract as a copy from the list and opens it (S74)', async () => {
     const user = userEvent.setup();
-    const router = renderApp('/sales/manager/contract');
+    const router = renderApp('/sales/manager/contracts/templates');
     const list = await screen.findByRole('list');
     expect(within(list).getByText('قرارداد استاندارد')).toBeInTheDocument();
     expect(within(list).getByText('اپلای رایگان ترکیه')).toBeInTheDocument();
@@ -846,7 +846,7 @@ describe('contract builder and agreement desk (S64)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'ساختن قرارداد' }));
     expect(await screen.findByText('«فقط ویزا» ساخته شد.')).toBeInTheDocument();
     // It opens on the new one; its text is the standard one, copied.
-    await vi.waitFor(() => expect(router.state.location.pathname).toMatch(/contract\/\d+$/));
+    await vi.waitFor(() => expect(router.state.location.pathname).toMatch(/templates\/\d+$/));
     await user.click(await screen.findByRole('radio', { name: 'متن قرارداد' }));
     const clauses = await screen.findByRole('region', { name: 'متن قرارداد' });
     expect(within(clauses).getByText('ماده ۱: موضوع قرارداد')).toBeInTheDocument();
@@ -854,7 +854,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('the manager sets a contract in euros with an amount range and fewest applications (S74)', async () => {
     const user = userEvent.setup();
-    renderApp('/sales/manager/contract/1');
+    renderApp('/sales/manager/contracts/templates/1');
     const prices = await screen.findByRole('region', { name: '۱. خدمات و قیمت' });
     await user.selectOptions(within(prices).getByLabelText('واحد پول قرارداد'), 'یورو');
     const price = within(prices).getByLabelText('قیمت پذیرش');
@@ -874,14 +874,14 @@ describe('contract builder and agreement desk (S64)', () => {
     expect(await screen.findByText('تنظیمات ذخیره شد.')).toBeInTheDocument();
 
     cleanup();
-    renderApp('/sales/manager/contract');
+    renderApp('/sales/manager/contracts/templates');
     const list = await screen.findByRole('list');
     expect(within(list).getByText('یورو')).toBeInTheDocument();
     expect(within(list).getByText(/از ۱٬?۰۰۰ یورو/)).toBeInTheDocument();
   });
 
   it('the standard contract may be in any currency too', async () => {
-    renderApp('/sales/manager/contract/standard');
+    renderApp('/sales/manager/contracts/templates/standard');
     const prices = await screen.findByRole('region', { name: '۱. خدمات و قیمت' });
     expect(
       within(within(prices).getByLabelText('واحد پول قرارداد')).getAllByRole('option'),
@@ -901,7 +901,7 @@ describe('contract builder and agreement desk (S64)', () => {
           });
     };
     server.events.on('request:start', listen);
-    renderApp('/sales/manager/contract/standard');
+    renderApp('/sales/manager/contracts/templates/standard');
     const prices = await screen.findByRole('region', { name: '۱. خدمات و قیمت' });
     await user.selectOptions(within(prices).getByLabelText('افزودن خدمت'), 'سرچ');
     await user.click(within(prices).getByRole('button', { name: 'افزودن' }));
@@ -944,7 +944,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('the manager reads the whole contract before approving (S68)', async () => {
     const user = userEvent.setup();
-    renderApp('/sales/manager/approvals');
+    renderApp('/sales/manager/contracts/agreements');
     await user.click(await screen.findByRole('button', { name: 'خواندن کل قرارداد' }));
     const dialog = await screen.findByRole('dialog', { name: /^قرارداد / });
     expect(within(dialog).getAllByText(/موضوع قرارداد/).length).toBeGreaterThan(0);
@@ -970,7 +970,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('the sheet numbers clauses by their article and fills the variables (S69)', async () => {
     const user = userEvent.setup();
-    renderApp('/sales/manager/contract/standard?tab=text');
+    renderApp('/sales/manager/contracts/templates/standard?tab=text');
     const preview = await screen.findByRole('region', { name: 'پیش‌نمایش قرارداد' });
     // Article ۴ has untitled clauses ۴-۱، ۴-۲ and a note.
     expect(within(preview).getByText('ماده ۴: تعهدات مؤسسه')).toBeInTheDocument();
@@ -1074,7 +1074,7 @@ describe('office phone hours', () => {
   it("shows the PBX's hours, refuses a closing time before opening, and saves the week", async () => {
     const user = userEvent.setup();
     loginAs(REZA);
-    renderApp('/sales/manager/phone/hours');
+    renderApp('/sales/manager/settings/phone/hours');
     expect(await screen.findByRole('heading', { name: 'ساعت کاری تلفن' })).toBeInTheDocument();
     expect(screen.getByText(/هنوز ساعت‌های خود وویپ است/)).toBeInTheDocument();
     const week = screen.getByRole('region', { name: 'ساعت پاسخ‌گویی' });
@@ -1108,7 +1108,7 @@ describe('office phone hours', () => {
   it("copies one day's hours to every open day", async () => {
     const user = userEvent.setup();
     loginAs(REZA);
-    renderApp('/sales/manager/phone/hours');
+    renderApp('/sales/manager/settings/phone/hours');
     const week = await screen.findByRole('region', { name: 'ساعت پاسخ‌گویی' });
     await user.click(within(week).getByRole('button', { name: 'ساعت‌های یکشنبه' }));
     await user.selectOptions(within(week).getByLabelText('یکشنبه، از ساعت'), '09:00');
@@ -1126,7 +1126,7 @@ describe('office phone hours', () => {
   it('closes the line for today at once, and adds and removes a closed day', async () => {
     const user = userEvent.setup();
     loginAs(REZA);
-    renderApp('/sales/manager/phone/hours');
+    renderApp('/sales/manager/settings/phone/hours');
     const today = await screen.findByRole('region', { name: 'امروز' });
     await user.click(within(today).getByRole('radio', { name: 'بسته' }));
     expect(await toasts().findByText('خط تلفن تا نیمه‌شب بسته است')).toBeInTheDocument();
@@ -1140,7 +1140,7 @@ describe('office phone hours', () => {
 
   it('is hidden from sellers', async () => {
     loginAs(NIMA);
-    const router = renderApp('/sales/manager/phone/hours');
+    const router = renderApp('/sales/manager/settings/phone/hours');
     await screen.findByRole('heading', { name: /^سلام نیما، / });
     expect(router.state.location.pathname).toBe('/sales');
   });
@@ -1155,13 +1155,13 @@ describe('phone overview', () => {
   it('opens on the overview: line status, summaries, the call map and what needs attention', async () => {
     startPhoneBreak(8, '2026-11-10T09:10:00Z');
     loginAs(REZA);
-    const router = renderApp('/sales/manager/phone');
+    const router = renderApp('/sales/manager/settings/phone');
     expect(await screen.findByRole('heading', { name: 'خط تلفن', level: 1 })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/sales/manager/phone/overview');
+    expect(router.state.location.pathname).toBe('/sales/manager/settings/phone/overview');
     expect(screen.getByRole('heading', { name: 'خط تلفن الان باز است' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /۲ منو · ۴ کلید/ })).toHaveAttribute(
       'href',
-      '/sales/manager/phone/menus',
+      '/sales/manager/settings/phone/menus',
     );
 
     const map = screen.getByRole('region', { name: /چه می‌شنود و به کجا می‌رسد/ });
@@ -1187,7 +1187,7 @@ describe('phone teams', () => {
   it("shows the PBX's team, changes its name, people and outside numbers, and adds a team", async () => {
     const user = userEvent.setup();
     loginAs(REZA);
-    renderApp('/sales/manager/phone/teams');
+    renderApp('/sales/manager/settings/phone/teams');
     expect(await screen.findByRole('heading', { name: 'تیم‌های تلفن' })).toBeInTheDocument();
     const card = screen.getByRole('region', { name: 'moshavere-foroosh' });
     expect(within(card).getByText(/همان تنظیم خود وویپ/)).toBeInTheDocument();
@@ -1231,7 +1231,7 @@ describe('phone teams', () => {
   it('shows who is on a break, on the list and on the team card', async () => {
     startPhoneBreak(8, '2026-11-10T09:10:00Z');
     loginAs(REZA);
-    renderApp('/sales/manager/phone/teams');
+    renderApp('/sales/manager/settings/phone/teams');
     const who = await screen.findByRole('region', { name: 'الان چه کسی تماس تیمی می‌گیرد' });
     expect(within(who).getByText(/^۱ نفر در استراحت است/)).toBeInTheDocument();
     const nima = within(who).getByText('نیما رضایی').closest('li') as HTMLElement;
@@ -1246,7 +1246,7 @@ describe('phone teams', () => {
 
   it('is hidden from sellers', async () => {
     loginAs(NIMA);
-    const router = renderApp('/sales/manager/phone/teams');
+    const router = renderApp('/sales/manager/settings/phone/teams');
     await screen.findByRole('heading', { name: /^سلام نیما، / });
     expect(router.state.location.pathname).toBe('/sales');
   });
@@ -1261,7 +1261,7 @@ describe('phone extensions', () => {
   it('links a desk phone, refuses one someone has, and makes a mobile extension', async () => {
     const user = userEvent.setup();
     loginAs(REZA);
-    renderApp('/sales/manager/phone/extensions');
+    renderApp('/sales/manager/settings/phone/extensions');
     expect(await screen.findByRole('heading', { name: 'داخلی‌ها' })).toBeInTheDocument();
     const unlinked = screen.getByRole('region', { name: 'داخلی‌های بدون صاحب' });
     expect(within(unlinked).getByText('داخلی ۲۳۰ · moshavere-foroosh')).toBeInTheDocument();
@@ -1291,16 +1291,16 @@ describe('phone extensions', () => {
         HttpResponse.json({ ...me, permissions: [{ codename: 'can_manage_phone' }] }),
       ),
     );
-    const router = renderApp('/sales/manager/approvals');
+    const router = renderApp('/sales/manager/contracts/agreements');
     await waitFor(() =>
-      expect(router.state.location.pathname).toMatch(/^\/sales\/manager\/phone\//),
+      expect(router.state.location.pathname).toMatch(/^\/sales\/manager\/settings\/phone\//),
     );
-    const tabs = await screen.findByRole('navigation', { name: 'بخش‌های مدیریت فروش' });
+    // No manager row and no settings row: the phone's own sub-tabs are the whole nav.
+    expect(await screen.findByRole('navigation', { name: 'بخش‌های تلفن' })).toBeInTheDocument();
     expect(
-      within(tabs)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual(['تلفن']);
+      screen.queryByRole('navigation', { name: 'بخش‌های مدیریت فروش' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'تنظیمات فروش' })).not.toBeInTheDocument();
   });
 });
 
@@ -1313,7 +1313,7 @@ describe('phone menus', () => {
   it("shows the PBX's keys, refuses a repeated key, and saves changes", async () => {
     const user = userEvent.setup();
     loginAs(REZA);
-    renderApp('/sales/manager/phone/menus');
+    renderApp('/sales/manager/settings/phone/menus');
     expect(await screen.findByRole('heading', { name: 'منوهای تلفن' })).toBeInTheDocument();
     const main = screen.getByRole('region', { name: 'منوی اصلی' });
     expect(within(main).getByLabelText('کلید ۱ به کجا برود')).toHaveValue('team');
@@ -1346,7 +1346,7 @@ describe('phone menus', () => {
 
   it('is hidden from sellers', async () => {
     loginAs(NIMA);
-    const router = renderApp('/sales/manager/phone/menus');
+    const router = renderApp('/sales/manager/settings/phone/menus');
     await screen.findByRole('heading', { name: /^سلام نیما، / });
     expect(router.state.location.pathname).toBe('/sales');
   });
@@ -1361,7 +1361,7 @@ describe('voice messages', () => {
   it('lists the greetings, refuses a non-sound file, and sends a new one', async () => {
     const user = userEvent.setup({ applyAccept: false });
     loginAs(REZA);
-    renderApp('/sales/manager/phone/voices');
+    renderApp('/sales/manager/settings/phone/voices');
     expect(await screen.findByRole('heading', { name: 'پیام‌های صوتی' })).toBeInTheDocument();
     const main = screen.getByRole('region', { name: 'منوی اصلی' });
     expect(within(main).getByText('پخش در: منوی اصلی')).toBeInTheDocument();
@@ -1382,7 +1382,7 @@ describe('voice messages', () => {
 
   it('is hidden from sellers', async () => {
     loginAs(NIMA);
-    const router = renderApp('/sales/manager/phone/voices');
+    const router = renderApp('/sales/manager/settings/phone/voices');
     await screen.findByRole('heading', { name: /^سلام نیما، / });
     expect(router.state.location.pathname).toBe('/sales');
   });

@@ -162,7 +162,7 @@ export const scheduleQuery = queryOptions({
 /** The sales manager's key (`features/sales/api/manager.ts`): they edit the office phone hours. */
 export const PHONE_HOURS_PERMISSION = 'can_assign_to_seller';
 /** Where the phone hours are edited (the sales panel's manager area). */
-export const PHONE_HOURS_PATH = '/sales/manager/phone/hours';
+export const PHONE_HOURS_PATH = '/sales/manager/settings/phone/hours';
 
 /** The attendance section's pages, inside the HR panel (features can't import panels). */
 export const attendancePath = (to = '') => (to ? `/hr/attendance/${to}` : '/hr/attendance');

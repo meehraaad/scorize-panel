@@ -513,5 +513,10 @@
   },
   "period": {
     "other": "Other range"
+  },
+  "jobs": {
+    "retry": "Try again",
+    "close": "Close this message",
+    "separator": ", "
   }
 }

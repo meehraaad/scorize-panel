@@ -159,12 +159,38 @@ export interface Transaction {
   category?: string;
 }
 
+/** The days a list covers (both included, never past today): a Persian month or a custom range. */
+export interface Period {
+  kind: 'month' | 'range';
+  /** `YYYY-MM-DD`. */
+  from: string;
+  to: string;
+  month: MonthValue | null;
+}
+
+/** The cash in the rows of the period, account and search asked for (every page and tab), in the
+ * main currency at each day's rate. Only for those who read the reports. */
+export interface TransactionsSummary {
+  main_currency: Currency;
+  in: { amount: number; count: number };
+  out: { amount: number; count: number };
+  net: number;
+  currencies: { currency: Currency; in: number; out: number; net: number }[];
+  /** Currencies left out of the main-currency sums for want of a rate (never counted as 0). */
+  missing_rates: Currency[];
+  /** Listed, not counted: receipts in review and bank deposits nothing settled. */
+  pending: { count: number; receipts: number; deposits: number };
+}
+
 export interface TransactionsData {
   count: number;
   page_size: number;
   results: Transaction[];
   counts: Record<TransactionTab, number>;
   month: MonthValue;
+  period: Period;
+  /** Absent on «منتظر» and without the reports key. */
+  summary?: TransactionsSummary;
   /** The account filter's choices: the active accounts by name. */
   accounts: MoneyAccount[];
 }
@@ -172,16 +198,27 @@ export interface TransactionsData {
 export interface TransactionFilter {
   tab: TransactionTab;
   month: MonthValue | null;
+  /** A custom range (`YYYY-MM-DD`, both days): both set, or both ''. It wins over `month`. */
+  from: string;
+  to: string;
   account: string;
   q: string;
   page: number;
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
 export function transactionFilterOf(params: URLSearchParams): TransactionFilter {
   const tab = params.get('tab');
   return {
     tab: TRANSACTION_TABS.includes(tab as TransactionTab) ? (tab as TransactionTab) : 'all',
-    month: params.get('month'),
+    ...(() => {
+      const from = params.get('from') ?? '';
+      const to = params.get('to') ?? '';
+      return DAY.test(from) && DAY.test(to)
+        ? { month: null, from, to }
+        : { month: params.get('month'), from: '', to: '' };
+    })(),
     account: params.get('account') ?? '',
     q: params.get('q') ?? '',
     page: Math.max(1, Number(params.get('page')) || 1),
@@ -195,6 +232,8 @@ export const transactionsQuery = (filter: TransactionFilter) =>
       api<TransactionsData>(
         withMonth('transactions/', filter.month, {
           tab: filter.tab === 'all' ? '' : filter.tab,
+          from: filter.from,
+          to: filter.to,
           account: filter.account,
           q: filter.q,
           page: filter.page > 1 ? String(filter.page) : '',

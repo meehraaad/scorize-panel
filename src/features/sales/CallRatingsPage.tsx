@@ -11,7 +11,7 @@ import { callRatingsQuery, type RatingScope, type RatingStats } from '@/lib/sale
 type RatingRow = RatingStats & { id: string | number; label: ReactNode };
 
 export default function CallRatingsPage() {
-  const scope: RatingScope = useMatch('/sales/manager/phone/ratings') ? 'team' : 'mine';
+  const scope: RatingScope = useMatch('/sales/manager/settings/phone/ratings') ? 'team' : 'mine';
   const { t } = useTranslation('sales');
   const f = useFormat();
   const { data } = useSuspenseQuery(callRatingsQuery(scope));

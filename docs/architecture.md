@@ -235,7 +235,11 @@ scores) is in `lib/sales/`; tasks in `lib/tasks/` (the supervisor panel uses the
 open the customer page with `?log=call`, so every call ends in the log dialog; `?log=meeting&reservation=`
 logs a consultation session; `?sell=<category>` opens the product sale. Mock seller: Nima (09120000002); sales manager: Reza (09120000003). The manager section
 (`features/sales/manager/`) is a nav item with `permission: 'can_assign_to_seller'`: `NavItem.permission`
-hides it from others and the route's loader sends them back. Backend items: backend-changes.md S, T.
+hides it from others and the route's loader sends them back. Its tabs (round 3): assign, team and lead
+sources, report, commission, follow-up health, «قراردادها» (`manager/contracts/`: `templates`, `agreements`,
+`list`) and «تنظیمات» (`manager/settings/`: `tags`, `pathways`, `stages`, `consultations`, `phone`); the
+older addresses redirect there with their query strings. The phone key alone opens only `settings/phone…`.
+Backend items: backend-changes.md S, T.
 
 `features/tasks/` is the panel-neutral "Today's tasks" page (my follow-ups, requests to me, team
 queue), configured per panel with `TasksConfig` (`panels/sales/TasksPage.tsx`), like tickets. Its API

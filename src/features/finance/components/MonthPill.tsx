@@ -13,6 +13,7 @@ export function MonthPill({
   value,
   current = thisMonth(),
   ahead = 0,
+  quiet = false,
   onChange,
 }: {
   /** The month shown. */
@@ -21,6 +22,8 @@ export function MonthPill({
   current?: MonthValue;
   /** How many months after `current` are offered too (none by default). */
   ahead?: number;
+  /** Another period is chosen (a custom range): the pill only offers going back to a month. */
+  quiet?: boolean;
   onChange: (value: MonthValue | null) => void;
 }) {
   const { t } = useTranslation('finance');
@@ -31,16 +34,20 @@ export function MonthPill({
   if (!months.includes(value)) months.push(value);
   const label = (month: MonthValue) => f.monthYear(middleOf(month));
   return (
-    <label className="relative inline-flex h-11 items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--line-2)] focus-within:outline-2 focus-within:outline-focus hover:shadow-[inset_0_0_0_1px_var(--line-3)]">
+    <label
+      className={`relative inline-flex h-11 items-center gap-2 rounded-full bg-surface px-4 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--line-2)] focus-within:outline-2 focus-within:outline-focus hover:shadow-[inset_0_0_0_1px_var(--line-3)] ${quiet ? 'text-text-2' : ''}`}
+    >
       <Icon name="calendar" size={16} className="text-text-2" />
       <span>{label(value)}</span>
       <Icon name="chevronDown" size={14} className="text-text-2" />
       <select
         aria-label={t('month.pick')}
-        value={value}
+        // In a range no month is picked, so every month (this one too) is a change.
+        value={quiet ? '' : value}
         onChange={(event) => onChange(event.target.value === current ? null : event.target.value)}
         className="absolute inset-0 cursor-pointer opacity-0"
       >
+        {quiet && <option value="" disabled hidden />}
         {months.map((month) => (
           <option key={month} value={month}>
             {label(month)}

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
+import { BackLink } from '@/components/ui/BackLink';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SelectField } from '@/components/ui/Choices';
@@ -22,6 +23,7 @@ import {
   type ManagerConsultationView,
 } from '../api';
 import { ConsultationDays } from '../components/ConsultationDays';
+import { settingsPath } from '../paths';
 
 /** The views whose count is in the summary (the rest depend on the filters). */
 const COUNTED: Partial<Record<ManagerConsultationView, keyof ConsultationSummary>> = {
@@ -72,6 +74,7 @@ export default function ManagerConsultationsPage() {
 
   return (
     <>
+      <BackLink to={settingsPath('consultations')}>{t('manager.consultations.back')}</BackLink>
       <PageHeader title={t('manager.sessions.title')} subtitle={t('manager.sessions.subtitle')} />
 
       <section aria-label={t('manager.sessions.list')} className="flex flex-col gap-4">

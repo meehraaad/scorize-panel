@@ -1,6 +1,6 @@
 import { ON_SERVER } from '@/lib/applicant/onServer';
 
-/** The office line's settings, grouped under the manager's "phone" tab (path under manager/phone/). */
+/** The office line's settings, grouped under the settings area's "phone" group (path under manager/settings/phone/). */
 export const PHONE_SECTIONS = (
   [
     {

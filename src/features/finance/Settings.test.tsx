@@ -22,6 +22,21 @@ describe('finance settings («ارز اصلی و نرخ‌ها»)', () => {
     await i18n.changeLanguage('fa');
   });
 
+  it('asks which account in the first step of the connect popup', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/settings');
+    await user.click(await screen.findByRole('button', { name: 'اتصال گوشی' }));
+    const popup = await screen.findByRole('dialog', { name: 'اتصال گوشی و پیامک' });
+    expect(within(popup).getByText(/مرحلهٔ ۱ از ۷/)).toBeInTheDocument();
+    // Nothing goes on until an account is picked.
+    expect(within(popup).getByRole('button', { name: 'بعدی' })).toBeDisabled();
+    await user.click(within(popup).getByRole('radio', { name: /سامان/ }));
+    await user.click(within(popup).getByRole('button', { name: 'بعدی' }));
+    expect(within(popup).getByText(/سامان، فروش · مرحلهٔ ۲ از ۷/)).toBeInTheDocument();
+    expect(within(popup).getByRole('heading', { name: 'نصب میانبر' })).toBeInTheDocument();
+  });
+
   it('shows the main currency and each rate the way it reads best', async () => {
     loginAs(AMIR);
     renderApp('/finance/settings');

@@ -15,6 +15,7 @@ import {
   sellingTypesQuery,
   managerConsultationsQuery,
   contractBuilderQuery,
+  contractRegisterQuery,
   contractOverviewQuery,
   templateParam,
   tagsQuery,
@@ -51,7 +52,7 @@ import { hasAnyPermission, hasPermission } from '@/lib/auth/roles';
 import { sessionQuery } from '@/lib/auth/session';
 import { idParam, keepOnSearchChange, lazyPage } from '@/lib/router/lazyPage';
 import { salesSourcesQuery } from '@/lib/leads/api';
-import { reportPageQuery } from '@/features/sales/report/api';
+import { reportPageQuery } from '@/features/sales/report/query';
 import { notebookQuery } from '@/lib/notes/api';
 import { SALES_API } from '@/lib/sales/api';
 import { callRatingsQuery } from '@/lib/sales/callRatings';
@@ -77,6 +78,12 @@ const customerOf = ({ params }: LoaderFunctionArgs) => idParam(params.id);
 const toMoney = ({ params, request }: LoaderFunctionArgs) =>
   redirect(`/sales/customers/${params.id ?? ''}/money${new URL(request.url).search}`);
 
+/** A redirect to `to` that keeps the address's query string (`?draft=`, `?tab=`…). */
+const withSearch =
+  (to: string) =>
+  ({ request }: LoaderFunctionArgs) =>
+    redirect(`${to}${new URL(request.url).search}`);
+
 /** Sellers without the manager's permission are sent back to the panel's home. */
 async function managerOnly() {
   const user = await queryClient.query({ ...sessionQuery, staleTime: 'static' });
@@ -84,16 +91,49 @@ async function managerOnly() {
 }
 
 /**
+ * What the phone key alone opens: the phone settings, and their earlier addresses (which redirect
+ * there).
+ */
+const PHONE_ONLY_PAGES =
+  /\/sales\/manager\/(settings\/phone|phone|hours|phone-teams|phone-menus|phone-voices)(\/|$)/;
+
+/**
+ * An address from before the settings area (round 3): the same page under `settings/<group>`,
+ * with the rest of its path (`*`) and its query string.
+ */
+const toSettings =
+  (group: string) =>
+  ({ params, request }: LoaderFunctionArgs) => {
+    const rest = params['*'] ?? '';
+    return redirect(
+      `/sales/manager/settings/${group}${rest ? `/${rest}` : ''}${new URL(request.url).search}`,
+    );
+  };
+
+/** An older phone address (`hours`, `phone-teams`…): its page under the settings, query string kept. */
+const toPhonePage =
+  (page: string) =>
+  ({ request }: LoaderFunctionArgs) =>
+    redirect(`/sales/manager/settings/phone/${page}${new URL(request.url).search}`);
+
+/** The settings area's first group (the order of SettingsLayout's row). */
+const FIRST_SETTING = ON_SERVER.customerTags
+  ? 'tags'
+  : ON_SERVER.pathwaysManagement
+    ? 'pathways'
+    : 'stages';
+
+/**
  * The manager section: sales managers open all of it; the phone key alone (PHONE_PERMISSION) opens
- * only its phone tab, so any other address there goes to the phone tab.
+ * only the phone settings, so any other address there goes to them.
  */
 async function managerArea({ request }: LoaderFunctionArgs) {
   const user = await queryClient.query({ ...sessionQuery, staleTime: 'static' });
   if (user && hasPermission(user, MANAGER_PERMISSION)) return null;
   if (!user || !hasAnyPermission(user, MANAGER_AREA_PERMISSIONS)) return redirect('/sales');
-  return new URL(request.url).pathname.includes('/sales/manager/phone')
+  return PHONE_ONLY_PAGES.test(new URL(request.url).pathname)
     ? null
-    : redirect('/sales/manager/phone');
+    : redirect('/sales/manager/settings/phone');
 }
 
 /** Sales and support teams (User.is_seller). Design: canvas "Scorize Seller Panel". */
@@ -317,7 +357,7 @@ export const salesPanel: PanelDefinition = {
     },
     // An offer's contract before approval (S68), to print: a page of its own, outside the section's tabs.
     {
-      path: 'manager/approvals/:id/contract',
+      path: 'manager/contracts/agreements/:id/contract',
       ...lazyPage(() => import('@/features/sales/manager/ApprovalPrintPage'), ['sales'], {
         guard: managerOnly,
         data: ({ params }) => {
@@ -326,6 +366,14 @@ export const salesPanel: PanelDefinition = {
         },
         skeleton: 'detail',
       }),
+    },
+    // Its address before the contracts area (round 3).
+    {
+      path: 'manager/approvals/:id/contract',
+      loader: ({ params, request }) =>
+        redirect(
+          `/sales/manager/contracts/agreements/${params.id ?? ''}/contract${new URL(request.url).search}`,
+        ),
     },
     // The sales manager's section (nav item and routes need can_assign_to_seller).
     {
@@ -342,25 +390,51 @@ export const salesPanel: PanelDefinition = {
           }),
         },
         {
-          path: 'approvals',
-          ...lazyPage(() => import('@/features/sales/manager/ApprovalsPage'), [], {
+          // «قراردادها» (round 3): the contracts' text and kinds, the agreement desk, and every
+          // customer's contract with its status. The desk's waiting number is on its tab.
+          path: 'contracts',
+          ...lazyPage(() => import('@/features/sales/manager/ContractsLayout'), [], {
             data: () => [approvalsQuery],
-            skeleton: 'list',
           }),
+          children: [
+            { index: true, loader: withSearch('/sales/manager/contracts/agreements') },
+            {
+              path: 'templates',
+              ...lazyPage(() => import('@/features/sales/manager/ContractListPage'), [], {
+                data: () => [contractOverviewQuery, contractBuilderQuery(null)],
+                skeleton: 'list',
+              }),
+            },
+            {
+              path: 'templates/:kind',
+              ...lazyPage(() => import('@/features/sales/manager/ContractBuilderPage'), [], {
+                data: ({ params }) => [contractBuilderQuery(templateParam(params.kind ?? null))],
+                skeleton: 'form',
+              }),
+            },
+            {
+              path: 'agreements',
+              ...lazyPage(() => import('@/features/sales/manager/ApprovalsPage'), [], {
+                data: () => [approvalsQuery],
+                skeleton: 'list',
+              }),
+            },
+            {
+              path: 'list',
+              ...lazyPage(() => import('@/features/sales/manager/ContractRegisterPage'), [], {
+                data: ({ request }) => [contractRegisterQuery(new URL(request.url).searchParams)],
+                skeleton: 'list',
+              }),
+            },
+          ],
         },
-        {
-          path: 'contract',
-          ...lazyPage(() => import('@/features/sales/manager/ContractListPage'), [], {
-            data: () => [contractOverviewQuery, contractBuilderQuery(null)],
-            skeleton: 'list',
-          }),
-        },
+        // The addresses before the contracts area (round 3), with their ids and query strings.
+        { path: 'approvals', loader: withSearch('/sales/manager/contracts/agreements') },
+        { path: 'contract', loader: withSearch('/sales/manager/contracts/templates') },
         {
           path: 'contract/:kind',
-          ...lazyPage(() => import('@/features/sales/manager/ContractBuilderPage'), [], {
-            data: ({ params }) => [contractBuilderQuery(templateParam(params.kind ?? null))],
-            skeleton: 'form',
-          }),
+          loader: (args) =>
+            withSearch(`/sales/manager/contracts/templates/${args.params.kind ?? ''}`)(args),
         },
         {
           path: 'team',
@@ -379,7 +453,7 @@ export const salesPanel: PanelDefinition = {
                 ...lazyPage(() => import('@/features/sales/report/SalesReportPage'), [], {
                   // Its own guard too: the section's runs beside this prefetch, not before it.
                   guard: managerOnly,
-                  data: ({ request }) => [reportPageQuery(new URL(request.url).searchParams)],
+                  data: ({ request }) => [reportPageQuery(new URL(request.url))],
                   skeleton: 'dashboard',
                 }),
               },
@@ -412,171 +486,205 @@ export const salesPanel: PanelDefinition = {
           }),
         },
         {
-          // The consultation types with their prices and weekly times (S81), and the team's
-          // booked sessions (filters, consultant menu) as a sub-tab.
-          path: 'consultations',
-          ...lazyPage(() => import('@/features/sales/manager/ConsultationsLayout'), []),
+          // «تنظیمات» (round 3): customer tags, migration pathways, board stages, consultation
+          // types and the office line, one group each (SettingsLayout).
+          path: 'settings',
+          ...lazyPage(() => import('@/features/sales/manager/SettingsLayout'), []),
           children: [
+            { index: true, loader: () => redirect(`/sales/manager/settings/${FIRST_SETTING}`) },
             {
-              index: true,
-              ...lazyPage(() => import('@/features/sales/manager/ConsultationTypesPage'), [], {
-                // Paused types load when their section is opened.
-                data: () => [sellingTypesQuery],
+              path: 'tags',
+              ...lazyPage(() => import('@/features/sales/manager/TagsPage'), [], {
+                data: () => [managerTagsQuery],
                 skeleton: 'list',
               }),
             },
+            // Migration pathways, shared with the marketing manager.
+            ...pathwayRoutes(),
             {
-              path: 'sessions',
-              ...lazyPage(() => import('@/features/sales/manager/ManagerConsultationsPage'), [], {
-                data: ({ request }) => [
-                  managerConsultationsQuery(new URL(request.url).searchParams),
-                ],
-                skeleton: 'list',
-              }),
-            },
-            // The types' addresses while the sessions list was the tab's first page.
-            { path: 'types', loader: () => redirect('/sales/manager/consultations') },
-            {
-              path: 'types/:id',
-              loader: ({ params }) => redirect(`/sales/manager/consultations/${params.id ?? ''}`),
-            },
-            {
-              // One type's editor; `new` makes a type.
-              path: ':id',
-              ...lazyPage(() => import('@/features/sales/manager/ConsultationTypePage'), [], {
-                data: () => [consultationTypesQuery],
+              path: 'stages',
+              ...lazyPage(() => import('@/features/sales/manager/StagesPage'), [], {
+                data: () => [stagesQuery],
                 skeleton: 'form',
               }),
             },
-          ],
-        },
-        {
-          path: 'stages',
-          ...lazyPage(() => import('@/features/sales/manager/StagesPage'), [], {
-            data: () => [stagesQuery],
-            skeleton: 'form',
-          }),
-        },
-        {
-          path: 'tags',
-          ...lazyPage(() => import('@/features/sales/manager/TagsPage'), [], {
-            data: () => [managerTagsQuery],
-            skeleton: 'list',
-          }),
-        },
-        // Migration pathways, shared with the marketing manager.
-        ...pathwayRoutes(),
-        // The office line: one tab, a sub-tab per setting (PhoneLayout).
-        ...(PHONE_SECTIONS.length
-          ? [
-              {
-                path: 'phone',
-                ...lazyPage(() => import('@/features/sales/manager/PhoneLayout'), []),
-                children: [
-                  {
-                    index: true,
-                    loader: () => redirect(`/sales/manager/phone/${PHONE_SECTIONS[0]?.path ?? ''}`),
-                  },
-                  {
-                    path: 'overview',
-                    ...lazyPage(() => import('@/features/sales/manager/PhoneOverviewPage'), [], {
-                      data: () => [
-                        ...(ON_SERVER.officeHours ? [officeHoursQuery] : []),
-                        ...(ON_SERVER.phoneTeams ? [phoneTeamsQuery] : []),
-                        ...(ON_SERVER.phoneMenus ? [phoneMenusQuery] : []),
-                        ...(ON_SERVER.phoneVoices ? [phoneVoicesQuery] : []),
-                        ...(ON_SERVER.teamBreaks ? [teamBreaksQuery] : []),
+            {
+              // The consultation types with their prices and weekly times (S81); the team's booked
+              // sessions (filters, consultant menu) are a page under them, linked from the types.
+              path: 'consultations',
+              children: [
+                {
+                  index: true,
+                  ...lazyPage(() => import('@/features/sales/manager/ConsultationTypesPage'), [], {
+                    // Paused types load when their section is opened.
+                    data: () => [sellingTypesQuery],
+                    skeleton: 'list',
+                  }),
+                },
+                {
+                  path: 'sessions',
+                  ...lazyPage(
+                    () => import('@/features/sales/manager/ManagerConsultationsPage'),
+                    [],
+                    {
+                      data: ({ request }) => [
+                        managerConsultationsQuery(new URL(request.url).searchParams),
                       ],
                       skeleton: 'list',
-                    }),
-                  },
-                  ...(ON_SERVER.officeHours
-                    ? [
-                        {
-                          path: 'hours',
-                          ...lazyPage(
-                            () => import('@/features/sales/manager/OfficeHoursPage'),
-                            [],
-                            {
-                              data: () => [officeHoursQuery],
-                              skeleton: 'form',
-                            },
+                    },
+                  ),
+                },
+                // The types' addresses while the sessions list was the tab's first page.
+                { path: 'types', loader: () => redirect('/sales/manager/settings/consultations') },
+                {
+                  path: 'types/:id',
+                  loader: ({ params }) =>
+                    redirect(`/sales/manager/settings/consultations/${params.id ?? ''}`),
+                },
+                {
+                  // One type's editor; `new` makes a type.
+                  path: ':id',
+                  ...lazyPage(() => import('@/features/sales/manager/ConsultationTypePage'), [], {
+                    data: () => [consultationTypesQuery],
+                    skeleton: 'form',
+                  }),
+                },
+              ],
+            },
+            // The office line: one tab, a sub-tab per setting (PhoneLayout).
+            ...(PHONE_SECTIONS.length
+              ? [
+                  {
+                    path: 'phone',
+                    ...lazyPage(() => import('@/features/sales/manager/PhoneLayout'), []),
+                    children: [
+                      {
+                        index: true,
+                        loader: () =>
+                          redirect(
+                            `/sales/manager/settings/phone/${PHONE_SECTIONS[0]?.path ?? ''}`,
                           ),
-                        },
-                      ]
-                    : []),
-                  ...(ON_SERVER.phoneExtensions
-                    ? [
-                        {
-                          path: 'extensions',
-                          ...lazyPage(
-                            () => import('@/features/sales/manager/PhoneExtensionsPage'),
-                            [],
-                            { data: () => [phoneExtensionsQuery], skeleton: 'list' },
-                          ),
-                        },
-                      ]
-                    : []),
-                  ...(ON_SERVER.phoneTeams
-                    ? [
-                        {
-                          path: 'teams',
-                          ...lazyPage(() => import('@/features/sales/manager/PhoneTeamsPage'), [], {
+                      },
+                      {
+                        path: 'overview',
+                        ...lazyPage(
+                          () => import('@/features/sales/manager/PhoneOverviewPage'),
+                          [],
+                          {
                             data: () => [
-                              phoneTeamsQuery,
+                              ...(ON_SERVER.officeHours ? [officeHoursQuery] : []),
+                              ...(ON_SERVER.phoneTeams ? [phoneTeamsQuery] : []),
                               ...(ON_SERVER.phoneMenus ? [phoneMenusQuery] : []),
+                              ...(ON_SERVER.phoneVoices ? [phoneVoicesQuery] : []),
                               ...(ON_SERVER.teamBreaks ? [teamBreaksQuery] : []),
                             ],
-                            skeleton: 'form',
-                          }),
-                        },
-                      ]
-                    : []),
-                  ...(ON_SERVER.phoneMenus
-                    ? [
-                        {
-                          path: 'menus',
-                          ...lazyPage(() => import('@/features/sales/manager/PhoneMenusPage'), [], {
-                            data: () => [
-                              phoneMenusQuery,
-                              ...(ON_SERVER.phoneVoices ? [phoneVoicesQuery] : []),
-                            ],
-                            skeleton: 'form',
-                          }),
-                        },
-                      ]
-                    : []),
-                  {
-                    path: 'ratings',
-                    ...lazyPage(() => import('@/features/sales/CallRatingsPage'), [], {
-                      data: () => [callRatingsQuery('team')],
-                      skeleton: 'list',
-                    }),
-                  },
-                  ...(ON_SERVER.phoneVoices
-                    ? [
-                        {
-                          path: 'voices',
-                          ...lazyPage(
-                            () => import('@/features/sales/manager/PhoneVoicesPage'),
-                            [],
+                            skeleton: 'list',
+                          },
+                        ),
+                      },
+                      ...(ON_SERVER.officeHours
+                        ? [
                             {
-                              data: () => [phoneVoicesQuery],
-                              skeleton: 'list',
+                              path: 'hours',
+                              ...lazyPage(
+                                () => import('@/features/sales/manager/OfficeHoursPage'),
+                                [],
+                                {
+                                  data: () => [officeHoursQuery],
+                                  skeleton: 'form',
+                                },
+                              ),
                             },
-                          ),
-                        },
-                      ]
-                    : []),
-                ],
-              },
-            ]
-          : []),
-        // Old addresses (bookmarks) of the phone pages.
-        { path: 'hours', loader: () => redirect('/sales/manager/phone/hours') },
-        { path: 'phone-teams', loader: () => redirect('/sales/manager/phone/teams') },
-        { path: 'phone-menus', loader: () => redirect('/sales/manager/phone/menus') },
-        { path: 'phone-voices', loader: () => redirect('/sales/manager/phone/voices') },
+                          ]
+                        : []),
+                      ...(ON_SERVER.phoneExtensions
+                        ? [
+                            {
+                              path: 'extensions',
+                              ...lazyPage(
+                                () => import('@/features/sales/manager/PhoneExtensionsPage'),
+                                [],
+                                { data: () => [phoneExtensionsQuery], skeleton: 'list' },
+                              ),
+                            },
+                          ]
+                        : []),
+                      ...(ON_SERVER.phoneTeams
+                        ? [
+                            {
+                              path: 'teams',
+                              ...lazyPage(
+                                () => import('@/features/sales/manager/PhoneTeamsPage'),
+                                [],
+                                {
+                                  data: () => [
+                                    phoneTeamsQuery,
+                                    ...(ON_SERVER.phoneMenus ? [phoneMenusQuery] : []),
+                                    ...(ON_SERVER.teamBreaks ? [teamBreaksQuery] : []),
+                                  ],
+                                  skeleton: 'form',
+                                },
+                              ),
+                            },
+                          ]
+                        : []),
+                      ...(ON_SERVER.phoneMenus
+                        ? [
+                            {
+                              path: 'menus',
+                              ...lazyPage(
+                                () => import('@/features/sales/manager/PhoneMenusPage'),
+                                [],
+                                {
+                                  data: () => [
+                                    phoneMenusQuery,
+                                    ...(ON_SERVER.phoneVoices ? [phoneVoicesQuery] : []),
+                                  ],
+                                  skeleton: 'form',
+                                },
+                              ),
+                            },
+                          ]
+                        : []),
+                      {
+                        path: 'ratings',
+                        ...lazyPage(() => import('@/features/sales/CallRatingsPage'), [], {
+                          data: () => [callRatingsQuery('team')],
+                          skeleton: 'list',
+                        }),
+                      },
+                      ...(ON_SERVER.phoneVoices
+                        ? [
+                            {
+                              path: 'voices',
+                              ...lazyPage(
+                                () => import('@/features/sales/manager/PhoneVoicesPage'),
+                                [],
+                                {
+                                  data: () => [phoneVoicesQuery],
+                                  skeleton: 'list',
+                                },
+                              ),
+                            },
+                          ]
+                        : []),
+                    ],
+                  },
+                ]
+              : []),
+          ],
+        },
+        // The addresses before the settings area (round 3), with their ids and query strings.
+        { path: 'tags', loader: toSettings('tags') },
+        { path: 'stages', loader: toSettings('stages') },
+        { path: 'pathways/*', loader: toSettings('pathways') },
+        { path: 'consultations/*', loader: toSettings('consultations') },
+        { path: 'phone/*', loader: toSettings('phone') },
+        // Older addresses (bookmarks) of the phone pages.
+        { path: 'hours', loader: toPhonePage('hours') },
+        { path: 'phone-teams', loader: toPhonePage('teams') },
+        { path: 'phone-menus', loader: toPhonePage('menus') },
+        { path: 'phone-voices', loader: toPhonePage('voices') },
       ],
     },
     // Its tasks are on the shared page now: old links and bookmarks open them there.

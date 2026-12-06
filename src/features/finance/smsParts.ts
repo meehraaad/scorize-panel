@@ -259,3 +259,13 @@ export function rolesFromParts(
   }
   return index === tokens.length ? roles : null;
 }
+
+/** The sample's tokens line by line, each with its index (line breaks themselves are not shown). */
+export function splitLines(tokens: SmsToken[]) {
+  const lines: { token: SmsToken; index: number }[][] = [[]];
+  tokens.forEach((token, index) => {
+    if (token.kind === 'nl') lines.push([]);
+    else lines.at(-1)?.push({ token, index });
+  });
+  return lines.filter((line) => line.length > 0);
+}
