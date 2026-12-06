@@ -107,9 +107,12 @@ function words(
   filter: ReportFilter,
   range: string,
   error: unknown,
+  stale = false,
 ): JobText {
   const name = i18n.t(kind === 'report' ? 'sales:report.title' : 'sales:report.job.fileName');
-  const detail = detailOf(filter, range, error);
+  const detail = [detailOf(filter, range, error), stale && i18n.t('sales:report.job.fileStale')]
+    .filter(Boolean)
+    .join('، ');
   switch (state) {
     case 'preparing':
       return { title: i18n.t(`sales:report.job.${kind}.preparing`), name, detail };
@@ -196,6 +199,8 @@ export function startReportJob(filter: ReportFilter, options: ReportJobOptions) 
 export interface ReportFile {
   blob: Blob;
   name: string;
+  /** lang served an older readable workbook (`X-Report-Stale`) while its dependencies were down. */
+  stale: boolean;
 }
 
 /** The file's name as lang gives it (`Content-Disposition`). */
@@ -205,7 +210,8 @@ function fileNameOf(response: Response) {
 }
 
 /** Saves the file kept in memory; its object URL lives a second, only for the click. */
-export function saveReportFile({ blob, name }: ReportFile) {
+export function saveReportFile({ blob, name, stale }: ReportFile) {
+  if (stale) toast.error(i18n.t('sales:report.exportState.stale'));
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -239,23 +245,34 @@ export function startExportJob(filter: ReportFilter, returnTo: string) {
         signal,
       });
       const requestId = response.headers.get('X-Request-ID');
+      const retryAfter = Number(response.headers.get('Retry-After')) || null;
+      const targetOf = (body: unknown) => {
+        const echoed = (body as { since?: unknown } | null)?.since;
+        return typeof echoed === 'string' ? echoed : null;
+      };
       if (response.status === 202) {
-        const body = (await response.json().catch(() => null)) as { since?: unknown } | null;
-        return {
-          next: 'wait',
-          retryAfter: Number(response.headers.get('Retry-After')) || null,
-          since: typeof body?.since === 'string' ? body.since : null,
-        };
+        const body: unknown = await response.json().catch(() => null);
+        return { next: 'wait', retryAfter, since: targetOf(body) };
       }
       if (response.ok)
-        return { next: 'done', value: { blob: await response.blob(), name: fileNameOf(response) } };
+        return {
+          next: 'done',
+          value: {
+            blob: await response.blob(),
+            name: fileNameOf(response),
+            stale: response.headers.get('X-Report-Stale') === '1',
+          },
+        };
       const body: unknown = await response.json().catch(() => null);
-      const error = asError(response.status, body, requestId, null);
-      if (response.status === 503) return { next: 'wait', retryAfter: 5 };
+      const error = asError(response.status, body, requestId, retryAfter);
+      // Busy: lang says when to ask again and names the freshness target the first ask set.
+      if (response.status === 503)
+        return { next: 'wait', retryAfter: retryAfter ?? 5, since: targetOf(body) };
       if (response.status === 400 || isRefusal(error)) return { next: 'refused', error };
       return { next: 'failed', error };
     },
-    describe: (job, format) => words('file', job.state, filter, rangeOf(filter, format), job.error),
+    describe: (job, format) =>
+      words('file', job.state, filter, rangeOf(filter, format), job.error, job.value?.stale),
     onDone: (file, watched) => {
       if (watched) saveReportFile(file);
     },

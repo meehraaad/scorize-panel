@@ -3701,6 +3701,7 @@
       "code": "If it keeps happening, give support this code:",
       "retry": "Try again",
       "stale": "Updating the report failed. The numbers below are from the last load.",
+      "older": "These are older saved numbers; they are being refreshed.",
       "buildFailed": "This range’s report couldn’t be built. Try again in a minute."
     },
     "journey": {
@@ -3817,6 +3818,7 @@
       }
     },
     "exportState": {
+      "stale": "The Excel file is an older saved copy and may be out of date.",
       "working": "Preparing the Excel file…",
       "failed": "The Excel file couldn’t be prepared. Try again.",
       "busy": "The Excel file isn’t ready yet. Try again in a few minutes."
@@ -3827,6 +3829,7 @@
         "ready": "Report ready",
         "failed": "Report not built"
       },
+      "fileStale": "This is an older copy",
       "file": {
         "preparing": "Building Excel…",
         "ready": "Excel ready",

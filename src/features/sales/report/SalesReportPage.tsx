@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
@@ -69,13 +69,28 @@ export default function SalesReportPage() {
   const building = !data && reportJob?.state === 'preparing' && reportJob.waited;
   const updating = !!data && reportJob?.state === 'preparing';
   // A refresh that failed here (its job is gone: this page says it), for this view only.
-  const [refreshFailed, setRefreshFailed] = useState<string | null>(null);
+  const [refreshFailed, setRefreshFailed] = useState<{ key: string; code: string | null } | null>(
+    null,
+  );
   const refresh = () => {
     setRefreshFailed(null);
-    startReportJob(filter, { refresh: true, returnTo }).catch(() => {
-      setRefreshFailed(reportKey);
+    startReportJob(filter, { refresh: true, returnTo }).catch((error: unknown) => {
+      const code = error instanceof ApiError && error.status >= 500 ? error.requestId : null;
+      setRefreshFailed({ key: reportKey, code });
     });
   };
+  // Numbers restored from a saved visit that were already the last copy (`stale`) start one refresh
+  // for this view: nothing else would, and the notice must not claim a failure nobody tried. One
+  // ask per view, so a failed one stops here and waits for «تلاش دوباره».
+  const askedRefresh = useRef<string | null>(null);
+  const restoredStale = !!data?.stale && !reportJob;
+  useEffect(() => {
+    if (!restoredStale || askedRefresh.current === reportKey) return;
+    askedRefresh.current = reportKey;
+    refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one ask per view, whatever else changes
+  }, [restoredStale, reportKey]);
+  const failedHere = refreshFailed?.key === reportKey ? refreshFailed : null;
   const format = useReportFormat();
   const comparison = useComparison(data, filter.compare);
   const [picking, setPicking] = useState(false);
@@ -218,10 +233,13 @@ export default function SalesReportPage() {
         </>
       ) : (
         <>
-          {!updating && (refreshFailed === reportKey || data.stale) && (
+          {!updating && (failedHere || data.stale) && (
             <Notice tone="warn">
               <span className="flex flex-wrap items-center justify-between gap-2">
-                {t('report.error.stale')}
+                <span>
+                  {failedHere ? t('report.error.stale') : t('report.error.older')}
+                  {failedHere?.code && ` ${t('report.error.code')} ${failedHere.code}`}
+                </span>
                 <Button variant="outline" onClick={refresh}>
                   {t('report.error.retry')}
                 </Button>

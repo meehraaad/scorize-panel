@@ -10,7 +10,7 @@ import { server } from '@/test/server';
 import { PHONE_QUERY } from '@/lib/useMediaQuery';
 import { queryClient } from '@/lib/api/queryClient';
 import { SALES_KEY } from '@/lib/sales/api';
-import { BUILD_WAIT_MS, rangeProblem, REPORT_KEY } from './api';
+import { BUILD_WAIT_MS, rangeProblem, REPORT_KEY, reportFilterOf, reportQueryKey } from './api';
 
 /** This test runs at a phone's width (below `sm`). */
 function onPhone() {
@@ -362,6 +362,64 @@ describe('sales report', () => {
     expect(screen.getByRole('button', { name: 'به‌روزرسانی گزارش' })).toBeVisible();
     // The stale copy, one refresh, its `since` sent back until the new numbers came; then quiet.
     expect(asked).toEqual(['plain', 'refresh', 'since', 'since']);
+  }, 15_000);
+
+  it('refreshes once a stale report restored from a saved visit, and says so (R4)', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(REPORT, ({ request }) => {
+        const search = new URL(request.url).searchParams;
+        asked.push(search.get('refresh') ? 'refresh' : search.get('since') ? 'since' : 'plain');
+        return search.get('refresh')
+          ? HttpResponse.json(
+              { code: 'report_building', since: '2026-12-04T07:20:00Z' },
+              { status: 202, headers: { 'Retry-After': '1' } },
+            )
+          : HttpResponse.json(salesReportOf(search));
+      }),
+    );
+    loginAs(REZA);
+    const router = renderApp('/sales/manager');
+    await screen.findByRole('main');
+    // What a reload leaves: the last copy in the cache, no job, no request.
+    queryClient.setQueryData(reportQueryKey(reportFilterOf(new URLSearchParams())), {
+      ...salesReportOf(new URLSearchParams()),
+      stale: true,
+      built_at: '2026-12-04T07:12:00Z',
+    });
+    await router.navigate('/sales/manager/report');
+    // Never the claim of a failure nobody tried.
+    expect(screen.queryByText(/به‌روز کردن گزارش ناموفق بود/)).not.toBeInTheDocument();
+    await waitFor(() => expect(asked).toEqual(['refresh', 'since']));
+    await waitForGone('در حال به‌روزرسانی…');
+    expect(asked).toEqual(['refresh', 'since']);
+    expect(screen.queryByText(/اعداد زیر قدیمی‌اند/)).not.toBeInTheDocument();
+  }, 15_000);
+
+  it('stops after one failed refresh of a restored stale report and offers a retry (R4)', async () => {
+    const user = userEvent.setup();
+    let asks = 0;
+    server.use(
+      http.get(REPORT, () => {
+        asks += 1;
+        return HttpResponse.json({ code: 'report_failed' }, { status: 500 });
+      }),
+    );
+    loginAs(REZA);
+    const router = renderApp('/sales/manager');
+    await screen.findByRole('main');
+    queryClient.setQueryData(reportQueryKey(reportFilterOf(new URLSearchParams())), {
+      ...salesReportOf(new URLSearchParams()),
+      stale: true,
+      built_at: '2026-12-04T07:12:00Z',
+    });
+    await router.navigate('/sales/manager/report');
+    expect(await screen.findByText(/به‌روز کردن گزارش ناموفق بود/)).toBeVisible();
+    const once = asks;
+    await new Promise((done) => setTimeout(done, 300));
+    expect(asks).toBe(once);
+    await user.click(screen.getByRole('button', { name: 'تلاش دوباره' }));
+    await waitFor(() => expect(asks).toBeGreaterThan(once));
   }, 15_000);
 
   it('asks for a refresh again when its first ask failed, never the last copy (AUDIT-R3 R3-1)', async () => {
@@ -1189,6 +1247,70 @@ describe('sales report', () => {
     expect(saved).toEqual(['sales-report.xlsx']);
     expect(screen.queryByRole('group', { name: /^اکسل آماده شد/ })).not.toBeInTheDocument();
   }, 20_000);
+
+  it('waits as long as lang says on a busy 503 and keeps its freshness target (R2)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const asks: (string | null)[] = [];
+    server.use(
+      http.get(`${REPORT}export/`, ({ request }) => {
+        asks.push(new URL(request.url).searchParams.get('since'));
+        if (asks.length === 1)
+          return HttpResponse.json(
+            { code: 'report_busy', since: 's1' },
+            { status: 503, headers: { 'Retry-After': '30' } },
+          );
+        // No `since` of its own: the first target stays.
+        if (asks.length === 2) return HttpResponse.json({ code: 'report_busy' }, { status: 503 });
+        return new HttpResponse(new Blob(['xlsx']), {
+          headers: { 'Content-Disposition': 'attachment; filename="sales-report.xlsx"' },
+        });
+      }),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    await user.click(
+      await screen.findByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
+    );
+    await waitFor(() => expect(asks).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(asks).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await waitFor(() => expect(asks).toHaveLength(2));
+    // No Retry-After on the second 503: the 5 s fallback.
+    await vi.advanceTimersByTimeAsync(6_000);
+    await waitFor(() => expect(asks).toHaveLength(3));
+    expect(asks).toEqual([null, 's1', 's1']);
+  }, 20_000);
+
+  it('says so when the Excel file is an older copy (R3)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    server.use(
+      http.get(
+        `${REPORT}export/`,
+        () =>
+          new HttpResponse(new Blob(['xlsx']), {
+            headers: {
+              'Content-Disposition': 'attachment; filename="sales-report.xlsx"',
+              'X-Report-Stale': '1',
+            },
+          }),
+      ),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    await user.click(
+      await screen.findByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
+    );
+    expect(await screen.findByText(/از آخرین نسخهٔ ذخیره‌شده ساخته شده/)).toBeVisible();
+  }, 15_000);
 
   it('forgets the builds and files of an account that logs out', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
