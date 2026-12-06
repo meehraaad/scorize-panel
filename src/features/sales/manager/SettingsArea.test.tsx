@@ -126,6 +126,9 @@ describe('the settings area (round 3)', () => {
     ['/sales/manager/phone/menus?menu=1', '/sales/manager/settings/phone/menus', '?menu=1'],
     ['/sales/manager/hours', '/sales/manager/settings/phone/hours', ''],
     ['/sales/manager/phone-teams', '/sales/manager/settings/phone/teams', ''],
+    // AUDIT-R3 R3-3: the oldest phone addresses keep their query strings too.
+    ['/sales/manager/hours?day=6', '/sales/manager/settings/phone/hours', '?day=6'],
+    ['/sales/manager/phone-menus?menu=1', '/sales/manager/settings/phone/menus', '?menu=1'],
   ])('an old address %s lands on the same page', async (old, path, search) => {
     loginAs(REZA);
     const router = renderApp(old);

@@ -110,6 +110,12 @@ const toSettings =
     );
   };
 
+/** An older phone address (`hours`, `phone-teams`…): its page under the settings, query string kept. */
+const toPhonePage =
+  (page: string) =>
+  ({ request }: LoaderFunctionArgs) =>
+    redirect(`/sales/manager/settings/phone/${page}${new URL(request.url).search}`);
+
 /** The settings area's first group (the order of SettingsLayout's row). */
 const FIRST_SETTING = ON_SERVER.customerTags
   ? 'tags'
@@ -675,10 +681,10 @@ export const salesPanel: PanelDefinition = {
         { path: 'consultations/*', loader: toSettings('consultations') },
         { path: 'phone/*', loader: toSettings('phone') },
         // Older addresses (bookmarks) of the phone pages.
-        { path: 'hours', loader: () => redirect('/sales/manager/settings/phone/hours') },
-        { path: 'phone-teams', loader: () => redirect('/sales/manager/settings/phone/teams') },
-        { path: 'phone-menus', loader: () => redirect('/sales/manager/settings/phone/menus') },
-        { path: 'phone-voices', loader: () => redirect('/sales/manager/settings/phone/voices') },
+        { path: 'hours', loader: toPhonePage('hours') },
+        { path: 'phone-teams', loader: toPhonePage('teams') },
+        { path: 'phone-menus', loader: toPhonePage('menus') },
+        { path: 'phone-voices', loader: toPhonePage('voices') },
       ],
     },
     // Its tasks are on the shared page now: old links and bookmarks open them there.

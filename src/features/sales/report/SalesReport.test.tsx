@@ -364,6 +364,43 @@ describe('sales report', () => {
     expect(asked).toEqual(['plain', 'refresh', 'since', 'since']);
   }, 15_000);
 
+  it('asks for a refresh again when its first ask failed, never the last copy (AUDIT-R3 R3-1)', async () => {
+    const user = userEvent.setup();
+    const asked: string[] = [];
+    server.use(
+      http.get(REPORT, ({ request }) => {
+        const search = new URL(request.url).searchParams;
+        const kind = search.get('refresh') ? 'refresh' : search.get('since') ? 'since' : 'plain';
+        asked.push(kind);
+        const report = salesReportOf(search);
+        // The gateway dropped the first refresh: no `since` was ever given.
+        if (kind === 'refresh' && asked.filter((one) => one === 'refresh').length === 1)
+          return new HttpResponse(null, { status: 502 });
+        if (kind === 'refresh')
+          return HttpResponse.json(
+            { code: 'report_building', since: '2026-12-04T07:20:00Z' },
+            { status: 202, headers: { 'Retry-After': '1' } },
+          );
+        if (kind === 'since') return HttpResponse.json(report);
+        // A plain read after the first one is lang's last copy while it rebuilds.
+        return HttpResponse.json(
+          asked.length === 1
+            ? report
+            : { ...report, stale: true, built_at: '2026-12-04T07:12:00Z' },
+        );
+      }),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'به‌روزرسانی گزارش' }));
+    await waitForGone('در حال به‌روزرسانی…');
+    expect(asked).toEqual(['plain', 'refresh', 'refresh', 'since']);
+    expect(
+      screen.queryByText('به‌روز کردن گزارش ناموفق بود. اعداد زیر از آخرین بارگذاری‌اند.'),
+    ).not.toBeInTheDocument();
+  }, 15_000);
+
   it('says the report is busy after four minutes of building, and tries again (review P2-5)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });

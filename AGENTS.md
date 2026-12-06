@@ -74,8 +74,17 @@ versions V6/V7 for the applicant panel.
   (`reportFilterOf` / `reportSearchOf`), so both routes use `keepOnSearchChange` and `reportPageQuery`. The
   funnel's filter is its title (`FunnelFilter`), its chart pure geometry (`funnelGeometry.ts`); rates and
   averages are worked out here from the server's counts. A range past 366 days isn't asked for (`tooLong`).
-  A cold report is polled on 202 (`ReportBuilding`), stale numbers every 3 s for a minute (`staleReport.ts`),
-  never in a hidden tab. The branching funnel, the journey (`Journey.tsx`) and the comparison (`ComparePicker`,
+  Each view is a snapshot (`report/query.ts`: `staleTime: Infinity`, no focus/reconnect refetch, never
+  replaced by sales changes); only «به‌روزرسانی گزارش» rebuilds it (lang's `refresh=1`, then its `since` until
+  numbers built from then on). Builds and Excel files are jobs (`lib/jobs/jobs.ts`, the report's in
+  `reportJobs.ts`): they poll to one deadline whatever page or panel the person moves to, show as pills in
+  the corner (`components/ui/JobTray.tsx`, mounted in `WorkspaceLayout`), keep a finished file in memory
+  only, and go with logout or another account. «منابع قراردادها» (`ContractSources.tsx`) counts every win
+  in the range by its credited lead's source, not the funnel's cohort. The manager's «قراردادها»
+  (`ContractsLayout`: templates, the agreement desk, the customers' contracts `ContractRegisterPage`) and
+  «تنظیمات» (`SettingsLayout`: tags, pathways, stages, consultations, phone) areas; every older manager
+  address redirects with its query string, and the phone key alone opens only `settings/phone…`
+  (`managerArea`, `src/panels/sales/index.tsx`). The branching funnel, the journey (`Journey.tsx`) and the comparison (`ComparePicker`,
   `compare.tsx`; a delta's colour says better or worse, `goodWhen`) draw with the shared `components/charts/`
   (`Histogram`, `StackBar`, `Ghost`, `Delta`, the funnel).
 - **Links from API data** go through `safeHref()` (`src/lib/url.ts`). The CSP (`security-headers.conf`)

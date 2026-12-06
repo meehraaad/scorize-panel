@@ -147,12 +147,10 @@ function reportSpec(filter: ReportFilter, { refresh = false, returnTo }: ReportJ
     owner: ownerOf(),
     at: returnTo,
     deadlineMs: BUILD_WAIT_MS,
-    step: async ({ signal, since, attempt }): Promise<JobStep<SalesReport>> => {
-      const extra = since
-        ? `&since=${encodeURIComponent(since)}`
-        : refresh && attempt === 0
-          ? '&refresh=1'
-          : '';
+    step: async ({ signal, since }): Promise<JobStep<SalesReport>> => {
+      // A refresh asks `refresh=1` until lang names its `since` (a first ask lost on the way
+      // included): a plain read then would end it on the last copy (AUDIT-R3 R3-1).
+      const extra = since ? `&since=${encodeURIComponent(since)}` : refresh ? '&refresh=1' : '';
       const { ok, status, data, requestId, retryAfter } = await request(
         `${API_BASE}${REPORT_API}?${view}${extra}`,
         { signal },
