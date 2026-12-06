@@ -21,18 +21,18 @@ import {
 const SOON_DAYS = 30;
 const BIRTHDAY_DAYS = 7;
 
-/** The state's dot on the dark hero. */
+/** The state's dot beside the name. */
 const STATE_DOT: Record<StaffState, string> = {
-  active: 'bg-hero-good',
-  trial: 'bg-hero-info',
-  joining: 'bg-hero-accent',
-  leaving: 'bg-hero-current',
-  inactive: 'bg-on-hero-3',
+  active: 'bg-good',
+  trial: 'bg-info',
+  joining: 'bg-primary',
+  leaving: 'bg-warn',
+  inactive: 'bg-text-3',
 };
 
-/** A contact on the hero: a pill on the dark plum. */
+/** A contact under the name: a small white pill. */
 const PILL =
-  'flex min-h-9 items-center gap-2 rounded-full bg-hero-raised px-3.5 text-[13px] font-medium shadow-[inset_0_0_0_1px_var(--hero-line)]';
+  'flex min-h-9 items-center gap-2 rounded-full bg-surface px-3.5 text-label font-medium shadow-panel';
 
 type Action = 'info' | 'contract' | 'salary' | 'document' | 'form' | 'moves';
 
@@ -105,7 +105,7 @@ function useCommonStats() {
 }
 
 /**
- * A person at a glance on the dark plum hero (like the finance boards'): face, name, a status
+ * A person at a glance, in the light Apple-like header: face, name, a status
  * line and position, contact pills, and up to four facts as tiles.
  */
 function PersonHero({
@@ -132,20 +132,17 @@ function PersonHero({
 }) {
   const { t } = useTranslation('hr');
   return (
-    <section
-      aria-label={label}
-      className="flex flex-col gap-6 rounded-[28px] bg-money-hero p-5 text-on-hero shadow-hero lg:gap-8 lg:px-9 lg:py-8"
-    >
-      <div className="flex flex-wrap items-start gap-4 lg:gap-5">
-        <Avatar name={name} face={face} size="xl" tone="onHero" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          {status && (
-            <span className="flex items-center gap-2 text-[13px] text-on-hero-2">{status}</span>
-          )}
-          <Name className="m-0 text-[26px] leading-tight font-extrabold [overflow-wrap:anywhere] lg:text-[34px]">
+    <section aria-label={label} className="flex flex-col gap-5 lg:gap-6">
+      <div className="flex flex-wrap items-center gap-4 lg:gap-5">
+        <Avatar name={name} face={face} size="xl" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <Name className="m-0 text-title leading-tight font-bold [overflow-wrap:anywhere] lg:text-[30px]">
             {name}
           </Name>
-          {position && <p className="m-0 text-[15px] text-on-hero-2">{position}</p>}
+          <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-text-2">
+            {position && <span>{position}</span>}
+            {status && <span className="flex items-center gap-1.5">{status}</span>}
+          </p>
         </div>
         {actions && <div className="flex w-full flex-wrap gap-2 sm:w-auto">{actions}</div>}
       </div>
@@ -155,7 +152,7 @@ function PersonHero({
           {contacts.map((item) => {
             const inner = (
               <>
-                <Icon name={item.icon} size={15} className="text-on-hero-2" />
+                <Icon name={item.icon} size={15} className="text-text-2" />
                 <span className="sr-only">{item.label}: </span>
                 {item.value}
               </>
@@ -163,7 +160,7 @@ function PersonHero({
             return (
               <li key={item.label}>
                 {item.href ? (
-                  <a href={item.href} className={`${PILL} hover:bg-white/10`}>
+                  <a href={item.href} className={`${PILL} hover:bg-canvas`}>
                     {inner}
                   </a>
                 ) : (
@@ -175,20 +172,24 @@ function PersonHero({
         </ul>
       )}
 
-      <dl className="m-0 grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
-        {stats.map((stat) => (
+      <dl className="m-0 grid grid-cols-2 overflow-hidden rounded-card bg-surface shadow-panel lg:grid-cols-4">
+        {stats.map((stat, index) => (
           <div
             key={stat.key}
-            className="flex flex-col gap-1 rounded-[18px] bg-hero-raised px-4 py-3.5 shadow-[inset_0_0_0_1px_var(--hero-line)] lg:px-5 lg:py-4"
+            className={`flex flex-col gap-1 px-5 py-4 lg:px-6 lg:py-5 ${
+              index % 2 === 1 ? 'border-s border-hair' : ''
+            } ${index >= 2 ? 'border-t border-hair lg:border-t-0' : ''} ${
+              index === 2 ? 'lg:border-s' : ''
+            }`}
           >
-            <dt className="text-[13px] text-on-hero-2">{stat.label}</dt>
+            <dt className="text-label text-text-2">{stat.label}</dt>
             <dd className="m-0 flex flex-col gap-0.5">
               <span
-                className={`text-[17px] leading-7 font-bold lg:text-[20px] ${stat.warn ? 'text-hero-current' : ''}`}
+                className={`text-section leading-7 font-bold lg:text-[22px] ${stat.warn ? 'text-warn' : ''}`}
               >
                 {stat.value}
               </span>
-              {stat.note && <span className="text-[13px] text-on-hero-2">{stat.note}</span>}
+              {stat.note && <span className="text-label text-text-2">{stat.note}</span>}
             </dd>
           </div>
         ))}
@@ -247,10 +248,10 @@ export function FileHero({ file, actions }: { file: StaffFile; actions: ReactNod
           {t(`state.${file.state}`)}
           {waitsForForm(file.name, file.onboarding) && (
             <>
-              <span aria-hidden="true" className="text-on-hero-3">
+              <span aria-hidden="true" className="text-text-3">
                 ·
               </span>
-              <span className="text-on-hero-3">{t('onboarding.pending')}</span>
+              <span className="text-text-3">{t('onboarding.pending')}</span>
             </>
           )}
         </>

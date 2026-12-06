@@ -101,7 +101,7 @@ export function PayCalculation({
         </p>
       )}
 
-      {totals && (
+      {totals ? (
         <Step n={1} title={t('calc.fixed')} rule={t('calc.fixedRule')}>
           {totals.official !== null && (
             <>
@@ -125,6 +125,18 @@ export function PayCalculation({
             amount={money(totals.base)}
           />
         </Step>
+      ) : (
+        data.compensation?.salary != null && (
+          <Step n={1} title={t('calc.fixed')} rule={t('calc.fixedRule')}>
+            <Row
+              first
+              strong
+              label={t('calc.fixedTotal')}
+              how={t('calc.fixedAgreed')}
+              amount={money(data.compensation.salary)}
+            />
+          </Step>
+        )
       )}
 
       {calc.kpis.length > 0 && (

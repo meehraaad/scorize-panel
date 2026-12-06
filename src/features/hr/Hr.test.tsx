@@ -227,7 +227,7 @@ describe('HR panel', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('در انتظار فرم')).toBeInTheDocument();
     // With the new-hire form on, the file opens on the invite: the checklist is its own tab.
-    await user.click(screen.getByRole('button', { name: 'استخدام و جدایی' }));
+    await user.click(screen.getByRole('button', { name: 'تاریخچه' }));
     expect(screen.getByRole('progressbar', { name: '۰ از ۹ انجام شده' })).toBeInTheDocument();
   });
 
@@ -269,7 +269,7 @@ describe('HR panel', () => {
     const dialog = await screen.findByRole('dialog', { name: 'شروع جدایی' });
     await user.click(within(dialog).getByRole('button', { name: /^شروع جدایی / }));
     expect(await toasts().findByText('چک‌لیست جدایی باز شد')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'استخدام و جدایی' }));
+    await user.click(screen.getByRole('button', { name: 'تاریخچه' }));
     expect(
       await screen.findByRole('progressbar', { name: '۰ از ۷ انجام شده' }),
     ).toBeInTheDocument();
@@ -300,7 +300,7 @@ describe('HR panel', () => {
     await user.click(await screen.findByRole('button', { name: 'شروع جدایی' }));
     const exit = await screen.findByRole('dialog', { name: 'شروع جدایی' });
     await user.click(within(exit).getByRole('button', { name: /^شروع جدایی / }));
-    await user.click(await screen.findByRole('button', { name: 'استخدام و جدایی' }));
+    await user.click(await screen.findByRole('button', { name: 'تاریخچه' }));
     await user.click(await screen.findByRole('button', { name: 'پایان همکاری' }));
     const confirm = await screen.findByRole('group', { name: /همکاری تمام شود/ });
     await user.click(within(confirm).getByRole('button', { name: 'پایان همکاری' }));
@@ -319,7 +319,7 @@ describe('HR panel', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/hr/staff/1');
-    await user.click(await screen.findByRole('button', { name: 'قرارداد و حقوق' }));
+    await user.click(await screen.findByRole('button', { name: 'پرونده' }));
     await user.click(screen.getByRole('button', { name: 'تغییر حقوق' }));
     const dialog = await screen.findByRole('dialog', { name: 'تغییر حقوق' });
     await user.type(within(dialog).getByLabelText('حقوق پایه‌ی ماهانه (تومان)'), '36000000');
@@ -379,7 +379,7 @@ describe('HR panel', () => {
     expect(within(pulse).getByText('۱۶')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: /علی رضایی/ }));
     expect(await screen.findByRole('heading', { name: 'علی رضایی', level: 1 })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'گزارش کار' }));
+    await user.click(screen.getByRole('button', { name: 'نمای کلی' }));
     expect(await screen.findByRole('region', { name: 'گزارش فروش' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'حقوق و محاسبه' }));
     expect(await screen.findByRole('region', { name: 'حقوق و مزایا' })).toBeInTheDocument();
@@ -395,7 +395,7 @@ describe('HR panel', () => {
     await user.click(screen.getByRole('link', { name: /علی رضایی/ }));
     expect(await screen.findByRole('heading', { name: 'علی رضایی', level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'ویرایش مشخصات' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'گزارش کار' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'نمای کلی' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'حقوق و محاسبه' })).toBeInTheDocument();
   });
 });

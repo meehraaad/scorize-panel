@@ -164,15 +164,10 @@
     "return": "Bring back",
     "tabs": "File sections",
     "tab": {
-      "overview": "Work overview",
+      "overview": "Overview",
       "pay": "Pay and calculation",
-      "info": "Details",
-      "work": "Contract and pay",
-      "documents": "Documents",
-      "moves": "Joining and leaving",
-      "history": "History",
-      "form": "Hiring form",
-      "access": "Access"
+      "file": "File",
+      "history": "History"
     },
     "personal": "Personal details",
     "workContact": "Work and contact",
@@ -199,7 +194,13 @@
     "noDocuments": "No documents yet.",
     "noMoves": "No joining or leaving checklist.",
     "ownRule": "This person's own score rule",
-    "slips": "Slips in «Pay and rewards»"
+    "slips": "Slips in «Pay and rewards»",
+    "part": {
+      "details": "Details, contract and documents",
+      "form": "New-hire form",
+      "access": "Access"
+    },
+    "fileParts": "File sections"
   },
   "info": {
     "full_name": "Full name",
@@ -1436,6 +1437,7 @@
       "team": "Team",
       "only": "Only {{name}}",
       "onlyYou": "Only you"
-    }
+    },
+    "fixedAgreed": "The pay agreed today; the month's slip makes it final."
   }
 }
