@@ -1,11 +1,19 @@
 import { FACE_FILL, type Face } from '@/lib/face/api';
 import { initialOf } from '@/lib/text';
 
-const SIZES = { xs: 'size-6 text-[11px]', sm: 'size-9 text-sm', md: 'size-10 text-base' } as const;
+const SIZES = {
+  xs: 'size-6 text-[11px]',
+  sm: 'size-9 text-sm',
+  md: 'size-10 text-base',
+  /** A page's own person (a staff file's hero). */
+  xl: 'size-16 text-[26px] lg:size-[76px] lg:text-[30px]',
+} as const;
 const TONES = {
   tint: 'bg-tint text-primary-text',
   hero: 'bg-hero text-on-hero',
   primary: 'bg-primary text-on-primary',
+  /** On a dark hero: a light veil and a thin rim. */
+  onHero: 'bg-hero-raised text-on-hero shadow-[inset_0_0_0_1px_var(--hero-line)]',
 } as const;
 
 /**

@@ -10,7 +10,6 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterTabs } from '@/components/ui/Filters';
 import { Icon } from '@/components/ui/Icon';
 import { PageStack } from '@/components/ui/PageColumns';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { STAFF_ACCESS_PERMISSION } from '@/lib/access/api';
 import { ON_SERVER } from '@/lib/applicant/onServer';
@@ -22,8 +21,9 @@ import { idParam } from '@/lib/router/lazyPage';
 import { safeHref } from '@/lib/url';
 import { fileQuery, type HistoryRow, type StaffFile } from './api';
 import { Facts } from './components/Facts';
+import { FileAlerts, FileHero } from './components/FileSummary';
 import { MoveCard } from './components/MoveCard';
-import { CONTRACT_TONE, STATE_TONE, dayOf, isPhoneName, waitsForForm } from './format';
+import { CONTRACT_TONE, dayOf } from './format';
 import { useAnswerText } from './onboarding/answerText';
 import { EMPTY_ANSWERS, type FieldKey } from './onboarding/fields';
 import { hrPath, planPath } from './paths';
@@ -85,10 +85,7 @@ export default function PersonPage() {
  */
 function PersonFile({ id }: { id: number }) {
   const { t } = useTranslation('hr');
-  const f = useFormat();
   const { data: file } = useSuspenseQuery(fileQuery(id));
-  const phoneName = isPhoneName(file.name);
-  const pending = waitsForForm(file.name, file.onboarding);
   // Just made (the new staff dialog asks for the form's tab: the invite to send), or a form waiting
   // for HR, come first; then a joining or leaving under way.
   const opened = (useLocation().state as { tab?: Tab } | null)?.tab;
@@ -105,46 +102,38 @@ function PersonFile({ id }: { id: number }) {
   const tabs: readonly Tab[] =
     file.is_active && hasPermission(me, STAFF_ACCESS_PERMISSION) ? [...TABS, 'access'] : TABS;
   const leaving = file.moves.some((move) => move.kind === 'exit' && move.status === 'open');
-  const sub = [file.position?.name, file.team && t(`team.${file.team}`), file.manager?.name]
-    .filter(Boolean)
-    .join(' · ');
   const close = () => setOpen(null);
 
   return (
     <PageStack>
       <BackLink to={hrPath('staff')}>{t('person.back')}</BackLink>
-      <PageHeader
-        // A file made before names were asked is named by the phone until its form is approved.
-        title={phoneName ? f.digits(file.name) : file.name}
-        subtitle={
-          <span className="flex flex-wrap items-center gap-2">
-            {sub && <span>{sub}</span>}
-            {pending && (
-              <Chip tone="neutral" small>
-                {t('onboarding.pending')}
-              </Chip>
-            )}
-            <Chip tone={STATE_TONE[file.state]} small dot>
-              {t(`state.${file.state}`)}
-            </Chip>
-          </span>
-        }
+      <FileHero
+        file={file}
         actions={
           <>
-            <Button variant="outline" onClick={() => setOpen('info')}>
+            <Button variant="light" onClick={() => setOpen('info')}>
               <Icon name="pen" size={16} />
               {t('person.edit')}
             </Button>
             {file.is_active && !leaving && (
-              <Button variant="danger" onClick={() => setOpen('exit')}>
+              <Button variant="onDark" onClick={() => setOpen('exit')}>
                 {t('person.exit')}
               </Button>
             )}
             {!file.is_active && (
-              <Button onClick={() => setOpen('return')}>{t('person.return')}</Button>
+              <Button variant="light" onClick={() => setOpen('return')}>
+                {t('person.return')}
+              </Button>
             )}
           </>
         }
+      />
+      <FileAlerts
+        file={file}
+        onAction={(to) => {
+          if (to === 'form' || to === 'moves') setTab(to);
+          else setOpen(to);
+        }}
       />
       <FilterTabs
         label={t('person.tabs')}
@@ -239,7 +228,7 @@ function InfoTab({ file }: { file: StaffFile }) {
   const date = (value: string | null) => (value ? f.date(dayOf(value)) : '');
   const latin = (value: string | null) => (value ? <bdi dir="ltr">{f.digits(value)}</bdi> : '');
   return (
-    <>
+    <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
       <SectionCard id="hr-person" title={t('person.personal')}>
         <Facts
           label={t('person.personal')}
@@ -281,8 +270,12 @@ function InfoTab({ file }: { file: StaffFile }) {
           ]}
         />
       </SectionCard>
-      {file.personal && <PersonalCard personal={file.personal} />}
-    </>
+      {file.personal && (
+        <div className="lg:col-span-2">
+          <PersonalCard personal={file.personal} />
+        </div>
+      )}
+    </div>
   );
 }
 
