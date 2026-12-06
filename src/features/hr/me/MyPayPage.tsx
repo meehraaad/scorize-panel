@@ -1,10 +1,12 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { FilterTabs } from '@/components/ui/Filters';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PasswordGate } from '@/components/ui/PasswordGate';
@@ -15,21 +17,30 @@ import { TextAreaField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api/client';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
+import { safeHref } from '@/lib/url';
+import { Facts } from '../components/Facts';
 import { PayDetailsSections } from '../components/PayDetailsSections';
 import { WorkOverview } from '../components/WorkOverview';
+import { CONTRACT_TONE, dayOf } from '../format';
 import { firstDayOf, MANUAL, payMonth } from '../pay/api';
 import { DISPUTE_TONES } from '../pay/disputeTones';
 import { MonthBar } from '../pay/components/MonthBar';
-import { myOverviewQuery, type ReportPeriod } from '../profileApi';
+import { myOverviewQuery, type ReportPeriod, type StaffOverview } from '../profileApi';
 import { useMyMonth, useObject, type MyDispute, type MyKpi, type MyMonth } from './api';
 
+type MeTab = 'overview' | 'pay' | 'work';
+const ME_TABS: readonly MeTab[] = ['overview', 'pay', 'work'];
+
 /**
- * «من» (/me): my work overview (tasks, attendance, team reports — no password needed) plus my
- * password-gated KPIs, compensation, rewards/penalties, team money and pay slip.
+ * «من» (/me): shared staff screen in `me` mode with three tabs:
+ * 1. «عملکرد و گزارش» (overview): opens immediately without password (tasks, attendance, team reports).
+ * 2. «حقوق، KPI و جریمه‌ها» (pay): password-gated KPIs, rewards/punishments, compensation, slip & objections.
+ * 3. «اطلاعات کاری و قرارداد» (work): read-only work contact, extensions, devices & active contract.
  */
 export default function MyPayPage() {
   const { t } = useTranslation('hr');
   const unlock = useMyMonth();
+  const [tab, setTab] = useState<MeTab>('overview');
   const [period, setPeriod] = useState<ReportPeriod>('week');
   const [reportShift, setReportShift] = useState(0);
   const reportMonth = payMonth(reportShift);
@@ -54,37 +65,116 @@ export default function MyPayPage() {
         },
       },
     );
-  if (!opened)
-    return (
-      <PageStack>
-        <PasswordGate
-          id="me-lock"
-          title={t('me.title')}
-          subtitle={t('me.lockHint')}
-          submit={t('me.unlock')}
-          pending={unlock.isPending}
-          error={unlock.error}
-          onSubmit={(password) => open(password, 0)}
-        />
-        <WorkOverview
-          overview={overview}
-          period={period}
-          month={reportMonth}
-          shift={reportShift}
-          onPeriod={setPeriod}
-          onShift={setReportShift}
-        />
-      </PageStack>
-    );
+
   return (
-    <Opened
-      data={opened.data}
-      shift={opened.shift}
-      pending={unlock.isPending}
-      password={opened.password}
-      onShift={(shift) => open(opened.password, shift)}
-      onChange={(data) => setOpened({ ...opened, data })}
-    />
+    <PageStack>
+      <PageHeader title={t('me.title')} subtitle={t('me.subtitle')} />
+      <FilterTabs
+        label={t('profile.myTabs')}
+        value={tab}
+        onChange={setTab}
+        options={ME_TABS.map((value) => ({ value, label: t(`person.tab.${value}`) }))}
+      />
+      {tab === 'overview' && (
+        <div className="flex flex-col gap-4">
+          <WorkOverview
+            overview={overview}
+            period={period}
+            month={reportMonth}
+            shift={reportShift}
+            onPeriod={setPeriod}
+            onShift={setReportShift}
+            showContract={false}
+          />
+          <Link to="/tasks" className="self-start text-sm font-semibold text-primary-text">
+            {t('profile.goTasks')}
+          </Link>
+        </div>
+      )}
+      {tab === 'pay' &&
+        (!opened ? (
+          <PasswordGate
+            id="me-lock"
+            title={t('person.tab.pay')}
+            subtitle={t('me.lockHint')}
+            submit={t('me.unlock')}
+            pending={unlock.isPending}
+            error={unlock.error}
+            onSubmit={(password) => open(password, 0)}
+          />
+        ) : (
+          <Opened
+            data={opened.data}
+            shift={opened.shift}
+            pending={unlock.isPending}
+            password={opened.password}
+            onShift={(shift) => open(opened.password, shift)}
+            onChange={(data) => setOpened({ ...opened, data })}
+          />
+        ))}
+      {tab === 'work' && <MyWorkTab overview={overview} />}
+    </PageStack>
+  );
+}
+
+function MyWorkTab({ overview }: { overview: StaffOverview }) {
+  const { t } = useTranslation('hr');
+  const f = useFormat();
+  const { work } = overview;
+  const latin = (value: string | null) => (value ? <bdi dir="ltr">{f.digits(value)}</bdi> : '');
+  const contractHref = work.contract?.file ? safeHref(work.contract.file) : null;
+  return (
+    <div className="flex flex-col gap-4">
+      <SectionCard id="me-work-info" title={t('person.workContact')} variant="panel">
+        <Facts
+          label={t('person.workContact')}
+          rows={[
+            [t('form.position'), work.position?.name ?? ''],
+            [t('staff.manager', { name: '' }).replace(/:\s*$/, ''), work.manager?.name ?? ''],
+            [t('info.work_email'), latin(work.work_email)],
+            [t('info.office_extension'), latin(work.office_extension)],
+            [t('info.mobile_extension'), latin(work.mobile_extension)],
+            [t('person.personnelCode'), latin(work.personnel_code)],
+            [t('person.entryDate'), work.entry_date ? f.date(dayOf(work.entry_date)) : ''],
+            [
+              t('person.devices'),
+              work.devices.length > 0 ? f.list(work.devices.map((num) => f.number(num))) : '',
+            ],
+          ]}
+        />
+      </SectionCard>
+      <SectionCard id="me-contract" title={t('person.contracts')} variant="panel">
+        {!work.contract ? (
+          <EmptyState variant="inset">{t('person.noContracts')}</EmptyState>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 py-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Chip tone={CONTRACT_TONE[work.contract.kind]} small>
+                {t(`contract.${work.contract.kind}`)}
+              </Chip>
+              <span className="text-sm text-text-2">
+                {work.contract.end
+                  ? t('person.range', {
+                      from: f.date(dayOf(work.contract.start)),
+                      to: f.date(dayOf(work.contract.end)),
+                    })
+                  : t('person.from', { from: f.date(dayOf(work.contract.start)) })}
+              </span>
+            </div>
+            {contractHref && (
+              <a
+                href={contractHref}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-semibold text-primary-text"
+              >
+                {t('profile.contractFile')}
+              </a>
+            )}
+          </div>
+        )}
+      </SectionCard>
+    </div>
   );
 }
 
@@ -106,8 +196,7 @@ function Opened({
   const { t } = useTranslation('hr');
   const f = useFormat();
   return (
-    <PageStack>
-      <PageHeader title={t('me.title')} subtitle={t('me.subtitle')} />
+    <div className="flex flex-col gap-5">
       <MonthBar month={data} shift={shift} onShift={onShift}>
         {data.final ? (
           <Chip tone="good" dot>
@@ -134,7 +223,7 @@ function Opened({
       ) : (
         <MonthBody data={data} password={password} onChange={onChange} />
       )}
-    </PageStack>
+    </div>
   );
 }
 

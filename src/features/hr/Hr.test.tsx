@@ -21,27 +21,15 @@ describe('HR panel', () => {
     await i18n.changeLanguage('fa');
   });
 
-  it('shows HR’s day: counts, the joining under way, a trial ending and a birthday', async () => {
+  it('redirects /hr to the unified staff page with pulse and overdue team alerts', async () => {
     loginAs(AMIR);
-    renderApp('/hr');
-    expect(await screen.findByRole('heading', { name: 'امروز', level: 1 })).toBeInTheDocument();
-    const moves = await screen.findByRole('region', { name: 'استخدام و جدایی‌های باز' });
-    expect(within(moves).getByRole('link', { name: /بهار نیکو/ })).toBeInTheDocument();
-    const ending = screen.getByRole('region', { name: 'قراردادهایی که تمام می‌شوند' });
-    expect(within(ending).getByRole('link', { name: /مریم کریمی/ })).toBeInTheDocument();
-    const birthdays = screen.getByRole('region', { name: 'تولدهای این هفته' });
-    expect(within(birthdays).getByRole('link', { name: /مریم کریمی/ })).toBeInTheDocument();
-  });
-
-  it('sums everyone’s tasks on HR’s day and names what is worth a look', async () => {
-    loginAs(AMIR);
-    renderApp('/hr');
-    const summary = await screen.findByRole('region', { name: 'کارهای همه' });
-    expect(within(summary).getByText('۱۶')).toBeInTheDocument();
-    expect(within(summary).getByText('۴ عقب‌افتاده')).toBeInTheDocument();
-    const alerts = screen.getByRole('region', { name: 'این‌ها را ببینید' });
+    const router = renderApp('/hr');
+    expect(await screen.findByRole('heading', { name: 'کارکنان', level: 1 })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/hr/staff');
+    const pulse = await screen.findByRole('region', { name: 'وضعیت کلی تیم' });
+    expect(within(pulse).getByText('۱۶')).toBeInTheDocument();
     expect(
-      within(alerts).getByRole('link', { name: /تیم فروش ۴ کار عقب‌افتاده دارد/ }),
+      within(pulse).getByRole('link', { name: /تیم فروش ۲ کار عقب‌افتاده دارد/ }),
     ).toHaveAttribute('href', '/hr/staff/teams/sales');
   });
 
@@ -189,7 +177,7 @@ describe('HR panel', () => {
   it('hides «تنظیمات» from HR without the hours or access key', async () => {
     await amirWith('can_manage_support_staff');
     renderApp('/hr');
-    expect(await screen.findByRole('heading', { name: 'امروز', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'کارکنان', level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'تنظیمات' })).not.toBeInTheDocument();
   });
 

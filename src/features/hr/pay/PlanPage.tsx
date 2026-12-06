@@ -68,7 +68,7 @@ export default function PlanPage() {
   if (!plan)
     return (
       <>
-        <BackLink to={hrPath('pay/plans')}>{t('pay.plans.back')}</BackLink>
+        <BackLink to={hrPath('settings/plans')}>{t('pay.plans.back')}</BackLink>
         <EmptyState variant="card">{t('pay.plans.notFound')}</EmptyState>
       </>
     );
@@ -87,7 +87,7 @@ function PlanEditor({ plan, plans, metrics }: { plan: Plan; plans: Plan[]; metri
   const title = plan.name || scopeName(plan);
   return (
     <>
-      <BackLink to={hrPath('pay/plans')}>{t('pay.plans.back')}</BackLink>
+      <BackLink to={hrPath('settings/plans')}>{t('pay.plans.back')}</BackLink>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h2 className="m-0 text-[22px] font-extrabold">
@@ -521,11 +521,11 @@ function Editor({
             <p className="m-0">{t('pay.plans.advancedGoals')}</p>
             <p className="m-0">
               {t('pay.plans.advancedMore')}{' '}
-              <Link className="font-semibold text-primary-text" to={hrPath('pay/rules')}>
+              <Link className="font-semibold text-primary-text" to={hrPath('settings/rules')}>
                 {t('pay.section.rules')}
               </Link>
               {' · '}
-              <Link className="font-semibold text-primary-text" to={hrPath('pay/kpis')}>
+              <Link className="font-semibold text-primary-text" to={hrPath('settings/kpis')}>
                 {t('pay.section.kpis')}
               </Link>
             </p>
@@ -536,7 +536,7 @@ function Editor({
       {plan.others.length > 0 && (
         <p className="m-0 text-[14px] text-text-2">
           {t('pay.plans.others', { names: f.list(plan.others.map((rule) => rule.name)) })}{' '}
-          <Link className="font-semibold text-primary-text" to={hrPath('pay/rules')}>
+          <Link className="font-semibold text-primary-text" to={hrPath('settings/rules')}>
             {t('pay.section.rules')}
           </Link>
         </p>

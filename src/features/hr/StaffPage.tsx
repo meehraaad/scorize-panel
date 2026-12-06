@@ -1,6 +1,6 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Suspense, lazy, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -11,6 +11,7 @@ import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SelectField } from '@/components/ui/Choices';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { StatGrid } from '@/components/ui/StatGrid';
 import { ON_SERVER } from '@/lib/applicant/onServer';
@@ -18,13 +19,34 @@ import { hasPermission } from '@/lib/auth/roles';
 import { useUser } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { matchesSearch } from '@/lib/text';
-import { HR_PERMISSION, staffQuery, type StaffRow, type StaffState } from './api';
+import {
+  HR_PERMISSION,
+  PAY_PERMISSION,
+  staffQuery,
+  type StaffRow,
+  type StaffState,
+} from './api';
 import { OrgChart } from './components/OrgChart';
+import {
+  PayrollWorkflowCard,
+  slipDeductions,
+  slipRewards,
+  useDraftPay,
+} from './components/PayrollWorkflowCard';
 import { PersonLink } from './components/PersonLink';
-import { CONTRACT_TONE, STATE_TONE, dayOf } from './format';
-import { firstDayOf, payMonth } from './pay/api';
+import { CONTRACT_TONE, STATE_TONE, dayOf, daysUntil } from './format';
+import { personPath, teamPath } from './paths';
+import {
+  firstDayOf,
+  payMonth,
+  payrollQuery,
+  resultsQuery,
+  type ResultRow,
+  type Slip,
+} from './pay/api';
 import {
   pulseQuery,
+  type PulseData,
   type PulseTaskSummary,
   type ReportPeriod,
 } from './profileApi';
@@ -32,30 +54,33 @@ import {
 const NewStaffDialog = lazy(() => import('./components/NewStaffDialog'));
 const TeamsView = lazy(() => import('./teams/TeamsView'));
 const MovesView = lazy(() => import('./MovesView'));
+const PersonSheet = lazy(() => import('./pay/components/PersonSheet'));
 
-type Filter = 'all' | Exclude<StaffState, 'active'>;
-const FILTERS: readonly Filter[] = ['all', 'trial', 'joining', 'leaving', 'inactive'];
+type Filter = 'all' | 'attention' | Exclude<StaffState, 'active'>;
+const FILTERS: readonly Filter[] = ['all', 'attention', 'trial', 'joining', 'leaving', 'inactive'];
 type View = 'list' | 'chart' | 'teams' | 'moves';
 const ALL_VIEWS: readonly View[] = ['list', 'chart', 'teams', 'moves'];
 const PAY_VIEWS: readonly View[] = ['list', 'chart'];
 const PERIODS: readonly ReportPeriod[] = ['week', 'month'];
 
-/** The view in the address (`?view=teams`, `?view=moves`), so a team's page links back to it. */
 const viewOf = (params: URLSearchParams, allowed: readonly View[]): View => {
   const value = params.get('view');
   return allowed.find((view) => view === value) ?? 'list';
 };
 
 /**
- * Unified staff directory and work pulse (accessible to both HR and Payroll): position, team,
- * direct manager, contract in force, task numbers (open, overdue, on-time share), attendance
- * summary, and HR-only views (org chart, teams, joinings/leavings).
+ * Unified Staff + Payroll page (`/hr/staff`):
+ * - Top Payment Report & Workflow Card (`bg-hero`, for `manage_pay`)
+ * - Compact Full-Staff Pulse Card (week | month, headcount, tasks, attendance, alerts/ending/birthdays)
+ * - One Unified Staff + Pay Table (with team filter, state tabs, search, task pulse, and pay columns)
+ * - Plus `chart`, `teams`, and `moves` sub-views for HR.
  */
 export default function StaffPage() {
   const { t } = useTranslation('hr');
   const f = useFormat();
   const me = useUser();
   const canManage = hasPermission(me, HR_PERMISSION);
+  const canPay = hasPermission(me, PAY_PERMISSION);
   const views = canManage ? ALL_VIEWS : PAY_VIEWS;
   const [params, setParams] = useSearchParams();
   const view = viewOf(params, views);
@@ -63,26 +88,64 @@ export default function StaffPage() {
     setParams(value === 'list' ? {} : { view: value }, { replace: true });
   };
   const [filter, setFilter] = useState<Filter>('all');
+  const [teamFilter, setTeamFilter] = useState<string>('');
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
+
+  // Pulse period state
   const [period, setPeriod] = useState<ReportPeriod>('week');
-  const [shift, setShift] = useState(0);
-  const month = payMonth(shift);
+  const [pulseShift, setPulseShift] = useState(0);
+  const pulseMonth = payMonth(pulseShift);
+
+  // Payroll workflow month state (last month by default)
+  const [payShift, setPayShift] = useState(-1);
+  const payPeriod = payMonth(payShift);
+  const [openSlipId, setOpenSlipId] = useState<number | null>(null);
+
   const { data } = useSuspenseQuery(staffQuery());
   const { data: pulse } = useSuspenseQuery(
     pulseQuery({
       period,
-      year: period === 'month' ? month.year : undefined,
-      month: period === 'month' ? month.month : undefined,
+      year: period === 'month' ? pulseMonth.year : undefined,
+      month: period === 'month' ? pulseMonth.month : undefined,
       all: filter === 'inactive',
     }),
   );
-  // The people who left: only once that filter is chosen.
+  const results = useQuery({ ...resultsQuery(payPeriod), enabled: canPay });
+  const payroll = useQuery({ ...payrollQuery(payPeriod), enabled: canPay });
+  useDraftPay(payPeriod, payShift, results.data, payroll.data, canPay);
+
   const everyone = useQuery({ ...staffQuery(true), enabled: filter === 'inactive' });
   const source = filter === 'inactive' ? (everyone.data?.results ?? []) : data.results;
+
+  const slipsByStaff = new Map((payroll.data?.slips ?? []).map((slip) => [slip.staff.id, slip]));
+  const resultByStaff = new Map((results.data?.rows ?? []).map((row) => [row.staff.id, row]));
+  const kpisMap = new Map((results.data?.kpis ?? []).map((kpi) => [kpi.id, kpi]));
+  const openedSlip =
+    openSlipId === null ? undefined : payroll.data?.slips.find((slip) => slip.id === openSlipId);
+  const payFinal = Boolean(payroll.data?.status === 'final' || results.data?.final);
+
+  const needsAttention = (row: StaffRow) => {
+    const tasks = pulse.people_tasks[String(row.id)];
+    const res = resultByStaff.get(row.id);
+    return (
+      (tasks?.overdue ?? 0) > 0 ||
+      (res?.missing ?? 0) > 0 ||
+      row.onboarding?.status === 'submitted' ||
+      row.state === 'joining' ||
+      row.state === 'leaving'
+    );
+  };
+
+  const teams = Array.from(
+    new Set(data.results.flatMap((row) => (row.team ? [row.team] : []))),
+  ).sort();
+
   const rows = source.filter(
     (row) =>
-      (filter === 'all' || row.state === filter) &&
+      (filter === 'all' ||
+        (filter === 'attention' ? needsAttention(row) : row.state === filter)) &&
+      (!teamFilter || row.team === teamFilter) &&
       matchesSearch(
         search,
         row.name,
@@ -91,12 +154,15 @@ export default function StaffPage() {
         row.manager?.name ?? '',
       ),
   );
+
   const count = (value: Filter) =>
     value === 'all'
       ? data.results.length
       : value === 'inactive'
         ? undefined
-        : data.results.filter((row) => row.state === value).length;
+        : value === 'attention'
+          ? data.results.filter(needsAttention).length
+          : data.results.filter((row) => row.state === value).length;
 
   return (
     <PageStack>
@@ -132,66 +198,28 @@ export default function StaffPage() {
         </Card>
       ) : (
         <>
-          <section aria-label={t('profile.pulse.title')} className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <FilterTabs
-                label={t('profile.period.label')}
-                value={period}
-                onChange={setPeriod}
-                options={PERIODS.map((value) => ({
-                  value,
-                  label: t(`profile.period.${value}`),
-                }))}
-              />
-              {period === 'month' && (
-                <div className="flex items-center gap-1">
-                  <IconButton
-                    icon="chevronEnd"
-                    aria-label={t('pay.previous')}
-                    onClick={() => setShift(shift - 1)}
-                  />
-                  <span className="min-w-28 text-center text-sm font-bold" aria-live="polite">
-                    {f.monthYear(firstDayOf(month))}
-                  </span>
-                  <IconButton
-                    icon="chevronStart"
-                    aria-label={t('pay.next')}
-                    disabled={shift >= 0}
-                    onClick={() => setShift(shift + 1)}
-                  />
-                </div>
-              )}
-            </div>
-            <StatGrid
-              label={t('profile.pulse.stats')}
-              stats={[
-                {
-                  label: t('profile.tasks.open'),
-                  value: f.number(pulse.tasks.open),
-                },
-                {
-                  label: t('profile.tasks.overdue'),
-                  value: f.number(pulse.tasks.overdue),
-                  tone: pulse.tasks.overdue > 0 ? 'urgent' : 'default',
-                },
-                {
-                  label: t('profile.tasks.onTime'),
-                  value:
-                    pulse.tasks.on_time == null
-                      ? '—'
-                      : t('me.percent', { n: f.number(Math.round(pulse.tasks.on_time)) }),
-                  tone: 'primary',
-                },
-                {
-                  label: t('profile.attendance.presentToday'),
-                  value: f.number(pulse.attendance.present_today),
-                  tone: 'good',
-                },
-              ]}
+          {canPay && results.data && payroll.data && (
+            <PayrollWorkflowCard
+              key={`${String(payPeriod.year)}-${String(payPeriod.month)}`}
+              month={payPeriod}
+              shift={payShift}
+              onShift={setPayShift}
+              results={results.data}
+              payroll={payroll.data}
             />
-          </section>
+          )}
+
+          <PulseCard
+            pulse={pulse}
+            period={period}
+            month={pulseMonth}
+            shift={pulseShift}
+            onPeriod={setPeriod}
+            onShift={setPulseShift}
+          />
+
           <Card aria-label={t('staff.label')}>
-            <div className="flex flex-wrap items-center gap-3 px-5 pt-5 lg:px-8">
+            <div className="flex flex-wrap items-end gap-3 px-5 pt-5 lg:px-8">
               <FilterTabs
                 label={t('staff.filter')}
                 value={filter}
@@ -200,11 +228,30 @@ export default function StaffPage() {
                   const n = count(value);
                   return {
                     value,
-                    label: t(value === 'all' ? 'staff.all' : `state.${value}`),
+                    label: t(
+                      value === 'all'
+                        ? 'staff.all'
+                        : value === 'attention'
+                          ? 'profile.filter.attention'
+                          : `state.${value}`,
+                    ),
                     ...(n !== undefined && { count: f.number(n) }),
                   };
                 })}
               />
+              {teams.length > 0 && (
+                <div className="w-40">
+                  <SelectField
+                    label={t('form.team')}
+                    value={teamFilter}
+                    onChange={setTeamFilter}
+                    options={[
+                      { value: '', label: t('staff.all') },
+                      ...teams.map((team) => ({ value: team, label: t(`team.${team}`) })),
+                    ]}
+                  />
+                </div>
+              )}
               <SearchField
                 className="min-w-56 flex-1"
                 label={t('staff.search')}
@@ -224,9 +271,41 @@ export default function StaffPage() {
                     key={row.id}
                     row={row}
                     tasks={pulse.people_tasks[String(row.id)]}
+                    canPay={canPay}
+                    slip={slipsByStaff.get(row.id)}
+                    result={resultByStaff.get(row.id)}
+                    onOpenSlip={setOpenSlipId}
                   />
                 ))}
               </ul>
+            )}
+            {canPay && payroll.data && payroll.data.slips.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-hair px-5 py-3 text-sm font-bold lg:px-8">
+                <span>{t('pay.payroll.totals')}</span>
+                <div className="flex flex-wrap items-center gap-4 tabular-nums">
+                  <span className="text-text-2">
+                    {t('pay.month.col.base')}: {f.number(payroll.data.totals.base)}
+                  </span>
+                  <span className="text-good">
+                    +{f.number(
+                      payroll.data.totals.rewards_total ??
+                        Math.max(payroll.data.totals.gross - payroll.data.totals.base, 0),
+                    )}
+                  </span>
+                  <span className="text-text-2">
+                    −{f.number(
+                      payroll.data.totals.deductions_total ??
+                        payroll.data.totals.insurance +
+                          payroll.data.totals.tax +
+                          payroll.data.totals.deduction +
+                          payroll.data.totals.after_tax,
+                    )}
+                  </span>
+                  <span className="text-base font-extrabold">
+                    {t('toman', { amount: f.number(payroll.data.totals.net) })}
+                  </span>
+                </div>
+              </div>
             )}
           </Card>
         </>
@@ -236,23 +315,193 @@ export default function StaffPage() {
           <NewStaffDialog open onClose={() => setAdding(false)} />
         </Suspense>
       )}
+      {openedSlip && results.data && (
+        <Suspense fallback={null}>
+          <PersonSheet
+            slip={openedSlip}
+            month={payPeriod}
+            row={resultByStaff.get(openedSlip.staff.id)}
+            kpis={kpisMap}
+            results={results.data}
+            paid={payFinal}
+            onClose={() => setOpenSlipId(null)}
+          />
+        </Suspense>
+      )}
     </PageStack>
   );
 }
 
-function StaffItem({ row, tasks }: { row: StaffRow; tasks?: PulseTaskSummary | undefined }) {
+function PulseCard({
+  pulse,
+  period,
+  month,
+  shift,
+  onPeriod,
+  onShift,
+}: {
+  pulse: PulseData;
+  period: ReportPeriod;
+  month: { year: number; month: number };
+  shift: number;
+  onPeriod: (value: ReportPeriod) => void;
+  onShift: (shift: number) => void;
+}) {
+  const { t } = useTranslation('hr');
+  const f = useFormat();
+  const hasAlerts =
+    pulse.alerts.length > 0 || pulse.ending.length > 0 || pulse.birthdays.length > 0;
+  return (
+    <section aria-label={t('profile.pulse.title')} className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterTabs
+            label={t('profile.period.label')}
+            value={period}
+            onChange={onPeriod}
+            options={PERIODS.map((value) => ({
+              value,
+              label: t(`profile.period.${value}`),
+            }))}
+          />
+          {period === 'month' && (
+            <div className="flex items-center gap-1">
+              <IconButton
+                icon="chevronEnd"
+                aria-label={t('pay.previous')}
+                onClick={() => onShift(shift - 1)}
+              />
+              <span className="min-w-28 text-center text-sm font-bold" aria-live="polite">
+                {f.monthYear(firstDayOf(month))}
+              </span>
+              <IconButton
+                icon="chevronStart"
+                aria-label={t('pay.next')}
+                disabled={shift >= 0}
+                onClick={() => onShift(shift + 1)}
+              />
+            </div>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {pulse.headcount.trial > 0 && (
+            <Chip tone="info" small>
+              {t('state.trial')}: {f.number(pulse.headcount.trial)}
+            </Chip>
+          )}
+          {pulse.headcount.joining > 0 && (
+            <Chip tone="good" small>
+              {t('state.joining')}: {f.number(pulse.headcount.joining)}
+            </Chip>
+          )}
+          {pulse.headcount.leaving > 0 && (
+            <Chip tone="warn" small>
+              {t('state.leaving')}: {f.number(pulse.headcount.leaving)}
+            </Chip>
+          )}
+          {ON_SERVER.hrOnboarding && pulse.headcount.forms_to_review > 0 && (
+            <Chip tone="primary" small>
+              {t('onboarding.today')}: {f.number(pulse.headcount.forms_to_review)}
+            </Chip>
+          )}
+        </div>
+      </div>
+      <StatGrid
+        label={t('profile.pulse.stats')}
+        stats={[
+          { label: t('profile.tasks.open'), value: f.number(pulse.tasks.open) },
+          {
+            label: t('profile.tasks.overdue'),
+            value: f.number(pulse.tasks.overdue),
+            tone: pulse.tasks.overdue > 0 ? 'urgent' : 'default',
+          },
+          {
+            label: t('profile.tasks.onTime'),
+            value:
+              pulse.tasks.on_time == null
+                ? '—'
+                : t('me.percent', { n: f.number(Math.round(pulse.tasks.on_time)) }),
+            tone: 'primary',
+          },
+          {
+            label: t('profile.attendance.presentToday'),
+            value: f.number(pulse.attendance.present_today),
+            tone: 'good',
+          },
+        ]}
+      />
+      {hasAlerts && (
+        <div className="flex flex-wrap items-center gap-2">
+          {pulse.alerts.map((alert) => (
+            <Link
+              key={alert.team}
+              to={teamPath(alert.team)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-danger-tint px-3 py-1 text-xs font-semibold text-danger"
+            >
+              <Icon name="alert" size={14} />
+              {t('alerts.teamOverdue', {
+                team: t(`team.${alert.team}`),
+                n: f.number(alert.count),
+              })}
+            </Link>
+          ))}
+          {pulse.ending.slice(0, 3).map((item) => (
+            <Link
+              key={`end-${String(item.staff.id)}`}
+              to={personPath(item.staff.id)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-warn-tint px-3 py-1 text-xs font-semibold text-warn"
+            >
+              <Icon name="document" size={14} />
+              {item.staff.name} · {t('today.inDays', { n: f.number(daysUntil(item.end)) })}
+            </Link>
+          ))}
+          {pulse.birthdays.slice(0, 3).map((item) => (
+            <Link
+              key={`bday-${String(item.staff.id)}`}
+              to={personPath(item.staff.id)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-xs font-semibold text-primary-text"
+            >
+              {item.staff.name} ·{' '}
+              {daysUntil(item.day) === 0
+                ? t('today.birthdayToday')
+                : f.dateShort(dayOf(item.day))}
+            </Link>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function StaffItem({
+  row,
+  tasks,
+  canPay,
+  slip,
+  result,
+  onOpenSlip,
+}: {
+  row: StaffRow;
+  tasks?: PulseTaskSummary | undefined;
+  canPay: boolean;
+  slip?: Slip | undefined;
+  result?: ResultRow | undefined;
+  onOpenSlip: (id: number) => void;
+}) {
   const { t } = useTranslation('hr');
   const f = useFormat();
   const sub = [row.position?.name, row.team && t(`team.${row.team}`)].filter(Boolean).join(' · ');
+  const plus = slip ? slipRewards(slip) : 0;
+  const minus = slip ? slipDeductions(slip) : 0;
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-hair px-5 py-2.5 first:border-t-0 lg:px-8">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-hair px-5 py-3 first:border-t-0 lg:px-8">
       <div className="min-w-0 flex-[1_1_220px]">
         <PersonLink id={row.id} name={row.name} face={row.face} sub={sub} form={row.onboarding} />
       </div>
-      <span className="min-w-0 flex-[0_1_160px] truncate text-sm text-text-2">
+      <span className="min-w-0 flex-[0_1_150px] truncate text-sm text-text-2">
         {row.manager ? t('staff.manager', { name: row.manager.name }) : ''}
       </span>
-      <span className="flex flex-wrap items-center gap-2">
+      <span className="flex flex-wrap items-center gap-1.5">
         {tasks && tasks.overdue > 0 && (
           <Chip tone="danger" small>
             {t('profile.rowOverdue', { n: f.number(tasks.overdue) })}
@@ -298,6 +547,29 @@ function StaffItem({ row, tasks }: { row: StaffRow; tasks?: PulseTaskSummary | u
           </Chip>
         )}
       </span>
+      {canPay && slip && (
+        <div className="ms-auto flex flex-wrap items-center gap-3 text-sm tabular-nums">
+          <span className="font-bold">
+            {slip.kpi_score === null ? '—' : f.number(Math.round(slip.kpi_score))}
+          </span>
+          {result && result.missing > 0 && (
+            <Chip tone="warn" small>
+              {t('pay.results.missing', { n: f.number(result.missing) })}
+            </Chip>
+          )}
+          <span className="text-text-2">{f.number(slip.base)}</span>
+          {plus > 0 && <span className="text-good">+{f.number(plus)}</span>}
+          {minus > 0 && <span className="text-text-2">−{f.number(minus)}</span>}
+          <button
+            type="button"
+            className="min-h-11 font-extrabold text-primary-text"
+            aria-label={t('pay.month.open', { name: slip.staff.name })}
+            onClick={() => onOpenSlip(slip.id)}
+          >
+            {f.number(slip.net)}
+          </button>
+        </div>
+      )}
     </li>
   );
 }

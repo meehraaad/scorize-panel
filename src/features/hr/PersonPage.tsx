@@ -593,7 +593,7 @@ function WorkTab({
           </Link>
           <Link
             className="min-h-11 content-center font-semibold text-primary-text"
-            to={hrPath('pay')}
+            to={hrPath('staff')}
           >
             {t('person.slips')}
           </Link>

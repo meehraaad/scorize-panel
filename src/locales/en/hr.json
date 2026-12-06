@@ -1230,6 +1230,11 @@
     "pl": "Professors list"
   },
   "profile": {
+    "filter": {
+      "attention": "Needs attention"
+    },
+    "myTabs": "My profile sections",
+    "goTasks": "Go to my tasks",
     "period": {
       "label": "Report period",
       "week": "Last 7 days",
