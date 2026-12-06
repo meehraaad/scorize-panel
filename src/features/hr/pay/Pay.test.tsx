@@ -183,7 +183,7 @@ describe('HR pay and KPIs', () => {
 
     // The person (the mocks show «من» as Ali) opens Pay tab and objects to a value.
     await user.click(screen.getByRole('button', { name: 'حساب کاربری' }));
-    await user.click(await screen.findByRole('link', { name: 'امتیاز و پرداخت من' }));
+    await user.click(await screen.findByRole('link', { name: 'حساب کاربری' }));
     await user.click(await screen.findByRole('button', { name: 'حقوق و KPI' }));
     await user.type(await screen.findByLabelText('رمز عبور'), 'password123');
     await user.click(screen.getByRole('button', { name: 'باز کردن' }));
