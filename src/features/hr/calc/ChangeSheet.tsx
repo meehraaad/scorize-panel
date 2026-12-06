@@ -93,7 +93,13 @@ export function ChangeSheet({
       ends: until === 'yearEnd' ? yearEnd : null,
     });
     if (who === 'person' && !own)
-      Object.assign(base, { scope: 'person', staff: staff.id, position: null, team: null, replaces: row.id });
+      Object.assign(base, {
+        scope: 'person',
+        staff: staff.id,
+        position: null,
+        team: null,
+        replaces: row.id,
+      });
     return base;
   };
 
@@ -126,12 +132,19 @@ export function ChangeSheet({
       size="panel"
       closeLabel={t('close')}
       title={t('calc.change.title', { name: row.name })}
-      subtitle={own ? t('calc.change.ownNow', { name: first }) : t('calc.change.fromGroup', { group: groupName })}
+      subtitle={
+        own
+          ? t('calc.change.ownNow', { name: first })
+          : t('calc.change.fromGroup', { group: groupName })
+      }
       footer={
         <div className="flex gap-2">
           <Button className="flex-1" disabled={!valid || save.isPending} onClick={submit}>
             {who === 'person'
-              ? t('calc.change.saveFor', { name: first, month: f.monthYear(firstDayOf(monthOf(starts))) })
+              ? t('calc.change.saveFor', {
+                  name: first,
+                  month: f.monthYear(firstDayOf(monthOf(starts))),
+                })
               : t('calc.change.saveFrom', { month: f.monthYear(firstDayOf(monthOf(starts))) })}
           </Button>
           <Button variant="outline" onClick={onClose}>
@@ -165,8 +178,18 @@ export function ChangeSheet({
           </legend>
           {kpi && (
             <div className="grid gap-3 sm:grid-cols-3">
-              <AmountField label={t('calc.cell.target')} value={goal} onChange={setGoal} decimals={2} />
-              <AmountField label={t('calc.cell.zero')} value={zero} onChange={setZero} decimals={2} />
+              <AmountField
+                label={t('calc.cell.target')}
+                value={goal}
+                onChange={setGoal}
+                decimals={2}
+              />
+              <AmountField
+                label={t('calc.cell.zero')}
+                value={zero}
+                onChange={setZero}
+                decimals={2}
+              />
               <AmountField label={t('calc.change.weight')} value={weight} onChange={setWeight} />
             </div>
           )}
@@ -175,8 +198,17 @@ export function ChangeSheet({
           )}
           {rule && !calculator && rule.method === 'per_unit' && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <AmountField label={t('calc.change.above')} value={above} onChange={setAbove} decimals={2} />
-              <AmountField label={t('calc.change.each', { unit })} value={amount} onChange={setAmount} />
+              <AmountField
+                label={t('calc.change.above')}
+                value={above}
+                onChange={setAbove}
+                decimals={2}
+              />
+              <AmountField
+                label={t('calc.change.each', { unit })}
+                value={amount}
+                onChange={setAmount}
+              />
             </div>
           )}
           {rule && !calculator && rule.method === 'steps' && (
@@ -203,7 +235,9 @@ export function ChangeSheet({
                     label={unit}
                     value={step.amount}
                     onChange={(value) =>
-                      setSteps(steps.map((s, i) => (i === index ? { ...s, amount: value ?? 0 } : s)))
+                      setSteps(
+                        steps.map((s, i) => (i === index ? { ...s, amount: value ?? 0 } : s)),
+                      )
                     }
                   />
                 </li>

@@ -73,9 +73,7 @@ describe('«تغییر» on a person’s «حقوق و محاسبه»', () => {
         return HttpResponse.json(body);
       }),
       http.get('/api/hr/v1/staff/:id/pay/', () => HttpResponse.json({ kpis: [], rules: [rule] })),
-      http.get('/api/hr/v1/pay-rules/:id/versions/', () =>
-        HttpResponse.json({ versions: [rule] }),
-      ),
+      http.get('/api/hr/v1/pay-rules/:id/versions/', () => HttpResponse.json({ versions: [rule] })),
       http.post('/api/hr/v1/pay-rules/', async ({ request }) => {
         sent = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json({ ...sent, id: 901 }, { status: 201 });
