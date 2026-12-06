@@ -1438,6 +1438,40 @@
       "only": "Only {{name}}",
       "onlyYou": "Only you"
     },
-    "fixedAgreed": "The pay agreed today; the month's slip makes it final."
+    "fixedAgreed": "The pay agreed today; the month's slip makes it final.",
+    "change": {
+      "title": "Change “{{name}}”",
+      "ownNow": "This version is for {{name}} only",
+      "fromGroup": "Now comes from the {{group}} rule",
+      "group": "group",
+      "who": "Who for",
+      "personHint": "A separate version is made for {{name}} only; everyone else keeps the current rule.",
+      "groupHint": "Changes for everyone this rule covers.",
+      "numbers": "Numbers",
+      "weight": "Share of the score",
+      "calculator": "The system works this rule out, so its numbers can't change here; only the months and reason can.",
+      "above": "Above",
+      "each": "Per unit ({{unit}})",
+      "from": "From",
+      "to": "To",
+      "percent": "percent",
+      "toman": "toman",
+      "plain": "Meaning: {{text}}",
+      "starts": "From month",
+      "until": "Until",
+      "always": "Always",
+      "yearEnd": "Until {{month}}",
+      "paidStay": "Paid months keep the rules of that month and never change.",
+      "reason": "Reason (kept in {{name}}'s history)",
+      "versions": "Versions",
+      "between": "{{from}} to {{to}}",
+      "since": "Since {{from}}",
+      "fromStart": "From the start",
+      "kpiVersion": "Target {{target}}, zero at {{zero}}, share {{weight}}",
+      "saveFor": "Save for {{name}} from {{month}}",
+      "saveFrom": "Save from {{month}}",
+      "saved": "Rule saved",
+      "refused": "Not saved: the chosen month is paid or a number is missing."
+    }
   }
 }

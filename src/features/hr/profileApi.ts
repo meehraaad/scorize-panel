@@ -3,6 +3,7 @@ import { api } from '@/lib/api/client';
 import type { Face } from '@/lib/face/api';
 import { HR_API, HR_KEY, type ContractKind, type Named, type Team } from './api';
 import type { MyMonth } from './me/api';
+import type { CalcExtras } from './calc/model';
 import type { KpiResults, PayMonth, Slip } from './pay/api';
 
 /**
@@ -135,7 +136,7 @@ export interface OverviewTaskItem {
   done: boolean;
 }
 
-export interface StaffPayMonth extends MyMonth {
+export interface StaffPayMonth extends MyMonth, CalcExtras {
   payroll_slip: Slip | null;
   results: KpiResults;
 }

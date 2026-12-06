@@ -64,7 +64,8 @@ const AFTER_TAX = new Set(['advance', 'deduction', 'loan']);
 /** The extra fields a newer Django adds to the month (optional until it ships). */
 export interface CalcExtras {
   rules?: (PayRule & { month_amount: number | null })[];
-  kpi_bonus?: { percent: number; amount: number | null } | null;
+  /** The KPI bonus: this share of the base pay, times the month's score. */
+  kpi_bonus_percent?: number | null;
   insurance_percent?: number | null;
 }
 

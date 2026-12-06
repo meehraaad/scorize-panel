@@ -33,7 +33,8 @@ import { Facts } from './components/Facts';
 import { FileAlerts, FileHero } from './components/FileSummary';
 import { MoveCard } from './components/MoveCard';
 import { PayDetailsSections } from './components/PayDetailsSections';
-import { PayCalculation } from './calc/PayCalculation';
+import { EditRule } from './calc/EditRule';
+import { PayCalculation, type EditTarget } from './calc/PayCalculation';
 import { WorkOverview } from './components/WorkOverview';
 import { CONTRACT_TONE, STATE_TONE, dayOf, isPhoneName, waitsForForm } from './format';
 import { useAnswerText } from './onboarding/answerText';
@@ -256,6 +257,7 @@ function PersonFile({ id }: { id: number }) {
           onShift={setPayShift}
           person={record.name.split(' ')[0] ?? record.name}
           positionName={record.position?.name ?? null}
+          staff={{ id, name: record.name }}
         />
       )}
       {tab === 'file' && fullFile && (
@@ -358,6 +360,7 @@ function ProfilePayTab({
   onShift,
   person,
   positionName,
+  staff,
 }: {
   payData: StaffPayMonth;
   month: PayMonth;
@@ -365,10 +368,15 @@ function ProfilePayTab({
   onShift: (nextShift: number) => void;
   person: string;
   positionName: string | null;
+  /** Who «تغییر» changes rules for (the tab itself needs the pay key). */
+  staff: { id: number; name: string };
 }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [editing, setEditing] = useState<EditTarget | null>(null);
+  // «تغییر» needs a Django that sends the month's rules (lang PR 465): until then it stays hidden.
+  const canEdit = Array.isArray(payData.rules);
   const kpisMap = new Map(payData.results.kpis.map((kpi) => [kpi.id, kpi]));
   const resultRow = payData.results.rows[0];
 
@@ -399,7 +407,12 @@ function ProfilePayTab({
       </div>
 
       {payData.worked || payData.kpis.length > 0 ? (
-        <PayCalculation data={payData} person={person} positionName={positionName} />
+        <PayCalculation
+          data={payData}
+          person={person}
+          positionName={positionName}
+          onEdit={canEdit ? setEditing : undefined}
+        />
       ) : (
         <EmptyState variant="card" title={t('me.none')}>
           {t('me.noneHint')}
@@ -407,6 +420,18 @@ function ProfilePayTab({
       )}
 
       <PayDetailsSections data={payData} />
+
+      {editing && (
+        <Suspense fallback={null}>
+          <EditRule
+            target={editing}
+            staff={staff}
+            month={month}
+            kpis={payData.kpis}
+            onClose={() => setEditing(null)}
+          />
+        </Suspense>
+      )}
 
       {sheetOpen && payData.payroll_slip && (
         <Suspense fallback={null}>

@@ -181,9 +181,9 @@ export function PayCalculation({
             first
             label={t('calc.kpiBonus')}
             how={
-              data.kpi_bonus && calc.score !== null
+              data.kpi_bonus_percent && calc.score !== null
                 ? t('calc.kpiBonusHow', {
-                    percent: f.number(data.kpi_bonus.percent),
+                    percent: f.number(data.kpi_bonus_percent),
                     base: money(totals.base),
                     score: pct(calc.score),
                   })
