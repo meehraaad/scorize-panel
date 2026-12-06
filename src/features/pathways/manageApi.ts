@@ -14,7 +14,7 @@ import type { Factor, PathwayCost, PathwayGoal } from '@/lib/applicant/pathways'
 export const MANAGE_PATHWAYS_API = '/staff/v1/pathways';
 export const MANAGE_PATHWAYS_KEY = ['manage-pathways'] as const;
 /** Where the page lives: the sales manager's and the marketing manager's area, same data. */
-export const SALES_PATHWAYS_PATH = '/sales/manager/pathways';
+export const SALES_PATHWAYS_PATH = '/sales/manager/settings/pathways';
 export const MARKETING_PATHWAYS_PATH = '/marketing/manage/pathways';
 
 /** The list's address in the panel showing it (sales or marketing management). */

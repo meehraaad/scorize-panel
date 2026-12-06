@@ -329,7 +329,7 @@ describe('pathway finder', () => {
     renderApp('/founders/pathways/1');
     expect(await screen.findByRole('link', { name: 'بازگشت به مسیرها' })).toHaveAttribute(
       'href',
-      '/sales/manager/pathways',
+      '/sales/manager/settings/pathways',
     );
   });
 });

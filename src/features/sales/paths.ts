@@ -35,3 +35,12 @@ export const approvalsPath = (draft?: number) =>
 /** An offer's contract to print before the manager approves it (S68). */
 export const approvalPrintPath = (draft: number) =>
   salesPath(`${CONTRACTS_AREA}/agreements/${String(draft)}/contract`);
+
+/**
+ * The manager's «تنظیمات» area (round 3): customer tags, migration pathways, board stages,
+ * consultation types and the office phone line.
+ */
+export const SETTINGS_AREA = 'manager/settings';
+
+/** A page in the settings area: `settingsPath('phone/hours')`, `settingsPath('consultations/3')`. */
+export const settingsPath = (to: string) => salesPath(`${SETTINGS_AREA}/${to}`);

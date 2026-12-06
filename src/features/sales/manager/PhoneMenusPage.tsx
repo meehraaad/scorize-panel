@@ -25,7 +25,7 @@ import {
 import { useSavePhoneMenu } from '@/lib/sales/phoneCallsMutations';
 import { toLatinNumber } from '@/lib/text';
 import { toast } from '@/lib/toast';
-import { salesPath } from '../paths';
+import { settingsPath } from '../paths';
 import { KeyBadge } from './KeyBadge';
 import { repeatedKeys } from './phoneMap';
 import { useKeyTarget, useMenuName } from './phoneNames';
@@ -85,7 +85,7 @@ export default function PhoneMenusPage() {
                 return (
                   <Link
                     key={menu.id}
-                    to={`${salesPath('manager/phone/menus')}?menu=${menu.id}`}
+                    to={`${settingsPath('phone/menus')}?menu=${menu.id}`}
                     aria-current={current ? 'page' : undefined}
                     className={`flex min-h-12 flex-col justify-center rounded-2xl px-4 py-1.5 text-start ${
                       current
@@ -378,7 +378,7 @@ function Greeting({ menu }: { menu: string }) {
         </span>
         <span className="min-w-0 flex-1 text-[15px] font-semibold">{name(voice.name)}</span>
         <Link
-          to={salesPath('manager/phone/voices')}
+          to={settingsPath('phone/voices')}
           className="text-sm font-semibold whitespace-nowrap text-primary-text"
         >
           {t('manager.menus.newGreeting')}

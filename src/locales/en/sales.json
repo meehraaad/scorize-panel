@@ -1520,12 +1520,8 @@
       "team": "Team and lead sources",
       "followUps": "Follow-up health",
       "contracts": "Contracts",
-      "stages": "Board stages",
-      "tags": "Customer tags",
-      "pathways": "Migration pathways",
+      "settings": "Settings",
       "commission": "Commission",
-      "phone": "Phone",
-      "consultations": "Consultations",
       "report": "Report"
     },
     "contractsArea": {
@@ -1534,6 +1530,16 @@
         "templates": "Contract text",
         "agreements": "Agreement desk",
         "list": "Customers' contracts"
+      }
+    },
+    "settings": {
+      "nav": "Sales settings",
+      "section": {
+        "tags": "Tags",
+        "pathways": "Migration pathways",
+        "stages": "Board stages",
+        "consultations": "Consultations",
+        "phone": "Phone"
       }
     },
     "register": {
@@ -2722,11 +2728,6 @@
       "offHide": "Hide"
     },
     "sessions": {
-      "nav": "Consultation sections",
-      "section": {
-        "sessions": "Sessions",
-        "types": "Types and prices"
-      },
       "title": "Consultation sessions",
       "subtitle": "Every paid session of the team. Change a session's consultant right here.",
       "list": "Sessions",
@@ -2779,7 +2780,8 @@
         "past": "No past sessions.",
         "all": "No sessions booked yet.",
         "span": "No sessions on these days."
-      }
+      },
+      "open": "Bookings and sessions"
     },
     "import": {
       "open": "Add from CSV"

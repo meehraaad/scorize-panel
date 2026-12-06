@@ -128,7 +128,11 @@ import { gzipSync } from 'node:zlib';
 // JS 209.0: the sales manager's contracts area (round 3, phase 5): its layout, four routes, the old
 // addresses' redirects and the register's query from the address; the pages stay lazy. 208.5 → 208.9
 // locally, plus CI's margin (2026-12-06).
-const BUDGET_KB = { js: 209.0, css: 26.6 };
+// JS 209.9: the sales manager's settings area (round 3, phase 6): its routes and the redirects from
+// every old address, the section row's segmented and underline looks, and the tag, route and
+// columns icons, the row scrolling its current tab into view; 209.0 → 209.7 locally, plus CI's margin
+// (2026-12-06).
+const BUDGET_KB = { js: 209.9, css: 26.6 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
