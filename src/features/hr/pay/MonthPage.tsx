@@ -210,7 +210,7 @@ function Hero({
     {
       key: 'plus',
       label: t('pay.month.stat.plus'),
-      value: f.number(Math.max(totals.gross - totals.base, 0)),
+      value: f.number(totals.rewards_total ?? Math.max(totals.gross - totals.base, 0)),
     },
     {
       key: 'score',
@@ -489,8 +489,11 @@ function MissingValues({ data, missing }: { data: KpiResults; missing: Missing[]
   );
 }
 
-/** What a slip takes off: insurance, tax and the deductions before and after tax. */
-const takenOf = (slip: Slip) => slip.insurance + slip.tax + slip.deduction + slip.after_tax;
+/** What a slip takes off: backend deductions_total, or insurance + tax + deductions fallback. */
+const takenOf = (slip: Slip) =>
+  slip.deductions_total ?? slip.insurance + slip.tax + slip.deduction + slip.after_tax;
+
+const plusOf = (slip: Slip) => slip.rewards_total ?? slip.gross - slip.base;
 
 /** Everyone's score and pay, one row each; a row opens the person's slip. */
 function People({
@@ -532,7 +535,7 @@ function People({
           <tbody>
             {slips.map((slip) => {
               const row = rows.get(slip.staff.id);
-              const plus = slip.gross - slip.base;
+              const plus = plusOf(slip);
               return (
                 <tr key={slip.id} className="border-t border-hair">
                   <td className="px-3 py-2">
@@ -576,13 +579,18 @@ function People({
               <td className="px-3 py-3">{t('pay.payroll.totals')}</td>
               <td className={cell} />
               <td className={cell}>{f.number(payroll.totals.base)}</td>
-              <td className={cell}>{f.number(payroll.totals.gross - payroll.totals.base)}</td>
               <td className={cell}>
                 {f.number(
-                  payroll.totals.insurance +
-                    payroll.totals.tax +
-                    payroll.totals.deduction +
-                    payroll.totals.after_tax,
+                  payroll.totals.rewards_total ?? payroll.totals.gross - payroll.totals.base,
+                )}
+              </td>
+              <td className={cell}>
+                {f.number(
+                  payroll.totals.deductions_total ??
+                    payroll.totals.insurance +
+                      payroll.totals.tax +
+                      payroll.totals.deduction +
+                      payroll.totals.after_tax,
                 )}
               </td>
               <td className={`${cell} font-extrabold`}>{f.number(payroll.totals.net)}</td>

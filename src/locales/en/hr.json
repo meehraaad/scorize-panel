@@ -164,6 +164,8 @@
     "return": "Bring back",
     "tabs": "File sections",
     "tab": {
+      "overview": "Work overview",
+      "pay": "Pay and KPI",
       "info": "Details",
       "work": "Contract and pay",
       "documents": "Documents",
@@ -1226,5 +1228,80 @@
     "ps": "Personal statement",
     "ds": "Diversity statement",
     "pl": "Professors list"
+  },
+  "profile": {
+    "period": {
+      "label": "Report period",
+      "week": "Last 7 days",
+      "month": "Monthly"
+    },
+    "pulse": {
+      "title": "Team pulse",
+      "stats": "Staff pulse summary"
+    },
+    "rowOverdue": "{{n}} overdue",
+    "rowOnTime": "{{n}}% on time",
+    "openSlip": "Slip and edits",
+    "hours": "{{n}} h",
+    "contractFile": "Contract file",
+    "tasks": {
+      "title": "Tasks",
+      "open": "Open tasks",
+      "overdue": "Overdue",
+      "done": "Done",
+      "onTime": "On time"
+    },
+    "attendance": {
+      "title": "Attendance",
+      "workedHours": "Worked hours",
+      "lateDays": "Late days",
+      "absentDays": "Absent days",
+      "presentToday": "Present today"
+    },
+    "taskItems": {
+      "title": "Tasks in this period",
+      "empty": "No tasks in this period."
+    },
+    "teamMoney": {
+      "title": "Team and writing pay",
+      "salesCommission": "Sales commission",
+      "writerPayout": "Writer payout this month",
+      "writerRate": "{{kind}} rate"
+    },
+    "penalizedTasks": {
+      "title": "Penalized tasks",
+      "cap": "Penalty cap: {{n}}% of base salary"
+    },
+    "reports": {
+      "teamTitle": "{{team}} report",
+      "sales": {
+        "leads": "Leads",
+        "calls": "Calls",
+        "consultations": "Consultations",
+        "won": "Contracts won",
+        "conversion": "Conversion",
+        "rating": "Call rating"
+      },
+      "delivery": {
+        "activeCases": "Active cases",
+        "waitingReplies": "Waiting replies",
+        "waitingDocuments": "Waiting documents",
+        "replyHours": "Avg reply",
+        "submitted": "Submitted",
+        "accepted": "Accepted",
+        "satisfaction": "Satisfaction",
+        "onTime": "On time"
+      },
+      "writing": {
+        "openOrders": "Open orders",
+        "waitingApplicant": "Waiting applicant",
+        "delivered": "Delivered"
+      },
+      "marketing": {
+        "inWork": "In progress",
+        "waitingReview": "Waiting review",
+        "completed": "Completed"
+      }
+    }
   }
 }

@@ -380,4 +380,32 @@ describe('HR panel', () => {
     expect(within(sellers).getByRole('link', { name: /مریم کریمی/ })).toBeInTheDocument();
     expect(screen.getByText('بدون سمت (۱)')).toBeInTheDocument();
   });
+
+  it('shows company pulse on staff list and opens work overview and pay tabs on a profile', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/hr/staff');
+    const pulse = await screen.findByRole('region', { name: 'وضعیت کلی تیم' });
+    expect(within(pulse).getByText('۱۶')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: /علی رضایی/ }));
+    expect(await screen.findByRole('heading', { name: 'علی رضایی', level: 1 })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'گزارش کار' }));
+    expect(await screen.findByRole('region', { name: 'گزارش فروش' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'حقوق و KPI' }));
+    expect(await screen.findByRole('region', { name: 'حقوق و مزایا' })).toBeInTheDocument();
+  });
+
+  it('lets a pay-only user view staff list and profile overview/pay without HR-only actions', async () => {
+    const user = userEvent.setup();
+    await amirWith('manage_pay');
+    renderApp('/hr/staff');
+    expect(await screen.findByRole('region', { name: 'وضعیت کلی تیم' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'کارمند جدید' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'تیم‌ها' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: /علی رضایی/ }));
+    expect(await screen.findByRole('heading', { name: 'علی رضایی', level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'ویرایش مشخصات' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'گزارش کار' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'حقوق و KPI' })).toBeInTheDocument();
+  });
 });

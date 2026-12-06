@@ -125,7 +125,10 @@ import { gzipSync } from 'node:zlib';
 // sales report: 208.1 / 26.3 locally, plus CI's Node 24 margin; the report's styles and the wallet's add up
 // in the one stylesheet every page loads (2026-12-04).
 // JS 208.8: CI (Node 24) measured that merge just over 208.5 (2026-12-04).
-const BUDGET_KB = { js: 208.8, css: 26.6 };
+// JS 209.2: unified staff reporting and payroll: route data preloads (`pulseQuery`, `myOverviewQuery`,
+// `staffOverviewQuery`) and `manage_pay` in HR role/route guards; pages and report views stay lazy.
+// 208.9 KB locally, plus CI's Node 24 margin (2026-12-06).
+const BUDGET_KB = { js: 209.2, css: 26.6 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

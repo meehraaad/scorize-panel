@@ -20,6 +20,7 @@ import {
   todayValue,
 } from '@/features/attendance/api';
 import {
+  HR_OR_PAY_PERMISSIONS,
   HR_PERMISSION,
   OFFICE_HOURS_PERMISSIONS,
   PAY_PERMISSION,
@@ -40,6 +41,7 @@ import {
   rulesQuery,
   writerRatesQuery,
 } from '@/features/hr/pay/api';
+import { pulseQuery, staffOverviewQuery } from '@/features/hr/profileApi';
 import { hrPath, movesPath } from '@/features/hr/paths';
 import { teamQuery, teamsQuery } from '@/features/hr/teams/api';
 import { queryClient } from '@/lib/api/queryClient';
@@ -56,14 +58,20 @@ import type { PanelDefinition } from '../types';
 
 /**
  * The pages check the key too: the role only decides what the menu shows. Someone without this
- * page's key goes to the first part of the panel they may open: HR's day, else attendance, else
- * the phone hours (the attendance key or the hours key alone opens the panel for its section only).
+ * page's key goes to the first part of the panel they may open: HR's day, else staff (for pay),
+ * else attendance, else the phone hours.
  */
 const holders = (permission: string | readonly string[]) => async () => {
   const me = await queryClient.query({ ...sessionQuery, staleTime: 'static' });
   if (!me) return redirect(START_PATH);
   if (hasAnyPermission(me, permission)) return null;
   if (permission !== HR_PERMISSION && hasPermission(me, HR_PERMISSION)) return redirect('/hr');
+  if (
+    permission !== PAY_PERMISSION &&
+    permission !== HR_OR_PAY_PERMISSIONS &&
+    hasPermission(me, PAY_PERMISSION)
+  )
+    return redirect('/hr/staff');
   if (permission !== ATTENDANCE_PERMISSION && hasPermission(me, ATTENDANCE_PERMISSION))
     return redirect('/hr/attendance');
   if (
@@ -75,6 +83,7 @@ const holders = (permission: string | readonly string[]) => async () => {
   return redirect(START_PATH);
 };
 const hrOnly = holders(HR_PERMISSION);
+const hrOrPay = holders(HR_OR_PAY_PERMISSIONS);
 const payOnly = holders(PAY_PERMISSION);
 const attendanceOnly = holders(ATTENDANCE_PERMISSION);
 const accessOnly = holders(STAFF_ACCESS_PERMISSION);
@@ -95,9 +104,9 @@ const firstSetting = async () => {
 
 /**
  * Human resources, for holders of `can_manage_support_staff` (design: "HR panel" canvas v2): HR's
- * day, tasks and calendar like every panel, the staff files, joining and leaving checklists, and
- * the office terminal's attendance (its day, month and settings: holders of the attendance key
- * alone see only that section). Django: `api/hr/v1/`, `api/attendance/v1/`. Every page is its own lazy chunk.
+ * day, tasks and calendar like every panel, the unified staff files and reports (shared with
+ * `manage_pay`), joining and leaving checklists, and the office terminal's attendance. Django:
+ * `api/hr/v1/`, `api/attendance/v1/`. Every page is its own lazy chunk.
  */
 export const hrPanel: PanelDefinition = {
   id: 'hr',
@@ -133,7 +142,7 @@ export const hrPanel: PanelDefinition = {
     },
     {
       id: 'staff',
-      permission: HR_PERMISSION,
+      permission: HR_OR_PAY_PERMISSIONS,
       to: 'staff',
       label: 'panels.hr.nav.staff',
       tab: 'panels.hr.tabs.staff',
@@ -196,11 +205,16 @@ export const hrPanel: PanelDefinition = {
     {
       path: 'staff',
       ...lazyPage(() => import('@/features/hr/StaffPage'), ['hr'], {
-        guard: hrOnly,
+        guard: hrOrPay,
         // «تیم‌ها» (`?view=teams`): the teams' cards; «استخدام و جدایی» (`?view=moves`): the moves.
         data: ({ request }) => {
           const view = new URL(request.url).searchParams.get('view');
-          return [staffQuery(), view === 'teams' && teamsQuery, view === 'moves' && movesQuery];
+          return [
+            staffQuery(),
+            pulseQuery(),
+            view === 'teams' && teamsQuery,
+            view === 'moves' && movesQuery,
+          ];
         },
         skeleton: 'list',
       }),
@@ -217,10 +231,10 @@ export const hrPanel: PanelDefinition = {
     {
       path: 'staff/:id',
       ...lazyPage(() => import('@/features/hr/PersonPage'), ['hr'], {
-        guard: hrOnly,
+        guard: hrOrPay,
         data: ({ params }) => {
           const id = idParam(params.id);
-          return [id !== null && fileQuery(id)];
+          return id !== null ? [fileQuery(id), staffOverviewQuery(id)] : [];
         },
         skeleton: 'detail',
       }),

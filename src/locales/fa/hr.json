@@ -164,6 +164,8 @@
     "return": "بازگرداندن همکاری",
     "tabs": "بخش‌های پرونده",
     "tab": {
+      "overview": "گزارش کار",
+      "pay": "حقوق و KPI",
       "info": "مشخصات",
       "work": "قرارداد و حقوق",
       "documents": "مدارک",
@@ -1226,5 +1228,80 @@
     "ps": "بیانیهٔ شخصی",
     "ds": "بیانیهٔ تنوع",
     "pl": "فهرست استادها"
+  },
+  "profile": {
+    "period": {
+      "label": "بازه‌ی گزارش",
+      "week": "۷ روز گذشته",
+      "month": "ماهانه"
+    },
+    "pulse": {
+      "title": "وضعیت کلی تیم",
+      "stats": "خلاصه‌ی وضعیت کارکنان"
+    },
+    "rowOverdue": "{{n}} عقب‌افتاده",
+    "rowOnTime": "{{n}}٪ سر وقت",
+    "openSlip": "فیش و اصلاحات",
+    "hours": "{{n}} ساعت",
+    "contractFile": "فایل قرارداد",
+    "tasks": {
+      "title": "کارها",
+      "open": "کارهای باز",
+      "overdue": "عقب‌افتاده",
+      "done": "انجام‌شده",
+      "onTime": "انجام سر وقت"
+    },
+    "attendance": {
+      "title": "حضور و غیاب",
+      "workedHours": "ساعت کارکرد",
+      "lateDays": "روزهای تأخیر",
+      "absentDays": "روزهای غیبت",
+      "presentToday": "حضور امروز"
+    },
+    "taskItems": {
+      "title": "کارهای این بازه",
+      "empty": "کاری در این بازه ثبت نشده."
+    },
+    "teamMoney": {
+      "title": "درآمد تیمی و نگارش",
+      "salesCommission": "پورسانت فروش",
+      "writerPayout": "دستمزد نگارش این ماه",
+      "writerRate": "نرخ {{kind}}"
+    },
+    "penalizedTasks": {
+      "title": "کارهای مشمول جریمه",
+      "cap": "سقف جریمه: {{n}}٪ حقوق پایه"
+    },
+    "reports": {
+      "teamTitle": "گزارش {{team}}",
+      "sales": {
+        "leads": "لیدها",
+        "calls": "تماس‌ها",
+        "consultations": "مشاوره‌ها",
+        "won": "قراردادهای موفق",
+        "conversion": "نرخ تبدیل",
+        "rating": "امتیاز تماس"
+      },
+      "delivery": {
+        "activeCases": "پرونده‌های فعال",
+        "waitingReplies": "منتظر پاسخ",
+        "waitingDocuments": "منتظر مدرک",
+        "replyHours": "میانگین پاسخ",
+        "submitted": "ارسال‌شده",
+        "accepted": "پذیرفته‌شده",
+        "satisfaction": "رضایت",
+        "onTime": "ارسال سر وقت"
+      },
+      "writing": {
+        "openOrders": "سفارش‌های باز",
+        "waitingApplicant": "منتظر متقاضی",
+        "delivered": "تحویل‌شده"
+      },
+      "marketing": {
+        "inWork": "در حال انجام",
+        "waitingReview": "منتظر بررسی",
+        "completed": "تکمیل‌شده"
+      }
+    }
   }
 }

@@ -1,3 +1,4 @@
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
@@ -14,20 +15,31 @@ import { TextAreaField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api/client';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
+import { PayDetailsSections } from '../components/PayDetailsSections';
+import { WorkOverview } from '../components/WorkOverview';
 import { firstDayOf, MANUAL, payMonth } from '../pay/api';
 import { DISPUTE_TONES } from '../pay/disputeTones';
 import { MonthBar } from '../pay/components/MonthBar';
+import { myOverviewQuery, type ReportPeriod } from '../profileApi';
 import { useMyMonth, useObject, type MyDispute, type MyKpi, type MyMonth } from './api';
 
 /**
- * «من» (/me): my KPIs this month, their values and why, my score, the rewards and penalties they
- * give and, once the month's pay is final, my slip. Opens only after I type my password, on every
- * visit (kept in the page's state, never a cache). While a closed month is open for objections, I
- * can object to a value; HR answers in «نتیجه‌ها».
+ * «من» (/me): my work overview (tasks, attendance, team reports — no password needed) plus my
+ * password-gated KPIs, compensation, rewards/penalties, team money and pay slip.
  */
 export default function MyPayPage() {
   const { t } = useTranslation('hr');
   const unlock = useMyMonth();
+  const [period, setPeriod] = useState<ReportPeriod>('week');
+  const [reportShift, setReportShift] = useState(0);
+  const reportMonth = payMonth(reportShift);
+  const { data: overview } = useSuspenseQuery(
+    myOverviewQuery({
+      period,
+      year: period === 'month' ? reportMonth.year : undefined,
+      month: period === 'month' ? reportMonth.month : undefined,
+    }),
+  );
   const [opened, setOpened] = useState<{ password: string; data: MyMonth; shift: number } | null>(
     null,
   );
@@ -44,15 +56,25 @@ export default function MyPayPage() {
     );
   if (!opened)
     return (
-      <PasswordGate
-        id="me-lock"
-        title={t('me.title')}
-        subtitle={t('me.lockHint')}
-        submit={t('me.unlock')}
-        pending={unlock.isPending}
-        error={unlock.error}
-        onSubmit={(password) => open(password, 0)}
-      />
+      <PageStack>
+        <PasswordGate
+          id="me-lock"
+          title={t('me.title')}
+          subtitle={t('me.lockHint')}
+          submit={t('me.unlock')}
+          pending={unlock.isPending}
+          error={unlock.error}
+          onSubmit={(password) => open(password, 0)}
+        />
+        <WorkOverview
+          overview={overview}
+          period={period}
+          month={reportMonth}
+          shift={reportShift}
+          onPeriod={setPeriod}
+          onShift={setReportShift}
+        />
+      </PageStack>
     );
   return (
     <Opened
@@ -239,6 +261,7 @@ function MonthBody({
           </div>
         </SectionCard>
       )}
+      <PayDetailsSections data={data} />
       <History data={data} />
     </>
   );
