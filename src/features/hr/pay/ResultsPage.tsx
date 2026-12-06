@@ -122,7 +122,7 @@ export default function ResultsPage() {
           variant="card"
           title={t('pay.results.none')}
           action={
-            <Link className="font-semibold text-primary-text" to={hrPath('pay/kpis')}>
+            <Link className="font-semibold text-primary-text" to={hrPath('settings/kpis')}>
               {t('pay.results.define')}
             </Link>
           }

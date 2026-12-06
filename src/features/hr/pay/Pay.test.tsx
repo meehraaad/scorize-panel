@@ -103,9 +103,9 @@ describe('HR pay and KPIs', () => {
     const everyone = await screen.findByRole('region', { name: 'همه‌ی کارکنان' });
     expect(within(everyone).getByText('آزمایشی')).toBeInTheDocument();
 
-    // The detailed values page, from the settings
-    await user.click(screen.getByRole('button', { name: 'تنظیمات حقوق' }));
-    const settings = await screen.findByRole('dialog', { name: 'تنظیمات حقوق' });
+    // The detailed values page, from pay settings in SettingsLayout
+    await user.click(screen.getByRole('link', { name: 'تنظیمات حقوق' }));
+    const settings = await screen.findByRole('region', { name: 'تنظیمات حقوق' });
     await user.click(await within(settings).findByText('بیشتر'));
     await user.click(within(settings).getByRole('link', { name: /^نتیجه‌های KPI/ }));
     await user.click(await screen.findByRole('button', { name: 'اندازه‌گیری دوباره' }));
@@ -126,7 +126,7 @@ describe('HR pay and KPIs', () => {
   it('adds a reward rule that shows on the slip', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/hr/pay/rules');
+    renderApp('/hr/settings/rules');
     await user.click(await screen.findByRole('button', { name: 'قانون تازه' }));
     const dialog = await screen.findByRole('dialog', { name: 'قانون تازه' });
     await user.type(within(dialog).getByLabelText('نام قانون'), 'پاداش امتیاز');
@@ -138,9 +138,9 @@ describe('HR pay and KPIs', () => {
     const rewards = await screen.findByRole('region', { name: 'پاداش‌ها' });
     expect(within(rewards).getByText('پاداش امتیاز')).toBeInTheDocument();
 
-    // The detailed values page, from the settings
-    await user.click(screen.getByRole('button', { name: 'تنظیمات حقوق' }));
-    const settings = await screen.findByRole('dialog', { name: 'تنظیمات حقوق' });
+    // The detailed values page, from pay settings
+    await user.click(screen.getByRole('link', { name: 'تنظیمات حقوق' }));
+    const settings = await screen.findByRole('region', { name: 'تنظیمات حقوق' });
     await user.click(await within(settings).findByText('بیشتر'));
     await user.click(within(settings).getByRole('link', { name: /^نتیجه‌های KPI/ }));
     const ali = await rowOf('علی رضایی');
@@ -149,8 +149,10 @@ describe('HR pay and KPIs', () => {
     await user.click(screen.getByRole('button', { name: 'ذخیره' }));
     expect(await toasts().findByText('نتیجه‌ها ذخیره شد.')).toBeInTheDocument();
 
-    // This month on «ماه» (it opens on last month): its pay is worked out as a draft.
-    await user.click(screen.getByRole('link', { name: 'ماه' }));
+    // This month on unified «کارکنان» (it opens on last month): its pay is worked out as a draft.
+    const [staffLink] = screen.getAllByRole('link', { name: 'کارکنان' });
+    if (!staffLink) throw new Error('no staff nav link');
+    await user.click(staffLink);
     const hero = () => within(screen.getByRole('region', { name: 'ماه حقوق' }));
     await screen.findByRole('region', { name: 'ماه حقوق' });
     const last = hero().getByRole('heading', { level: 2 }).textContent;
@@ -167,7 +169,7 @@ describe('HR pay and KPIs', () => {
   it('closes the month, takes an objection on «من» and blocks the final pay until answered', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    const router = renderApp('/hr/pay/results');
+    const router = renderApp('/hr/settings/results');
     const ali = await rowOf('علی رضایی');
     await user.type(ali.getByLabelText('تماس موفق'), '150');
     await user.click(screen.getByRole('button', { name: 'ذخیره' }));
@@ -179,9 +181,10 @@ describe('HR pay and KPIs', () => {
       await toasts().findByText('ماه بسته شد و همه می‌توانند عددهایشان را ببینند.'),
     ).toBeInTheDocument();
 
-    // The person (the mocks show «من» as Ali) objects to a value.
+    // The person (the mocks show «من» as Ali) opens Pay tab and objects to a value.
     await user.click(screen.getByRole('button', { name: 'حساب کاربری' }));
     await user.click(await screen.findByRole('link', { name: 'امتیاز و پرداخت من' }));
+    await user.click(await screen.findByRole('button', { name: 'حقوق و KPI' }));
     await user.type(await screen.findByLabelText('رمز عبور'), 'password123');
     await user.click(screen.getByRole('button', { name: 'باز کردن' }));
     const calls = await screen.findByText('تماس موفق');
@@ -193,7 +196,7 @@ describe('HR pay and KPIs', () => {
     expect(await kpi.findByText('منتظر جواب')).toBeInTheDocument();
 
     // HR answers it with a new value.
-    await router.navigate('/hr/pay/results');
+    await router.navigate('/hr/settings/results');
     const objections = await screen.findByRole('region', { name: /اعتراض‌ها/ });
     await user.type(within(objections).getByLabelText('جواب شما'), 'درست است');
     await user.type(within(objections).getByLabelText('عدد درست (اختیاری)'), '180');
@@ -230,10 +233,13 @@ describe('HR pay and KPIs', () => {
     },
   );
 
-  it('opens my pay only with my password', async () => {
+  it('opens my overview without password and my pay only with my password', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/me');
+    // Work overview opens immediately without password
+    expect(await screen.findByRole('region', { name: 'گزارش فروش' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'حقوق و KPI' }));
     await user.type(await screen.findByLabelText('رمز عبور'), 'wrong');
     await user.click(screen.getByRole('button', { name: 'باز کردن' }));
     expect(await screen.findByText('رمز عبور درست نیست.')).toBeInTheDocument();

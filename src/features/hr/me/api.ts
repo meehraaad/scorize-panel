@@ -57,6 +57,20 @@ export interface MyMonth extends PayMonth {
   score: number | null;
   /** Rewards and penalties: with today's values until the month is final. */
   lines: SlipLine[];
+  compensation?: {
+    salary: number | null;
+    has_insurance: boolean;
+    commission: string;
+  };
+  rewards?: SlipLine[];
+  punishments?: SlipLine[];
+  penalty_cap_percent?: number | null;
+  penalized_tasks?: { id: number; text: string; due: string | null; done: boolean }[];
+  team_money?: {
+    sales_commission: number;
+    writer_rates: Record<string, number>;
+    writer_payout: number;
+  };
   slip: MySlip | null;
   disputes: MyDispute[];
   /** My score in the months before, oldest first (months with no score left out). */

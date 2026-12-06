@@ -134,7 +134,12 @@ import { gzipSync } from 'node:zlib';
 // (2026-12-06).
 // JS 210.2: finance round 2: the setup popup (guide, pairing, samples and the template maker in one),
 // the transactions range filter and the shared modal hook (209.9 → 210.0 locally, plus CI's margin).
-const BUDGET_KB = { js: 210.2, css: 26.6 };
+// JS 209.2: unified staff reporting and payroll: route data preloads (`pulseQuery`, `myOverviewQuery`,
+// `staffOverviewQuery`) and `manage_pay` in HR role/route guards; pages and report views stay lazy.
+// 208.9 KB locally, plus CI's Node 24 margin (2026-12-06).
+// JS 211.2 / CSS 27.0: test (unified staff reporting and payroll) merged into sales round 3 and finance
+// round 2: 210.6 / 26.8 locally, plus CI's Node 24 margin (2026-12-06).
+const BUDGET_KB = { js: 211.2, css: 27.0 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

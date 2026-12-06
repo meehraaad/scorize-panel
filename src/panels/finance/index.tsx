@@ -269,7 +269,7 @@ export const financePanel: PanelDefinition = {
           }),
         },
         // Writers' rates moved to HR («حقوق و پاداش» → «نویسنده‌ها», key `manage_pay`).
-        { path: 'settings/writers', loader: () => redirect(hrPath('pay/writers')) },
+        { path: 'settings/writers', loader: () => redirect(hrPath('settings/writers')) },
         {
           path: 'settings/partners',
           ...lazyPage(() => import('@/features/finance/PartnersPage'), ['finance'], {

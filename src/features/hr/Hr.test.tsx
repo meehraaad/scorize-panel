@@ -21,27 +21,15 @@ describe('HR panel', () => {
     await i18n.changeLanguage('fa');
   });
 
-  it('shows HR’s day: counts, the joining under way, a trial ending and a birthday', async () => {
+  it('redirects /hr to the unified staff page with pulse and overdue team alerts', async () => {
     loginAs(AMIR);
-    renderApp('/hr');
-    expect(await screen.findByRole('heading', { name: 'امروز', level: 1 })).toBeInTheDocument();
-    const moves = await screen.findByRole('region', { name: 'استخدام و جدایی‌های باز' });
-    expect(within(moves).getByRole('link', { name: /بهار نیکو/ })).toBeInTheDocument();
-    const ending = screen.getByRole('region', { name: 'قراردادهایی که تمام می‌شوند' });
-    expect(within(ending).getByRole('link', { name: /مریم کریمی/ })).toBeInTheDocument();
-    const birthdays = screen.getByRole('region', { name: 'تولدهای این هفته' });
-    expect(within(birthdays).getByRole('link', { name: /مریم کریمی/ })).toBeInTheDocument();
-  });
-
-  it('sums everyone’s tasks on HR’s day and names what is worth a look', async () => {
-    loginAs(AMIR);
-    renderApp('/hr');
-    const summary = await screen.findByRole('region', { name: 'کارهای همه' });
-    expect(within(summary).getByText('۱۶')).toBeInTheDocument();
-    expect(within(summary).getByText('۴ عقب‌افتاده')).toBeInTheDocument();
-    const alerts = screen.getByRole('region', { name: 'این‌ها را ببینید' });
+    const router = renderApp('/hr');
+    expect(await screen.findByRole('heading', { name: 'کارکنان', level: 1 })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/hr/staff');
+    const pulse = await screen.findByRole('region', { name: 'وضعیت کلی تیم' });
+    expect(within(pulse).getByText('۱۶')).toBeInTheDocument();
     expect(
-      within(alerts).getByRole('link', { name: /تیم فروش ۴ کار عقب‌افتاده دارد/ }),
+      within(pulse).getByRole('link', { name: /تیم فروش ۲ کار عقب‌افتاده دارد/ }),
     ).toHaveAttribute('href', '/hr/staff/teams/sales');
   });
 
@@ -189,7 +177,7 @@ describe('HR panel', () => {
   it('hides «تنظیمات» from HR without the hours or access key', async () => {
     await amirWith('can_manage_support_staff');
     renderApp('/hr');
-    expect(await screen.findByRole('heading', { name: 'امروز', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'کارکنان', level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'تنظیمات' })).not.toBeInTheDocument();
   });
 
@@ -215,8 +203,10 @@ describe('HR panel', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/hr/staff');
-    const list = await screen.findByRole('list', { name: 'کارکنان' });
-    expect(within(list).getAllByRole('listitem')).toHaveLength(3);
+    const table = await screen.findByRole('table', { name: 'کارکنان' });
+    const body = table.querySelector('tbody');
+    if (!body) throw new Error('no staff table body');
+    expect(within(body).getAllByRole('row')).toHaveLength(3);
     await user.click(screen.getByRole('button', { name: 'کارمند جدید' }));
     const dialog = await screen.findByRole('dialog', { name: 'کارمند جدید' });
     // HR gives the names (the invite greets them); the ID card number is the hire's to type.
@@ -379,5 +369,33 @@ describe('HR panel', () => {
     expect(within(sellers).getByRole('link', { name: /علی رضایی/ })).toBeInTheDocument();
     expect(within(sellers).getByRole('link', { name: /مریم کریمی/ })).toBeInTheDocument();
     expect(screen.getByText('بدون سمت (۱)')).toBeInTheDocument();
+  });
+
+  it('shows company pulse on staff list and opens work overview and pay tabs on a profile', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/hr/staff');
+    const pulse = await screen.findByRole('region', { name: 'وضعیت کلی تیم' });
+    expect(within(pulse).getByText('۱۶')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: /علی رضایی/ }));
+    expect(await screen.findByRole('heading', { name: 'علی رضایی', level: 1 })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'گزارش کار' }));
+    expect(await screen.findByRole('region', { name: 'گزارش فروش' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'حقوق و KPI' }));
+    expect(await screen.findByRole('region', { name: 'حقوق و مزایا' })).toBeInTheDocument();
+  });
+
+  it('lets a pay-only user view staff list and profile overview/pay without HR-only actions', async () => {
+    const user = userEvent.setup();
+    await amirWith('manage_pay');
+    renderApp('/hr/staff');
+    expect(await screen.findByRole('region', { name: 'وضعیت کلی تیم' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'کارمند جدید' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'تیم‌ها' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: /علی رضایی/ }));
+    expect(await screen.findByRole('heading', { name: 'علی رضایی', level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'ویرایش مشخصات' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'گزارش کار' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'حقوق و KPI' })).toBeInTheDocument();
   });
 });

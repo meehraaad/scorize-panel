@@ -14,6 +14,8 @@ import type { OnboardingBrief, PersonalInfo } from './onboarding/api';
 export const HR_PERMISSION = 'can_manage_support_staff';
 /** human_resource.manage_pay: «حقوق و پاداش» (KPIs, rules, the month's pay), apart from the rest of HR. */
 export const PAY_PERMISSION = 'manage_pay';
+/** Either HR management or payroll management can open the unified staff list and profiles. */
+export const HR_OR_PAY_PERMISSIONS = [HR_PERMISSION, PAY_PERMISSION] as const;
 /**
  * HR's «تلفن» (the office line's hours, `api/sales/v1/calls/hours/`): HR's hours key, or the
  * Sales phone key.
@@ -165,6 +167,11 @@ export interface StaffFile extends StaffRow {
   personal?: PersonalInfo | null;
 }
 
+/** Pay-only users receive a scoped StaffRow from GET /hr/v1/staff/:id/; HR receives StaffFile. */
+export type StaffRecord = StaffFile | StaffRow;
+
+export const isStaffFile = (record: StaffRecord): record is StaffFile => 'info' in record;
+
 /**
  * A person's (or a team's summed) tasks (lang `api/hr/v1/teams.py`): open, overdue (past its due
  * time), due today, the oldest overdue one's age in days, this month's done (on time or late), and
@@ -262,7 +269,7 @@ export const staffQuery = (all = false) =>
 export const fileQuery = (id: number) =>
   queryOptions({
     queryKey: [...HR_KEY, 'file', id],
-    queryFn: ({ signal }) => api<StaffFile>(`${HR_API}/staff/${String(id)}/`, { signal }),
+    queryFn: ({ signal }) => api<StaffRecord>(`${HR_API}/staff/${String(id)}/`, { signal }),
   });
 
 export const movesQuery = queryOptions({

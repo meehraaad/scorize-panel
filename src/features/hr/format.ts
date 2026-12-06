@@ -60,3 +60,21 @@ export function dayOf(value: string) {
   const [year, month, date] = value.split('-').map(Number);
   return new Date(year ?? 0, (month ?? 1) - 1, date ?? 1);
 }
+
+/** Whole months from one `YYYY-MM-DD` to another (or today). */
+export function monthsBetween(from: string, to: string | null) {
+  const start = dayOf(from);
+  const end = to ? dayOf(to) : new Date();
+  const months = (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth();
+  return Math.max(end.getDate() < start.getDate() ? months - 1 : months, 0);
+}
+
+/** Days to the next birthday (0: today), from a `YYYY-MM-DD` birth date. */
+export function daysToBirthday(birth: string) {
+  const [, month, date] = birth.split('-').map(Number);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let next = new Date(now.getFullYear(), (month ?? 1) - 1, date ?? 1);
+  if (next < today) next = new Date(now.getFullYear() + 1, (month ?? 1) - 1, date ?? 1);
+  return Math.round((next.getTime() - today.getTime()) / 86_400_000);
+}

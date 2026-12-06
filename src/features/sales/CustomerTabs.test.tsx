@@ -742,6 +742,54 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     expect(await screen.findByRole('button', { name: 'ارسال برای تأیید مدیر' })).toBeEnabled();
   });
 
+  it('offer: instalment amount field title matches the contract currency unit', async () => {
+    server.use(
+      http.get('*/api/sales/v1/customers/105/offer/', async ({ request }) => {
+        const res = await getResponse(handlers, request);
+        const body = (await res?.json()) as { options: Record<string, unknown> };
+        return HttpResponse.json({
+          ...body,
+          options: { ...body.options, currency: 'EUR' },
+        });
+      }),
+    );
+    renderApp(`${ERFAN}/offer?step=2`);
+    await screen.findByRole('heading', { level: 1, name: 'قرارداد استاندارد' });
+    expect(screen.getAllByLabelText('مبلغ (یورو)').length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText('مبلغ (تومان)')).not.toBeInTheDocument();
+  });
+
+  it('offer: step 3 previews the full document, and step 4 explains why send buttons are disabled', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('*/api/sales/v1/customers/105/offer/', async ({ request }) => {
+        const res = await getResponse(handlers, request);
+        const body = (await res?.json()) as { options: Record<string, unknown> };
+        return HttpResponse.json({
+          ...body,
+          options: {
+            ...body.options,
+            variables: [{ name: 'دانشگاه مقصد', value: '' }],
+          },
+        });
+      }),
+    );
+    renderApp(`${ERFAN}/offer?step=3`);
+    await screen.findByRole('heading', { level: 1, name: 'قرارداد استاندارد' });
+
+    // Sticky preview banner opens the whole contract document while editing.
+    await user.click(screen.getByRole('button', { name: 'مشاهده‌ی متن کامل' }));
+    const dialog = await screen.findByRole('dialog', { name: 'پیش‌نمایش قرارداد' });
+    expect(within(dialog).getByText('قرارداد استاندارد')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'بستن' }));
+
+    // Next step: both send buttons are disabled with the exact reason shown.
+    await user.click(screen.getByRole('button', { name: 'بعدی: پیش‌نمایش و ارسال' }));
+    expect(await screen.findByRole('button', { name: 'ارسال برای تأیید مدیر' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'فقط ارسال پیشنهاد' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('همه‌ی متغیرهای قرارداد را پر کنید.');
+  });
+
   it('new contract: the seller picks a kind on the customer page, then builds it step by step (S71)', async () => {
     const user = userEvent.setup();
     const router = renderApp(ERFAN);

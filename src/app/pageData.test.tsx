@@ -232,7 +232,6 @@ const PAGES: PageCase[] = [
   ].map((path) => ({ path, user: AMIR })),
   // HR panel (src/mocks/hr.ts, attendance: src/mocks/attendance.ts): Bahar (3) is joining, the tasks are Amir's (src/mocks/tasks.ts).
   ...[
-    '/hr',
     '/hr/calendar',
     '/hr/staff',
     '/hr/staff?view=teams',
@@ -242,11 +241,12 @@ const PAGES: PageCase[] = [
     '/hr/attendance',
     '/hr/attendance/month',
     '/hr/attendance/settings',
-    '/hr/pay',
-    '/hr/pay/plans',
-    '/hr/pay/results',
-    '/hr/pay/kpis',
-    '/hr/pay/rules',
+    '/hr/settings/plans',
+    '/hr/settings/results',
+    '/hr/settings/kpis',
+    '/hr/settings/rules',
+    '/hr/settings/writers',
+    '/hr/settings/pay',
     '/hr/settings/access',
     '/hr/settings/access/groups',
     '/hr/settings/access/keys',
@@ -273,7 +273,7 @@ const PAGES: PageCase[] = [
   // The new hire's form (docs/backend-changes.md OB3).
   { path: '/me/onboarding', user: HIRE },
   {
-    path: '/hr/pay/plans/position%3A2',
+    path: '/hr/settings/plans/position%3A2',
     user: AMIR,
     later: [{ key: 'plan-preview', why: 'waits until the plan being edited stops changing' }],
   },

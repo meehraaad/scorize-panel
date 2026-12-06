@@ -164,6 +164,8 @@
     "return": "Bring back",
     "tabs": "File sections",
     "tab": {
+      "overview": "Work overview",
+      "pay": "Pay and KPI",
       "info": "Details",
       "work": "Contract and pay",
       "documents": "Documents",
@@ -893,7 +895,14 @@
     "slipDraft": "Until it is paid, it may change if an objection is accepted.",
     "slipPaid": "Paid",
     "slipShown": "Before payment",
-    "afterTax": "Advances and other deductions"
+    "afterTax": "Advances and other deductions",
+    "goals": "Goals reached",
+    "goalsOf": "{{n}} of {{total}}",
+    "reward": "Reward",
+    "penalty": "Deduction",
+    "zero": "None",
+    "netLater": "After the month closes",
+    "reached": "Reached"
   },
   "onboarding": {
     "title": "Personal details form",
@@ -1226,5 +1235,138 @@
     "ps": "Personal statement",
     "ds": "Diversity statement",
     "pl": "Professors list"
+  },
+  "profile": {
+    "filter": {
+      "attention": "Needs attention"
+    },
+    "myTabs": "My profile sections",
+    "goTasks": "Go to my tasks",
+    "period": {
+      "label": "Report period",
+      "week": "Last 7 days",
+      "month": "Monthly"
+    },
+    "pulse": {
+      "title": "Team pulse",
+      "stats": "Staff pulse summary"
+    },
+    "rowOverdue": "{{n}} overdue",
+    "rowOnTime": "{{n}}% on time",
+    "openSlip": "Slip and edits",
+    "hours": "{{n}} h",
+    "contractFile": "Contract file",
+    "tasks": {
+      "title": "Tasks",
+      "open": "Open tasks",
+      "overdue": "Overdue",
+      "done": "Done",
+      "onTime": "On time"
+    },
+    "attendance": {
+      "title": "Attendance",
+      "workedHours": "Worked hours",
+      "lateDays": "Late days",
+      "absentDays": "Absent days",
+      "presentToday": "Present today"
+    },
+    "taskItems": {
+      "title": "Tasks in this period",
+      "empty": "No tasks in this period."
+    },
+    "teamMoney": {
+      "title": "Team and writing pay",
+      "salesCommission": "Sales commission",
+      "writerPayout": "Writer payout this month",
+      "writerRate": "{{kind}} rate"
+    },
+    "penalizedTasks": {
+      "title": "Penalized tasks",
+      "cap": "Penalty cap: {{n}}% of base salary"
+    },
+    "reports": {
+      "teamTitle": "{{team}} report",
+      "sales": {
+        "leads": "Leads",
+        "calls": "Calls",
+        "consultations": "Consultations",
+        "won": "Contracts won",
+        "conversion": "Conversion",
+        "rating": "Call rating"
+      },
+      "delivery": {
+        "activeCases": "Active cases",
+        "waitingReplies": "Waiting replies",
+        "waitingDocuments": "Waiting documents",
+        "replyHours": "Avg reply",
+        "submitted": "Submitted",
+        "accepted": "Accepted",
+        "satisfaction": "Satisfaction",
+        "onTime": "On time"
+      },
+      "writing": {
+        "openOrders": "Open orders",
+        "waitingApplicant": "Waiting applicant",
+        "delivered": "Delivered"
+      },
+      "marketing": {
+        "inWork": "In progress",
+        "waitingReview": "Waiting review",
+        "completed": "Completed"
+      }
+    },
+    "glance": {
+      "overdue_one": "{{n}} task overdue",
+      "overdue_other": "{{n}} tasks overdue",
+      "onTrack_one": "{{n}} open task, none overdue",
+      "onTrack_other": "{{n}} open tasks, none overdue",
+      "clear": "No open tasks"
+    }
+  },
+  "summary": {
+    "label": "File summary",
+    "contact": "Contact",
+    "tenure": "With us",
+    "newHere": "Just joined",
+    "none": "Not set",
+    "years_one": "{{n}} year",
+    "years_other": "{{n}} years",
+    "months_one": "{{n}} month",
+    "months_other": "{{n}} months",
+    "and": ", ",
+    "since": "Since {{day}}",
+    "contract": "Contract",
+    "noContract": "No contract",
+    "noEnd": "No end date",
+    "ended": "Ended {{day}}",
+    "until_one": "Until {{day}} · {{n}} day left",
+    "until_other": "Until {{day}} · {{n}} days left",
+    "salary": "Monthly salary",
+    "insured": "Insured",
+    "notInsured": "Not insured",
+    "manager": "Reports to",
+    "attention": "Needs attention",
+    "allGood": "The file is complete and nothing is waiting for you.",
+    "alert": {
+      "formToReview": "They sent their personal details form; it is waiting for your review.",
+      "review": "Review form",
+      "entry": "Joining checklist: {{done}} of {{total}} steps · starts {{day}}",
+      "exit": "Leaving checklist: {{done}} of {{total}} steps · last day {{day}}",
+      "checklist": "Checklist",
+      "noContract": "No contract on file.",
+      "contractEnded_one": "The contract ended {{n}} day ago.",
+      "contractEnded_other": "The contract ended {{n}} days ago.",
+      "contractEnding_one": "The contract ends in {{n}} day.",
+      "contractEnding_other": "The contract ends in {{n}} days.",
+      "trialEnding_one": "The trial ends in {{n}} day.",
+      "trialEnding_other": "The trial ends in {{n}} days.",
+      "noSalary": "No base salary set.",
+      "missingInfo_one": "{{n}} main detail is empty.",
+      "missingInfo_other": "{{n}} main details are empty.",
+      "birthday_one": "Their birthday is in {{n}} day.",
+      "birthday_other": "Their birthday is in {{n}} days.",
+      "birthdayToday": "It's their birthday today."
+    },
+    "team": "Team"
   }
 }

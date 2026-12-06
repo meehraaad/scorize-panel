@@ -300,7 +300,7 @@ function DraftContract({ id }: { id: number }) {
   const query = useQuery(approvalDocumentQuery(id));
   return (
     <QuerySection pending={query.isPending} error={query.error} retry={() => void query.refetch()}>
-      {query.data && <ContractSheet doc={query.data} framed={false} />}
+      {query.data && <ContractSheet doc={query.data} framed={false} markChanges />}
     </QuerySection>
   );
 }

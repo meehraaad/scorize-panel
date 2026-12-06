@@ -246,6 +246,8 @@ export interface Slip {
   deduction_note: string;
   /** What the lines added by hand after tax take (an advance, another deduction). */
   after_tax: number;
+  rewards_total?: number;
+  deductions_total?: number;
   net: number;
   /** When the person first opened it in «من» (once the month was shown to staff). */
   seen_at: string | null;
@@ -262,6 +264,8 @@ export type Totals = Pick<
   | 'tax'
   | 'deduction'
   | 'after_tax'
+  | 'rewards_total'
+  | 'deductions_total'
   | 'net'
 >;
 

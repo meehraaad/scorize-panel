@@ -1443,7 +1443,7 @@
         "visa": "After the visa"
       },
       "date": "Date",
-      "amount": "Amount (toman)",
+      "amount": "Amount ({{unit}})",
       "remove": "Remove instalment {{n}}",
       "add": "Add an instalment",
       "spread": "Spread the rest over the instalments",
@@ -1502,9 +1502,16 @@
     "forCustomer": "New contract for {{name}}",
     "change": "Change the contract",
     "previewTitle": "Contract preview",
-    "previewHint": "The page that is printed and signed; variables are coloured and this customer's clauses framed.",
+    "previewHint": "The page that is printed and signed; variables are coloured.",
+    "previewBanner": {
+      "title": "Contract preview",
+      "hint": "View the full contract document while editing.",
+      "open": "View full document"
+    },
     "fullScreen": "Full screen",
     "textTitle": "Contract text",
+    "appliesRange": "Applications must be between {{min}} and {{max}}.",
+    "cantSend": "Complete these before sending:",
     "amountManager": "This amount is outside the contract's range ({{range}}). It goes to the manager only and does not reach the customer until approved.",
     "service": {
       "fixed": "Fixed: always in the contract",
