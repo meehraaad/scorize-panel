@@ -830,6 +830,106 @@ describe('sales report', () => {
     expect(within(section).queryByRole('img')).toBeNull();
   });
   // endregion
+  // region «منابع قراردادها» (round 3, phase 4)
+  it('traces every contract of the range back to its source, whatever the funnel shows', async () => {
+    loginAs(REZA);
+    renderApp('/sales/manager/report?source=c2');
+    const card = await screen.findByRole('region', { name: 'منابع قراردادها' });
+    // The funnel follows one source's assigned leads; the card still counts all 61 wins.
+    expect(within(card).getByText('۶۱')).toBeInTheDocument();
+    expect(
+      within(card).getByText(/به منبع لیدی که فروشش به نام فروشنده ثبت شد.$/),
+    ).toBeInTheDocument();
+    expect(within(card).queryByText(/اولین آشنایی/)).toBeNull();
+    const rows = within(within(card).getByRole('list')).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^کمپین وبینار آلمانکمپین۱۸۳۰٪$/),
+      expect.stringMatching(/^درخواست تماسسیستم۱۲۲۰٪$/),
+      expect.stringMatching(/^اینستاگراممنبع تیم۹۱۵٪$/),
+      expect.stringMatching(/^تخمین شانس پذیرشسیستم۸۱۳٪$/),
+      expect.stringMatching(/^کمپین جشنوارهٔ پاییزکمپین۶۹٫۸٪$/),
+      expect.stringMatching(/^گوگل ادزمنبع تیم۴۶٫۶٪$/),
+      expect.stringMatching(/^نامشخص یا حذف‌شدهنامشخص یا حذف‌شده۴۶٫۶٪$/),
+    ]);
+    expect(within(card).getByText(/جمعشان ممکن است ۱۰۰ نشود/)).toBeInTheDocument();
+    // The funnel's own end says whose contracts it counts.
+    expect(screen.getAllByText('قرارداد از این لیدها').length).toBeGreaterThan(0);
+  });
+
+  it('says the forward funnel and the card count different contracts', async () => {
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    expect(
+      await screen.findByText(/قیف لیدهایی را دنبال می‌کند که در این بازه تخصیص یافتند/),
+    ).toBeInTheDocument();
+  });
+
+  it('switches the contract sources to a table', async () => {
+    const user = userEvent.setup();
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    const card = await screen.findByRole('region', { name: 'منابع قراردادها' });
+    await user.click(within(card).getByRole('button', { name: 'فهرست' }));
+    const table = within(card).getByRole('table', { name: /^۶۱ قرارداد در .*، به ترتیب تعداد$/ });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['منبع', 'نوع', 'قرارداد', 'سهم']);
+    expect(
+      within(table).getByRole('rowheader', { name: 'کمپین وبینار آلمان' }),
+    ).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'فهرست' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('compares each source with the other range, new and gone ones too', async () => {
+    const user = userEvent.setup();
+    loginAs(REZA);
+    renderApp('/sales/manager/report?compare=previous');
+    const card = await screen.findByRole('region', { name: 'منابع قراردادها' });
+    expect(within(card).getByText('قبل: ۴۹')).toBeInTheDocument();
+    // «کمپین جشنوارهٔ پاییز» had no contracts before: «تازه», not a percentage of nothing.
+    expect(
+      within(card).getByRole('img', { name: 'در دورهٔ قبل قراردادی از این منبع نبود' }),
+    ).toHaveTextContent('تازه');
+    expect(within(card).getByRole('img', { name: '۴ بیشتر از دورهٔ قبل' })).toHaveAttribute(
+      'data-tone',
+      'good',
+    );
+    await user.click(within(card).getByRole('button', { name: 'فهرست' }));
+    expect(within(card).getByRole('columnheader', { name: 'دورهٔ قبل' })).toBeInTheDocument();
+  });
+
+  it('shows zero contracts as zero, with no percentages', async () => {
+    loginAs(REZA);
+    renderApp('/sales/manager/report?period=range&from=2026-11-01&to=2026-11-02');
+    const card = await screen.findByRole('region', { name: 'منابع قراردادها' });
+    expect(within(card).getByText(/قراردادی بسته نشده$/)).toBeInTheDocument();
+    expect(within(card).queryByText(/٪/)).toBeNull();
+    expect(within(card).queryByRole('button', { name: 'فهرست' })).toBeNull();
+  });
+
+  it('lists the contract sources with bars on a phone, each read as one line', async () => {
+    onPhone();
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    const card = await screen.findByRole('region', { name: 'منابع قراردادها' });
+    expect(within(card).queryByRole('button', { name: 'نمودار' })).toBeNull();
+    expect(
+      within(card).getByRole('listitem', { name: 'کمپین وبینار آلمان، کمپین: ۱۸ قرارداد، ۳۰٪' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the contract sources on the founders’ report too', async () => {
+    loginAs(BAHAR);
+    renderApp('/founders/sales-report');
+    expect(await screen.findByRole('region', { name: 'منابع قراردادها' })).toBeInTheDocument();
+  });
+  // endregion
+
   it('compares with the previous period from the address, coloured by meaning (phase 7)', async () => {
     loginAs(REZA);
     renderApp('/sales/manager/report?compare=previous');
@@ -853,7 +953,8 @@ describe('sales report', () => {
       'data-tone',
       'good',
     );
-    expect(screen.getAllByText('قبل: ۴۹')).toHaveLength(2); // the funnel's end and the contracts
+    // The funnel's end, the contracts and «منابع قراردادها»'s total.
+    expect(screen.getAllByText('قبل: ۴۹')).toHaveLength(3);
     expect(screen.getByText(/ستون کم‌رنگ: همان روزِ دورهٔ قبل/)).toBeInTheDocument();
     expect(screen.getByText(/در برابر/)).toBeInTheDocument();
   });

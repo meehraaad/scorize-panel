@@ -31,6 +31,7 @@ import { ApiError } from '@/lib/api/client';
 import { JobTimedOut, useJob, watchJob } from '@/lib/jobs/jobs';
 import { useComparison } from './compare';
 import { ComparePicker } from './ComparePicker';
+import { ContractSources } from './ContractSources';
 import { today, useReportFormat } from './format';
 import { Funnel } from './Funnel';
 import { JourneySection } from './Journey';
@@ -118,71 +119,73 @@ export default function SalesReportPage() {
               : format.rangeText(data, filter.period)
             : undefined
         }
-        actions={
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <div className="max-sm:hidden">
-              <PeriodFilter
-                label={t('report.period')}
-                value={filter.period}
-                options={REPORT_PERIODS.map((value) => ({
-                  value,
-                  label: t(`report.periods.${value}`),
-                }))}
-                onChange={(period) => change({ period, from: '', to: '' })}
-                from={filter.from}
-                to={filter.to}
-                onRange={(from, to) => change({ period: 'range', from, to })}
-                max={today()}
-              />
-            </div>
-            {/* A phone: one button with the range, opening the range sheet. */}
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => setPicking(true)}
-              className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-surface px-4 text-[15px] font-semibold shadow-panel sm:hidden"
-            >
-              <span className="truncate">{phoneLabel}</span>
-              <Icon name="chevronDown" size={18} />
-            </button>
-            <ComparePicker
-              filter={filter}
-              from={data?.from ?? ''}
-              to={data?.to ?? ''}
-              onPick={change}
-            />
-            {data && (
-              <ExportButton
-                working={exporting}
-                onClick={() => void startExportJob(filter, returnTo).catch(() => undefined)}
-              />
+      />
+      {/* One row above the funnel (owner, round 3): when these numbers were built and the refresh on
+          one side, the range, the comparison and the file on the other. */}
+      <div className="-mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        {data && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            {updating ? (
+              <>
+                <BuildState tone="tint">{t('report.updating')}</BuildState>
+                <span className="text-label text-text-2">
+                  {t('report.updatedAt', { time: format.time(data.built_at) })}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1.5 text-label text-text-2">
+                  <Icon name="clock" size={16} />
+                  {format.built(data.built_at)}
+                </span>
+                <Button variant="outline" onClick={refresh}>
+                  <Icon name="retry" size={17} />
+                  {t('report.refresh')}
+                </Button>
+              </>
             )}
           </div>
-        }
-      />
-      {data && (
-        <div className="-mt-3 flex flex-wrap items-center gap-2.5">
-          {updating ? (
-            <>
-              <BuildState tone="tint">{t('report.updating')}</BuildState>
-              <span className="text-label text-text-2">
-                {t('report.updatedAt', { time: format.time(data.built_at) })}
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="inline-flex items-center gap-1.5 text-label text-text-2">
-                <Icon name="clock" size={16} />
-                {format.built(data.built_at)}
-              </span>
-              <Button variant="outline" onClick={refresh}>
-                <Icon name="retry" size={17} />
-                {t('report.refresh')}
-              </Button>
-            </>
+        )}
+        <div className="ms-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="max-sm:hidden">
+            <PeriodFilter
+              label={t('report.period')}
+              value={filter.period}
+              options={REPORT_PERIODS.map((value) => ({
+                value,
+                label: t(`report.periods.${value}`),
+              }))}
+              onChange={(period) => change({ period, from: '', to: '' })}
+              from={filter.from}
+              to={filter.to}
+              onRange={(from, to) => change({ period: 'range', from, to })}
+              max={today()}
+            />
+          </div>
+          {/* A phone: one button with the range, opening the range sheet. */}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setPicking(true)}
+            className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 rounded-2xl bg-surface px-4 text-[15px] font-semibold shadow-panel sm:hidden"
+          >
+            <span className="truncate">{phoneLabel}</span>
+            <Icon name="chevronDown" size={18} />
+          </button>
+          <ComparePicker
+            filter={filter}
+            from={data?.from ?? ''}
+            to={data?.to ?? ''}
+            onPick={change}
+          />
+          {data && (
+            <ExportButton
+              working={exporting}
+              onClick={() => void startExportJob(filter, returnTo).catch(() => undefined)}
+            />
           )}
         </div>
-      )}
+      </div>
       {data?.compare && (
         <p className="-mt-3 mb-0 flex flex-wrap items-center gap-2 text-label text-text-2">
           <span className="rounded-full bg-good-tint px-2 text-caption font-bold text-good">
@@ -230,6 +233,7 @@ export default function SalesReportPage() {
             className={`flex flex-col gap-7 transition-opacity lg:gap-10 ${updating ? 'opacity-50' : ''}`}
           >
             <Funnel filter={filter} report={data} onChange={change} comparison={comparison} />
+            <ContractSources report={data} filter={filter} comparison={comparison} />
             <ActivitySection report={data} comparison={comparison} />
             <JourneySection report={data} comparison={comparison} />
             <SalesSection report={data} comparison={comparison} />

@@ -4,6 +4,7 @@ import {
   JOURNEY_BUCKETS,
   type Journey,
   type ReportFunnel,
+  type ContractSources,
   type ReportSource,
   type SalesReport,
   type LeadBranch,
@@ -57,6 +58,43 @@ const BEFORE_DAYS = {
   cancelled: [0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0],
   products: [110, 130, 120, 135, 115, 140, 30, 125, 120, 160, 118, 110].map((m) => m * 1_000_000),
 };
+
+// «منابع قراردادها» (board R3Report): the shares of the range's contracts per source, as lang's
+// `contract_sources`; `unknown` is a source whose name is gone. 61 now and 49 before on 12 days.
+const WIN_SOURCES = [
+  { code: 'k1', name: 'کمپین وبینار آلمان', group: 'campaign', now: 18, before: 14 },
+  { code: 'call_request', name: 'درخواست تماس', group: 'site', now: 12, before: 11 },
+  { code: 'c1', name: 'اینستاگرام', group: 'ads', now: 9, before: 10 },
+  { code: 'chance_estimate', name: 'تخمین شانس پذیرش', group: 'site', now: 8, before: 6 },
+  { code: 'k2', name: 'کمپین جشنوارهٔ پاییز', group: 'campaign', now: 6, before: 0 },
+  { code: 'c2', name: 'گوگل ادز', group: 'ads', now: 4, before: 5 },
+  { code: 'unknown', name: 'نامشخص/حذف‌شده', group: 'unknown', now: 4, before: 3 },
+] as const;
+
+/** `total` wins split by the weights (largest remainder, so the counts add up), most first. */
+function contractSourcesOf(total: number, before: boolean): ContractSources {
+  const weights: number[] = WIN_SOURCES.map((row) => (before ? row.before : row.now));
+  const whole = weights.reduce((all, n) => all + n, 0);
+  const exact = weights.map((n) => (whole ? (n * total) / whole : 0));
+  const counts = exact.map(Math.floor);
+  let left = total - counts.reduce((all, n) => all + n, 0);
+  for (const n of exact
+    .map((value, index) => ({ index, rest: value - Math.floor(value) }))
+    .sort((a, b) => b.rest - a.rest)) {
+    if (left <= 0) break;
+    counts[n.index] = (counts[n.index] ?? 0) + 1;
+    left -= 1;
+  }
+  const sources = WIN_SOURCES.map(({ code, name, group }, index) => ({
+    code,
+    name,
+    group,
+    count: counts[index] ?? 0,
+  }))
+    .filter((row) => row.count > 0)
+    .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+  return { total, attribution: 'credited_lead', sources };
+}
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 const addDays = (day: string, count: number) => {
@@ -262,6 +300,7 @@ export function salesReportOf(search: URLSearchParams, before = false): SalesRep
       total: sum(products),
       days: days.map((day, n) => ({ day, amount: products[n] ?? 0 })),
     },
+    contract_sources: contractSourcesOf(sum(won), before),
     journey: empty
       ? NO_JOURNEY
       : before

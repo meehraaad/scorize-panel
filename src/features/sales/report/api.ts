@@ -104,6 +104,21 @@ export interface ReportSource {
   leads: number;
 }
 
+/** A contract source's group: `unknown` holds the wins whose source has no name any more. */
+export type ContractSourceGroup = SourceGroup | 'unknown';
+
+/**
+ * «منابع قراردادها», the reverse funnel (lang `report_data.contract_sources`): every contract won in
+ * the range, once, under the source of its credited won lead (`attribution: 'credited_lead'`, not
+ * the customer's first touch), whenever that lead came. Not filtered by the funnel's source or end.
+ * The counts add up to `total`, which is `contracts.won`; sorted by count, most first.
+ */
+export interface ContractSources {
+  total: number;
+  attribution: 'credited_lead';
+  sources: { code: string; name: string; group: ContractSourceGroup; count: number }[];
+}
+
 /** 4A's buckets of days from the first touch, in order (≤۷ روز … بیش از ۲ سال). */
 export const JOURNEY_BUCKETS = [
   'week',
@@ -182,6 +197,7 @@ export interface SalesReport {
     days: { day: string; won: number; cancelled: number }[];
   };
   products: { total: number; days: { day: string; amount: number }[] };
+  contract_sources: ContractSources;
   /** The way to the range's contracts (4A, 4B; lang `api/sales/v1/journey.py`). */
   journey: Journey;
   /** Currencies left out of the money above for want of an exchange rate. */

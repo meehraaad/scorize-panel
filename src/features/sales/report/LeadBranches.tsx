@@ -39,6 +39,8 @@ export function LeadBranches({
   const rtl = useRtl();
   const phone = useMediaQuery(PHONE_QUERY);
   const ending = t(`report.funnel.end.${end}`);
+  /** The last step: what these leads reached, not every contract of the range («منابع قراردادها»). */
+  const fromLeads = t('report.funnel.fromLeads', { end: ending });
   const name = (branch: LeadBranch) => t(`report.funnel.branches.${branch}`, { end: ending });
   const unanswered = Math.max(steps.assigned - steps.called - steps.not_called, 0);
   const notReached = t('report.funnel.drops.calledSplit', {
@@ -153,7 +155,7 @@ export function LeadBranches({
       },
     ],
     [{ key: 'branches', name: t('report.funnel.branchColumn'), value: '', tip: columnTip }],
-    [{ key: 'won', name: ending, value: format.number(steps.won), final: true, tip: endTip }],
+    [{ key: 'won', name: fromLeads, value: format.number(steps.won), final: true, tip: endTip }],
   ];
   const bands: Tip[] = [
     {
@@ -305,7 +307,7 @@ export function LeadBranches({
             className="flex items-center justify-between rounded-2xl border px-3 py-2.5"
             style={{ background: 'rgb(227 184 108 / 0.1)', borderColor: 'rgb(227 184 108 / 0.3)' }}
           >
-            <span className="text-label font-semibold text-funnel-gold">{ending}</span>
+            <span className="text-label font-semibold text-funnel-gold">{fromLeads}</span>
             <b className="font-display text-[19px] text-funnel-gold">{format.number(steps.won)}</b>
           </div>
         </div>

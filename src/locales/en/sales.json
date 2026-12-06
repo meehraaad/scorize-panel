@@ -3541,7 +3541,9 @@
         "column": "Each called lead once, at the first step it took after its first answered call.",
         "all": "Every paid consultation held in this range, in person and online.",
         "allWon": "People who reached “{{end}}” after a consultation; someone with two sessions counts once."
-      }
+      },
+      "fromLeads": "{{end}} from these leads",
+      "cohortNote": "The funnel follows the leads assigned in this range; «Contract sources» counts every contract won in it, whenever its lead came."
     },
     "consultations": {
       "title": "Consultations",
@@ -3787,6 +3789,38 @@
     "built": {
       "today": "Built today at {{time}}",
       "other": "Built {{day}} at {{time}}"
+    },
+    "contractSources": {
+      "title": "Contract sources",
+      "rule": "Each contract once, under the source of the lead its sale was credited to.",
+      "view": "View",
+      "chart": "Chart",
+      "list": "List",
+      "contracts": "contracts",
+      "total": "{{n}} contracts",
+      "caption": "{{n}} contracts in {{range}}, most first",
+      "columns": {
+        "source": "Source",
+        "group": "Kind",
+        "count": "Contracts",
+        "share": "Share"
+      },
+      "groups": {
+        "campaign": "Campaign",
+        "ads": "Team source",
+        "site": "System",
+        "unknown": "Unknown or deleted"
+      },
+      "unknownName": "Unknown or deleted",
+      "legendUnknown": "Unknown or deleted: the lead's source was never set or has been removed",
+      "rounding": "Shares are rounded from the raw counts, so they may not add up to 100.",
+      "new": "New",
+      "newAria": "No contracts from this source in {{other}}",
+      "row": "{{name}}, {{group}}: {{count}} contracts, {{share}}",
+      "empty": {
+        "title": "No contracts were won in {{range}}",
+        "text": "When a contract is won, its source shows here. No percentages are shown."
+      }
     }
   }
 }
