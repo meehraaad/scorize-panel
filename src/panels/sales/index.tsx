@@ -15,6 +15,7 @@ import {
   sellingTypesQuery,
   managerConsultationsQuery,
   contractBuilderQuery,
+  contractRegisterQuery,
   contractOverviewQuery,
   templateParam,
   tagsQuery,
@@ -76,6 +77,12 @@ const customerOf = ({ params }: LoaderFunctionArgs) => idParam(params.id);
 /** `customers/:id/purchases|payments` (with `?payment=`) → the one "contract and money" tab. */
 const toMoney = ({ params, request }: LoaderFunctionArgs) =>
   redirect(`/sales/customers/${params.id ?? ''}/money${new URL(request.url).search}`);
+
+/** A redirect to `to` that keeps the address's query string (`?draft=`, `?tab=`…). */
+const withSearch =
+  (to: string) =>
+  ({ request }: LoaderFunctionArgs) =>
+    redirect(`${to}${new URL(request.url).search}`);
 
 /** Sellers without the manager's permission are sent back to the panel's home. */
 async function managerOnly() {
@@ -317,7 +324,7 @@ export const salesPanel: PanelDefinition = {
     },
     // An offer's contract before approval (S68), to print: a page of its own, outside the section's tabs.
     {
-      path: 'manager/approvals/:id/contract',
+      path: 'manager/contracts/agreements/:id/contract',
       ...lazyPage(() => import('@/features/sales/manager/ApprovalPrintPage'), ['sales'], {
         guard: managerOnly,
         data: ({ params }) => {
@@ -326,6 +333,14 @@ export const salesPanel: PanelDefinition = {
         },
         skeleton: 'detail',
       }),
+    },
+    // Its address before the contracts area (round 3).
+    {
+      path: 'manager/approvals/:id/contract',
+      loader: ({ params, request }) =>
+        redirect(
+          `/sales/manager/contracts/agreements/${params.id ?? ''}/contract${new URL(request.url).search}`,
+        ),
     },
     // The sales manager's section (nav item and routes need can_assign_to_seller).
     {
@@ -342,25 +357,51 @@ export const salesPanel: PanelDefinition = {
           }),
         },
         {
-          path: 'approvals',
-          ...lazyPage(() => import('@/features/sales/manager/ApprovalsPage'), [], {
+          // «قراردادها» (round 3): the contracts' text and kinds, the agreement desk, and every
+          // customer's contract with its status. The desk's waiting number is on its tab.
+          path: 'contracts',
+          ...lazyPage(() => import('@/features/sales/manager/ContractsLayout'), [], {
             data: () => [approvalsQuery],
-            skeleton: 'list',
           }),
+          children: [
+            { index: true, loader: withSearch('/sales/manager/contracts/agreements') },
+            {
+              path: 'templates',
+              ...lazyPage(() => import('@/features/sales/manager/ContractListPage'), [], {
+                data: () => [contractOverviewQuery, contractBuilderQuery(null)],
+                skeleton: 'list',
+              }),
+            },
+            {
+              path: 'templates/:kind',
+              ...lazyPage(() => import('@/features/sales/manager/ContractBuilderPage'), [], {
+                data: ({ params }) => [contractBuilderQuery(templateParam(params.kind ?? null))],
+                skeleton: 'form',
+              }),
+            },
+            {
+              path: 'agreements',
+              ...lazyPage(() => import('@/features/sales/manager/ApprovalsPage'), [], {
+                data: () => [approvalsQuery],
+                skeleton: 'list',
+              }),
+            },
+            {
+              path: 'list',
+              ...lazyPage(() => import('@/features/sales/manager/ContractRegisterPage'), [], {
+                data: ({ request }) => [contractRegisterQuery(new URL(request.url).searchParams)],
+                skeleton: 'list',
+              }),
+            },
+          ],
         },
-        {
-          path: 'contract',
-          ...lazyPage(() => import('@/features/sales/manager/ContractListPage'), [], {
-            data: () => [contractOverviewQuery, contractBuilderQuery(null)],
-            skeleton: 'list',
-          }),
-        },
+        // The addresses before the contracts area (round 3), with their ids and query strings.
+        { path: 'approvals', loader: withSearch('/sales/manager/contracts/agreements') },
+        { path: 'contract', loader: withSearch('/sales/manager/contracts/templates') },
         {
           path: 'contract/:kind',
-          ...lazyPage(() => import('@/features/sales/manager/ContractBuilderPage'), [], {
-            data: ({ params }) => [contractBuilderQuery(templateParam(params.kind ?? null))],
-            skeleton: 'form',
-          }),
+          loader: (args) =>
+            withSearch(`/sales/manager/contracts/templates/${args.params.kind ?? ''}`)(args),
         },
         {
           path: 'team',

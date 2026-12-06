@@ -11,13 +11,13 @@ import { SectionNav } from '@/components/ui/SectionNav';
 
 const SECTIONS = [
   { id: 'assign', to: 'manager' },
-  { id: 'approvals', to: 'manager/approvals' },
-  { id: 'contract', to: 'manager/contract' },
   { id: 'team', to: 'manager/team' },
   { id: 'report', to: 'manager/report' },
   { id: 'commission', to: 'manager/commission' },
   { id: 'consultations', to: 'manager/consultations', end: false },
   { id: 'followUps', to: 'manager/follow-ups' },
+  // Contract text, the agreement desk and the customers' contracts (ContractsLayout).
+  { id: 'contracts', to: 'manager/contracts', end: false },
   { id: 'stages', to: 'manager/stages' },
   { id: 'tags', to: 'manager/tags' },
   // Migration pathways: the same page as the marketing manager's (features/pathways).
@@ -34,8 +34,8 @@ const OFF = new Set<string>([
 ]);
 
 /**
- * The sales manager's section: lead assignment, the agreement desk, the contract builder, team
- * report, the sales report, commission rules, consultation types, follow-ups, board stages, customer tags, migration pathways and the office
+ * The sales manager's section: lead assignment, the contracts area (contract text, the agreement
+ * desk, customers' contracts), team report, the sales report, commission rules, consultation types, follow-ups, board stages, customer tags, migration pathways and the office
  * phone line.
  */
 export default function ManagerLayout() {

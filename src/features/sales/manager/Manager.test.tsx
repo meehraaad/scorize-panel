@@ -311,7 +311,7 @@ describe('sales manager section', () => {
   it('returning a draft needs a note; approving opens it for the customer', async () => {
     const user = userEvent.setup();
     loginAs(REZA);
-    renderApp('/sales/manager/approvals');
+    renderApp('/sales/manager/contracts/agreements');
     expect(
       await screen.findByRole('heading', { name: '۱ پیش‌نویس قرارداد منتظر شماست' }),
     ).toBeInTheDocument();
@@ -353,7 +353,7 @@ describe('sales manager section', () => {
 
     cleanup();
     loginAs(REZA);
-    renderApp('/sales/manager/approvals');
+    renderApp('/sales/manager/contracts/agreements');
     await user.click(await screen.findByRole('button', { name: /^عرفان ملکی/ }));
     const changes = await screen.findByRole('region', { name: 'تغییرات متن قرارداد' });
     expect(within(changes).getByText(/۳ بند با قرارداد استاندارد فرق دارد/)).toBeInTheDocument();
@@ -381,7 +381,7 @@ describe('sales manager section', () => {
 
     cleanup();
     loginAs(REZA);
-    renderApp('/sales/manager/approvals');
+    renderApp('/sales/manager/contracts/agreements');
     await user.click(await screen.findByRole('button', { name: /^عرفان ملکی/ }));
     expect(await screen.findByText(/یک بار برگشت خورده/)).toBeInTheDocument();
     expect(screen.getByText('قبلاً: 6')).toBeInTheDocument(); // the mock doesn't localize digits
@@ -749,7 +749,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('the manager adds a fixed clause, orders it and reads it in the versions', async () => {
     const user = userEvent.setup();
-    renderApp('/sales/manager/contract/standard?tab=text');
+    renderApp('/sales/manager/contracts/templates/standard?tab=text');
     // The editor's list comes first; the preview's sheet has the same heading.
     const clauses = await screen.findByRole('region', { name: 'متن قرارداد' });
     expect(within(clauses).getByText('ماده ۱: موضوع قرارداد')).toBeInTheDocument();
@@ -779,7 +779,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('rules are saved, and the desk holds the offer to them', async () => {
     const user = userEvent.setup();
-    renderApp('/sales/manager/contract/standard');
+    renderApp('/sales/manager/contracts/templates/standard');
     const rules = await screen.findByRole('region', { name: '۳. اختیار فروشنده' });
     const prepayment = within(rules).getByLabelText('کمترین پیش‌پرداخت (٪)');
     // Typed over the selected value: clearing first leaves «۰», and the caret the field puts back
@@ -790,7 +790,7 @@ describe('contract builder and agreement desk (S64)', () => {
     expect(await screen.findByText('تنظیمات ذخیره شد.')).toBeInTheDocument();
 
     cleanup();
-    renderApp('/sales/manager/approvals');
+    renderApp('/sales/manager/contracts/agreements');
     const figures = await screen.findByRole('region', { name: 'اعداد پیشنهاد' });
     expect(within(figures).getByText('کمترین ۵۰٪')).toBeInTheDocument();
     const parties = screen.getByRole('list', { name: 'موافقت‌ها' });
@@ -800,7 +800,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('a kind of contract is limited to countries and degrees (S73)', async () => {
     const user = userEvent.setup();
-    renderApp('/sales/manager/contract/standard');
+    renderApp('/sales/manager/contracts/templates/standard');
     const rules = await screen.findByRole('region', { name: '۲. این قرارداد برای چه کسانی است' });
     expect(within(rules).getByText(/همه‌ی کشورها/)).toBeInTheDocument();
     await user.click(within(rules).getByLabelText('ترکیه'));
@@ -810,7 +810,7 @@ describe('contract builder and agreement desk (S64)', () => {
     expect(await screen.findByText('تنظیمات ذخیره شد.')).toBeInTheDocument();
 
     cleanup();
-    renderApp('/sales/manager/contract/standard');
+    renderApp('/sales/manager/contracts/templates/standard');
     const saved = await screen.findByRole('region', { name: '۲. این قرارداد برای چه کسانی است' });
     expect(within(saved).getByLabelText('ترکیه')).toBeChecked();
     expect(within(saved).getByLabelText('آلمان')).not.toBeChecked();
@@ -819,7 +819,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('the preview shows a clause as it is typed, before it is saved (S68)', async () => {
     const user = userEvent.setup();
-    renderApp('/sales/manager/contract/standard?tab=text');
+    renderApp('/sales/manager/contracts/templates/standard?tab=text');
     const preview = await screen.findByRole('region', { name: 'پیش‌نمایش قرارداد' });
     expect(within(preview).getByText(/موضوع قرارداد/)).toBeInTheDocument();
     const clauses = screen.getByRole('region', { name: 'متن قرارداد' });
@@ -836,7 +836,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('the manager makes a second contract as a copy from the list and opens it (S74)', async () => {
     const user = userEvent.setup();
-    const router = renderApp('/sales/manager/contract');
+    const router = renderApp('/sales/manager/contracts/templates');
     const list = await screen.findByRole('list');
     expect(within(list).getByText('قرارداد استاندارد')).toBeInTheDocument();
     expect(within(list).getByText('اپلای رایگان ترکیه')).toBeInTheDocument();
@@ -846,7 +846,7 @@ describe('contract builder and agreement desk (S64)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'ساختن قرارداد' }));
     expect(await screen.findByText('«فقط ویزا» ساخته شد.')).toBeInTheDocument();
     // It opens on the new one; its text is the standard one, copied.
-    await vi.waitFor(() => expect(router.state.location.pathname).toMatch(/contract\/\d+$/));
+    await vi.waitFor(() => expect(router.state.location.pathname).toMatch(/templates\/\d+$/));
     await user.click(await screen.findByRole('radio', { name: 'متن قرارداد' }));
     const clauses = await screen.findByRole('region', { name: 'متن قرارداد' });
     expect(within(clauses).getByText('ماده ۱: موضوع قرارداد')).toBeInTheDocument();
@@ -854,7 +854,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('the manager sets a contract in euros with an amount range and fewest applications (S74)', async () => {
     const user = userEvent.setup();
-    renderApp('/sales/manager/contract/1');
+    renderApp('/sales/manager/contracts/templates/1');
     const prices = await screen.findByRole('region', { name: '۱. خدمات و قیمت' });
     await user.selectOptions(within(prices).getByLabelText('واحد پول قرارداد'), 'یورو');
     const price = within(prices).getByLabelText('قیمت پذیرش');
@@ -874,14 +874,14 @@ describe('contract builder and agreement desk (S64)', () => {
     expect(await screen.findByText('تنظیمات ذخیره شد.')).toBeInTheDocument();
 
     cleanup();
-    renderApp('/sales/manager/contract');
+    renderApp('/sales/manager/contracts/templates');
     const list = await screen.findByRole('list');
     expect(within(list).getByText('یورو')).toBeInTheDocument();
     expect(within(list).getByText(/از ۱٬?۰۰۰ یورو/)).toBeInTheDocument();
   });
 
   it('the standard contract may be in any currency too', async () => {
-    renderApp('/sales/manager/contract/standard');
+    renderApp('/sales/manager/contracts/templates/standard');
     const prices = await screen.findByRole('region', { name: '۱. خدمات و قیمت' });
     expect(
       within(within(prices).getByLabelText('واحد پول قرارداد')).getAllByRole('option'),
@@ -901,7 +901,7 @@ describe('contract builder and agreement desk (S64)', () => {
           });
     };
     server.events.on('request:start', listen);
-    renderApp('/sales/manager/contract/standard');
+    renderApp('/sales/manager/contracts/templates/standard');
     const prices = await screen.findByRole('region', { name: '۱. خدمات و قیمت' });
     await user.selectOptions(within(prices).getByLabelText('افزودن خدمت'), 'سرچ');
     await user.click(within(prices).getByRole('button', { name: 'افزودن' }));
@@ -944,7 +944,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('the manager reads the whole contract before approving (S68)', async () => {
     const user = userEvent.setup();
-    renderApp('/sales/manager/approvals');
+    renderApp('/sales/manager/contracts/agreements');
     await user.click(await screen.findByRole('button', { name: 'خواندن کل قرارداد' }));
     const dialog = await screen.findByRole('dialog', { name: /^قرارداد / });
     expect(within(dialog).getAllByText(/موضوع قرارداد/).length).toBeGreaterThan(0);
@@ -970,7 +970,7 @@ describe('contract builder and agreement desk (S64)', () => {
 
   it('the sheet numbers clauses by their article and fills the variables (S69)', async () => {
     const user = userEvent.setup();
-    renderApp('/sales/manager/contract/standard?tab=text');
+    renderApp('/sales/manager/contracts/templates/standard?tab=text');
     const preview = await screen.findByRole('region', { name: 'پیش‌نمایش قرارداد' });
     // Article ۴ has untitled clauses ۴-۱، ۴-۲ and a note.
     expect(within(preview).getByText('ماده ۴: تعهدات مؤسسه')).toBeInTheDocument();
@@ -1291,7 +1291,7 @@ describe('phone extensions', () => {
         HttpResponse.json({ ...me, permissions: [{ codename: 'can_manage_phone' }] }),
       ),
     );
-    const router = renderApp('/sales/manager/approvals');
+    const router = renderApp('/sales/manager/contracts/agreements');
     await waitFor(() =>
       expect(router.state.location.pathname).toMatch(/^\/sales\/manager\/phone\//),
     );

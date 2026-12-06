@@ -10,6 +10,9 @@ import type {
   ContractBuilder,
   ContractDocument,
   ContractDraft,
+  ContractRegister,
+  ContractStatus,
+  RegisterContract,
   ContractTemplate,
   TextChangeKind,
   TextVersion,
@@ -46,6 +49,52 @@ import {
  */
 
 const MANAGERS = new Set([4]);
+
+/** The customers' contracts (round 3): every status, a page of 20, two without a seller. */
+const REGISTER_PAGE = 20;
+const REGISTER_SELLERS = [
+  { id: 21, name: 'سارا محمدی' },
+  { id: 22, name: 'علی رضایی' },
+];
+const REGISTER_LABELS = {
+  1: 'در حال بررسی',
+  2: 'فعال',
+  3: 'رد شده',
+  4: 'فسخ شده',
+  5: 'متوقف شده',
+  6: 'پایان یافته',
+  7: 'اتمام قرارداد',
+} as const;
+const REGISTER_NAMES = [
+  'نگار احمدی',
+  'امیر حسینی',
+  'مهسا کریمی',
+  'رضا موسوی',
+  'سحر نوری',
+  'کیان صادقی',
+  'لیلا جعفری',
+];
+const REGISTER_ROWS: RegisterContract[] = Array.from({ length: 24 }, (_, index) => {
+  const code = ((index % 7) + 1) as ContractStatus;
+  const seller = index % 5 === 3 ? null : (REGISTER_SELLERS[index % 2] ?? null);
+  return {
+    id: 832 - index,
+    title: index % 3 ? 'پذیرش · آلمان' : 'پذیرش + ویزا · کانادا',
+    template: null,
+    customer: {
+      id: 300 + index,
+      name: `${REGISTER_NAMES[index % REGISTER_NAMES.length] ?? ''}${index >= 7 ? ` ${String(index)}` : ''}`,
+      phone: `0912 ••• ${String(4580 + index)}`,
+    },
+    status: { code, label: REGISTER_LABELS[code] },
+    start_date: new Date(Date.UTC(2026, 10, 30 - index)).toISOString().slice(0, 10),
+    offered_at: new Date(Date.UTC(2026, 10, 28 - index)).toISOString(),
+    amount: index % 6 === 5 ? null : 280_000_000 - index * 5_000_000,
+    amount_text: index % 6 === 5 ? '4,500 یورو' : null,
+    seller,
+  };
+});
+
 const BASE = '/api/sales/v1/manager';
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -1610,6 +1659,39 @@ export const managerHandlers = [
           ].filter((row) => !movedLeads.has(row.lead))
         : [];
     return HttpResponse.json(rows);
+  }),
+  // Round 3, phase 5: every customer's contract with its status (read only).
+  http.get(`${BASE}/contracts/`, ({ request }) => {
+    const data = managerOrError();
+    if (data instanceof Response) return data;
+    const search = new URL(request.url).searchParams;
+    const status = search.get('status');
+    if (status && !/^[1-7]$/.test(status))
+      return HttpResponse.json({ status: ['Choose a status.'] }, { status: 400 });
+    const seller = search.get('seller');
+    const q = (search.get('q') ?? '').trim().replace(/^#/, '');
+    const rows = REGISTER_ROWS.filter(
+      (row) =>
+        (!seller ||
+          (seller === 'none' ? row.seller === null : row.seller?.id === Number(seller))) &&
+        (!q || row.customer.name.includes(q) || String(row.id) === q),
+    );
+    const counts = Object.fromEntries(
+      ['1', '2', '3', '4', '5', '6', '7'].map((code) => [
+        code,
+        rows.filter((row) => String(row.status.code) === code).length,
+      ]),
+    );
+    const shown = status ? rows.filter((row) => String(row.status.code) === status) : rows;
+    const page = Math.max(1, Number(search.get('page')) || 1);
+    return HttpResponse.json({
+      counts,
+      total: rows.length,
+      sellers: REGISTER_SELLERS,
+      count: shown.length,
+      page_size: REGISTER_PAGE,
+      results: shown.slice((page - 1) * REGISTER_PAGE, page * REGISTER_PAGE),
+    } satisfies ContractRegister);
   }),
   http.post(`${BASE}/contracts/:lead/credit/`, async ({ params, request }) => {
     const data = managerOrError();

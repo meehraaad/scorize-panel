@@ -26,7 +26,7 @@ import {
 import { useDecideDraft } from '../api/managerMutations';
 import { ContractSheet } from '../components/ContractSheet';
 import { useSalesFormat } from '../format';
-import { customerPath, salesPath } from '../paths';
+import { approvalPrintPath, customerPath } from '../paths';
 import { ClauseChanges } from './ClauseChanges';
 import { toast } from '@/lib/toast';
 
@@ -280,10 +280,7 @@ function DraftDetail({ draft }: { draft: ContractDraft }) {
         closeLabel={t('close')}
         footer={
           <div className="flex flex-wrap gap-2">
-            <Link
-              to={salesPath(`manager/approvals/${String(draft.id)}/contract`)}
-              className={buttonClass('outline', 'text-sm')}
-            >
+            <Link to={approvalPrintPath(draft.id)} className={buttonClass('outline', 'text-sm')}>
               {t('manager.approvals.preview.print')}
             </Link>
             <Button variant="outline" onClick={() => setReading(false)}>

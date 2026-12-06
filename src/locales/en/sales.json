@@ -1517,17 +1517,66 @@
     "nav": "Sales management sections",
     "section": {
       "assign": "Lead assignment",
-      "approvals": "Agreement desk",
       "team": "Team and lead sources",
       "followUps": "Follow-up health",
+      "contracts": "Contracts",
       "stages": "Board stages",
       "tags": "Customer tags",
       "pathways": "Migration pathways",
       "commission": "Commission",
-      "contract": "Contract",
       "phone": "Phone",
       "consultations": "Consultations",
       "report": "Report"
+    },
+    "contractsArea": {
+      "nav": "Contracts sections",
+      "section": {
+        "templates": "Contract text",
+        "agreements": "Agreement desk",
+        "list": "Customers' contracts"
+      }
+    },
+    "register": {
+      "title": "Customers' contracts",
+      "subtitle": "Every contract with its status today. View only: statuses change where they always have.",
+      "statuses": "Contract status",
+      "all": "All",
+      "status": {
+        "1": "Under review",
+        "2": "Active",
+        "3": "Rejected",
+        "4": "Terminated",
+        "5": "On hold",
+        "6": "Finished",
+        "7": "End of contract"
+      },
+      "search": "Search",
+      "searchPlaceholder": "Name, phone or contract number",
+      "seller": "Seller",
+      "allSellers": "All sellers",
+      "noSeller": "No seller",
+      "clear": "Clear filters",
+      "found": "{{n}} contracts",
+      "column": {
+        "contract": "Contract",
+        "customer": "Customer",
+        "seller": "Seller",
+        "start": "Start date",
+        "amount": "Amount",
+        "status": "Status",
+        "open": "Open"
+      },
+      "number": "No. {{n}}",
+      "open": "Open",
+      "openLabel": "Open {{name}}'s file",
+      "empty": "No contracts yet",
+      "emptyHint": "A contract shows here with its status once the agreement desk approves it.",
+      "emptyFiltered": "No contracts match these filters",
+      "emptyFilteredHint": "Change the filters or the search.",
+      "error": "The contracts didn't load",
+      "errorHint": "Try again.",
+      "code": "Support code",
+      "retry": "Try again"
     },
     "assign": {
       "title": "{{n}} leads have no owner",

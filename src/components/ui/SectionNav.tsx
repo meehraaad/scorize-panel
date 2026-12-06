@@ -7,6 +7,8 @@ export interface Section {
   label: string;
   /** Match only this exact path (false keeps the tab active on its sub-pages). */
   end?: boolean;
+  /** A number beside the label (already formatted for the locale), e.g. what waits there. */
+  count?: string | undefined;
 }
 
 /** A row of pill tabs that scrolls sideways on narrow screens. */
@@ -24,6 +26,9 @@ export function SectionNav({ label, sections }: { label: string; sections: reado
           className={({ isActive }) => tabClass(isActive)}
         >
           {section.label}
+          {section.count !== undefined && (
+            <span className="text-[13px] font-normal text-text-2">{section.count}</span>
+          )}
         </NavLink>
       ))}
     </nav>
