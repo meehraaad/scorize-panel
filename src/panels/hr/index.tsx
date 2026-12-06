@@ -1,4 +1,4 @@
-import { Navigate, redirect } from 'react-router';
+import { redirect } from 'react-router';
 import {
   STAFF_ACCESS_PERMISSION,
   groupsQuery,
@@ -40,7 +40,7 @@ import {
   rulesQuery,
   writerRatesQuery,
 } from '@/features/hr/pay/api';
-import { hrPath, movesPath } from '@/features/hr/paths';
+import { hrPath, movesPath, payListPath } from '@/features/hr/paths';
 import { teamQuery, teamsQuery } from '@/features/hr/teams/api';
 import { queryClient } from '@/lib/api/queryClient';
 import { OFFICE_HOURS_PERMISSION, hasAnyPermission, hasPermission } from '@/lib/auth/roles';
@@ -64,6 +64,8 @@ const holders = (permission: string | readonly string[]) => async () => {
   if (!me) return redirect(START_PATH);
   if (hasAnyPermission(me, permission)) return null;
   if (permission !== HR_PERMISSION && hasPermission(me, HR_PERMISSION)) return redirect('/hr');
+  if (hasPermission(me, PAY_PERMISSION) && !hasAnyPermission(me, permission))
+    return redirect(payListPath);
   if (permission !== ATTENDANCE_PERMISSION && hasPermission(me, ATTENDANCE_PERMISSION))
     return redirect('/hr/attendance');
   if (
@@ -76,6 +78,10 @@ const holders = (permission: string | readonly string[]) => async () => {
 };
 const hrOnly = holders(HR_PERMISSION);
 const payOnly = holders(PAY_PERMISSION);
+const STAFF_PERMISSIONS = [HR_PERMISSION, PAY_PERMISSION] as const;
+const staffOrPay = holders(STAFF_PERMISSIONS);
+/** The month the staff list's pay columns open on: last month, the one to pay. */
+const payPage = () => [resultsQuery(payMonth(-1)), payrollQuery(payMonth(-1))];
 const attendanceOnly = holders(ATTENDANCE_PERMISSION);
 const accessOnly = holders(STAFF_ACCESS_PERMISSION);
 const phoneHoursOnly = holders(OFFICE_HOURS_PERMISSIONS);
@@ -131,9 +137,10 @@ export const hrPanel: PanelDefinition = {
       label: 'panels.hr.nav.board',
       icon: 'grid',
     },
+    // The staff and their pay are one list: pay's key alone opens it with the pay columns.
     {
       id: 'staff',
-      permission: HR_PERMISSION,
+      permission: STAFF_PERMISSIONS,
       to: 'staff',
       label: 'panels.hr.nav.staff',
       tab: 'panels.hr.tabs.staff',
@@ -145,13 +152,6 @@ export const hrPanel: PanelDefinition = {
       label: 'panels.hr.nav.attendance',
       icon: 'clock',
       permission: ATTENDANCE_PERMISSION,
-    },
-    {
-      id: 'pay',
-      to: 'pay',
-      label: 'panels.hr.nav.pay',
-      icon: 'chart',
-      permission: PAY_PERMISSION,
     },
     // «تنظیمات»: the office line's hours (the same page as Sales' phone tab: attendance reads its
     // workdays from them) and the staff's access, each a sub-tab for its own key.
@@ -196,11 +196,22 @@ export const hrPanel: PanelDefinition = {
     {
       path: 'staff',
       ...lazyPage(() => import('@/features/hr/StaffPage'), ['hr'], {
-        guard: hrOnly,
-        // «تیم‌ها» (`?view=teams`): the teams' cards; «استخدام و جدایی» (`?view=moves`): the moves.
+        guard: staffOrPay,
+        // «تیم‌ها» (`?view=teams`): the teams' cards; «استخدام و جدایی» (`?view=moves`): the moves;
+        // `?cols=pay` (or pay's key alone): the month's pay under the list.
         data: ({ request }) => {
-          const view = new URL(request.url).searchParams.get('view');
-          return [staffQuery(), view === 'teams' && teamsQuery, view === 'moves' && movesQuery];
+          const params = new URL(request.url).searchParams;
+          const view = params.get('view');
+          const me = queryClient.getQueryData(sessionQuery.queryKey);
+          const hr = !!me && hasPermission(me, HR_PERMISSION);
+          const pay = !!me && hasPermission(me, PAY_PERMISSION);
+          if (!hr) return payPage();
+          return [
+            staffQuery(),
+            view === 'teams' && teamsQuery,
+            view === 'moves' && movesQuery,
+            ...(pay && params.get('cols') === 'pay' ? payPage() : []),
+          ];
         },
         skeleton: 'list',
       }),
@@ -261,19 +272,14 @@ export const hrPanel: PanelDefinition = {
         },
       ],
     },
-    // Pay and KPIs: this month's scores, the groups' score plans, the month's pay, the settings;
-    // the detailed pages (values, KPIs, rules) stay reachable from them.
+    // Pay's rules: the groups' score plans, the reward and fine rules, the writers' rates; the
+    // month's pay itself is the staff list's pay columns.
     {
       path: 'pay',
       ...lazyPage(() => import('@/features/hr/pay/PayLayout'), ['hr'], { guard: payOnly }),
       children: [
-        {
-          index: true,
-          ...lazyPage(() => import('@/features/hr/pay/MonthPage'), [], {
-            data: () => [resultsQuery(payMonth(-1)), payrollQuery(payMonth(-1))],
-            skeleton: 'list',
-          }),
-        },
+        // The month's pay is on the staff list now (its pay columns): old links open it there.
+        { index: true, loader: () => redirect(payListPath) },
         {
           path: 'plans',
           ...lazyPage(() => import('@/features/hr/pay/PlansPage'), [], {
@@ -297,8 +303,8 @@ export const hrPanel: PanelDefinition = {
           }),
         },
         // The month's pay and the settings once had their own pages: both are on «ماه» now.
-        { path: 'payroll', element: <Navigate to={hrPath('pay')} replace /> },
-        { path: 'settings', element: <Navigate to={hrPath('pay')} replace /> },
+        { path: 'payroll', loader: () => redirect(payListPath) },
+        { path: 'settings', loader: () => redirect(payListPath) },
         {
           path: 'results',
           ...lazyPage(() => import('@/features/hr/pay/ResultsPage'), [], {

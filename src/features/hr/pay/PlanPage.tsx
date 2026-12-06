@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { BackLink } from '@/components/ui/BackLink';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -64,7 +64,8 @@ export default function PlanPage() {
   const { key = '' } = useParams();
   const { data } = useSuspenseQuery(plansQuery);
   const catalog = useSuspenseQuery(catalogQuery);
-  const plan = data.plans.find((row) => row.key === key);
+  const [params] = useSearchParams();
+  const plan = data.plans.find((row) => row.key === key) ?? personPlan(key, params.get('name'));
   if (!plan)
     return (
       <>
@@ -75,6 +76,32 @@ export default function PlanPage() {
   return (
     <PlanEditor key={plan.key} plan={plan} plans={data.plans} metrics={catalog.data.metrics} />
   );
+}
+
+/**
+ * A person with no rules of their own isn't in the plans list: «قاعده‌ی جدا برای …» (the staff
+ * list's side panel, `?name=`) opens an empty one for them, which saving creates.
+ */
+function personPlan(key: string, name: string | null): Plan | null {
+  const match = /^person:(\d+)$/.exec(key);
+  if (!match || !name) return null;
+  const id = Number(match[1]);
+  return {
+    key,
+    name,
+    scope: 'person',
+    position: null,
+    team: null,
+    staff: { id, name },
+    people: 1,
+    goals: [],
+    reward: null,
+    penalty: null,
+    others: [],
+    commission: false,
+    team_bonus: null,
+    trial: false,
+  };
 }
 
 function PlanEditor({ plan, plans, metrics }: { plan: Plan; plans: Plan[]; metrics: Metric[] }) {

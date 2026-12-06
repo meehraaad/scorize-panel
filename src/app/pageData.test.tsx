@@ -240,7 +240,7 @@ const PAGES: PageCase[] = [
     '/hr/attendance',
     '/hr/attendance/month',
     '/hr/attendance/settings',
-    '/hr/pay',
+    '/hr/staff?cols=pay',
     '/hr/pay/plans',
     '/hr/pay/results',
     '/hr/pay/kpis',

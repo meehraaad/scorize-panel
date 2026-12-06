@@ -22,3 +22,6 @@ export const teamsPath = `${HR_ROOT}/staff?view=teams`;
 
 /** The staff page on its joinings-and-leavings view. */
 export const movesPath = `${HR_ROOT}/staff?view=moves`;
+
+/** The staff page with the month's pay columns (once «حقوق و پاداش»'s own page). */
+export const payListPath = `${HR_ROOT}/staff?cols=pay`;

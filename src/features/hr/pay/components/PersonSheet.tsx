@@ -1,17 +1,19 @@
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { ChoiceGroup } from '@/components/ui/Choices';
 import { Chip } from '@/components/ui/Chip';
 import { ConfirmIconButton } from '@/components/ui/ConfirmIconButton';
+import { FilterTabs } from '@/components/ui/Filters';
+import { SkeletonRows } from '@/components/ui/Skeleton';
 import { Dialog } from '@/components/ui/Dialog';
 import { ProgressBar } from '@/components/ui/Progress';
 import { TextField } from '@/components/ui/TextField';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { parseAmount } from '../../format';
-import { personPath, planPath } from '../../paths';
+import { personPath } from '../../paths';
 import {
   firstDayOf,
   HAND_KINDS,
@@ -28,6 +30,13 @@ import { useAddSlipLine, useCorrectSlip, useRemoveSlipLine, useSaveResults } fro
 import { parseNumber } from '../numbers';
 
 const AFTER_TAX = new Set(['advance', 'deduction']);
+const PersonGlance = lazy(() => import('./PersonGlance'));
+/** What can be added by hand: a fine is a deduction with its own name on the slip. */
+type AddKind = HandKind | 'fine';
+const ADD_KINDS: readonly AddKind[] = [...HAND_KINDS.slice(0, 2), 'fine', ...HAND_KINDS.slice(2)];
+const kindOf = (kind: AddKind): HandKind => (kind === 'fine' ? 'deduction' : kind);
+type Tab = 'glance' | 'month';
+const TABS: readonly Tab[] = ['glance', 'month'];
 
 /**
  * One person's month (canvas "فیش هر نفر"): their score with the reason for each goal, then the
@@ -55,6 +64,7 @@ export default function PersonSheet({
   const { t } = useTranslation('hr');
   const f = useFormat();
   const goals = row ? row.kpis.flatMap((id) => kpis.get(id) ?? []) : [];
+  const [tab, setTab] = useState<Tab>('glance');
   return (
     <Dialog
       open
@@ -66,33 +76,19 @@ export default function PersonSheet({
       closeLabel={t('close')}
     >
       <div className="flex flex-col gap-6">
-        {row && goals.length > 0 && (
-          <section aria-label={t('pay.sheet.score')} className="flex flex-col gap-2">
-            <div className="flex items-center gap-3">
-              <h3 className="m-0 text-[15px] font-bold">{t('pay.sheet.score')}</h3>
-              <ProgressBar
-                className="flex-1"
-                value={row.score === null ? 0 : Math.min(row.score, 100)}
-              />
-              <b className="text-lead">
-                {row.score === null ? '—' : f.number(Math.round(row.score))}
-              </b>
-            </div>
-            <ul className="m-0 flex list-none flex-col rounded-2xl bg-canvas px-4 py-1">
-              {goals.map((kpi) => (
-                <GoalValue
-                  key={kpi.id}
-                  kpi={kpi}
-                  row={row}
-                  data={results}
-                  editable={!paid && !results.final}
-                />
-              ))}
-            </ul>
-          </section>
+        <FilterTabs
+          label={t('pay.sheet.tabs')}
+          value={tab}
+          onChange={setTab}
+          options={TABS.map((value) => ({ value, label: t(`pay.sheet.tab.${value}`) }))}
+        />
+        {tab === 'glance' ? (
+          <Suspense fallback={<SkeletonRows rows={6} />}>
+            <PersonGlance staff={slip.staff.id} month={month} />
+          </Suspense>
+        ) : (
+          <MonthTab slip={slip} row={row} goals={goals} results={results} paid={paid} />
         )}
-        <SlipView slip={slip} editable={!paid} />
-        {paid ? <Correction slip={slip} /> : <AddLine slip={slip} />}
         <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-hair pt-4 text-[14px]">
           <Link
             className="min-h-11 content-center font-semibold text-primary-text"
@@ -100,15 +96,58 @@ export default function PersonSheet({
           >
             {t('pay.sheet.file')}
           </Link>
-          <Link
-            className="min-h-11 content-center font-semibold text-primary-text"
-            to={planPath(`person:${String(slip.staff.id)}`)}
-          >
-            {t('pay.sheet.exception')}
-          </Link>
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/** «این ماه»: the score with the reason for each goal, the slip, and lines added by hand. */
+function MonthTab({
+  slip,
+  row,
+  goals,
+  results,
+  paid,
+}: {
+  slip: Slip;
+  row: ResultRow | undefined;
+  goals: Kpi[];
+  results: KpiResults;
+  paid: boolean;
+}) {
+  const { t } = useTranslation('hr');
+  const f = useFormat();
+  return (
+    <div className="flex flex-col gap-6">
+      {row && goals.length > 0 && (
+        <section aria-label={t('pay.sheet.score')} className="flex flex-col gap-2">
+          <div className="flex items-center gap-3">
+            <h3 className="m-0 text-[15px] font-bold">{t('pay.sheet.score')}</h3>
+            <ProgressBar
+              className="flex-1"
+              value={row.score === null ? 0 : Math.min(row.score, 100)}
+            />
+            <b className="text-lead">
+              {row.score === null ? '—' : f.number(Math.round(row.score))}
+            </b>
+          </div>
+          <ul className="m-0 flex list-none flex-col rounded-2xl bg-canvas px-4 py-1">
+            {goals.map((kpi) => (
+              <GoalValue
+                key={kpi.id}
+                kpi={kpi}
+                row={row}
+                data={results}
+                editable={!paid && !results.final}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+      <SlipView slip={slip} editable={!paid} />
+      {paid ? <Correction slip={slip} /> : <AddLine slip={slip} />}
+    </div>
   );
 }
 
@@ -240,7 +279,14 @@ function SlipView({ slip, editable }: { slip: Slip; editable: boolean }) {
   return (
     <section aria-label={t('pay.sheet.slip')} className="flex flex-col gap-4">
       <Lines title={t('pay.slip.earnings')}>
-        <Line label={t('pay.slip.base')} value={toman(slip.base)} />
+        {slip.official === null ? (
+          <Line label={t('pay.slip.base')} value={toman(slip.base)} />
+        ) : (
+          <>
+            <Line label={t('pay.slip.official')} value={toman(slip.official)} />
+            <Line label={t('pay.slip.extra')} value={toman(slip.base - slip.official)} />
+          </>
+        )}
         {slip.kpi_bonus !== 0 && (
           <Line
             label={
@@ -261,10 +307,19 @@ function SlipView({ slip, editable }: { slip: Slip; editable: boolean }) {
       </Lines>
       <Lines title={t('pay.slip.taken')}>
         <Line
-          label={slip.insured ? t('pay.slip.insurance') : t('pay.slip.notInsured')}
+          label={
+            !slip.insured
+              ? t('pay.slip.notInsured')
+              : slip.official === null
+                ? t('pay.slip.insurance')
+                : t('pay.slip.insuranceOfficial')
+          }
           value={toman(slip.insurance)}
         />
-        <Line label={t('pay.slip.tax')} value={toman(slip.tax)} />
+        <Line
+          label={slip.official === null ? t('pay.slip.tax') : t('pay.slip.taxOfficial')}
+          value={toman(slip.tax)}
+        />
         {slip.deduction !== 0 && (
           <Line
             label={slip.deduction_note || t('pay.slip.deduction')}
@@ -279,6 +334,14 @@ function SlipView({ slip, editable }: { slip: Slip; editable: boolean }) {
         <span className="font-bold">{t('pay.slip.net')}</span>
         <span className="text-lead font-bold">{toman(slip.net)}</span>
       </div>
+      {slip.official !== null && (
+        <p className="m-0 text-[13px] text-text-2">
+          {t('pay.slip.paidAs', {
+            official: f.number(slip.official_net),
+            extra: f.number(slip.net - slip.official_net),
+          })}
+        </p>
+      )}
     </section>
   );
 }
@@ -366,7 +429,7 @@ function AddLine({ slip }: { slip: Slip }) {
   const f = useFormat();
   const add = useAddSlipLine(slip.id);
   const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<HandKind>('overtime');
+  const [kind, setKind] = useState<AddKind>('overtime');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const parsed = parseAmount(amount);
@@ -381,8 +444,8 @@ function AddLine({ slip }: { slip: Slip }) {
       <legend className="sr-only">{t('pay.sheet.addLine')}</legend>
       <ChoiceGroup
         legend={t('pay.sheet.kind')}
-        look="segmented"
-        options={HAND_KINDS.map((value) => ({ value, label: t(`pay.sheet.kinds.${value}`) }))}
+        look="pills"
+        options={ADD_KINDS.map((value) => ({ value, label: t(`pay.sheet.kinds.${value}`) }))}
         value={kind}
         onChange={setKind}
       />
@@ -391,7 +454,7 @@ function AddLine({ slip }: { slip: Slip }) {
         hint={
           parsed
             ? t('toman', { amount: f.number(parsed) })
-            : t(AFTER_TAX.has(kind) ? 'pay.sheet.takenHint' : 'pay.sheet.addedHint')
+            : t(AFTER_TAX.has(kindOf(kind)) ? 'pay.sheet.takenHint' : 'pay.sheet.addedHint')
         }
         inputMode="numeric"
         dir="ltr"
@@ -411,7 +474,12 @@ function AddLine({ slip }: { slip: Slip }) {
           onClick={() =>
             parsed &&
             add.mutate(
-              { kind, amount: parsed, note: note.trim() },
+              {
+                kind: kindOf(kind),
+                amount: parsed,
+                note: note.trim(),
+                label: kind === 'fine' ? t('pay.sheet.kinds.fine') : '',
+              },
               {
                 onSuccess: () => {
                   setAmount('');

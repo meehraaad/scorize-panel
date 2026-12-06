@@ -14,6 +14,7 @@ import { SectionCard } from '@/components/ui/SectionCard';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { TextField } from '@/components/ui/TextField';
 import { useFormat } from '@/lib/i18n/useFormat';
+import { matchesSearch } from '@/lib/text';
 import { toast } from '@/lib/toast';
 import { Avatar } from '@/components/ui/Avatar';
 import { hrPath } from '../paths';
@@ -60,7 +61,7 @@ const STATES = ['check', 'shown', 'paid'] as const;
  * default: that is the one to pay. A month that has begun and isn't paid has its pay worked out
  * as a draft, so the numbers are there from the start.
  */
-export default function MonthPage() {
+export default function MonthPage({ search = '' }: { search?: string }) {
   const [shift, setShift] = useState(-1);
   const month = payMonth(shift);
   const results = useQuery(resultsQuery(month));
@@ -80,6 +81,7 @@ export default function MonthPage() {
           onShift={setShift}
           results={results.data}
           payroll={payroll.data}
+          search={search}
         />
       )}
     </div>
@@ -110,12 +112,15 @@ function Month({
   onShift,
   results,
   payroll,
+  search,
 }: {
   month: PayMonth;
   shift: number;
   onShift: (shift: number) => void;
   results: KpiResults;
   payroll: Payroll;
+  /** The staff list's search: only the people it finds. */
+  search: string;
 }) {
   const { t } = useTranslation('hr');
   const [open, setOpen] = useState<number | null>(null);
@@ -160,7 +165,7 @@ function Month({
       )}
       {step === 0 && missing.length > 0 && <MissingValues data={results} missing={missing} />}
       <Disputes disputes={results.disputes} readOnly={step === 2} />
-      <People payroll={payroll} rows={rows} onOpen={setOpen} />
+      <People payroll={payroll} rows={rows} search={search} onOpen={setOpen} />
       {opened && (
         <Suspense fallback={null}>
           <PersonSheet
@@ -496,10 +501,12 @@ const takenOf = (slip: Slip) => slip.insurance + slip.tax + slip.deduction + sli
 function People({
   payroll,
   rows,
+  search,
   onOpen,
 }: {
   payroll: Payroll;
   rows: Map<number, ResultRow>;
+  search: string;
   onOpen: (id: number) => void;
 }) {
   const { t } = useTranslation('hr');
@@ -512,7 +519,11 @@ function People({
         </p>
       </Card>
     );
-  const slips = [...payroll.slips].sort((a, b) => (b.kpi_score ?? -1) - (a.kpi_score ?? -1));
+  const slips = payroll.slips
+    .filter((slip) =>
+      matchesSearch(search, slip.staff.name, slip.position ?? '', slip.personnel_code),
+    )
+    .sort((a, b) => (b.kpi_score ?? -1) - (a.kpi_score ?? -1));
   const cell = 'px-3 py-3 text-end tabular-nums';
   return (
     <SectionCard id="month-people" variant="panel" size="lg" title={t('pay.month.people')}>
@@ -559,7 +570,17 @@ function People({
                   <td className={`${cell} font-bold`}>
                     {slip.kpi_score === null ? '—' : f.number(Math.round(slip.kpi_score))}
                   </td>
-                  <td className={`${cell} text-text-2`}>{f.number(slip.base)}</td>
+                  <td className={`${cell} text-text-2`}>
+                    {f.number(slip.base)}
+                    {slip.official !== null && (
+                      <span className="block text-[12px]">
+                        {t('pay.month.split', {
+                          official: f.number(slip.official),
+                          extra: f.number(slip.base - slip.official),
+                        })}
+                      </span>
+                    )}
+                  </td>
                   <td className={`${cell} ${plus > 0 ? 'text-good' : 'text-text-2'}`}>
                     {plus > 0 ? `+${f.number(plus)}` : f.number(plus)}
                   </td>
