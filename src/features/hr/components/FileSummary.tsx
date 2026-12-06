@@ -5,7 +5,9 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { ProgressBar } from '@/components/ui/Progress';
 import { ON_SERVER } from '@/lib/applicant/onServer';
 import { useFormat } from '@/lib/i18n/useFormat';
-import type { StaffFile, StaffState } from '../api';
+import type { Face } from '@/lib/face/api';
+import type { ContractKind, StaffFile, StaffState } from '../api';
+import type { OverviewWork } from '../profileApi';
 import {
   dayOf,
   daysToBirthday,
@@ -34,57 +36,31 @@ const PILL =
 
 type Action = 'info' | 'contract' | 'salary' | 'document' | 'form' | 'moves';
 
-/**
- * A staff file at a glance (canvas "پرونده‌ی کارمند", redesign): who they are and how to reach
- * them, then the four things HR asks first: how long they've been here, their contract, their pay
- * and who they report to. Dark plum, like the finance boards' heroes.
- */
-export function FileHero({ file, actions }: { file: StaffFile; actions: ReactNode }) {
+interface Contact {
+  icon: IconName;
+  label: string;
+  value: ReactNode;
+  href?: string;
+}
+
+interface HeroStat {
+  key: string;
+  label: string;
+  value: ReactNode;
+  note?: ReactNode;
+  /** Needs work: shown in gold. */
+  warn?: boolean;
+}
+
+/** The facts both heroes share: how long here, and the contract with the days it has left. */
+function useCommonStats() {
   const { t } = useTranslation('hr');
   const f = useFormat();
-  const name = isPhoneName(file.name) ? f.digits(file.name) : file.name;
   const plural = (key: 'summary.years' | 'summary.months', count: number) =>
     t(key, { count, n: f.number(count) });
-  const latin = (value: string) => <bdi dir="ltr">{f.digits(value)}</bdi>;
-  const { info, contract } = file;
-  const months = file.entry_date ? monthsBetween(file.entry_date, file.leaving_date) : null;
-  const left = contract?.end ? daysUntil(contract.end) : null;
-  const contacts: { icon: IconName; label: string; value: ReactNode; href?: string }[] = [];
-  if (info.phone_number)
-    contacts.push({
-      icon: 'phone',
-      label: t('info.phone_number'),
-      value: latin(info.phone_number),
-      href: `tel:${info.phone_number}`,
-    });
-  if (info.office_extension)
-    contacts.push({
-      icon: 'building',
-      label: t('info.office_extension'),
-      value: latin(info.office_extension),
-    });
-  if (info.work_email)
-    contacts.push({
-      icon: 'mail',
-      label: t('info.work_email'),
-      value: latin(info.work_email),
-      href: `mailto:${info.work_email}`,
-    });
-  if (file.personnel_code)
-    contacts.push({
-      icon: 'user',
-      label: t('person.personnelCode'),
-      value: latin(file.personnel_code),
-    });
-
-  const stats: {
-    key: string;
-    label: string;
-    value: ReactNode;
-    note?: ReactNode;
-    warn?: boolean;
-  }[] = [
-    {
+  const tenure = (entry: string | null, leaving: string | null = null): HeroStat => {
+    const months = entry ? monthsBetween(entry, leaving) : null;
+    return {
       key: 'tenure',
       label: t('summary.tenure'),
       value:
@@ -98,70 +74,80 @@ export function FileHero({ file, actions }: { file: StaffFile; actions: ReactNod
               ]
                 .filter(Boolean)
                 .join(t('summary.and')),
-      note: file.entry_date && t('summary.since', { day: f.date(dayOf(file.entry_date)) }),
+      note: entry && t('summary.since', { day: f.date(dayOf(entry)) }),
       warn: months === null,
-    },
-    {
+    };
+  };
+  const contract = (
+    current: { kind: ContractKind; end: string | null } | null,
+    active: boolean,
+  ): HeroStat => {
+    const left = current?.end ? daysUntil(current.end) : null;
+    return {
       key: 'contract',
       label: t('summary.contract'),
-      value: contract ? t(`contract.${contract.kind}`) : t('summary.noContract'),
-      note: contract
-        ? contract.end
+      value: current ? t(`contract.${current.kind}`) : t('summary.noContract'),
+      note: current
+        ? current.end
           ? left !== null && left < 0
-            ? t('summary.ended', { day: f.date(dayOf(contract.end)) })
+            ? t('summary.ended', { day: f.date(dayOf(current.end)) })
             : t('summary.until', {
-                day: f.date(dayOf(contract.end)),
+                day: f.date(dayOf(current.end)),
                 count: left ?? 0,
                 n: f.number(left ?? 0),
               })
           : t('summary.noEnd')
         : undefined,
-      warn: file.is_active && (!contract || (left !== null && left <= SOON_DAYS)),
-    },
-    {
-      key: 'salary',
-      label: t('summary.salary'),
-      value:
-        file.pay.salary === null
-          ? t('summary.none')
-          : t('toman', { amount: f.number(file.pay.salary) }),
-      note: t(file.pay.has_insurance ? 'summary.insured' : 'summary.notInsured'),
-      warn: file.is_active && file.pay.salary === null,
-    },
-    {
-      key: 'manager',
-      label: t('summary.manager'),
-      value: file.manager?.name ?? t('summary.none'),
-      note: file.team ? t(`team.${file.team}`) : undefined,
-    },
-  ];
+      warn: active && (!current || (left !== null && left <= SOON_DAYS)),
+    };
+  };
+  return { tenure, contract };
+}
 
+/**
+ * A person at a glance on the dark plum hero (like the finance boards'): face, name, a status
+ * line and position, contact pills, and up to four facts as tiles.
+ */
+function PersonHero({
+  label,
+  name,
+  face,
+  status,
+  position,
+  contacts,
+  stats,
+  actions,
+  nameAs: Name = 'h1',
+}: {
+  /** `h2` under a page's own heading (/me's). */
+  nameAs?: 'h1' | 'h2';
+  label: string;
+  name: string;
+  face: Face | null;
+  status?: ReactNode;
+  position: string | null;
+  contacts: Contact[];
+  stats: HeroStat[];
+  actions?: ReactNode;
+}) {
+  const { t } = useTranslation('hr');
   return (
     <section
-      aria-label={t('summary.label')}
+      aria-label={label}
       className="flex flex-col gap-6 rounded-[28px] bg-money-hero p-5 text-on-hero shadow-hero lg:gap-8 lg:px-9 lg:py-8"
     >
       <div className="flex flex-wrap items-start gap-4 lg:gap-5">
-        <Avatar name={file.name} face={file.face} size="xl" tone="onHero" />
+        <Avatar name={name} face={face} size="xl" tone="onHero" />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="flex items-center gap-2 text-[13px] text-on-hero-2">
-            <span aria-hidden="true" className={`size-2 rounded-full ${STATE_DOT[file.state]}`} />
-            {t(`state.${file.state}`)}
-            {waitsForForm(file.name, file.onboarding) && (
-              <>
-                <span aria-hidden="true" className="text-on-hero-3">
-                  ·
-                </span>
-                <span className="text-on-hero-3">{t('onboarding.pending')}</span>
-              </>
-            )}
-          </span>
-          <h1 className="m-0 text-[26px] leading-tight font-extrabold [overflow-wrap:anywhere] lg:text-[34px]">
+          {status && (
+            <span className="flex items-center gap-2 text-[13px] text-on-hero-2">{status}</span>
+          )}
+          <Name className="m-0 text-[26px] leading-tight font-extrabold [overflow-wrap:anywhere] lg:text-[34px]">
             {name}
-          </h1>
-          {file.position && <p className="m-0 text-[15px] text-on-hero-2">{file.position.name}</p>}
+          </Name>
+          {position && <p className="m-0 text-[15px] text-on-hero-2">{position}</p>}
         </div>
-        <div className="flex w-full flex-wrap gap-2 sm:w-auto">{actions}</div>
+        {actions && <div className="flex w-full flex-wrap gap-2 sm:w-auto">{actions}</div>}
       </div>
 
       {contacts.length > 0 && (
@@ -208,6 +194,149 @@ export function FileHero({ file, actions }: { file: StaffFile; actions: ReactNod
         ))}
       </dl>
     </section>
+  );
+}
+
+/**
+ * A staff file at a glance (canvas "پرونده‌ی کارمند", redesign): who they are and how to reach
+ * them, then the four things HR asks first: how long they've been here, their contract, their pay
+ * and who they report to.
+ */
+export function FileHero({ file, actions }: { file: StaffFile; actions: ReactNode }) {
+  const { t } = useTranslation('hr');
+  const f = useFormat();
+  const common = useCommonStats();
+  const latin = (value: string) => <bdi dir="ltr">{f.digits(value)}</bdi>;
+  const { info } = file;
+  const contacts: Contact[] = [];
+  if (info.phone_number)
+    contacts.push({
+      icon: 'phone',
+      label: t('info.phone_number'),
+      value: latin(info.phone_number),
+      href: `tel:${info.phone_number}`,
+    });
+  if (info.office_extension)
+    contacts.push({
+      icon: 'building',
+      label: t('info.office_extension'),
+      value: latin(info.office_extension),
+    });
+  if (info.work_email)
+    contacts.push({
+      icon: 'mail',
+      label: t('info.work_email'),
+      value: latin(info.work_email),
+      href: `mailto:${info.work_email}`,
+    });
+  if (file.personnel_code)
+    contacts.push({
+      icon: 'user',
+      label: t('person.personnelCode'),
+      value: latin(file.personnel_code),
+    });
+  return (
+    <PersonHero
+      label={t('summary.label')}
+      name={isPhoneName(file.name) ? f.digits(file.name) : file.name}
+      face={file.face}
+      position={file.position?.name ?? null}
+      status={
+        <>
+          <span aria-hidden="true" className={`size-2 rounded-full ${STATE_DOT[file.state]}`} />
+          {t(`state.${file.state}`)}
+          {waitsForForm(file.name, file.onboarding) && (
+            <>
+              <span aria-hidden="true" className="text-on-hero-3">
+                ·
+              </span>
+              <span className="text-on-hero-3">{t('onboarding.pending')}</span>
+            </>
+          )}
+        </>
+      }
+      contacts={contacts}
+      actions={actions}
+      stats={[
+        common.tenure(file.entry_date, file.leaving_date),
+        common.contract(file.contract, file.is_active),
+        {
+          key: 'salary',
+          label: t('summary.salary'),
+          value:
+            file.pay.salary === null
+              ? t('summary.none')
+              : t('toman', { amount: f.number(file.pay.salary) }),
+          note: t(file.pay.has_insurance ? 'summary.insured' : 'summary.notInsured'),
+          warn: file.is_active && file.pay.salary === null,
+        },
+        {
+          key: 'manager',
+          label: t('summary.manager'),
+          value: file.manager?.name ?? t('summary.none'),
+          note: file.team ? t(`team.${file.team}`) : undefined,
+        },
+      ]}
+    />
+  );
+}
+
+/**
+ * «من» at a glance, before any password: who I am here, how to reach me inside the company, how
+ * long I've worked here, my contract, my manager and my team.
+ */
+export function MeHero({ work }: { work: OverviewWork }) {
+  const { t } = useTranslation('hr');
+  const f = useFormat();
+  const common = useCommonStats();
+  const latin = (value: string) => <bdi dir="ltr">{f.digits(value)}</bdi>;
+  const contacts: Contact[] = [];
+  if (work.office_extension)
+    contacts.push({
+      icon: 'building',
+      label: t('info.office_extension'),
+      value: latin(work.office_extension),
+    });
+  if (work.mobile_extension)
+    contacts.push({
+      icon: 'phone',
+      label: t('info.mobile_extension'),
+      value: latin(work.mobile_extension),
+    });
+  if (work.work_email)
+    contacts.push({ icon: 'mail', label: t('info.work_email'), value: latin(work.work_email) });
+  if (work.personnel_code)
+    contacts.push({
+      icon: 'user',
+      label: t('person.personnelCode'),
+      value: latin(work.personnel_code),
+    });
+  return (
+    <PersonHero
+      nameAs="h2"
+      label={t('summary.label')}
+      name={work.name}
+      face={work.face}
+      position={work.position?.name ?? null}
+      contacts={contacts}
+      stats={[
+        common.tenure(work.entry_date),
+        common.contract(work.contract, true),
+        {
+          key: 'manager',
+          label: t('summary.manager'),
+          value: work.manager?.name ?? t('summary.none'),
+        },
+        {
+          key: 'team',
+          label: t('summary.team'),
+          value:
+            work.teams.length > 0
+              ? f.list(work.teams.map((team) => t(`team.${team}`)))
+              : t('summary.none'),
+        },
+      ]}
+    />
   );
 }
 

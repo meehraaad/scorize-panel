@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
@@ -6,7 +7,7 @@ import { FilterTabs } from '@/components/ui/Filters';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { SectionCard } from '@/components/ui/SectionCard';
-import { StatGrid } from '@/components/ui/StatGrid';
+import { ProgressBar } from '@/components/ui/Progress';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { safeHref } from '@/lib/url';
 import { CONTRACT_TONE, dayOf } from '../format';
@@ -46,9 +47,6 @@ export function WorkOverview({
 }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
-  const n = (value: number) => f.number(value);
-  const percent = (value: number | null | undefined) =>
-    value == null ? '—' : t('me.percent', { n: f.number(Math.round(value)) });
 
   const contract = overview.work.contract;
   const contractHref = contract?.file ? safeHref(contract.file) : null;
@@ -91,46 +89,7 @@ export function WorkOverview({
         </div>
       </div>
 
-      <StatGrid
-        label={t('profile.tasks.title')}
-        stats={[
-          { label: t('profile.tasks.open'), value: n(overview.tasks.open) },
-          {
-            label: t('profile.tasks.overdue'),
-            value: n(overview.tasks.overdue),
-            tone: overview.tasks.overdue > 0 ? 'urgent' : 'default',
-          },
-          { label: t('profile.tasks.done'), value: n(overview.tasks.done), tone: 'good' },
-          {
-            label: t('profile.tasks.onTime'),
-            value: percent(overview.tasks.on_time),
-            tone: 'primary',
-          },
-        ]}
-      />
-
-      {overview.attendance && (
-        <SectionCard id="profile-attendance" title={t('profile.attendance.title')} variant="panel">
-          <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <MetricCell
-              label={t('profile.attendance.workedHours')}
-              value={t('profile.hours', { n: f.number(overview.attendance.worked_hours) })}
-            />
-            <MetricCell
-              label={t('profile.attendance.lateDays')}
-              value={n(overview.attendance.late_days)}
-            />
-            <MetricCell
-              label={t('profile.attendance.absentDays')}
-              value={n(overview.attendance.absent_days)}
-            />
-            <MetricCell
-              label={t('profile.attendance.presentToday')}
-              value={t(overview.attendance.present_today > 0 ? 'yes' : 'no')}
-            />
-          </dl>
-        </SectionCard>
-      )}
+      <Glance overview={overview} />
 
       {showContract && contract && (
         <Card className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
@@ -203,6 +162,117 @@ export function WorkOverview({
   );
 }
 
+/**
+ * The period at a glance: one sentence on how the work stands (overdue first), then the task
+ * numbers and, for staff on the terminal, attendance, in one card.
+ */
+function Glance({ overview }: { overview: StaffOverview }) {
+  const { t } = useTranslation('hr');
+  const f = useFormat();
+  const n = (value: number) => f.number(value);
+  const { tasks, attendance } = overview;
+  const onTime = tasks.on_time == null ? null : Math.round(tasks.on_time);
+  const verdict =
+    tasks.overdue > 0
+      ? {
+          tone: 'bg-warn-tint text-warn',
+          icon: 'alert' as const,
+          text: t('profile.glance.overdue', { count: tasks.overdue, n: n(tasks.overdue) }),
+        }
+      : tasks.open > 0
+        ? {
+            tone: 'bg-good-tint text-good',
+            icon: 'check' as const,
+            text: t('profile.glance.onTrack', { count: tasks.open, n: n(tasks.open) }),
+          }
+        : {
+            tone: 'bg-good-tint text-good',
+            icon: 'check' as const,
+            text: t('profile.glance.clear'),
+          };
+  return (
+    <section
+      aria-label={t('profile.tasks.title')}
+      className="flex flex-col gap-5 rounded-card-sm bg-surface p-5 shadow-panel lg:rounded-card lg:px-7 lg:py-6"
+    >
+      <p
+        className={`m-0 flex items-center gap-2.5 self-start rounded-full px-3.5 py-1.5 text-[14px] font-semibold ${verdict.tone}`}
+      >
+        <Icon name={verdict.icon} size={16} />
+        {verdict.text}
+      </p>
+      <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
+        <Big label={t('profile.tasks.open')} value={n(tasks.open)} />
+        <Big
+          label={t('profile.tasks.overdue')}
+          value={n(tasks.overdue)}
+          tone={tasks.overdue > 0 ? 'text-urgent' : ''}
+        />
+        <Big label={t('profile.tasks.done')} value={n(tasks.done)} tone="text-good" />
+        <Big
+          label={t('profile.tasks.onTime')}
+          value={onTime === null ? '—' : t('me.percent', { n: n(onTime) })}
+          tone="text-primary-text"
+        >
+          {onTime !== null && (
+            <ProgressBar value={onTime} size="sm" tone={onTime >= 80 ? 'good' : 'primary'} />
+          )}
+        </Big>
+      </dl>
+      {attendance && (
+        <>
+          <h3 className="m-0 border-t border-hair pt-4 text-[15px] font-bold">
+            {t('profile.attendance.title')}
+          </h3>
+          <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
+            <Big
+              label={t('profile.attendance.workedHours')}
+              value={t('profile.hours', { n: f.number(attendance.worked_hours) })}
+            />
+            <Big
+              label={t('profile.attendance.lateDays')}
+              value={n(attendance.late_days)}
+              tone={attendance.late_days > 0 ? 'text-urgent' : ''}
+            />
+            <Big
+              label={t('profile.attendance.absentDays')}
+              value={n(attendance.absent_days)}
+              tone={attendance.absent_days > 0 ? 'text-danger' : ''}
+            />
+            <Big
+              label={t('profile.attendance.presentToday')}
+              value={t(attendance.present_today > 0 ? 'yes' : 'no')}
+              tone={attendance.present_today > 0 ? 'text-good' : 'text-text-2'}
+            />
+          </dl>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Big({
+  label,
+  value,
+  tone = '',
+  children,
+}: {
+  label: string;
+  value: string;
+  tone?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <dt className="text-[13px] text-text-2">{label}</dt>
+      <dd className={`m-0 text-[28px] leading-none font-extrabold tabular-nums ${tone}`}>
+        {value}
+      </dd>
+      {children}
+    </div>
+  );
+}
+
 function MetricCell({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-0.5 rounded-xl bg-canvas p-3">
@@ -212,13 +282,7 @@ function MetricCell({ label, value }: { label: string; value: string }) {
   );
 }
 
-function SalesReportCard({
-  team,
-  report,
-}: {
-  team: 'sales' | 'support';
-  report: SalesWorkReport;
-}) {
+function SalesReportCard({ team, report }: { team: 'sales' | 'support'; report: SalesWorkReport }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
   return (
@@ -234,10 +298,7 @@ function SalesReportCard({
           label={t('profile.reports.sales.consultations')}
           value={f.number(report.consultations)}
         />
-        <MetricCell
-          label={t('profile.reports.sales.won')}
-          value={f.number(report.contracts_won)}
-        />
+        <MetricCell label={t('profile.reports.sales.won')} value={f.number(report.contracts_won)} />
         <MetricCell
           label={t('profile.reports.sales.conversion')}
           value={

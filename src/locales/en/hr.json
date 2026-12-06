@@ -1314,6 +1314,13 @@
         "waitingReview": "Waiting review",
         "completed": "Completed"
       }
+    },
+    "glance": {
+      "overdue_one": "{{n}} task overdue",
+      "overdue_other": "{{n}} tasks overdue",
+      "onTrack_one": "{{n}} open task, none overdue",
+      "onTrack_other": "{{n}} open tasks, none overdue",
+      "clear": "No open tasks"
     }
   },
   "summary": {
@@ -1359,6 +1366,7 @@
       "birthday_one": "Their birthday is in {{n}} day.",
       "birthday_other": "Their birthday is in {{n}} days.",
       "birthdayToday": "It's their birthday today."
-    }
+    },
+    "team": "Team"
   }
 }

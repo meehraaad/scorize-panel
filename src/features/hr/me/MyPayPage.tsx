@@ -9,7 +9,6 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterTabs } from '@/components/ui/Filters';
 import { Icon } from '@/components/ui/Icon';
 import { PageStack } from '@/components/ui/PageColumns';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { PasswordGate } from '@/components/ui/PasswordGate';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { SkeletonRows } from '@/components/ui/Skeleton';
@@ -20,6 +19,7 @@ import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { safeHref } from '@/lib/url';
 import { Facts } from '../components/Facts';
+import { MeHero } from '../components/FileSummary';
 import { PayDetailsSections } from '../components/PayDetailsSections';
 import { WorkOverview } from '../components/WorkOverview';
 import { CONTRACT_TONE, dayOf } from '../format';
@@ -69,7 +69,8 @@ export default function MyPayPage() {
 
   return (
     <PageStack>
-      <PageHeader title={t('me.title')} subtitle={t('me.subtitle')} />
+      <h1 className="sr-only">{t('me.title')}</h1>
+      <MeHero work={overview.work} />
       <FilterTabs
         label={t('profile.myTabs')}
         value={tab}
