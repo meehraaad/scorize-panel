@@ -31,6 +31,7 @@ import {
   type StaffFile,
 } from './api';
 import { Facts } from './components/Facts';
+import { FileAlerts, FileHero } from './components/FileSummary';
 import { MoveCard } from './components/MoveCard';
 import { PayDetailsSections } from './components/PayDetailsSections';
 import { WorkOverview } from './components/WorkOverview';
@@ -39,11 +40,7 @@ import { useAnswerText } from './onboarding/answerText';
 import { EMPTY_ANSWERS, type FieldKey } from './onboarding/fields';
 import { hrPath, planPath } from './paths';
 import { firstDayOf, payMonth, type PayMonth } from './pay/api';
-import {
-  staffOverviewQuery,
-  type ReportPeriod,
-  type StaffPayMonth,
-} from './profileApi';
+import { staffOverviewQuery, type ReportPeriod, type StaffPayMonth } from './profileApi';
 
 const dialogs = () => import('./components/FileDialogs');
 const InfoDialog = lazy(() => dialogs().then((module) => ({ default: module.InfoDialog })));
@@ -60,7 +57,8 @@ const AccessTab = lazy(() => import('./components/AccessTab'));
 // The slip sheet: opened from the Pay tab when editing a person's slip.
 const PersonSheet = lazy(() => import('./pay/components/PersonSheet'));
 
-type Tab = 'overview' | 'pay' | 'info' | 'form' | 'work' | 'documents' | 'moves' | 'history' | 'access';
+type Tab =
+  'overview' | 'pay' | 'info' | 'form' | 'work' | 'documents' | 'moves' | 'history' | 'access';
 /** HR-only file tabs (`form` only once Django serves onboarding). */
 const HR_TABS: readonly Tab[] = ON_SERVER.hrOnboarding
   ? ['info', 'form', 'work', 'documents', 'moves', 'history']
@@ -131,7 +129,10 @@ function PersonFile({ id }: { id: number }) {
   const opened = (useLocation().state as { tab?: Tab } | null)?.tab;
   const [tab, setTab] = useState<Tab>(() => {
     if (!fullFile || !canManage) return 'overview';
-    if (ON_SERVER.hrOnboarding && (opened === 'form' || fullFile.onboarding?.status === 'submitted'))
+    if (
+      ON_SERVER.hrOnboarding &&
+      (opened === 'form' || fullFile.onboarding?.status === 'submitted')
+    )
       return 'form';
     if (fullFile.moves.some((move) => move.status === 'open')) return 'moves';
     return 'info';
@@ -155,41 +156,74 @@ function PersonFile({ id }: { id: number }) {
   return (
     <PageStack>
       <BackLink to={hrPath('staff')}>{t('person.back')}</BackLink>
-      <PageHeader
-        // A file made before names were asked is named by the phone until its form is approved.
-        title={phoneName ? f.digits(record.name) : record.name}
-        subtitle={
-          <span className="flex flex-wrap items-center gap-2">
-            {sub && <span>{sub}</span>}
-            {pending && (
-              <Chip tone="neutral" small>
-                {t('onboarding.pending')}
-              </Chip>
-            )}
-            <Chip tone={STATE_TONE[record.state]} small dot>
-              {t(`state.${record.state}`)}
-            </Chip>
-          </span>
-        }
-        actions={
-          fullFile && canManage ? (
-            <>
-              <Button variant="outline" onClick={() => setOpen('info')}>
-                <Icon name="pen" size={16} />
-                {t('person.edit')}
-              </Button>
-              {fullFile.is_active && !leaving && (
-                <Button variant="danger" onClick={() => setOpen('exit')}>
-                  {t('person.exit')}
+      {fullFile && canManage ? (
+        <>
+          <FileHero
+            file={fullFile}
+            actions={
+              <>
+                <Button variant="light" onClick={() => setOpen('info')}>
+                  <Icon name="pen" size={16} />
+                  {t('person.edit')}
                 </Button>
+                {fullFile.is_active && !leaving && (
+                  <Button variant="onDark" onClick={() => setOpen('exit')}>
+                    {t('person.exit')}
+                  </Button>
+                )}
+                {!fullFile.is_active && (
+                  <Button variant="light" onClick={() => setOpen('return')}>
+                    {t('person.return')}
+                  </Button>
+                )}
+              </>
+            }
+          />
+          <FileAlerts
+            file={fullFile}
+            onAction={(to) => {
+              if (to === 'form' || to === 'moves') setTab(to);
+              else setOpen(to);
+            }}
+          />
+        </>
+      ) : (
+        <PageHeader
+          // A file made before names were asked is named by the phone until its form is approved.
+          title={phoneName ? f.digits(record.name) : record.name}
+          subtitle={
+            <span className="flex flex-wrap items-center gap-2">
+              {sub && <span>{sub}</span>}
+              {pending && (
+                <Chip tone="neutral" small>
+                  {t('onboarding.pending')}
+                </Chip>
               )}
-              {!fullFile.is_active && (
-                <Button onClick={() => setOpen('return')}>{t('person.return')}</Button>
-              )}
-            </>
-          ) : undefined
-        }
-      />
+              <Chip tone={STATE_TONE[record.state]} small dot>
+                {t(`state.${record.state}`)}
+              </Chip>
+            </span>
+          }
+          actions={
+            fullFile && canManage ? (
+              <>
+                <Button variant="outline" onClick={() => setOpen('info')}>
+                  <Icon name="pen" size={16} />
+                  {t('person.edit')}
+                </Button>
+                {fullFile.is_active && !leaving && (
+                  <Button variant="danger" onClick={() => setOpen('exit')}>
+                    {t('person.exit')}
+                  </Button>
+                )}
+                {!fullFile.is_active && (
+                  <Button onClick={() => setOpen('return')}>{t('person.return')}</Button>
+                )}
+              </>
+            ) : undefined
+          }
+        />
+      )}
       <FilterTabs
         label={t('person.tabs')}
         value={tab}
@@ -362,7 +396,9 @@ function ProfilePayTab({
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <span className="font-semibold">{kpi.name}</span>
                   <span className="font-bold" dir="auto">
-                    {kpi.detail ? `${f.number(kpi.detail.value)} ${kpi.unit}`.trim() : t('me.noValue')}
+                    {kpi.detail
+                      ? `${f.number(kpi.detail.value)} ${kpi.unit}`.trim()
+                      : t('me.noValue')}
                   </span>
                 </div>
                 {kpi.detail?.part != null && (
@@ -412,7 +448,7 @@ function InfoTab({ file }: { file: StaffFile }) {
   const date = (value: string | null) => (value ? f.date(dayOf(value)) : '');
   const latin = (value: string | null) => (value ? <bdi dir="ltr">{f.digits(value)}</bdi> : '');
   return (
-    <>
+    <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
       <SectionCard id="hr-person" title={t('person.personal')}>
         <Facts
           label={t('person.personal')}
@@ -454,8 +490,12 @@ function InfoTab({ file }: { file: StaffFile }) {
           ]}
         />
       </SectionCard>
-      {file.personal && <PersonalCard personal={file.personal} />}
-    </>
+      {file.personal && (
+        <div className="lg:col-span-2">
+          <PersonalCard personal={file.personal} />
+        </div>
+      )}
+    </div>
   );
 }
 

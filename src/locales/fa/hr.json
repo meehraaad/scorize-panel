@@ -895,7 +895,14 @@
     "slipDraft": "تا پرداخت، اگر اعتراضی پذیرفته شود ممکن است عوض شود.",
     "slipPaid": "پرداخت‌شده",
     "slipShown": "پیش از پرداخت",
-    "afterTax": "مساعده و کسرهای دیگر"
+    "afterTax": "مساعده و کسرهای دیگر",
+    "goals": "هدف‌های رسیده",
+    "goalsOf": "{{n}} از {{total}}",
+    "reward": "پاداش",
+    "penalty": "کسر",
+    "zero": "ندارد",
+    "netLater": "بعد از بستن ماه",
+    "reached": "رسیده"
   },
   "onboarding": {
     "title": "فرم اطلاعات فردی",
@@ -1307,6 +1314,51 @@
         "waitingReview": "منتظر بررسی",
         "completed": "تکمیل‌شده"
       }
+    }
+  },
+  "summary": {
+    "label": "خلاصه‌ی پرونده",
+    "contact": "راه‌های تماس",
+    "tenure": "سابقه",
+    "newHere": "تازه آمده",
+    "none": "ثبت نشده",
+    "years_one": "{{n}} سال",
+    "years_other": "{{n}} سال",
+    "months_one": "{{n}} ماه",
+    "months_other": "{{n}} ماه",
+    "and": " و ",
+    "since": "از {{day}}",
+    "contract": "قرارداد",
+    "noContract": "بدون قرارداد",
+    "noEnd": "بدون تاریخ پایان",
+    "ended": "تمام شده در {{day}}",
+    "until_one": "تا {{day}} · {{n}} روز مانده",
+    "until_other": "تا {{day}} · {{n}} روز مانده",
+    "salary": "حقوق ماهانه",
+    "insured": "با بیمه",
+    "notInsured": "بدون بیمه",
+    "manager": "مدیر مستقیم",
+    "attention": "نیاز به توجه",
+    "allGood": "پرونده کامل است و چیزی منتظر شما نیست.",
+    "alert": {
+      "formToReview": "فرم اطلاعات فردی را فرستاده و منتظر بررسی شماست.",
+      "review": "بررسی فرم",
+      "entry": "چک‌لیست استخدام: {{done}} از {{total}} مرحله · شروع {{day}}",
+      "exit": "چک‌لیست جدایی: {{done}} از {{total}} مرحله · آخرین روز {{day}}",
+      "checklist": "چک‌لیست",
+      "noContract": "قراردادی ثبت نشده.",
+      "contractEnded_one": "قرارداد {{n}} روز است که تمام شده.",
+      "contractEnded_other": "قرارداد {{n}} روز است که تمام شده.",
+      "contractEnding_one": "قرارداد {{n}} روز دیگر تمام می‌شود.",
+      "contractEnding_other": "قرارداد {{n}} روز دیگر تمام می‌شود.",
+      "trialEnding_one": "دوره‌ی آزمایشی {{n}} روز دیگر تمام می‌شود.",
+      "trialEnding_other": "دوره‌ی آزمایشی {{n}} روز دیگر تمام می‌شود.",
+      "noSalary": "حقوق پایه ثبت نشده.",
+      "missingInfo_one": "{{n}} مورد از مشخصات اصلی خالی است.",
+      "missingInfo_other": "{{n}} مورد از مشخصات اصلی خالی است.",
+      "birthday_one": "{{n}} روز دیگر تولدش است.",
+      "birthday_other": "{{n}} روز دیگر تولدش است.",
+      "birthdayToday": "امروز تولدش است."
     }
   }
 }
