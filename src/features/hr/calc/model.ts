@@ -1,0 +1,156 @@
+import type { MyMonth } from '../me/api';
+import type { PayRule, SlipLine } from '../pay/api';
+
+/**
+ * One month's pay worked out step by step («حقوق و محاسبه»), from the same month Django sends to
+ * «من» and to the staff page (lang `api/hr/v1/me.py` `my_month`). The panel decides nothing: every
+ * amount is Django's; this only groups them so the five steps add up to the net on the page.
+ */
+export interface CalcKpi {
+  id: number;
+  name: string;
+  direction: 'higher' | 'lower';
+  target: number;
+  worst: number | null;
+  unit: string;
+  trial: boolean;
+  value: number | null;
+  /** This KPI's score for the month (0–100+), Django's. */
+  part: number | null;
+  /** Its share of the month's score, in percent (0 for a trial KPI). */
+  share: number;
+  /** What it adds to the score: part × share. */
+  adds: number | null;
+}
+
+export interface CalcRule {
+  key: string;
+  name: string;
+  effect: 'reward' | 'penalty';
+  /** The rule itself, when Django sends it (then its sentence and a 0 month are shown too). */
+  rule: (PayRule & { month_amount?: number | null }) | null;
+  /** The month's amount: + reward, − penalty. null: not worked out yet. */
+  amount: number | null;
+  /** The value the rule read this month («۹۳٫۸»), or a calculator's note. */
+  detail: string;
+  trial: boolean;
+}
+
+export interface Calc {
+  kpis: CalcKpi[];
+  score: number | null;
+  rewards: CalcRule[];
+  penalties: CalcRule[];
+  /** Lines added by hand: before tax (overtime, a bonus, a correction) and after (an advance…). */
+  handBefore: SlipLine[];
+  handAfter: SlipLine[];
+  /** null until the month's slip is shown. */
+  totals: {
+    base: number;
+    official: number | null;
+    kpiBonus: number;
+    plus: number;
+    minus: number;
+    gross: number;
+    insurance: number;
+    tax: number;
+    after: number;
+    net: number;
+  } | null;
+}
+
+const AFTER_TAX = new Set(['advance', 'deduction', 'loan']);
+
+/** The extra fields a newer Django adds to the month (optional until it ships). */
+export interface CalcExtras {
+  rules?: (PayRule & { month_amount: number | null })[];
+  kpi_bonus?: { percent: number; amount: number | null } | null;
+  insurance_percent?: number | null;
+}
+
+export function workOut(data: MyMonth & CalcExtras): Calc {
+  const counted = data.kpis.filter((kpi) => !kpi.trial);
+  const weights = counted.reduce((sum, kpi) => sum + kpi.weight, 0) || 1;
+  const kpis: CalcKpi[] = data.kpis.map((kpi) => {
+    const share = kpi.trial ? 0 : (kpi.weight / weights) * 100;
+    const part = kpi.detail?.part ?? null;
+    return {
+      id: kpi.id,
+      name: kpi.name,
+      direction: kpi.direction,
+      target: kpi.target,
+      worst: kpi.worst,
+      unit: kpi.unit,
+      trial: kpi.trial,
+      value: kpi.detail?.value ?? null,
+      part,
+      share,
+      adds: part === null || kpi.trial ? null : (part * share) / 100,
+    };
+  });
+
+  const ruleLines = data.lines.filter((line) => (line.kind ?? 'rule') === 'rule');
+  const used = new Set<SlipLine>();
+  const fromRule = (rule: PayRule & { month_amount?: number | null }): CalcRule => {
+    const line = ruleLines.find((row) => !used.has(row) && row.label === rule.name);
+    if (line) used.add(line);
+    return {
+      key: `rule-${String(rule.id)}`,
+      name: rule.name,
+      effect: rule.effect,
+      rule,
+      amount: line ? line.amount : (rule.month_amount ?? (data.slip ? 0 : null)),
+      detail: line?.detail ?? '',
+      trial: rule.trial,
+    };
+  };
+  const listed = (data.rules ?? []).map(fromRule);
+  // Lines no listed rule explains (every line, until Django sends the rules; the penalty cap).
+  const rest: CalcRule[] = ruleLines
+    .filter((line) => !used.has(line))
+    .map((line, index) => ({
+      key: `line-${String(index)}`,
+      name: line.label,
+      effect: line.amount < 0 ? 'penalty' : 'reward',
+      rule: null,
+      amount: line.amount,
+      detail: line.detail,
+      trial: line.trial,
+    }));
+  const all = [...listed, ...rest];
+
+  const handBefore = data.lines.filter(
+    (line) => (line.kind ?? 'rule') !== 'rule' && !AFTER_TAX.has(line.kind ?? ''),
+  );
+  const handAfter = data.lines.filter((line) => AFTER_TAX.has(line.kind ?? ''));
+
+  let totals: Calc['totals'] = null;
+  if (data.slip) {
+    const slip = data.slip;
+    const paidLines = [...ruleLines, ...handBefore].filter((line) => !line.trial);
+    const minus = -paidLines.filter((line) => line.amount < 0).reduce((s, l) => s + l.amount, 0);
+    const plus = slip.gross - slip.base + minus;
+    totals = {
+      base: slip.base,
+      official: (slip as { official?: number | null }).official ?? null,
+      kpiBonus: slip.kpi_bonus,
+      plus,
+      minus,
+      gross: slip.gross,
+      insurance: slip.insurance,
+      tax: slip.tax,
+      after: slip.after_tax + slip.deduction,
+      net: slip.net,
+    };
+  }
+
+  return {
+    kpis,
+    score: data.score,
+    rewards: all.filter((row) => row.effect === 'reward'),
+    penalties: all.filter((row) => row.effect === 'penalty'),
+    handBefore,
+    handAfter,
+    totals,
+  };
+}

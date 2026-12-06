@@ -381,7 +381,7 @@ describe('HR panel', () => {
     expect(await screen.findByRole('heading', { name: 'علی رضایی', level: 1 })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'گزارش کار' }));
     expect(await screen.findByRole('region', { name: 'گزارش فروش' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'حقوق و KPI' }));
+    await user.click(screen.getByRole('button', { name: 'حقوق و محاسبه' }));
     expect(await screen.findByRole('region', { name: 'حقوق و مزایا' })).toBeInTheDocument();
   });
 
@@ -396,6 +396,6 @@ describe('HR panel', () => {
     expect(await screen.findByRole('heading', { name: 'علی رضایی', level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'ویرایش مشخصات' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'گزارش کار' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'حقوق و KPI' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'حقوق و محاسبه' })).toBeInTheDocument();
   });
 });

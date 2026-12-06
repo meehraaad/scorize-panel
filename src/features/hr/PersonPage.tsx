@@ -12,7 +12,6 @@ import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { ProgressBar } from '@/components/ui/Progress';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { STAFF_ACCESS_PERMISSION } from '@/lib/access/api';
@@ -34,6 +33,7 @@ import { Facts } from './components/Facts';
 import { FileAlerts, FileHero } from './components/FileSummary';
 import { MoveCard } from './components/MoveCard';
 import { PayDetailsSections } from './components/PayDetailsSections';
+import { PayCalculation } from './calc/PayCalculation';
 import { WorkOverview } from './components/WorkOverview';
 import { CONTRACT_TONE, STATE_TONE, dayOf, isPhoneName, waitsForForm } from './format';
 import { useAnswerText } from './onboarding/answerText';
@@ -246,6 +246,8 @@ function PersonFile({ id }: { id: number }) {
           month={payPeriod}
           shift={payShift}
           onShift={setPayShift}
+          person={record.name.split(' ')[0] ?? record.name}
+          positionName={record.position?.name ?? null}
         />
       )}
       {tab === 'info' && fullFile && <InfoTab file={fullFile} />}
@@ -334,16 +336,19 @@ function ProfilePayTab({
   month,
   shift,
   onShift,
+  person,
+  positionName,
 }: {
   payData: StaffPayMonth;
   month: PayMonth;
   shift: number;
   onShift: (nextShift: number) => void;
+  person: string;
+  positionName: string | null;
 }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
   const [sheetOpen, setSheetOpen] = useState(false);
-  const toman = (amount: number) => t('toman', { amount: f.number(amount) });
   const kpisMap = new Map(payData.results.kpis.map((kpi) => [kpi.id, kpi]));
   const resultRow = payData.results.rows[0];
 
@@ -373,56 +378,15 @@ function ProfilePayTab({
         )}
       </div>
 
-      {payData.kpis.length > 0 && (
-        <SectionCard
-          id="profile-kpis"
-          variant="panel"
-          size="lg"
-          title={t('me.kpis')}
-          badge={
-            payData.score !== null ? (
-              <Chip tone="primary" small>
-                {t('me.scoreOf', { n: f.number(Math.round(payData.score)) })}
-              </Chip>
-            ) : undefined
-          }
-        >
-          <ul className="m-0 flex list-none flex-col p-0">
-            {payData.kpis.map((kpi) => (
-              <li
-                key={kpi.id}
-                className="flex flex-col gap-1.5 border-t border-hair py-2.5 first:border-t-0 first:pt-0"
-              >
-                <div className="flex items-center justify-between gap-2 text-sm">
-                  <span className="font-semibold">{kpi.name}</span>
-                  <span className="font-bold" dir="auto">
-                    {kpi.detail
-                      ? `${f.number(kpi.detail.value)} ${kpi.unit}`.trim()
-                      : t('me.noValue')}
-                  </span>
-                </div>
-                {kpi.detail?.part != null && (
-                  <ProgressBar
-                    value={Math.min(kpi.detail.part, 100)}
-                    tone={kpi.detail.part >= 100 ? 'good' : 'primary'}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
+      {payData.worked || payData.kpis.length > 0 ? (
+        <PayCalculation data={payData} person={person} positionName={positionName} />
+      ) : (
+        <EmptyState variant="card" title={t('me.none')}>
+          {t('me.noneHint')}
+        </EmptyState>
       )}
 
       <PayDetailsSections data={payData} />
-
-      {payData.slip && (
-        <SectionCard id="profile-slip" variant="panel" size="lg" title={t('me.slip')}>
-          <div className="flex items-center justify-between rounded-2xl bg-tint px-4 py-3 text-primary-text">
-            <span className="font-bold">{t('pay.slip.net')}</span>
-            <span className="text-lg font-bold">{toman(payData.slip.net)}</span>
-          </div>
-        </SectionCard>
-      )}
 
       {sheetOpen && payData.payroll_slip && (
         <Suspense fallback={null}>

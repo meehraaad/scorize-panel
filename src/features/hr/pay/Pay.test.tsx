@@ -184,7 +184,7 @@ describe('HR pay and KPIs', () => {
     // The person (the mocks show «من» as Ali) opens Pay tab and objects to a value.
     await user.click(screen.getByRole('button', { name: 'حساب کاربری' }));
     await user.click(await screen.findByRole('link', { name: 'حساب کاربری' }));
-    await user.click(await screen.findByRole('button', { name: 'حقوق و KPI' }));
+    await user.click(await screen.findByRole('button', { name: 'حقوق و محاسبه' }));
     await user.type(await screen.findByLabelText('رمز عبور'), 'password123');
     await user.click(screen.getByRole('button', { name: 'باز کردن' }));
     const calls = await screen.findByText('تماس موفق');
@@ -239,7 +239,7 @@ describe('HR pay and KPIs', () => {
     renderApp('/me');
     // Work overview opens immediately without password
     expect(await screen.findByRole('region', { name: 'گزارش فروش' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'حقوق و KPI' }));
+    await user.click(screen.getByRole('button', { name: 'حقوق و محاسبه' }));
     await user.type(await screen.findByLabelText('رمز عبور'), 'wrong');
     await user.click(screen.getByRole('button', { name: 'باز کردن' }));
     expect(await screen.findByText('رمز عبور درست نیست.')).toBeInTheDocument();
