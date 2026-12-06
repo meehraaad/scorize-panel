@@ -74,7 +74,7 @@ export default function MyPayPage() {
         label={t('profile.myTabs')}
         value={tab}
         onChange={setTab}
-        options={ME_TABS.map((value) => ({ value, label: t(`person.tab.${value}`) }))}
+        options={ME_TABS.map((value) => ({ value, label: t(`me.tab.${value}`) }))}
       />
       {tab === 'overview' && (
         <div className="flex flex-col gap-4">
@@ -96,7 +96,7 @@ export default function MyPayPage() {
         (!opened ? (
           <PasswordGate
             id="me-lock"
-            title={t('person.tab.pay')}
+            title={t('me.tab.pay')}
             subtitle={t('me.lockHint')}
             submit={t('me.unlock')}
             pending={unlock.isPending}
