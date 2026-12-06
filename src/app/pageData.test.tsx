@@ -29,6 +29,7 @@ vi.mock('@/lib/applicant/onServer', async (original) => {
       customerTags: true,
       mailServers: true,
       clientServices: true,
+      contractsPage: true,
       officeHours: true,
       phoneTeams: true,
       phoneExtensions: true,
