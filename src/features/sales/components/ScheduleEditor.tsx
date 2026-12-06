@@ -36,6 +36,7 @@ export function ScheduleEditor({
   const f = useFormat();
   const s = useSalesFormat();
   const money = (value: number) => s.exact(value, currency);
+  const unit = f.amountParts(1, currency, t('payments.invoice.toman')).unit;
   const sum = scheduleTotal(schedule);
   const gap = total - sum;
 
@@ -92,7 +93,7 @@ export function ScheduleEditor({
                   />
                 )}
                 <AmountField
-                  label={t('offer.schedule.amount')}
+                  label={t('offer.schedule.amount', { unit })}
                   hint={row.amount ? money(row.amount) : undefined}
                   value={row.amount || null}
                   onChange={(amount) => change(index, { amount: amount ?? 0 })}

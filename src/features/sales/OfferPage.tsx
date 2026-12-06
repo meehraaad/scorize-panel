@@ -299,21 +299,38 @@ function OfferForm({
     (options.min_amount !== null && total < options.min_amount) ||
     (options.max_amount !== null && total > options.max_amount);
   const needsManager = offer.discount > options.approval_above || outsideRange;
+  const rangeText = [
+    options.min_amount !== null && money(options.min_amount),
+    options.max_amount !== null && money(options.max_amount),
+  ]
+    .filter(Boolean)
+    .join(' – ');
   const rowsDone = (free || scheduleComplete(schedule)) && clausesComplete(offer.clauses);
   const kinds = options.templates.length > 1;
   const addsUp = scheduleTotal(schedule) === total;
   // Every blank filled before it goes to the customer or the manager (S69).
   const filled = options.variables.every((row) => (offer.variables[row.name] ?? '').trim() !== '');
-  const valid =
-    (listed
-      ? listed.price !== null && chosenServices.some((key) => key !== 'writing')
-      : offer.features.length > 0) &&
-    offer.countries.length > 0 &&
-    offer.applies >= options.min_applies &&
-    offer.applies <= options.max_applies &&
-    rowsDone &&
-    addsUp &&
-    filled;
+  const blockers: string[] = [];
+  if (listed && listed.price === null) blockers.push(t('offer.service.noPrice'));
+  if (
+    (listed ? !chosenServices.some((key) => key !== 'writing') : offer.features.length === 0) ||
+    offer.countries.length === 0
+  ) {
+    blockers.push(t('offer.incomplete'));
+  }
+  if (offer.applies < options.min_applies || offer.applies > options.max_applies) {
+    blockers.push(
+      t('offer.appliesRange', {
+        min: f.number(options.min_applies),
+        max: f.number(options.max_applies),
+      }),
+    );
+  }
+  if (!free && !scheduleComplete(schedule)) blockers.push(t('offer.schedule.incomplete'));
+  else if (!addsUp) blockers.push(t('offer.schedule.mismatch'));
+  if (!clausesComplete(offer.clauses)) blockers.push(t('offer.clauses.incomplete'));
+  if (!filled) blockers.push(t('offer.variables.incomplete'));
+  const valid = blockers.length === 0;
   const names = listed
     ? f.list(
         listed.services.filter((row) => chosenServices.includes(row.key)).map((row) => row.name),
@@ -583,16 +600,7 @@ function OfferForm({
                   </Notice>
                 )}
                 {outsideRange && (
-                  <Notice tone="info">
-                    {t('offer.amountManager', {
-                      range: [
-                        options.min_amount !== null && money(options.min_amount),
-                        options.max_amount !== null && money(options.max_amount),
-                      ]
-                        .filter(Boolean)
-                        .join(' – '),
-                    })}
-                  </Notice>
+                  <Notice tone="info">{t('offer.amountManager', { range: rangeText })}</Notice>
                 )}
                 {free ? (
                   <Notice tone="info">{t('offer.free')}</Notice>
@@ -608,41 +616,55 @@ function OfferForm({
             )}
 
             {step === 3 && (
-              <SectionCard
-                id="offer-clauses"
-                variant="panel"
-                size="lg"
-                title={t('offer.textTitle')}
-              >
-                {options.variables.length > 0 && (
-                  <fieldset className="m-0 flex flex-col gap-3 rounded-2xl border-0 bg-canvas p-4">
-                    <legend className="float-start mb-1 p-0 text-sm font-bold">
-                      {t('offer.variables.title')}
-                    </legend>
-                    <p className="m-0 text-[13px] leading-6 text-text-2">
-                      {t('offer.variables.hint')}
-                    </p>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {options.variables.map((row) => (
-                        <TextField
-                          key={row.name}
-                          label={row.name}
-                          value={offer.variables[row.name] ?? ''}
-                          onChange={(event) =>
-                            set('variables', { ...offer.variables, [row.name]: event.target.value })
-                          }
-                        />
-                      ))}
-                    </div>
-                  </fieldset>
-                )}
-                <ClauseEditor
-                  standard={options.clauses}
-                  edits={offer.clauses}
-                  onChange={(edits) => set('clauses', edits)}
-                  values={offer.variables}
-                />
-              </SectionCard>
+              <>
+                <div className="sticky top-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-card-sm border border-hair bg-surface px-4 py-3 shadow-panel lg:px-5">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-sm font-semibold">{t('offer.previewBanner.title')}</span>
+                    <span className="text-xs text-text-2">{t('offer.previewBanner.hint')}</span>
+                  </div>
+                  <Button variant="outline" onClick={() => setBig(true)}>
+                    {t('offer.previewBanner.open')}
+                  </Button>
+                </div>
+                <SectionCard
+                  id="offer-clauses"
+                  variant="panel"
+                  size="lg"
+                  title={t('offer.textTitle')}
+                >
+                  {options.variables.length > 0 && (
+                    <fieldset className="m-0 flex flex-col gap-3 rounded-2xl border-0 bg-canvas p-4">
+                      <legend className="float-start mb-1 p-0 text-sm font-bold">
+                        {t('offer.variables.title')}
+                      </legend>
+                      <p className="m-0 text-[13px] leading-6 text-text-2">
+                        {t('offer.variables.hint')}
+                      </p>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {options.variables.map((row) => (
+                          <TextField
+                            key={row.name}
+                            label={row.name}
+                            value={offer.variables[row.name] ?? ''}
+                            onChange={(event) =>
+                              set('variables', {
+                                ...offer.variables,
+                                [row.name]: event.target.value,
+                              })
+                            }
+                          />
+                        ))}
+                      </div>
+                    </fieldset>
+                  )}
+                  <ClauseEditor
+                    standard={options.clauses}
+                    edits={offer.clauses}
+                    onChange={(edits) => set('clauses', edits)}
+                    values={offer.variables}
+                  />
+                </SectionCard>
+              </>
             )}
 
             {step === 4 && (
@@ -671,6 +693,39 @@ function OfferForm({
                     onChange={(event) => set('manager_note', event.target.value)}
                   />
                 </SectionCard>
+                {!valid ? (
+                  <Notice tone="warn">
+                    {blockers.length === 1 ? (
+                      blockers[0]
+                    ) : (
+                      <div className="flex flex-col gap-1">
+                        <span className="font-semibold">{t('offer.cantSend')}</span>
+                        <ul className="m-0 flex list-disc flex-col gap-0.5 ps-5">
+                          {blockers.map((reason) => (
+                            <li key={reason}>{reason}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </Notice>
+                ) : (
+                  needsManager && (
+                    <Notice tone="info">
+                      <div className="flex flex-col gap-1">
+                        {offer.discount > options.approval_above && (
+                          <span>
+                            {t('offer.managerNeeded', {
+                              n: s.percent(options.approval_above / 100),
+                            })}
+                          </span>
+                        )}
+                        {outsideRange && (
+                          <span>{t('offer.amountManager', { range: rangeText })}</span>
+                        )}
+                      </div>
+                    </Notice>
+                  )
+                )}
               </>
             )}
 
@@ -749,18 +804,8 @@ function OfferForm({
               >
                 {t('offer.save')}
               </Button>
-              {!valid && (
-                <span className="text-xs text-text-2">
-                  {!clausesComplete(offer.clauses)
-                    ? t('offer.clauses.incomplete')
-                    : !filled
-                      ? t('offer.variables.incomplete')
-                      : !rowsDone
-                        ? t('offer.schedule.incomplete')
-                        : !addsUp
-                          ? t('offer.schedule.mismatch')
-                          : t('offer.incomplete')}
-                </span>
+              {step !== STEPS.length && blockers.length > 0 && (
+                <span className="text-xs text-text-2">{blockers[0]}</span>
               )}
             </div>
           </>
