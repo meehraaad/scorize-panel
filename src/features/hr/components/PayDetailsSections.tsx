@@ -26,10 +26,7 @@ export function PayDetailsSections({ data }: { data: MyMonth }) {
           <Facts
             label={t('person.pay')}
             rows={[
-              [
-                t('person.salary'),
-                compensation.salary !== null ? toman(compensation.salary) : '',
-              ],
+              [t('person.salary'), compensation.salary !== null ? toman(compensation.salary) : ''],
               [t('person.insurance'), t(compensation.has_insurance ? 'yes' : 'no')],
               [t('person.commission'), compensation.commission],
             ]}
@@ -37,7 +34,12 @@ export function PayDetailsSections({ data }: { data: MyMonth }) {
         </SectionCard>
       )}
       {hasTeamMoney && (
-        <SectionCard id="pay-team-money" variant="panel" size="lg" title={t('profile.teamMoney.title')}>
+        <SectionCard
+          id="pay-team-money"
+          variant="panel"
+          size="lg"
+          title={t('profile.teamMoney.title')}
+        >
           <dl className="m-0 flex flex-col">
             {teamMoney.sales_commission > 0 && (
               <div className="flex items-center justify-between gap-3 border-t border-hair py-2 first:border-t-0">

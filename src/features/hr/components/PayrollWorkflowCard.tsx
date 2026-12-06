@@ -42,7 +42,8 @@ interface Missing {
 type Step = 0 | 1 | 2;
 const STATES = ['check', 'shown', 'paid'] as const;
 
-export const slipRewards = (slip: Slip) => slip.rewards_total ?? Math.max(slip.gross - slip.base, 0);
+export const slipRewards = (slip: Slip) =>
+  slip.rewards_total ?? Math.max(slip.gross - slip.base, 0);
 export const slipDeductions = (slip: Slip) =>
   slip.deductions_total ?? slip.insurance + slip.tax + slip.deduction + slip.after_tax;
 
@@ -161,13 +162,19 @@ export function PayrollWorkflowCard({
         </div>
         <dl className="m-0 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {stats.map((stat) => (
-            <div key={stat.key} className="flex flex-col gap-1 rounded-2xl bg-hero-raised px-4 py-3">
+            <div
+              key={stat.key}
+              className="flex flex-col gap-1 rounded-2xl bg-hero-raised px-4 py-3"
+            >
               <dt className="text-[13px] text-on-hero-2">{stat.label}</dt>
               <dd className="m-0 text-[22px] font-extrabold tabular-nums">{stat.value}</dd>
             </div>
           ))}
         </dl>
-        <ol aria-label={t('pay.month.steps')} className="m-0 grid list-none gap-2 p-0 sm:grid-cols-3">
+        <ol
+          aria-label={t('pay.month.steps')}
+          className="m-0 grid list-none gap-2 p-0 sm:grid-cols-3"
+        >
           {steps.map((item, index) => (
             <li
               key={item.key}

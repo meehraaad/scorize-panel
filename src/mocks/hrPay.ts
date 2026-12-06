@@ -22,7 +22,7 @@ import type {
   WriterRate,
 } from '@/features/hr/pay/api';
 import { payMonth } from '@/features/hr/pay/api';
-import { hrAllowed, payStaff } from './hr';
+import { formsToReview, hrAllowed, payStaff } from './hr';
 import { forbidden, notFound, storage } from './session';
 
 /**
@@ -1215,7 +1215,7 @@ export const hrPayHandlers = [
         trial: 1,
         joining: 1,
         leaving: 0,
-        forms_to_review: 0,
+        forms_to_review: formsToReview(),
         ending_soon: 1,
       },
       tasks: { open: 16, overdue: 4, today: 3, done: 18, on_time: 85, on_time_before: 80 },
@@ -1314,9 +1314,7 @@ export const hrPayHandlers = [
             }
           : {},
       attendance: { worked_hours: 40, late_days: 0, absent_days: 0, present_today: 1 },
-      task_items: [
-        { id: 1, text: 'پیگیری لید', due: todayStr, done: false },
-      ],
+      task_items: [{ id: 1, text: 'پیگیری لید', due: todayStr, done: false }],
       pay:
         url.searchParams.get('include_pay') === '0'
           ? undefined

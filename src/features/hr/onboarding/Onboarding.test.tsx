@@ -173,12 +173,10 @@ describe('new-hire form', () => {
     mockSubmittedForm(BAHAR_FILE);
     loginAs(AMIR);
     renderApp('/hr/staff');
-    const list = await screen.findByRole('list', { name: 'کارکنان' });
+    const list = await screen.findByRole('table', { name: 'کارکنان' });
     expect(within(list).getByText('فرم در انتظار بررسی')).toBeInTheDocument();
-    cleanup();
-    renderApp('/hr');
-    const counts = await screen.findByRole('region', { name: 'شمار کارکنان' });
-    expect(within(counts).getByText('فرم‌های در انتظار بررسی')).toBeInTheDocument();
+    // The staff page's headcount chips carry the count too (the day page no longer does).
+    expect(await screen.findByText(/فرم‌های در انتظار بررسی/)).toBeInTheDocument();
   });
 
   it('lets HR approve a sent form into the staff file', async () => {
