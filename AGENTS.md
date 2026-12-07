@@ -90,6 +90,13 @@ versions V6/V7 for the applicant panel.
 - **Links from API data** go through `safeHref()` (`src/lib/url.ts`). The CSP (`security-headers.conf`)
   allows no inline scripts except the hashed boot script in `index.html`.
 
+## Git flow (read `docs/git-flow.md`; same rules in lang and scorize-panel)
+
+- **Branch** from the latest `origin/test`: `git fetch origin && git switch -c <type>/<area>-<slug> origin/test --no-track`. `type` is one of `feat|fix|perf|refactor|docs|chore|test|hotfix`. Lowercase kebab-case, e.g. `feat/finance-sms-setup`. No agent prefixes (`codex/`, `feature/`, `merge/`): the agent goes in the commit trailer and the PR body. Claude cloud sessions keep the `claude/*` branch they were given. Work that spans both repos uses the same branch name in each.
+- **PR** always into `test`, never into prod (`master` in lang, `main` in the panel), never into another branch. The title is a Conventional Commit (`feat(finance): …`). Keep the branch current by merging `origin/test` into it: no rebase, no force-push.
+- **Merge** with a merge commit, only when CI is green (the panel: `check` + `branch-rules`; lang: `branch-rules` + full pytest compared with an `origin/test` baseline), then delete the branch remotely and locally (`gh pr merge <n> --merge --delete-branch`).
+- **Release** (`test` → prod) only when the owner says go. **Hotfix**: `hotfix/<slug>` from prod, PR into prod, then the same branch into `test`.
+
 ## Commands
 
 `pnpm dev` (proxy to Django on :8000) · `pnpm lint` · `pnpm typecheck` ·

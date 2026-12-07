@@ -1,0 +1,44 @@
+# The git flow's naming and target rules (docs/git-flow.md), checked on every pull request.
+# The same file is in lang and scorize-panel. Branch protection waits on the job name `branch-rules`.
+name: Branch rules
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  branch-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch name, target and title
+        env:
+          HEAD: ${{ github.head_ref }}
+          BASE: ${{ github.base_ref }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          work='^(feat|fix|perf|refactor|docs|chore|test|hotfix)/[a-z0-9]+(-[a-z0-9]+)*$'
+          title_re='^(feat|fix|perf|refactor|docs|chore|test|build|ci|style|revert)(\([a-z0-9._/-]+\))?!?: .+'
+          fail() { echo "::error::$1 See docs/git-flow.md."; exit 1; }
+
+          case "$BASE" in
+            test)
+              [[ "$HEAD" =~ $work || "$HEAD" == claude/* || "$HEAD" == dependabot/* ]] \
+                || fail "Branch '$HEAD' doesn't follow <type>/<area>-<slug> (e.g. feat/finance-sms-setup)."
+              ;;
+            master|main)
+              [[ "$HEAD" == test || "$HEAD" == hotfix/* || "$HEAD" == dependabot/* ]] \
+                || fail "Only test, hotfix/* and dependabot/* may target $BASE; open the PR into test."
+              ;;
+            *)
+              fail "PRs go into test (or prod for releases and hotfixes), not into '$BASE'."
+              ;;
+          esac
+
+          # Releases (test → prod) and Dependabot keep their own titles.
+          if [[ "$HEAD" != test && "$HEAD" != dependabot/* ]]; then
+            [[ "$TITLE" =~ $title_re ]] \
+              || fail "PR title must be a Conventional Commit, e.g. 'feat(finance): bank SMS setup'."
+          fi
+          echo "OK: $HEAD → $BASE"
