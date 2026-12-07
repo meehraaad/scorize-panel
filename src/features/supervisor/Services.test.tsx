@@ -129,6 +129,32 @@ describe('client services (SVC2)', () => {
     expect(within(list).queryByText(/ویزا/)).toBeNull();
   });
 
+  it('shows each domain on the map and adds a person to one', async () => {
+    const user = userEvent.setup();
+    renderApp('/executive/manager/scopes');
+    const map = await screen.findByRole('region', { name: 'نقشه‌ی دامنه‌ها' });
+    // Sara's visas: open, nobody owns them, and nobody covers the domain yet.
+    const visa = within(map).getByRole('button', {
+      name: /^ویزا · کانادا: ۱ خدمت باز، ۱ بی‌مسئول، ۰ نفر$/,
+    });
+    await user.click(visa);
+    expect(visa).toHaveAttribute('aria-pressed', 'true');
+    const domain = within(map).getByRole('region', { name: 'ویزا · کانادا' });
+    expect(within(domain).getByText('هنوز کسی دقیقاً در این دامنه نیست.')).toBeInTheDocument();
+    await user.selectOptions(
+      within(domain).getByRole('combobox', { name: 'افزودن به این دامنه' }),
+      'نگار صادقی',
+    );
+    await user.click(within(domain).getByRole('button', { name: 'افزودن' }));
+    expect(
+      await toasts().findByText('محدوده‌ی ویزا · کانادا به نگار صادقی داده شد.'),
+    ).toBeInTheDocument();
+    expect(await within(domain).findByText('نگار صادقی')).toBeInTheDocument();
+    expect(
+      within(map).getByRole('button', { name: /^ویزا · کانادا: .*، ۱ نفر$/ }),
+    ).toBeInTheDocument();
+  });
+
   it('gives a supervisor a scope until nothing differs from today (SVC5)', async () => {
     const user = userEvent.setup();
     renderApp('/executive/manager/scopes');
