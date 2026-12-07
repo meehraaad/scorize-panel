@@ -791,6 +791,9 @@ describe('sales report', () => {
     expect(screen.queryByText('ماه قبل را ببینید')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'نمایش همهٔ منابع' }));
     expect(router.state.location.search).toBe('');
+    // Let that view's report arrive here: left in flight, a slow runner answered it during the
+    // next test, which counts every request (F09 saw a stray `period=month`).
+    expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
   });
 
   it('checks a custom range’s days before asking lang (F09)', async () => {
