@@ -36,8 +36,8 @@ jobs:
               ;;
           esac
 
-          # Releases (test → prod) and Dependabot keep their own titles.
-          if [[ "$HEAD" != test && "$HEAD" != dependabot/* ]]; then
+          # Releases (test → prod), Dependabot and Claude cloud (claude/*) keep their own titles.
+          if [[ "$HEAD" != test && "$HEAD" != dependabot/* && "$HEAD" != claude/* ]]; then
             [[ "$TITLE" =~ $title_re ]] \
               || fail "PR title must be a Conventional Commit, e.g. 'feat(finance): bank SMS setup'."
           fi
