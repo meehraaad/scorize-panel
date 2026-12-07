@@ -139,10 +139,10 @@ import { gzipSync } from 'node:zlib';
 // 208.9 KB locally, plus CI's Node 24 margin (2026-12-06).
 // JS 211.2 / CSS 27.0: test (unified staff reporting and payroll) merged into sales round 3 and finance
 // round 2: 210.6 / 26.8 locally, plus CI's Node 24 margin (2026-12-06).
-// JS 211.6: the manager's contracts page (its route behind its switch and its one query builder; the
-// page, its dialogs and writes stay lazy) and HR pay's «افزودن» merged into test: 211.3 locally, plus
-// CI's Node 24 margin (2026-12-07).
-const BUDGET_KB = { js: 211.6, css: 27.0 };
+// JS 212.0: the manager's contracts page (its route behind its switch and its one query builder; the
+// page, its dialogs and writes stay lazy) and HR pay's «افزودن» merged into test: 211.3 locally, CI
+// (Node 24) measured 211.7, plus its margin (2026-12-07).
+const BUDGET_KB = { js: 212.0, css: 27.0 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
