@@ -268,7 +268,12 @@ describe('HR panel', () => {
       http.get('/api/hr/v1/staff/:id/', () =>
         HttpResponse.json({
           ...file,
-          info: { ...file.info, office_extension: 108, mobile_extension: 304, internal_number: 236 },
+          info: {
+            ...file.info,
+            office_extension: 108,
+            mobile_extension: 304,
+            internal_number: 236,
+          },
         }),
       ),
     );
