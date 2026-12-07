@@ -1353,7 +1353,6 @@
     "noChange": "No changes yet",
     "historyButton": "Change history",
     "historyTitle": "Changes to “{{name}}”",
-    "allInTransactions": "All in transactions →",
     "showAll": "See the whole ledger with balances",
     "paste": "Paste a missed SMS",
     "chain": {
