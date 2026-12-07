@@ -820,6 +820,27 @@ const SCOPE_COUNTRIES = [
   { id: 3, name: 'کانادا' },
 ];
 let mockScopes: Scope[] = [];
+
+/** Django's `domains()`: open services per kind and country, and how many nobody owns. */
+function scopeDomains() {
+  const all = casesOrError();
+  const cells = new Map<
+    string,
+    { kind: string; country: number | null; open: number; unowned: number }
+  >();
+  if (all instanceof Response) return [];
+  for (const item of all.values())
+    for (const service of item.services) {
+      if (service.status === 'closed') continue;
+      const country = SCOPE_COUNTRIES.find((entry) => entry.name === service.country)?.id ?? null;
+      const key = `${service.kind}:${String(country)}`;
+      const cell = cells.get(key) ?? { kind: service.kind, country, open: 0, unowned: 0 };
+      cell.open += 1;
+      if (!service.owner) cell.unowned += 1;
+      cells.set(key, cell);
+    }
+  return [...cells.values()];
+}
 /** Each visa service's results (Django's VisaResult rows of its case and country). */
 const visaResults = new Map<number, ServiceVisaResult[]>();
 function visaResultsOf(service: number) {
@@ -1644,6 +1665,7 @@ export const supervisorHandlers = [
       ],
       countries: SCOPE_COUNTRIES,
       differences: { count: results.length, results },
+      domains: scopeDomains(),
     });
   }),
 

@@ -65,9 +65,9 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
    * error screen shows the support code (lang `claude/affectionate-pasteur-nq4ojb`,
    * docs/request-ids.md). Off: crashes show no code. Server errors show theirs either way.
    */
-  clientErrors: false,
-  siteHealth: false,
-  acquisition: false,
+  clientErrors: true,
+  siteHealth: true,
+  acquisition: true,
   /**
    * «گزارش فروش» (lang docs/sales-report/PLAN.md): the manager's «گزارش» tab and the founders'
    * menu item, on `GET /sales/v1/manager/report/` and its `export/` (lang `feat/sales-report`).
@@ -81,13 +81,13 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
    * `SCORIZE_CLIENT_SERVICES`, and `scopes/` (phase 5). Off: no «خدمت‌های من» and «سرپرست‌ها» pages. The case page's services card and the
    * service conversations need no switch here: they show when Django sends them.
    */
-  clientServices: false,
+  clientServices: true,
   /**
    * `GET /supervisor/v1/manager/contracts/`, `POST services/owners/` and `owners` on starting a
    * handoff (lang `claude/project-thread-5mu0c8`, docs/client-services.md «The contracts page»).
    * Off: the manager's first tab stays the new-cases page.
    */
-  contractsPage: false,
+  contractsPage: true,
   /**
    * `follow_up_on` (a day with no hour) on `POST /sales/v1/customers/<id>/contacts/` and
    * `leads/bulk/` (lang `claude/inspiring-dirac-6lpa16`). Off: the follow-up picker asks a time.
@@ -251,7 +251,7 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
    * (scorize-revolution `claude/project-thread-9zyigw`, needs `makemigrations ai` + `migrate`
    * for `Conversation.pinned_at`). Off: the history list has no pin or rename buttons.
    */
-  assistantOrganize: false,
+  assistantOrganize: true,
   /**
    * S49 `sales/v1/tags/`, `customers/<id>/tags/`, `manager/tags/`: customer tags in the sales
    * panel (scorize-revolution `claude/project-thread-om4prp`, needs `makemigrations user_profile`

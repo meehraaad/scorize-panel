@@ -3,10 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
+import { accountState } from '@/mocks/finance';
 import { payWriter } from '@/mocks/financeBoard';
+import { pageOf } from '@/mocks/session';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
+import type { LedgerRow } from './boardApi';
 
 const AMIR = 6; // every finance key (src/mocks/finance*.ts)
 const FATEMEH = 8; // reviews receipts and reads the reports
@@ -130,6 +133,44 @@ describe('the redesigned finance panel', () => {
     const ledger = await screen.findByRole('table');
     expect(within(ledger).getByText('اجارهٔ دفتر')).toBeInTheDocument();
     expect(within(ledger).getByText('پیامک بانک', { exact: false })).toBeInTheDocument();
+  });
+
+  it('opens the full account ledger in place and pages back to older transfers', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    const rows = Array.from({ length: 31 }, (_, index): LedgerRow => ({
+      kind: 'expense',
+      id: index + 1,
+      at: index === 30 ? '2026-10-01T10:00:00Z' : '2026-12-01T10:00:00Z',
+      direction: 'out',
+      amount: 100_000,
+      title: index === 30 ? 'انتقال قدیمی' : `خرج ${String(index + 1)}`,
+      source: index === 30 ? 'transfer' : 'manual',
+      balance: 1_000_000 + index * 100_000,
+    }));
+    server.use(
+      http.get('/api/finance/v1/accounts/1/ledger/', ({ request }) =>
+        HttpResponse.json({
+          ...pageOf(request, rows, 30),
+          account: accountState()?.find((account) => account.id === 1),
+          balance: 1_000_000,
+        }),
+      ),
+    );
+
+    renderApp('/finance/accounts/1');
+    const ledger = await screen.findByRole('region', { name: 'گردش این حساب' });
+    const showAll = await within(ledger).findByRole('button', { name: 'دیدن همهٔ گردش با مانده' });
+    expect(
+      within(ledger).queryByRole('link', { name: /همه در تراکنش‌ها/ }),
+    ).not.toBeInTheDocument();
+    expect(within(ledger).queryByText('خرج 9')).not.toBeInTheDocument();
+
+    await user.click(showAll);
+    expect(within(ledger).getByText('خرج 9')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'بعدی' }));
+
+    expect(await within(ledger).findByText('انتقال قدیمی')).toBeInTheDocument();
   });
 
   it('shows an account below zero calmly: a tile to look at and the reason on its page', async () => {

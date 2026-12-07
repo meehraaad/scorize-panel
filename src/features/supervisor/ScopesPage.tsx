@@ -24,6 +24,7 @@ import {
   type ScopesData,
 } from './api';
 import { casePath } from './paths';
+import { DomainMap } from './scopes/DomainMap';
 
 /** The select's value for "every kind" / "every country". */
 const EVERY = '';
@@ -46,6 +47,7 @@ export default function ScopesPage() {
         {t(data.applied ? 'scopes.applied' : 'scopes.shadow')}
       </Notice>
       <Differences data={data} />
+      <DomainMap data={data} />
       <People data={data} />
       <AddScope data={data} />
     </PageStack>
