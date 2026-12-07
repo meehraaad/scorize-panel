@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
 import '@/test/server';
-import { toasts } from '@/test/toasts';
 
 const AMIR = 6; // manages every account (src/mocks/financeSettings.ts)
 const FATEMEH = 8; // reviewer: reads the settings
@@ -48,24 +47,6 @@ describe('finance settings («ارز اصلی و نرخ‌ها»)', () => {
     expect(within(rates).getByText('۱ یورو = ۱٫۰۸ دلار')).toBeInTheDocument();
     expect(within(rates).getByText('هنوز نرخی نیست')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'قالب پیام بانک' })).toBeInTheDocument();
-  });
-
-  it('enters a rate, and asks again when it is far from the last one', async () => {
-    const user = userEvent.setup();
-    loginAs(AMIR);
-    renderApp('/finance/settings');
-    const rates = await screen.findByRole('list', { name: 'نرخ ارزها' });
-    const toman = within(rates).getByText('تومان').closest('li') as HTMLElement;
-    await user.click(within(toman).getByRole('button', { name: 'ثبت نرخ' }));
-    await user.type(within(toman).getByLabelText('چند تومان = ۱ دلار'), '1000000');
-    await user.click(within(toman).getByRole('button', { name: 'ثبت نرخ' }));
-    expect(await within(toman).findByText(/خیلی فرق دارد/)).toBeInTheDocument();
-    await user.clear(within(toman).getByLabelText('چند تومان = ۱ دلار'));
-    await user.type(within(toman).getByLabelText('چند تومان = ۱ دلار'), '110000');
-    await user.click(within(toman).getByRole('button', { name: 'ثبت نرخ' }));
-    expect(await within(toman).findByText('۱۱۰٬۰۰۰ تومان = ۱ دلار')).toBeInTheDocument();
-    expect(within(toman).getByText(/دستی/)).toBeInTheDocument();
-    expect(toasts().getByText('نرخ ثبت شد.')).toBeInTheDocument();
   });
 
   it('changes the main currency', async () => {

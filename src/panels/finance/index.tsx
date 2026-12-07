@@ -40,7 +40,8 @@ import {
   partnersQuery,
   pricesQuery,
 } from '@/features/finance/nextApi';
-import { settingsQuery } from '@/features/finance/settingsApi';
+import { liveRatesQuery, settingsQuery } from '@/features/finance/settingsApi';
+import { RatesBubble } from '@/features/finance/ratesBubble';
 import { hrPath } from '@/features/hr/paths';
 import { SettingsMenu } from '@/features/finance/settingsMenu';
 import { queryClient } from '@/lib/api/queryClient';
@@ -137,6 +138,10 @@ export const financePanel: PanelDefinition = {
   navigation: NAVIGATION,
   // «تنظیمات مالی» in the account menu, loaded when the menu opens.
   account: { Menu: SettingsMenu },
+  // Today's dollar in tomans beside the bell (docs/finance/live-rates.md); its code loads after the
+  // page, its data with every page (the backend and the panel both keep it an hour).
+  headerAction: RatesBubble,
+  data: () => [liveRatesQuery],
   // Each route lists what its page shows first (docs/performance.md, "Page data").
   routes: [
     // The tabs of each menu item (`features/finance/pages.ts`) over their pages.
@@ -253,7 +258,7 @@ export const financePanel: PanelDefinition = {
         { path: 'outgoing', loader: () => redirect('/finance/transactions?tab=out') },
         { path: 'cash', loader: () => redirect('/finance/accounts?view=accounts#cash') },
         { path: 'templates', loader: () => redirect('/finance/settings/templates') },
-        // «تنظیمات» (account menu): the main currency and rates, the bank-SMS templates.
+        // «تنظیمات» (account menu): the main currency and rates, the rate key, the phones.
         {
           path: 'settings',
           ...lazyPage(() => import('@/features/finance/SettingsPage'), ['finance'], {
@@ -262,8 +267,6 @@ export const financePanel: PanelDefinition = {
               settingsQuery,
               holds(ACCOUNTS_PERMISSIONS) && devicesQuery,
               holds(ACCOUNTS_PERMISSIONS) && accountsQuery,
-              holds(ALL_ACCOUNTS_PERMISSION) && templatesQuery,
-              holds(ALL_ACCOUNTS_PERMISSION) && holds(BANK_SMS_PERMISSION) && unreadSmsQuery,
             ],
             skeleton: 'list',
           }),

@@ -83,11 +83,14 @@ describe('the settings area (round 3)', () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/sales/manager/settings/phone/overview'),
     );
-    // A phone page keeps its group and the manager tab current.
-    expect(within(await groups()).getByRole('link', { name: 'تلفن' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    // A phone page keeps its group and the manager tab current (once its lazy route has drawn:
+    // slower on CI's runners).
+    await waitFor(async () => {
+      expect(within(await groups()).getByRole('link', { name: 'تلفن' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    });
     expect(await screen.findByRole('navigation', { name: 'بخش‌های تلفن' })).toBeInTheDocument();
   });
 
