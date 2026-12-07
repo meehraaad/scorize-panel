@@ -6,7 +6,7 @@ import { PageSkeleton } from '@/components/ui/Skeleton';
 import { hasAnyPermission } from '@/lib/auth/roles';
 import { loginHref, useSession } from '@/lib/auth/session';
 import { usePageSkeleton } from '@/lib/router/lazyPage';
-import { markPanelOpen } from '@/pwa/install';
+import { markPanelOpen } from '@/pwa/panelOpen';
 import { useIdlePreload, useIntentPreload } from '@/lib/router/preload';
 import { applicantPanel } from '@/panels/applicant';
 import { panelsFor, rememberPanel } from '@/panels/registry';

@@ -5,7 +5,6 @@ import { DockTray } from '@/components/ui/DockTray';
 import { sessionQuery, type SessionUser } from '@/lib/auth/session';
 import { getRoles } from '@/lib/auth/roles';
 import { ON_SERVER } from '@/lib/applicant/onServer';
-import { installPlatform } from '@/pwa/install';
 import { explanationsFlag, handoversFlag } from '../prompts/sessionFlag';
 
 const JobTray = lazy(() => import('@/components/ui/JobTray'));
@@ -13,8 +12,9 @@ const SalesWorkspace = lazy(() => import('@/features/sales/SalesWorkspace'));
 const CaseChatDock = lazy(() => import('@/features/supervisor/chat/CaseChatDock'));
 const ExplainPrompt = lazy(() => import('../explanations/ExplainPrompt'));
 const HandoverPrompt = lazy(() => import('../handovers/HandoverPrompt'));
-// Phones with the PWA on only: everyone else never loads it.
-const InstallPrompt = installPlatform ? lazy(() => import('@/pwa/InstallPrompt')) : null;
+// PWA builds only; the gate loads the sheet itself on phones that can install.
+const InstallGate =
+  import.meta.env.VITE_ENABLE_PWA === 'true' ? lazy(() => import('@/pwa/InstallGate')) : null;
 
 /**
  * Outside page boundaries: staff drafts, sellers' live calls and supervisors' chat windows survive
@@ -61,9 +61,9 @@ export function WorkspaceLayout() {
           <CaseChatDock key={user.id} owner={user.id} />
         </Suspense>
       )}
-      {user && InstallPrompt && installPlatform && (
+      {user && InstallGate && (
         <Suspense fallback={null}>
-          <InstallPrompt key={user.id} platform={installPlatform} />
+          <InstallGate key={user.id} />
         </Suspense>
       )}
     </DockTray>

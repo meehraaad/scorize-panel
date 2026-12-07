@@ -4,7 +4,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import i18n from '@/lib/i18n';
 import * as capture from './captureInstallPrompt';
 import type { AndroidInstallEvent } from './captureInstallPrompt';
-import { markPanelOpen, SNOOZE_DAYS, type InstallPlatform } from './install';
+import { SNOOZE_DAYS, type InstallPlatform } from './install';
+import { markPanelOpen } from './panelOpen';
 import InstallPrompt, { RETRY_MS, SETTLE_MS } from './InstallPrompt';
 
 const SNOOZE_KEY = 'scorize.pwaInstallSnoozedUntil';

@@ -17,13 +17,12 @@ import {
   forgetAndroidPrompt,
   getAndroidPrompt,
   isInstallSnoozed,
-  isPanelOpen,
   snoozeInstall,
-  subscribePanelOpen,
   subscribeToAndroidPrompt,
   type InstallPlatform,
 } from './install';
 import styles from './InstallPrompt.module.css';
+import { isPanelOpen, subscribePanelOpen } from './panelOpen';
 
 /** After a panel page opens: lets the page settle and gives Chrome time to offer installation. */
 export const SETTLE_MS = 1500;
