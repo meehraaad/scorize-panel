@@ -9,7 +9,8 @@ import { toasts } from '@/test/toasts';
 // The services page waits for Django (src/lib/applicant/onServer.ts): switch it on.
 vi.mock('@/lib/applicant/onServer', async (original) => {
   const { ON_SERVER } = await original<{ ON_SERVER: Record<string, boolean> }>();
-  return { ON_SERVER: { ...ON_SERVER, clientServices: true } };
+  // The old new-cases page (the contracts page's fallback) is what these tests read.
+  return { ON_SERVER: { ...ON_SERVER, clientServices: true, contractsPage: false } };
 });
 
 const MARYAM = 2; // supervisor with can_assign_supervisor (src/mocks/handlers.ts)

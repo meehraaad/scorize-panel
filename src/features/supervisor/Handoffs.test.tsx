@@ -6,6 +6,12 @@ import { renderApp } from '@/test/renderApp';
 import '@/test/server';
 import { toasts } from '@/test/toasts';
 
+// The old new-cases page, kept as the contracts page's fallback (ON_SERVER.contractsPage off).
+vi.mock('@/lib/applicant/onServer', async (original) => {
+  const { ON_SERVER } = await original<{ ON_SERVER: Record<string, boolean> }>();
+  return { ON_SERVER: { ...ON_SERVER, contractsPage: false } };
+});
+
 const MARYAM = 2; // supervisor with can_assign_supervisor (src/mocks/handlers.ts)
 const NIMA = 3; // seller
 
