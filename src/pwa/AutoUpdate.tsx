@@ -1,17 +1,15 @@
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { queryClient } from '@/lib/api/queryClient';
 import { CHECK_EVERY, mayReload, type Navigates } from '@/lib/router/newBuild';
-import { installPlatform } from './install';
-
-const InstallPrompt = installPlatform ? lazy(() => import('./InstallPrompt')) : null;
 
 interface Router extends Navigates {
   state: { location: { key: string } };
 }
 
 /**
- * Service-worker registration, automatic updates and the install prompt.
+ * Service-worker registration and automatic updates. The install offer is WorkspaceLayout's: it
+ * needs a logged-in user.
  *
  * A new deploy loads without asking, the same way builds without a worker do (lib/router/newBuild):
  * the worker looks for a new build when the tab comes back to the front and every 10 minutes, and
@@ -67,10 +65,5 @@ export default function AutoUpdate({ router }: { router: Router }) {
     };
   }, [needRefresh, router, updateServiceWorker]);
 
-  if (!InstallPrompt || !installPlatform) return null;
-  return (
-    <Suspense fallback={null}>
-      <InstallPrompt platform={installPlatform} />
-    </Suspense>
-  );
+  return null;
 }

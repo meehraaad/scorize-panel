@@ -25,6 +25,17 @@ the production image.
   one when the tab comes back to the front and every 10 minutes; once it is installed, the page
   switches to it when the tab comes back to the front or at the next page change, never while a
   save or upload is running, and at most once a minute.
+- The offer to add the panel to the home screen (`src/pwa/InstallPrompt.tsx`, mounted by
+  `WorkspaceLayout` for a logged-in user) shows on phones only, never on desktop or in the installed
+  app. It opens 1.5 s after a panel page is on screen (`PanelLayout` counts itself in through
+  `markPanelOpen`), so never over login, `/start`, `/choose` or the new-hire form, and waits while
+  any other popup is open. Android Chrome's install event is kept from the app's start
+  (`captureInstallPrompt.ts`, it often comes before login); with it the sheet's «نصب اسکورایز» opens
+  Chrome's own install dialog, once per event. Without it (Firefox, in-app browsers, Chrome's own
+  cool-down) the sheet shows the ⋮ menu steps instead of a button that can't work. iPhone Safari
+  gets the Share → Add to Home Screen steps; other iPhone browsers a link to open in Safari. Any
+  close hides it for 14 days on that device (`localStorage` `scorize.pwaInstallSnoozedUntil`).
+  Its band can take an artwork, `src/pwa/images/band.webp` (`src/pwa/PROMPTS.md`).
 - nginx serves the worker and manifest with `Cache-Control: no-cache` and the manifest as
   `application/manifest+json`.
 
