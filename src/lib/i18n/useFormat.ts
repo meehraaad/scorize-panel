@@ -193,8 +193,12 @@ function makeFormat(locale: Locale) {
         maximumFractionDigits: 1,
       }).format(value);
     },
-    /** Digits inside a string (phone numbers, codes) in the locale's numerals. */
-    digits: (value: string) => value.replace(/\d/g, (digit) => number.format(Number(digit))),
+    /**
+     * Digits inside a string (phone numbers, codes) in the locale's numerals. Django sends some
+     * codes (desk and mobile extensions) as numbers, so a number is taken too.
+     */
+    digits: (value: string | number) =>
+      String(value).replace(/\d/g, (digit) => number.format(Number(digit))),
   };
 }
 

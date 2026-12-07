@@ -261,6 +261,26 @@ describe('HR panel', () => {
     });
   });
 
+  it('opens a file whose desk and mobile extensions Django sends as numbers', async () => {
+    loginAs(AMIR);
+    const file = await api<{ info: Record<string, unknown> }>('/hr/v1/staff/1/');
+    server.use(
+      http.get('/api/hr/v1/staff/:id/', () =>
+        HttpResponse.json({
+          ...file,
+          info: {
+            ...file.info,
+            office_extension: 108,
+            mobile_extension: 304,
+            internal_number: 236,
+          },
+        }),
+      ),
+    );
+    renderApp('/hr/staff/1');
+    expect(await screen.findByText('۱۰۸')).toBeInTheDocument();
+  });
+
   it('starts someone’s leaving with its checklist', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
