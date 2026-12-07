@@ -14,7 +14,8 @@ import type { CashData, Currency, HandoverOption } from '../api';
 import { financeError } from '../errors';
 import { useFinanceFormat } from '../format';
 import { useGiveCash } from '../mutations';
-import { liveRatesQuery, liveSuggestion } from '../settingsApi';
+import { liveSuggestion } from '../liveRates';
+import { liveRatesQuery } from '../settingsApi';
 
 /** «صندوق دفتر · سارا رضایی»: a box by its title and holder. */
 function useSideLabel() {

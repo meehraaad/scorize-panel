@@ -52,26 +52,13 @@ export interface LiveRate {
   stale: boolean;
 }
 
-/** Why Navasan's last call failed. */
-export type LiveError = 'unauthorized' | 'limit' | 'unavailable' | 'bad_data' | 'far' | 'network';
-export const LIVE_ERRORS: readonly LiveError[] = [
-  'unauthorized',
-  'limit',
-  'unavailable',
-  'bad_data',
-  'far',
-  'network',
-];
-export const liveError = (error: string | null): LiveError | null =>
-  LIVE_ERRORS.find((known) => known === error) ?? null;
-
 export interface LiveRates {
   source: 'navasan' | 'tgju';
   /** `not_configured`: Navasan has no key here; `failing`: the last call failed; `stale`: no automatic rate in 36 h. */
   status: 'ok' | 'stale' | 'failing' | 'not_configured';
   rates: LiveRate[];
   fetched_at: string | null;
-  /** Why the last call failed (a `LiveError`, read through `liveError`). */
+  /** Why the last call failed (a `LiveError` of `./liveRates`). */
   error: string | null;
   error_at: string | null;
   /** The next daily call (12:00 Tehran); null when Navasan isn't running. */
@@ -104,13 +91,3 @@ export const liveToman = (data: LiveRates | undefined, currency: Currency) =>
   currency === 'toman'
     ? 1
     : (data?.rates.find((rate) => rate.currency === currency)?.toman ?? null);
-
-/**
- * A rate to start a form from: one `currency` in tomans and when, only while the rates are
- * current (status `ok`, this currency not old). Otherwise none: the user types their own.
- */
-export function liveSuggestion(data: LiveRates | undefined, currency: Currency) {
-  if (currency === 'toman' || data?.status !== 'ok') return null;
-  const row = data.rates.find((rate) => rate.currency === currency);
-  return row?.toman && row.at && !row.stale ? { toman: row.toman, at: row.at } : null;
-}

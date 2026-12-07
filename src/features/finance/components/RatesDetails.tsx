@@ -4,7 +4,8 @@ import { Notice } from '@/components/ui/Notice';
 import { Sheet } from '@/components/ui/Sheet';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { warningOf } from '../liveWarning';
-import { liveError, type LiveRates } from '../settingsApi';
+import { liveError } from '../liveRates';
+import type { LiveRates } from '../settingsApi';
 import { RateChange } from './RateChange';
 import { RefreshRatesButton } from './RefreshRatesButton';
 

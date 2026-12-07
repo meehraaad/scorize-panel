@@ -20,7 +20,8 @@ import { RefreshRatesButton } from './components/RefreshRatesButton';
 import { SetupLauncher } from './components/DevicesCard';
 import { CURRENCY_TINT } from './currencyTint';
 import { financeError } from './errors';
-import { liveError, liveRatesQuery, settingsQuery, type Rate } from './settingsApi';
+import { liveError } from './liveRates';
+import { liveRatesQuery, settingsQuery, type Rate } from './settingsApi';
 import { useMainCurrency, useRateReminder } from './settingsMutations';
 
 const CURRENCIES: readonly Currency[] = ['usd', 'eur', 'cad', 'pound', 'toman'];

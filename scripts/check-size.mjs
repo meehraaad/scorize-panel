@@ -142,7 +142,10 @@ import { gzipSync } from 'node:zlib';
 // JS 212.0: the manager's contracts page (its route behind its switch and its one query builder; the
 // page, its dialogs and writes stay lazy) and HR pay's «افزودن» merged into test: 211.3 locally, CI
 // (Node 24) measured 211.7, plus its margin (2026-12-07).
-const BUDGET_KB = { js: 212.0, css: 27.0 };
+// JS 212.5: the finance header's live-rate bubble (its query and a lazy wrapper; the pill, the list
+// and the refresh load on demand), about 0.2 KB, on test's 211.9 in CI. With the PWA build 211.9
+// locally (Node 26), CI on Node 24 measured 212.3 (2026-12-07).
+const BUDGET_KB = { js: 212.5, css: 27.0 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
