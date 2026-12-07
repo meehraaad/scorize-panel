@@ -5,7 +5,7 @@ import { ERFAN, failed, stateOrError } from './sales';
 import { finalText, valuesOf } from './contractText';
 import { STANDARD_CLAUSES } from './salesCustomer';
 import { forbidden, notFound, storage } from './session';
-import { SUPERVISOR, unassignedServices } from './supervisor';
+import { SERVICE_STAFF, SUPERVISOR, unassignedServices } from './supervisor';
 
 /**
  * Fake contract handoff (docs/backend-changes.md S43–S45, SV18, SV19), shared by the seller's
@@ -123,6 +123,13 @@ export function payHandoff(customer: number) {
     item.contract.prepayment.status = 'paid';
     refresh(item);
   }
+}
+
+/** New contracts for the contracts page (src/mocks/contracts.ts). */
+export function pendingHandoffs() {
+  return [...all().values()]
+    .filter((item) => item.contract.state !== 'active')
+    .map(({ contract, row }) => ({ contract, row, supervisors: SUPERVISORS }));
 }
 
 const canAssign = () => storage.get() === SUPERVISOR;
@@ -243,7 +250,13 @@ export const handoffHandlers = [
       (entry) => entry.contract.case === Number(params.id) && entry.contract.state !== 'active',
     );
     if (!item) return notFound();
-    const { supervisor } = (await request.json()) as { supervisor: number };
+    const { supervisor, owners = [] } = (await request.json()) as {
+      supervisor: number;
+      owners?: { kind: string; country: number | null; owner: number }[];
+    };
+    // Django: each planned service's owner, of the kind's team or the executive team.
+    if (owners.some((entry) => !SERVICE_STAFF.some((person) => person.id === entry.owner)))
+      return HttpResponse.json({ owners: ['invalid'] }, { status: 400 });
     const person = SUPERVISORS.find((entry) => entry.id === supervisor);
     if (!person) return HttpResponse.json({ supervisor: ['invalid'] }, { status: 400 });
     if (item.contract.state !== 'supervisor')

@@ -10,6 +10,8 @@ import {
 import {
   ASSIGN_PERMISSION,
   casesQuery,
+  contractsFilterOf,
+  contractsQuery,
   firstCasesQuery,
   handoffsQuery,
   managerTeamQuery,
@@ -22,7 +24,7 @@ import { queryClient } from '@/lib/api/queryClient';
 import { ON_SERVER } from '@/lib/applicant/onServer';
 import { hasPermission } from '@/lib/auth/roles';
 import { sessionQuery } from '@/lib/auth/session';
-import { lazyPage } from '@/lib/router/lazyPage';
+import { keepOnSearchChange, lazyPage } from '@/lib/router/lazyPage';
 import type { NavItem } from '../types';
 
 const EXECUTIVE_HOME = '/executive';
@@ -74,14 +76,26 @@ export const managerRoute: RouteObject = {
     {
       loader: assignersOnly,
       children: [
-        // New cases waiting for a supervisor, and services waiting for an owner.
-        {
-          index: true,
-          ...lazyPage(() => import('@/features/supervisor/HandoffsPage'), [], {
-            data: () => [handoffsQuery],
-            skeleton: 'list',
-          }),
-        },
+        // Every contract: new ones to start, services waiting for an owner, the rest
+        // (before Django serves it: new cases waiting for a supervisor and unowned services).
+        ON_SERVER.contractsPage
+          ? {
+              index: true,
+              shouldRevalidate: keepOnSearchChange,
+              ...lazyPage(() => import('@/features/supervisor/contracts/ContractsPage'), [], {
+                data: ({ request }) => [
+                  contractsQuery(contractsFilterOf(new URL(request.url).searchParams)),
+                ],
+                skeleton: 'list',
+              }),
+            }
+          : {
+              index: true,
+              ...lazyPage(() => import('@/features/supervisor/HandoffsPage'), [], {
+                data: () => [handoffsQuery],
+                skeleton: 'list',
+              }),
+            },
         // Every case with its supervisors (`?supervisor=`: one person's, from the team page).
         {
           path: 'cases',

@@ -44,7 +44,10 @@ export default function ManagerLayout() {
         sections={sections.map((id) => ({
           id,
           to: managerPath(id),
-          label: t(`manager.section.${id}`),
+          label:
+            id === 'new' && ON_SERVER.contractsPage
+              ? t('manager.section.contracts')
+              : t(`manager.section.${id}`),
         }))}
       />
       <Outlet />

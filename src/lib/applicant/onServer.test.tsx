@@ -24,6 +24,8 @@ describe('features by what Django serves', () => {
       ['acquisition', false],
       // Behind Django's SCORIZE_CLIENT_SERVICES (backend-changes.md SVC4, SVC5).
       ['clientServices', false],
+      // The manager's contracts page (lang PR 466).
+      ['contractsPage', false],
       ['turkey', false],
       ['assistantOrganize', false],
     ]);
