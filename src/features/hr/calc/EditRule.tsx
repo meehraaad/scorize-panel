@@ -2,7 +2,9 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import type { PayMonth } from '../pay/api';
 import { ChangeSheet, type ChangeTarget } from './ChangeSheet';
 import { personRowsQuery } from './changeApi';
-import type { EditTarget } from './PayCalculation';
+
+/** The KPI or rule behind a «تغییر» (only its id is read). */
+export type EditRef = { kind: 'kpi'; kpi: { id: number } } | { kind: 'rule'; rule: { id: number } };
 
 /**
  * Finds the full row behind a «تغییر» (who it is for, its months, its metric) in the person's
@@ -15,7 +17,7 @@ export function EditRule({
   kpis,
   onClose,
 }: {
-  target: EditTarget;
+  target: EditRef;
   staff: { id: number; name: string };
   month: PayMonth;
   kpis: readonly { id: number; name: string }[];

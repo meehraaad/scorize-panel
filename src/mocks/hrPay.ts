@@ -608,6 +608,13 @@ const isReward = (rule: PayRule) =>
   !rule.pooled &&
   !rule.above;
 
+/**
+ * What a rule gave on last month's slips (lang sums its paid lines, every version). The mock has no
+ * rule on a slip line, so it gives a steady stand-in: a reward plus, a penalty minus.
+ */
+const lastMonthOf = (rule: PayRule) =>
+  rule.trial ? 0 : (rule.effect === 'reward' ? 1 : -1) * (300_000 + (rule.id % 7) * 150_000);
+
 function planOf(key: string, name: string, people: number, scope: Scoped): Plan {
   const goals = kpis.filter((kpi) => sameScope(kpi, scope));
   const ids = new Set(goals.map((kpi) => kpi.id));
@@ -632,9 +639,11 @@ function planOf(key: string, name: string, people: number, scope: Scoped): Plan 
     people,
     ...scope,
     goals,
-    reward,
-    penalty,
+    reward: reward && { ...reward, last_month: lastMonthOf(reward) },
+    penalty: penalty && { ...penalty, last_month: lastMonthOf(penalty) },
     commission: commission !== undefined,
+    commission_last_month: commission ? lastMonthOf(commission) : null,
+    team_bonus_last_month: team ? lastMonthOf(team) : null,
     team_bonus: team
       ? {
           goal: goals.findIndex((kpi) => kpi.id === team.kpi),
@@ -642,9 +651,9 @@ function planOf(key: string, name: string, people: number, scope: Scoped): Plan 
           amount: team.steps[0]?.amount ?? 0,
         }
       : null,
-    others: own.filter(
-      (rule) => rule !== reward && rule !== penalty && rule !== commission && rule !== team,
-    ),
+    others: own
+      .filter((rule) => rule !== reward && rule !== penalty && rule !== commission && rule !== team)
+      .map((rule) => ({ ...rule, last_month: lastMonthOf(rule) })),
     trial: goals.length > 0 && goals.every((kpi) => kpi.trial),
   };
 }
@@ -671,6 +680,27 @@ function plansOf(): Plan[] {
       ),
     );
   }
+  // Teams and people with goals or rules of their own (a person's exception may be a rule alone)
+  const own = [...kpis, ...rules];
+  for (const team of new Set(
+    own.flatMap((item) => (item.scope === 'team' && item.team ? [item.team] : [])),
+  ))
+    rows.push(
+      planOf(`team:${team}`, '', people.filter((person) => person.team === team).length, {
+        scope: 'team',
+        ...none,
+        team,
+      }),
+    );
+  const persons = new Map(
+    own.flatMap((item) =>
+      item.scope === 'person' && item.staff ? [[item.staff.id, item.staff]] : [],
+    ),
+  );
+  for (const staff of persons.values())
+    rows.push(
+      planOf(`person:${String(staff.id)}`, staff.name, 1, { scope: 'person', ...none, staff }),
+    );
   return rows;
 }
 

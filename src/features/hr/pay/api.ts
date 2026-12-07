@@ -204,6 +204,8 @@ export interface PayRule extends Scoped {
   pooled: boolean;
   /** Shown on the slip, not paid. */
   trial: boolean;
+  /** On the plans list: what it gave on last month's slips (null: last month's pay wasn't worked out). */
+  last_month?: number | null;
 }
 
 /**
@@ -370,6 +372,9 @@ export interface Plan extends Scoped {
   commission: boolean;
   /** «اگر کل گروه به `at_least` برسد، به هر نفر `amount` تومان» on goal `goal` (an index). */
   team_bonus: TeamBonus | null;
+  /** What the commission and the team bonus gave last month (null: none, or no pay then). */
+  commission_last_month?: number | null;
+  team_bonus_last_month?: number | null;
   /** Every goal on trial: shown, not paid. */
   trial: boolean;
 }

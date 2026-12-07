@@ -8,8 +8,8 @@ import type { OnboardingBrief, PersonalInfo } from './onboarding/api';
 /**
  * The HR panel: staff files, work contracts and salary history, joining and leaving checklists,
  * HR's calendar and day. Django: `api/hr/v1/` (lang `human_resource/`), key
- * `apply.can_manage_support_staff`. The staff list never carries salaries or national codes; a
- * file does.
+ * `apply.can_manage_support_staff`. The staff list never carries national codes; a file does. Its
+ * rows carry the salary (`pay`) for HR and pay's key only.
  */
 export const HR_PERMISSION = 'can_manage_support_staff';
 /** human_resource.manage_pay: «حقوق و پاداش» (KPIs, rules, the month's pay), apart from the rest of HR. */
@@ -106,6 +106,17 @@ export interface StaffRow {
    * it (`ON_SERVER.hrOnboarding`).
    */
   onboarding?: OnboardingBrief | null;
+  /**
+   * The salary in force (`official`: its part on the contract and insurance list, null: all of it)
+   * and the first change set for a later day. Sent to HR and pay's key only.
+   */
+  pay?: StaffPay;
+}
+
+export interface StaffPay {
+  total: number;
+  official: number | null;
+  next: { amount: number; official: number | null; effective: string } | null;
 }
 
 export interface StaffInfo {
@@ -150,7 +161,7 @@ export interface HistoryRow {
   reason?: string;
 }
 
-export interface StaffFile extends StaffRow {
+export interface StaffFile extends Omit<StaffRow, 'pay'> {
   info: StaffInfo;
   pay: {
     /** Tomans a month. */

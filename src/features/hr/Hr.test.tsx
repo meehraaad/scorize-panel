@@ -397,7 +397,9 @@ describe('HR panel', () => {
     renderApp('/hr/staff');
     const pulse = await screen.findByRole('region', { name: 'وضعیت کلی تیم' });
     expect(within(pulse).getByText('۱۶')).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: /علی رضایی/ }));
+    // A row opens the person beside the list; their file is one link away
+    await user.click(screen.getByRole('button', { name: 'باز کردن علی رضایی' }));
+    await user.click(await screen.findByRole('link', { name: /پرونده‌ی کامل/ }));
     expect(await screen.findByRole('heading', { name: 'علی رضایی', level: 1 })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'نمای کلی' }));
     expect(await screen.findByRole('region', { name: 'گزارش فروش' })).toBeInTheDocument();
@@ -411,11 +413,79 @@ describe('HR panel', () => {
     renderApp('/hr/staff');
     expect(await screen.findByRole('region', { name: 'وضعیت کلی تیم' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'کارمند جدید' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'قاعده‌های حقوق و KPI' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'تیم‌ها' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: /علی رضایی/ }));
+    await user.click(screen.getByRole('button', { name: 'باز کردن علی رضایی' }));
+    await user.click(await screen.findByRole('link', { name: /پرونده‌ی کامل/ }));
     expect(await screen.findByRole('heading', { name: 'علی رضایی', level: 1 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'ویرایش مشخصات' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'نمای کلی' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'حقوق و محاسبه' })).toBeInTheDocument();
+  });
+  it('keeps the list in the address: filters, the pay columns and the open person', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    const router = renderApp('/hr/staff');
+    await user.click(await screen.findByRole('button', { name: /^حقوق و عملکرد/ }));
+    await user.type(screen.getByLabelText('جستجو در کارکنان'), 'علی');
+    // Each change is a navigation of the search: wait for the list to follow it
+    await user.click(
+      await screen.findByRole('button', { name: 'باز کردن علی رضایی' }, { timeout: 3000 }),
+    );
+    await screen.findByRole('dialog', { name: 'علی رضایی' });
+    const params = new URLSearchParams(router.state.location.search);
+    expect(params.get('cols')).toBe('pay');
+    expect(params.get('q')).toBe('علی');
+    expect(params.get('open')).not.toBeNull();
+    // The pay columns: a slip's figures, «—» where there is none
+    const table = screen.getByRole('table', { name: 'کارکنان' });
+    expect(within(table).getByRole('columnheader', { name: 'جریمه و کسر' })).toBeInTheDocument();
+  });
+
+  it('shows HR without the pay key only the file side of a person', async () => {
+    const user = userEvent.setup();
+    await amirWith('can_manage_support_staff');
+    renderApp('/hr/staff');
+    await screen.findByRole('heading', { name: 'کارکنان', level: 1 });
+    expect(screen.queryByRole('button', { name: /^حقوق و عملکرد/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'قاعده‌های حقوق و KPI' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'باز کردن علی رضایی' }));
+    const pane = await screen.findByRole('dialog', { name: 'علی رضایی' });
+    expect(within(pane).queryByRole('group', { name: 'بخش‌های پنل' })).not.toBeInTheDocument();
+    expect(await within(pane).findByText('تاریخچه‌ی حقوق')).toBeInTheDocument();
+    expect(within(pane).getByRole('link', { name: /پرونده‌ی کامل/ })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/hr\/staff\/\d+$/),
+    );
+  });
+
+  it('sends the old rules and pay settings pages to the staff page’s rules view', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    const router = renderApp('/hr/settings/plans');
+    expect(
+      await screen.findByRole('heading', { name: 'همه‌ی کارکنان', level: 2 }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/hr/staff');
+    expect(router.state.location.search).toBe('?view=rules');
+    expect(screen.getByRole('region', { name: 'تنظیمات همه' })).toBeInTheDocument();
+    // A group, then its editor and back to the same group
+    await user.click(screen.getByRole('button', { name: /^کارشناس فروش/ }));
+    expect(router.state.location.search).toContain('plan=position');
+    await user.click(screen.getByRole('link', { name: 'ویرایش' }));
+    expect(
+      await screen.findByRole('heading', { name: 'قاعده‌ی کارشناس فروش' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toMatch(/^\/hr\/staff\/rules\//);
+    await user.click(screen.getByRole('link', { name: 'همه‌ی قاعده‌ها' }));
+    expect(
+      await screen.findByRole('heading', { name: 'کارشناس فروش', level: 2 }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens the pay settings from their old address', async () => {
+    loginAs(AMIR);
+    renderApp('/hr/settings/pay');
+    expect(await screen.findByRole('dialog', { name: 'تنظیمات حقوق' })).toBeInTheDocument();
   });
 });

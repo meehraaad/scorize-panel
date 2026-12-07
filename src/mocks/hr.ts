@@ -361,12 +361,24 @@ function rowOf(row: MockStaff): StaffRow {
     move = brief;
   }
   const form = openFormOf(row.id);
+  // The salary in force and the first change set for a later day (HR and pay's key only).
+  const today = dayValue(new Date());
+  const next = row.pay.changes
+    .filter((change) => change.effective > today)
+    .sort((a, b) => a.effective.localeCompare(b.effective))[0];
   return {
     ...rest,
     contract: contracts[0] ?? null,
     move,
     state: stateOf(row),
     onboarding: form ? brief(form) : null,
+    pay: {
+      total: row.pay.salary ?? 0,
+      official: row.pay.official_salary,
+      next: next
+        ? { amount: next.amount, official: next.official, effective: next.effective }
+        : null,
+    },
   };
 }
 
@@ -375,6 +387,7 @@ const fileOf = (row: MockStaff): StaffFile => {
   return {
     ...row,
     ...rowOf(row),
+    pay: row.pay,
     moves: row.moves.map(counted),
     onboarding: latest ? brief(latest) : null,
     personal: row.personal ?? null,
