@@ -29,7 +29,7 @@ Nothing else lives long. A work branch is deleted as soon as it is merged.
 - **Which agent did the work is not part of the branch name.** It goes in the commit trailer
   (`Co-Authored-By: …`) and in the PR body (`Agent: Claude Code | Codex | Claude cloud`).
 - **Claude cloud sessions** (claude.ai/code) push to the `claude/*` branch they were given, because they
-  can't push anywhere else. Keep that branch, but follow every other rule here. The PR title carries the type.
+  can't push anywhere else. Keep that branch, but follow every other rule here. The title check skips `claude/*` PRs, but a Conventional Commit title is still preferred.
 - **Work that spans both repos** uses the **same branch name** in lang and the panel, and each PR links
   to the other.
 
