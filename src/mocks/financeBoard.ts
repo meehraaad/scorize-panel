@@ -34,6 +34,8 @@ const IN_USD: Record<Currency, number> = {
   toman: 1 / 105_000,
 };
 const usd = (amount: number, currency: Currency) => Math.round(amount * IN_USD[currency]);
+const toman = (amount: number, currency: Currency) =>
+  Math.round((amount * IN_USD[currency]) / IN_USD.toman);
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const daysFrom = (days: number) => {
   const day = new Date();
@@ -202,6 +204,10 @@ function overviewAccounts(): OverviewAccount[] {
       holder: account.manager,
       balance: 842_000_000 - index * 330_000_000,
       in_main: usd(842_000_000 - index * 330_000_000, account.currency),
+      in_toman:
+        account.currency === 'toman'
+          ? null
+          : toman(842_000_000 - index * 330_000_000, account.currency),
       in: 1_100_000_000 - index * 280_000_000,
       out: 320_000_000 + index * 90_000_000,
       check: index === 1 ? 'gap' : 'ok',
@@ -373,12 +379,15 @@ export const financeBoardHandlers = [
     const currencies = cash.currencies.map((row) => ({
       ...row,
       in_main: usd(row.total, row.currency),
+      in_toman: row.currency === 'toman' ? null : toman(row.total, row.currency),
     }));
+    const total =
+      accounts.reduce((sum, row) => sum + (row.in_main ?? 0), 0) +
+      currencies.reduce((sum, row) => sum + row.in_main, 0);
     return HttpResponse.json({
       main_currency: 'usd',
-      total:
-        accounts.reduce((sum, row) => sum + (row.in_main ?? 0), 0) +
-        currencies.reduce((sum, row) => sum + row.in_main, 0),
+      total,
+      total_toman: toman(total, 'usd'),
       missing_rates: [],
       month: MONTH,
       accounts,

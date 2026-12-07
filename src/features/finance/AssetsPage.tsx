@@ -143,6 +143,11 @@ export default function AssetsPage() {
               <p className="m-0 text-[56px] leading-none font-extralight tracking-tight tabular-nums sm:text-[80px] lg:text-[104px]">
                 {balance(data.total, main)}
               </p>
+              {data.total_toman != null && (
+                <p className="m-0 text-[15px] text-text-2 tabular-nums lg:text-[17px]">
+                  ≈ {balance(data.total_toman, 'toman')}
+                </p>
+              )}
               <p className="m-0 text-[13px] text-text-2">
                 {t('assets.counts', {
                   accounts: f.number(data.accounts.length),
@@ -394,11 +399,15 @@ function CashCard({
             {m.money(total?.total ?? 0, currency)}
           </strong>
           {(total?.on_the_way ?? 0) > 0 ||
-          (currency !== data.main_currency && total?.in_main != null) ? (
+          (currency !== data.main_currency && total?.in_main != null) ||
+          (data.main_currency !== 'toman' && total?.in_toman != null) ? (
             <span className="text-[12px] text-text-2 tabular-nums">
               {[
                 currency !== data.main_currency && total?.in_main != null
                   ? `≈ ${m.money(total.in_main, data.main_currency)}`
+                  : null,
+                data.main_currency !== 'toman' && total?.in_toman != null
+                  ? `≈ ${m.toman(total.in_toman)}`
                   : null,
                 total && total.on_the_way > 0
                   ? t('assets.onTheWay', { amount: m.money(total.on_the_way, currency) })

@@ -999,7 +999,8 @@
       "receivedNeeded": "Enter the amount received.",
       "impliedRate": "That is {{rate}} per {{unit}}",
       "moved": "Transfer done.",
-      "explainOwn": "Both accounts are yours, so the money moves right away."
+      "explainOwn": "Both accounts are yours, so the money moves right away.",
+      "rateLive": "filled from the live rate"
     },
     "prompt": {
       "title": "Did you get the money?",
@@ -1090,15 +1091,7 @@
       "none": "No rate yet",
       "equals": "{{left}} = {{right}}",
       "whenBy": "{{when}} · {{name}}",
-      "manual": "Manual",
-      "enter": "Enter today's rate",
-      "perMain": "How many {{currency}} = 1 {{main}}",
-      "inMain": "1 {{currency}} = how many {{main}}",
-      "save": "Save rate",
-      "saveAnyway": "Save this rate anyway",
-      "saved": "Rate saved.",
-      "far": "This rate is far from the last one. If it is right, save it again.",
-      "enterShort": "Enter rate"
+      "manual": "Manual"
     },
     "phones": {
       "title": "Bank SMS phones",
@@ -1109,17 +1102,7 @@
       "manage": "Manage →",
       "connect": "Connect a phone"
     },
-    "subtitleBoard": "From the account menu · for the finance manager and owners",
-    "templates": {
-      "title": "Bank SMS templates",
-      "new": "New template",
-      "unread": "{{n}} messages no template read",
-      "teach": "Teach it →",
-      "read": "{{n}} read · last {{when}}",
-      "readNone": "{{n}} read",
-      "samples": "{{n}} samples tried",
-      "all": "All templates →"
-    }
+    "subtitleBoard": "From the account menu · for the finance manager and owners"
   },
   "month": {
     "previous": "Previous month",
@@ -1666,5 +1649,56 @@
   "percent": "{{n}}%",
   "cardDigits": "•••• •••• •••• {{tail}}",
   "currencyShare": "{{currency}} {{n}}%",
-  "mixShare": "{{name}} {{n}}%"
+  "mixShare": "{{name}} {{n}}%",
+  "live": {
+    "title": "Exchange rates in tomans",
+    "market": "Tehran open market",
+    "navasan": "Navasan",
+    "tgju": "tgju",
+    "today": "today {{time}}",
+    "pill": "Exchange rate: one dollar is {{amount}} tomans",
+    "up": "{{amount}} tomans up since yesterday",
+    "down": "{{amount}} tomans down since yesterday",
+    "noChange": "change unknown",
+    "warning": {
+      "failing": "the last rate fetch failed",
+      "renew": "the rate key is due for renewal",
+      "stale": "the rates are old"
+    },
+    "renew": "Navasan's key is due for renewal ({{date}}). After renewing it, set the next reminder in",
+    "stale": "The rates haven't been updated for over 36 hours.",
+    "failing": "The last rate fetch failed; these are the last good rates.",
+    "errors": {
+      "unauthorized": "Navasan's key is invalid or has expired. Get a new key and replace it on the server.",
+      "limit": "Navasan's request limit has been reached.",
+      "unavailable": "Navasan didn't answer (or its request limit has been reached).",
+      "bad_data": "Navasan's answer had no rates.",
+      "far": "Navasan's new rate was more than double or under half the last one, so it wasn't stored.",
+      "network": "Couldn't connect to Navasan."
+    },
+    "lastRate": "Last rate: {{when}}",
+    "refresh": "Refresh ({{n}})",
+    "retry": "Try again ({{n}})",
+    "refreshLabel": "Refresh the rates; {{n}} more today",
+    "usedUp": "Today's manual refreshes are used up",
+    "nextNoon": "The next rates come tomorrow at 12:00.",
+    "refreshed": "Rates updated.",
+    "refreshFailed": "The rate fetch failed; the reason is in the rates list.",
+    "limitReached": "Today's refreshes are used up; the next rates come tomorrow at 12:00.",
+    "notConfigured": "No exchange-rate key is set on this server.",
+    "notNavasan": "Automatic rates don't come from Navasan right now."
+  },
+  "rateKey": {
+    "title": "Exchange-rate key (Navasan)",
+    "notConfigured": "No exchange-rate key is set on this server; no rates are fetched until it is.",
+    "tgju": "Automatic rates come from tgju for now, not Navasan.",
+    "lastFetch": "Last fetch: {{when}}",
+    "noFetch": "No fetch yet",
+    "refreshesLeft": "Manual refreshes today: {{n}} left",
+    "lastError": "The last fetch ({{when}}) failed: {{reason}}",
+    "remind": "Key renewal reminder",
+    "hint": "The free key runs out every three months. From this day on, the rates bubble warns and a «renew the key» task opens for finance managers. After renewing, set the next day here.",
+    "save": "Save the date",
+    "saved": "Reminder date saved."
+  }
 }

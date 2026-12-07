@@ -252,6 +252,8 @@ export interface OverviewAccount {
   /** Ours (the ledger's), in the account's currency. */
   balance: number;
   in_main: number | null;
+  /** The balance in tomans at today's rate; null for a toman account or without a rate. */
+  in_toman?: number | null;
   in: number;
   out: number;
   check: AccountCheck;
@@ -272,11 +274,16 @@ export interface OverviewAccount {
 export interface OverviewData {
   main_currency: Currency;
   total: number;
+  /** `total` in tomans at today's rate; null when the main currency is the toman. */
+  total_toman?: number | null;
   missing_rates: Currency[];
   month: MonthValue;
   accounts: OverviewAccount[];
   cash: Omit<CashData, 'currencies'> & {
-    currencies: (CashData['currencies'][number] & { in_main: number | null })[];
+    currencies: (CashData['currencies'][number] & {
+      in_main: number | null;
+      in_toman?: number | null;
+    })[];
   };
 }
 

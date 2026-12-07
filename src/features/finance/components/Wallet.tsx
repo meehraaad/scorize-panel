@@ -266,6 +266,11 @@ export function WalletCard({
               .filter(Boolean)
               .join(' · ')}
           </span>
+          {main !== 'toman' && row.in_toman != null && (
+            <span className="truncate text-[13px] text-white tabular-nums">
+              ≈ {balance(row.in_toman, 'toman')}
+            </span>
+          )}
         </div>
         <div className="flex items-center justify-between gap-3 text-[12px] text-white/80">
           <span className="inline-flex min-w-0 items-center gap-2">

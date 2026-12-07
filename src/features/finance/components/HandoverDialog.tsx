@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
@@ -12,6 +13,7 @@ import type { CashData, Currency, HandoverOption } from '../api';
 import { financeError } from '../errors';
 import { useFinanceFormat } from '../format';
 import { useGiveCash } from '../mutations';
+import { liveRatesQuery, liveToman } from '../settingsApi';
 
 /** «صندوق دفتر · سارا رضایی»: a box by its title and holder. */
 function useSideLabel() {
@@ -52,13 +54,23 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
   const own = me !== undefined && giver?.holder?.id === me && receiver?.holder?.id === me;
   const [amount, setAmount] = useState<number | null>(null);
   const [received, setReceived] = useState<number | null>(null);
-  const [rate, setRate] = useState<number | null>(null);
+  // The rate starts from today's live one (the bubble's), until the user types their own.
+  const [typedRate, setTypedRate] = useState<number | null | undefined>(undefined);
+  const live = useQuery(liveRatesQuery);
+  const liveRate =
+    giver && giver.currency !== 'toman' ? liveToman(live.data, giver.currency) : null;
+  const rate = typedRate === undefined ? liveRate : typedRate;
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
   const box = data.holders.flatMap((holder) => holder.boxes).find((item) => item.id === giver?.id);
   const tooMuch = giver !== undefined && amount !== null && amount > giver.available;
   const wrong = fieldErrors(give.error);
-  const dirty = amount !== null || received !== null || rate !== null || note.trim() !== '';
+  // The live rate filled in is not the user's change.
+  const dirty =
+    amount !== null ||
+    received !== null ||
+    (typedRate !== undefined && typedRate !== null) ||
+    note.trim() !== '';
   // Tomans per unit, as the two amounts say it (one side in tomans).
   const impliedRate =
     exchange && amount && received
@@ -205,13 +217,16 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
         {giver && !exchange && giver.currency !== 'toman' && (
           <AmountField
             label={t('cash.give.rate', { unit: unit(giver.currency) })}
-            hint={
+            hint={[
+              typedRate === undefined && liveRate !== null ? t('cash.give.rateLive') : null,
               rate && amount
                 ? t('cash.give.rateValue', { amount: m.toman(rate * amount) })
-                : t('cash.give.rateHint')
-            }
+                : t('cash.give.rateHint'),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
             value={rate}
-            onChange={setRate}
+            onChange={setTypedRate}
           />
         )}
         <TextAreaField
