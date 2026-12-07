@@ -207,7 +207,7 @@ export function FileHero({ file, actions }: { file: StaffFile; actions: ReactNod
   const { t } = useTranslation('hr');
   const f = useFormat();
   const common = useCommonStats();
-  const latin = (value: string) => <bdi dir="ltr">{f.digits(value)}</bdi>;
+  const latin = (value: string | number) => <bdi dir="ltr">{f.digits(value)}</bdi>;
   const { info } = file;
   const contacts: Contact[] = [];
   if (info.phone_number)
@@ -290,7 +290,7 @@ export function MeHero({ work }: { work: OverviewWork }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
   const common = useCommonStats();
-  const latin = (value: string) => <bdi dir="ltr">{f.digits(value)}</bdi>;
+  const latin = (value: string | number) => <bdi dir="ltr">{f.digits(value)}</bdi>;
   const contacts: Contact[] = [];
   if (work.office_extension)
     contacts.push({
