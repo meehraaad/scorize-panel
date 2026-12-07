@@ -6,6 +6,7 @@ import { PageSkeleton } from '@/components/ui/Skeleton';
 import { hasAnyPermission } from '@/lib/auth/roles';
 import { loginHref, useSession } from '@/lib/auth/session';
 import { usePageSkeleton } from '@/lib/router/lazyPage';
+import { markPanelOpen } from '@/pwa/panelOpen';
 import { useIdlePreload, useIntentPreload } from '@/lib/router/preload';
 import { applicantPanel } from '@/panels/applicant';
 import { panelsFor, rememberPanel } from '@/panels/registry';
@@ -45,6 +46,9 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
   useEffect(() => {
     if (user) rememberPanel(user, panel);
   }, [user, panel]);
+
+  // The phone's install offer waits for a panel page (never over login).
+  useEffect(() => (user ? markPanelOpen() : undefined), [user]);
 
   // The session expired while the app was open (see queryClient): log in, then come back here.
   if (!user) {
