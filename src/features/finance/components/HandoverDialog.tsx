@@ -8,12 +8,13 @@ import { AmountField } from '@/components/ui/AmountField';
 import { Icon } from '@/components/ui/Icon';
 import { fieldErrors } from '@/lib/api/fieldErrors';
 import { useUser } from '@/lib/auth/session';
+import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import type { CashData, Currency, HandoverOption } from '../api';
 import { financeError } from '../errors';
 import { useFinanceFormat } from '../format';
 import { useGiveCash } from '../mutations';
-import { liveRatesQuery, liveToman } from '../settingsApi';
+import { liveRatesQuery, liveSuggestion } from '../settingsApi';
 
 /** «صندوق دفتر · سارا رضایی»: a box by its title and holder. */
 function useSideLabel() {
@@ -54,11 +55,26 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
   const own = me !== undefined && giver?.holder?.id === me && receiver?.holder?.id === me;
   const [amount, setAmount] = useState<number | null>(null);
   const [received, setReceived] = useState<number | null>(null);
-  // The rate starts from today's live one (the bubble's), until the user types their own.
+  // The rate starts from today's live one (the bubble's, only while current), until the user types
+  // their own. It is kept as first read: a later read of the rates never changes the form under
+  // the user. Another currency starts again.
   const [typedRate, setTypedRate] = useState<number | null | undefined>(undefined);
   const live = useQuery(liveRatesQuery);
-  const liveRate =
-    giver && giver.currency !== 'toman' ? liveToman(live.data, giver.currency) : null;
+  const f = useFormat();
+  const currency = giver?.currency ?? null;
+  const [suggested, setSuggested] = useState<{
+    currency: Currency | null;
+    rate: ReturnType<typeof liveSuggestion>;
+  }>({ currency: null, rate: null });
+  if (currency !== suggested.currency) {
+    setSuggested({ currency, rate: currency ? liveSuggestion(live.data, currency) : null });
+    setTypedRate(undefined);
+  } else if (currency && suggested.rate === null) {
+    // The rates came after the currency was picked.
+    const next = liveSuggestion(live.data, currency);
+    if (next) setSuggested({ currency, rate: next });
+  }
+  const liveRate = suggested.rate?.toman ?? null;
   const rate = typedRate === undefined ? liveRate : typedRate;
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
@@ -218,7 +234,9 @@ export default function HandoverDialog({ data, onClose }: { data: CashData; onCl
           <AmountField
             label={t('cash.give.rate', { unit: unit(giver.currency) })}
             hint={[
-              typedRate === undefined && liveRate !== null ? t('cash.give.rateLive') : null,
+              typedRate === undefined && liveRate !== null && suggested.rate
+                ? t('cash.give.rateLive', { when: f.dateTime(suggested.rate.at) })
+                : null,
               rate && amount
                 ? t('cash.give.rateValue', { amount: m.toman(rate * amount) })
                 : t('cash.give.rateHint'),

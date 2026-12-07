@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { queryClient } from '@/lib/api/queryClient';
 import i18n from '@/lib/i18n';
 import { setLiveMock } from '@/mocks/financeSettings';
 import { renderApp } from '@/test/renderApp';
@@ -55,7 +56,8 @@ describe('live rates (the finance header bubble)', () => {
     const user = userEvent.setup();
     onDesktop();
     loginAs(AMIR);
-    renderApp('/finance/settings');
+    // Not the settings page: its key card has the same button.
+    renderApp('/finance/transactions');
     await user.click(await pill());
     for (const left of ['۳', '۲', '۱']) {
       await user.click(
@@ -68,24 +70,84 @@ describe('live rates (the finance header bubble)', () => {
     expect(
       await screen.findByRole('button', { name: 'به‌روزرسانی دستی امروز تمام شد' }),
     ).toBeDisabled();
-    expect(screen.getByText('نرخ بعدی فردا ساعت ۱۲:۰۰ می‌آید.')).toBeInTheDocument();
+    // Before noon today's call is still to come.
+    expect(
+      screen.getByText(new Date().getHours() < 12 ? /^نرخ بعدی امروز ساعت/ : /^نرخ بعدی فردا ساعت/),
+    ).toBeInTheDocument();
   });
 
-  it('says so when another manager used up the day first (429)', async () => {
+  it('says so when another manager used up the day first (429), and reads the count again', async () => {
     const user = userEvent.setup();
     onDesktop();
     loginAs(AMIR);
-    server.use(
-      http.post('/api/finance/v1/rates/live/refresh/', () =>
-        HttpResponse.json({ detail: 'used up', code: 'refresh_limit' }, { status: 429 }),
-      ),
-    );
-    renderApp('/finance/settings');
+    renderApp('/finance/transactions');
     await user.click(await pill());
-    await user.click(await screen.findByRole('button', { name: /به‌روزرسانی نرخ‌ها/ }));
+    await screen.findByRole('button', { name: /به‌روزرسانی نرخ‌ها/ });
+    // Meanwhile another manager used the last one.
+    setLiveMock({ block: 'day' });
+    await user.click(screen.getByRole('button', { name: /به‌روزرسانی نرخ‌ها/ }));
+    expect(await toasts().findByText('سهم به‌روزرسانی امروز تمام شد.')).toBeInTheDocument();
     expect(
-      await toasts().findByText('سهم امروز تمام شد؛ نرخ بعدی فردا ساعت ۱۲:۰۰ می‌آید.'),
-    ).toBeInTheDocument();
+      await screen.findByRole('button', { name: 'به‌روزرسانی دستی امروز تمام شد' }),
+    ).toBeDisabled();
+  });
+
+  it("says when the month's refreshes are used up", async () => {
+    const user = userEvent.setup();
+    onDesktop();
+    loginAs(AMIR);
+    renderApp('/finance/transactions');
+    await user.click(await pill());
+    await screen.findByRole('button', { name: /به‌روزرسانی نرخ‌ها/ });
+    setLiveMock({ block: 'month' });
+    await user.click(screen.getByRole('button', { name: /به‌روزرسانی نرخ‌ها/ }));
+    expect(await toasts().findByText('سهم به‌روزرسانی این ماه تمام شد.')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'به‌روزرسانی دستی این ماه تمام شد' }),
+    ).toBeDisabled();
+  });
+
+  it('dates a currency Navasan stopped pricing, under its price', async () => {
+    const user = userEvent.setup();
+    onDesktop();
+    setLiveMock({ staleCurrency: 'eur' });
+    loginAs(FATEMEH);
+    renderApp('/finance/transactions');
+    await user.click(await pill());
+    const list = await screen.findByRole('list', { name: 'نرخ ارز به تومان' });
+    const euro = within(list).getByText('یورو').closest('li') as HTMLElement;
+    expect(within(euro).getByText(/^نرخِ /)).toBeInTheDocument();
+    const dollar = within(list).getByText('دلار').closest('li') as HTMLElement;
+    expect(within(dollar).queryByText(/^نرخِ /)).toBeNull();
+  });
+
+  it('tells an unchanged rate from an unknown change', async () => {
+    const user = userEvent.setup();
+    onDesktop();
+    loginAs(FATEMEH);
+    server.use(
+      http.get('/api/finance/v1/rates/live/', async () => {
+        const { live } = await import('@/mocks/financeSettings');
+        const body = live();
+        body.rates = body.rates.map((rate) =>
+          rate.currency === 'usd'
+            ? { ...rate, change: 0 }
+            : rate.currency === 'eur'
+              ? { ...rate, change: null }
+              : rate,
+        );
+        return HttpResponse.json(body);
+      }),
+    );
+    renderApp('/finance/transactions');
+    const button = await pill();
+    expect(button).toHaveAccessibleName('نرخ ارز: هر دلار ۱۰۵٬۰۰۰ تومان. بدون تغییر از دیروز');
+    await user.click(button);
+    const list = await screen.findByRole('list', { name: 'نرخ ارز به تومان' });
+    const row = (name: string) => within(list).getByText(name).closest('li') as HTMLElement;
+    expect(within(row('دلار')).getByText('بدون تغییر از دیروز')).toBeInTheDocument();
+    expect(within(row('یورو')).getByText('تغییر نامعلوم')).toBeInTheDocument();
+    expect(within(row('دلار کانادا')).getByText(/بالاتر از دیروز/)).toBeInTheDocument();
   });
 
   it('warns a manager why the last call failed, and offers to try again', async () => {
@@ -178,6 +240,36 @@ describe('the key card, the read-only rates and the live handover rate', () => {
     expect(screen.queryByRole('region', { name: 'کلید نرخ ارز (نوسان)' })).toBeNull();
   });
 
+  it('lets a manager fetch the first rates from the key card, with no bubble yet', async () => {
+    const user = userEvent.setup();
+    setLiveMock({ noRates: true });
+    loginAs(AMIR);
+    renderApp('/finance/settings');
+    const card = await screen.findByRole('region', { name: 'کلید نرخ ارز (نوسان)' });
+    expect(screen.queryByRole('button', { name: /^نرخ ارز: هر دلار/ })).toBeNull();
+    await user.click(await within(card).findByRole('button', { name: /به‌روزرسانی نرخ‌ها/ }));
+    expect(await toasts().findAllByText('نرخ‌ها به‌روز شد.')).not.toHaveLength(0);
+    expect(await pill()).toBeInTheDocument();
+  });
+
+  it('follows a reminder date moved elsewhere while the draft is untouched', async () => {
+    loginAs(AMIR);
+    setLiveMock({ remindOn: '2027-02-24' });
+    renderApp('/finance/settings');
+    const card = await screen.findByRole('region', { name: 'کلید نرخ ارز (نوسان)' });
+    const save = within(card).getByRole('button', { name: 'ذخیرهٔ تاریخ' });
+    expect(save).toBeDisabled();
+    // Another manager set it.
+    setLiveMock({ remindOn: '2027-03-10' });
+    await queryClient.invalidateQueries({ queryKey: ['finance', 'settings'] });
+    await waitFor(() => {
+      expect(
+        within(card).getByRole('button', { name: 'پاک کردن یادآوری تمدید کلید' }),
+      ).toBeVisible();
+    });
+    expect(save).toBeDisabled();
+  });
+
   it('saves the key renewal reminder', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
@@ -220,7 +312,63 @@ describe('the key card, the read-only rates and the live handover rate', () => {
     await user.selectOptions(within(dialog).getByLabelText('به'), 'صندوق مریم، مریم صادقی · دلار');
     const rate = within(dialog).getByLabelText('نرخ هر دلار به تومان (اختیاری)');
     expect(rate).toHaveValue('105,000');
-    expect(within(dialog).getByText(/از نرخ زنده پر شد/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/از نرخ زنده \(.*\) پر شد/)).toBeInTheDocument();
+  });
+
+  it('starts no handover rate from old or failing rates', async () => {
+    const user = userEvent.setup();
+    setLiveMock({ status: 'failing', error: 'network', error_at: new Date().toISOString() });
+    loginAs(AMIR);
+    renderApp('/finance/accounts?view=accounts');
+    await user.click(await screen.findByRole('button', { name: 'انتقال' }));
+    const dialog = await screen.findByRole('dialog', { name: 'انتقال' });
+    await user.selectOptions(
+      within(dialog).getByLabelText('از حساب'),
+      'صندوق دفتر، امیر عابدی · دلار',
+    );
+    await user.selectOptions(within(dialog).getByLabelText('به'), 'صندوق مریم، مریم صادقی · دلار');
+    expect(within(dialog).getByLabelText('نرخ هر دلار به تومان (اختیاری)')).toHaveValue('');
+    expect(within(dialog).queryByText(/از نرخ زنده/)).toBeNull();
+  });
+
+  it('keeps the handover rate first read, even when the rates are read again', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    let sent: unknown;
+    server.use(
+      http.post('/api/finance/v1/handovers/', async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ detail: 'stop here' }, { status: 400 });
+      }),
+    );
+    renderApp('/finance/accounts?view=accounts');
+    await user.click(await screen.findByRole('button', { name: 'انتقال' }));
+    const dialog = await screen.findByRole('dialog', { name: 'انتقال' });
+    await user.selectOptions(
+      within(dialog).getByLabelText('از حساب'),
+      'صندوق دفتر، امیر عابدی · دلار',
+    );
+    await user.selectOptions(within(dialog).getByLabelText('به'), 'صندوق مریم، مریم صادقی · دلار');
+    const rate = within(dialog).getByLabelText('نرخ هر دلار به تومان (اختیاری)');
+    expect(rate).toHaveValue('105,000');
+    // The dollar moved meanwhile.
+    server.use(
+      http.get('/api/finance/v1/rates/live/', async () => {
+        const { live } = await import('@/mocks/financeSettings');
+        const body = live();
+        body.rates = body.rates.map((rate) =>
+          rate.currency === 'usd' ? { ...rate, toman: 120_000 } : rate,
+        );
+        return HttpResponse.json(body);
+      }),
+    );
+    await queryClient.refetchQueries({ queryKey: ['finance', 'rates', 'live'] });
+    expect(rate).toHaveValue('105,000');
+    await user.type(within(dialog).getByLabelText('مبلغ'), '10');
+    await user.click(within(dialog).getByRole('button', { name: 'ثبت انتقال' }));
+    await waitFor(() => {
+      expect(sent).toMatchObject({ rate: 105_000 });
+    });
   });
 
   it('shows foreign accounts and cash in tomans too, never a toman one', async () => {

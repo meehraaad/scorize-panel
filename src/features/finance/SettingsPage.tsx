@@ -16,10 +16,11 @@ import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { ACCOUNTS_PERMISSIONS, accountsQuery, devicesQuery, type Currency } from './api';
 import { SideCard } from './components/AccountParts';
+import { RefreshRatesButton } from './components/RefreshRatesButton';
 import { SetupLauncher } from './components/DevicesCard';
 import { CURRENCY_TINT } from './currencyTint';
 import { financeError } from './errors';
-import { liveRatesQuery, settingsQuery, type Rate } from './settingsApi';
+import { liveError, liveRatesQuery, settingsQuery, type Rate } from './settingsApi';
 import { useMainCurrency, useRateReminder } from './settingsMutations';
 
 const CURRENCIES: readonly Currency[] = ['usd', 'eur', 'cad', 'pound', 'toman'];
@@ -134,7 +135,14 @@ function RateKey({ remindOn }: { remindOn: string | null }) {
   const live = useQuery(liveRatesQuery);
   const reminder = useRateReminder();
   const [day, setDay] = useState(remindOn ?? '');
+  // Another manager (or this one's save) moved the date: an untouched draft follows it.
+  const [shown, setShown] = useState(remindOn);
+  if (remindOn !== shown) {
+    setShown(remindOn);
+    if (day === (shown ?? '')) setDay(remindOn ?? '');
+  }
   const data = live.data;
+  const error = liveError(data?.error ?? null);
   const save = () =>
     reminder.mutate(day || null, {
       onSuccess: () => toast.success(t('rateKey.saved')),
@@ -147,7 +155,7 @@ function RateKey({ remindOn }: { remindOn: string | null }) {
       )}
       {data?.source === 'tgju' && <Notice tone="info">{t('rateKey.tgju')}</Notice>}
       {data && data.source === 'navasan' && data.status !== 'not_configured' && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Chip tone={data.fetched_at ? 'good' : 'neutral'}>
             {data.fetched_at
               ? t('rateKey.lastFetch', { when: f.timeAgo(data.fetched_at) })
@@ -160,15 +168,19 @@ function RateKey({ remindOn }: { remindOn: string | null }) {
           )}
         </div>
       )}
-      {data?.status === 'failing' && data.error && data.error_at && (
+      {data?.status === 'failing' && data.error_at && (
         <Notice tone="error">
           {t('rateKey.lastError', {
             when: f.timeAgo(data.error_at),
-            reason: t(`live.errors.${data.error as 'unauthorized'}`, {
-              defaultValue: t('live.failing'),
-            }),
+            reason: error ? t(`live.errors.${error}`) : t('live.failing'),
           })}
         </Notice>
+      )}
+      {/* Here too: before any rate is stored the header has no bubble to refresh from. */}
+      {data?.can_refresh && (
+        <div>
+          <RefreshRatesButton data={data} />
+        </div>
       )}
       <LazyDatePicker
         label={t('rateKey.remind')}

@@ -1000,7 +1000,7 @@
       "impliedRate": "That is {{rate}} per {{unit}}",
       "moved": "Transfer done.",
       "explainOwn": "Both accounts are yours, so the money moves right away.",
-      "rateLive": "filled from the live rate"
+      "rateLive": "filled from the live rate ({{when}})"
     },
     "prompt": {
       "title": "Did you get the money?",
@@ -1256,7 +1256,6 @@
     "banks": "Bank accounts",
     "sum": "Total {{amount}}",
     "noBanks": "No active bank account yet.",
-    "default": "Default",
     "inThisMonth": "In this month",
     "outThisMonth": "Out this month",
     "tags": {
@@ -1681,12 +1680,17 @@
     "retry": "Try again ({{n}})",
     "refreshLabel": "Refresh the rates; {{n}} more today",
     "usedUp": "Today's manual refreshes are used up",
-    "nextNoon": "The next rates come tomorrow at 12:00.",
     "refreshed": "Rates updated.",
     "refreshFailed": "The rate fetch failed; the reason is in the rates list.",
-    "limitReached": "Today's refreshes are used up; the next rates come tomorrow at 12:00.",
+    "limitReached": "Today's refreshes are used up.",
     "notConfigured": "No exchange-rate key is set on this server.",
-    "notNavasan": "Automatic rates don't come from Navasan right now."
+    "notNavasan": "Automatic rates don't come from Navasan right now.",
+    "unchanged": "unchanged since yesterday",
+    "rateOf": "rate of {{when}}",
+    "nextToday": "The next rates are fetched today at {{time}}.",
+    "nextTomorrow": "The next rates are fetched tomorrow at {{time}}.",
+    "monthReached": "This month's refreshes are used up.",
+    "monthUsedUp": "This month's manual refreshes are used up"
   },
   "rateKey": {
     "title": "Exchange-rate key (Navasan)",

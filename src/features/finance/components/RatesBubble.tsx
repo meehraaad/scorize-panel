@@ -40,9 +40,11 @@ export default function RatesBubble() {
   const warning = warningOf(data);
   const label = [
     t('live.pill', { amount: f.number(usd.toman) }),
-    usd.change
-      ? t(usd.change > 0 ? 'live.up' : 'live.down', { amount: f.number(Math.abs(usd.change)) })
-      : null,
+    usd.change === null
+      ? null
+      : usd.change === 0
+        ? t('live.unchanged')
+        : t(usd.change > 0 ? 'live.up' : 'live.down', { amount: f.number(Math.abs(usd.change)) }),
     warning && t(`live.warning.${warning}`),
   ]
     .filter(Boolean)

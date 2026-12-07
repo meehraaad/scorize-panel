@@ -32,8 +32,9 @@ export const useRateReminder = () =>
 
 /**
  * «به‌روزرسانی»: one more call to Navasan now (3 a Tehran day for every manager together). The
- * answer is the bubble's new state; the stored rates moved, so every total is read again. A failed
- * call still answers 200 (`status: failing`) and counts.
+ * answer is the bubble's new state; the stored rates moved, so every total (and the settings'
+ * rates) is read again. A failed call still answers 200 (`status: failing`) and counts. A refusal
+ * (another manager used the last one, the key went) reads the bubble again, never the refresh.
  */
 export function useRefreshRates() {
   const client = useQueryClient();
@@ -41,11 +42,11 @@ export function useRefreshRates() {
     mutationFn: () => api<LiveRates>(`${FINANCE_API}/rates/live/refresh/`, { method: 'POST' }),
     onSuccess: (data) => {
       client.setQueryData(LIVE_RATES_KEY, data);
-      void client.invalidateQueries({ queryKey: SETTINGS_KEY });
       void client.invalidateQueries({
         queryKey: FINANCE_KEY,
         predicate: (query) => query.queryKey[1] !== 'rates',
       });
     },
+    onError: () => void client.invalidateQueries({ queryKey: LIVE_RATES_KEY }),
   });
 }

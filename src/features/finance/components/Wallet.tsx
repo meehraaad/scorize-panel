@@ -261,7 +261,6 @@ export function WalletCard({
                 ? `≈ ${balance(row.in_main, main)}`
                 : null,
               below ? t('assets.belowShort') : null,
-              row.is_default ? t('assets.default') : null,
             ]
               .filter(Boolean)
               .join(' · ')}

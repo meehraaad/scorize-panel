@@ -1,26 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Button } from '@/components/ui/Button';
-import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Notice';
 import { Sheet } from '@/components/ui/Sheet';
-import { ApiError } from '@/lib/api/client';
 import { useFormat } from '@/lib/i18n/useFormat';
-import { toast } from '@/lib/toast';
-import { financeError } from '../errors';
 import { warningOf } from '../liveWarning';
-import type { LiveRates } from '../settingsApi';
-import { useRefreshRates } from '../settingsMutations';
+import { liveError, type LiveRates } from '../settingsApi';
 import { RateChange } from './RateChange';
-
-const KNOWN_ERRORS = new Set([
-  'unauthorized',
-  'limit',
-  'unavailable',
-  'bad_data',
-  'far',
-  'network',
-]);
+import { RefreshRatesButton } from './RefreshRatesButton';
 
 /** «امروز ۱۲:۰۰», else the day and time. */
 function useWhen() {
@@ -67,16 +53,26 @@ export default function RatesList({ data, sheet = false }: { data: LiveRates; sh
             }`}
           >
             <span>{t(`currency.${rate.currency}`)}</span>
-            <strong className="tabular-nums">
-              {rate.toman === null ? '—' : t('toman', { amount: f.number(rate.toman) })}
-            </strong>
+            <span className="flex flex-col items-end">
+              <strong className="tabular-nums">
+                {rate.toman === null ? '—' : t('toman', { amount: f.number(rate.toman) })}
+              </strong>
+              {/* A currency Navasan hasn't priced lately: its own (old) day, under its price. */}
+              {rate.stale && rate.at && (
+                <span className="text-[12px] text-warn">
+                  {t('live.rateOf', { when: when(rate.at) })}
+                </span>
+              )}
+            </span>
             <span className="text-end text-[12px]">
-              {rate.change ? (
+              {rate.change !== null && rate.change !== 0 ? (
                 <RateChange change={rate.change} />
               ) : (
                 <span className="text-text-2">
                   <span aria-hidden="true">—</span>
-                  <span className="sr-only">{t('live.noChange')}</span>
+                  <span className="sr-only">
+                    {t(rate.change === 0 ? 'live.unchanged' : 'live.noChange')}
+                  </span>
                 </span>
               )}
             </span>
@@ -108,10 +104,8 @@ function WarningNotice({
     );
   if (warning === 'stale') return <Notice tone="warn">{t('live.stale')}</Notice>;
   // A manager reads why (the key, the quota, the service); everyone else that the rates are old.
-  const reason =
-    data.can_refresh && data.error && KNOWN_ERRORS.has(data.error)
-      ? t(`live.errors.${data.error as 'unauthorized'}`)
-      : t('live.failing');
+  const error = liveError(data.error);
+  const reason = data.can_refresh && error ? t(`live.errors.${error}`) : t('live.failing');
   return <Notice tone="error">{reason}</Notice>;
 }
 
@@ -127,33 +121,10 @@ function Footer({
   source: string;
 }) {
   const { t } = useTranslation('finance');
-  const f = useFormat();
-  const refresh = useRefreshRates();
   const usd = data.rates.find((rate) => rate.currency === 'usd');
-  const left = data.refreshes_left ?? 0;
   const line = [when, usd?.source === 'manual' ? t('settings.rates.manual') : source]
     .filter(Boolean)
     .join(' · ');
-
-  const run = () =>
-    refresh.mutate(undefined, {
-      onSuccess: (next) => {
-        if (next.status === 'failing') toast.error(t('live.refreshFailed'));
-        else toast.success(t('live.refreshed'));
-      },
-      onError: (error) => {
-        const status = error instanceof ApiError ? error.status : 0;
-        toast.error(
-          status === 429
-            ? t('live.limitReached')
-            : status === 503
-              ? t('live.notConfigured')
-              : status === 409
-                ? t('live.notNavasan')
-                : t(financeError(error)),
-        );
-      },
-    });
 
   return (
     <div
@@ -164,27 +135,7 @@ function Footer({
       <span className={`text-[12px] ${data.status === 'failing' ? 'text-warn' : 'text-text-2'}`}>
         {data.status === 'failing' && when ? t('live.lastRate', { when }) : line}
       </span>
-      {data.can_refresh &&
-        (left > 0 ? (
-          <Button
-            variant={data.status === 'failing' ? 'primary' : 'outline'}
-            shape="rounded"
-            className="gap-1.5"
-            onClick={run}
-            disabled={refresh.isPending}
-            aria-label={t('live.refreshLabel', { n: f.number(left) })}
-          >
-            <Icon name="retry" size={14} />
-            {t(data.status === 'failing' ? 'live.retry' : 'live.refresh', { n: f.number(left) })}
-          </Button>
-        ) : (
-          <span className="flex w-full flex-col gap-1.5">
-            <Button variant="outline" shape="rounded" disabled className="w-full">
-              {t('live.usedUp')}
-            </Button>
-            <span className="text-[12px] text-text-2">{t('live.nextNoon')}</span>
-          </span>
-        ))}
+      <RefreshRatesButton data={data} wide />
     </div>
   );
 }

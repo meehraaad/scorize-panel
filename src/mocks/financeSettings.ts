@@ -18,6 +18,8 @@ let main: Currency = 'usd';
 /** Dollars for one unit, with when and how it was set. */
 let rates: Partial<Record<Currency, { usd: number; at: string; by: string | null }>> = {};
 let refreshesLeft = 3;
+/** Which limit a test used up (`setLiveMock({ block })`). */
+let block: LiveRates['refresh_block'] = null;
 let remindOn: string | null = null;
 /** The live state a test sets (`setLiveMock`): a failed call, old rates, no key. */
 let liveState: Pick<LiveRates, 'status' | 'error' | 'error_at'> = {
@@ -26,15 +28,34 @@ let liveState: Pick<LiveRates, 'status' | 'error' | 'error_at'> = {
   error_at: null,
 };
 
-export function setLiveMock(state: Partial<typeof liveState> & { remindOn?: string | null }) {
-  const { remindOn: day, ...rest } = state;
+export function setLiveMock(
+  state: Partial<typeof liveState> & {
+    remindOn?: string | null;
+    /** Old rates for one currency (Navasan stopped pricing it). */
+    staleCurrency?: Currency;
+    /** No rate stored yet (a server's first day). */
+    noRates?: boolean;
+    block?: LiveRates['refresh_block'];
+  },
+) {
+  const { remindOn: day, staleCurrency, noRates, block: used, ...rest } = state;
   liveState = { ...liveState, ...rest };
   if (day !== undefined) remindOn = day;
+  if (staleCurrency) {
+    const own = rates[staleCurrency];
+    if (own) own.at = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  }
+  if (noRates) rates = {};
+  if (used !== undefined) {
+    block = used;
+    if (used) refreshesLeft = 0;
+  }
 }
 
 export function resetSettingsMocks() {
   main = 'usd';
   refreshesLeft = 3;
+  block = null;
   remindOn = null;
   liveState = { status: 'ok', error: null, error_at: null };
   const at = new Date(Date.now() - 3_600_000).toISOString();
@@ -73,10 +94,14 @@ function settings(): FinanceSettings {
 const LIVE: readonly Exclude<Currency, 'toman'>[] = ['usd', 'eur', 'pound', 'cad'];
 const CHANGE: Partial<Record<Currency, number>> = { usd: 300, eur: -200, cad: 100 };
 
-function live(): LiveRates {
+/** The bubble's answer as Django would give it now (tests change a copy). */
+export function live(): LiveRates {
   const manager = me() === AMIR;
   const toman = rates.toman?.usd;
   const today = new Date().toISOString().slice(0, 10);
+  const noon = new Date();
+  noon.setHours(12, 0, 0, 0);
+  if (noon.getTime() <= Date.now()) noon.setDate(noon.getDate() + 1);
   return {
     source: 'navasan',
     ...liveState,
@@ -85,14 +110,17 @@ function live(): LiveRates {
       return {
         currency,
         toman: own && toman ? Math.round(own.usd / toman) : null,
-        change: CHANGE[currency] ?? null,
+        change: own && !own.by ? (CHANGE[currency] ?? null) : null,
         at: own?.at ?? null,
         source: own ? (own.by ? 'manual' : 'auto') : null,
+        stale: own ? Date.now() - new Date(own.at).getTime() > 36 * 3_600_000 : false,
       };
     }),
     fetched_at: rates.usd?.at ?? null,
+    next_at: liveState.status === 'not_configured' ? null : noon.toISOString(),
     can_refresh: manager && liveState.status !== 'not_configured',
     refreshes_left: manager ? refreshesLeft : null,
+    refresh_block: manager ? (refreshesLeft > 0 ? null : (block ?? 'day')) : null,
     key_reminder_on: manager ? remindOn : null,
     key_reminder_due: manager && remindOn !== null && remindOn <= today,
   };
@@ -106,12 +134,24 @@ export const settingsHandlers = [
     if (me() !== AMIR) return forbidden();
     if (refreshesLeft <= 0)
       return HttpResponse.json(
-        { detail: 'refreshes used up', code: 'refresh_limit' },
+        {
+          detail: 'refreshes used up',
+          code: block === 'month' ? 'monthly_limit' : 'refresh_limit',
+        },
         { status: 429 },
       );
     refreshesLeft -= 1;
     const at = new Date().toISOString();
-    for (const currency of LIVE) {
+    if (!rates.usd) {
+      // The first call on a new server.
+      rates = {
+        usd: { usd: 1, at, by: null },
+        toman: { usd: 1 / 105_000, at, by: null },
+        eur: { usd: 1.08, at, by: null },
+        cad: { usd: 0.73, at, by: null },
+      };
+    }
+    for (const currency of [...LIVE, 'toman' as const]) {
       const own = rates[currency];
       if (own && !own.by) own.at = at;
     }
