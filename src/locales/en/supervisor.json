@@ -741,6 +741,23 @@
       "exists": "This supervisor already has this scope.",
       "leads": "Also lead this domain",
       "leadsHint": "Chooses the owners of this domain's services and gets the task about those nobody owns. Applies at once."
+    },
+    "map": {
+      "title": "Domain map",
+      "legend": "Each cell: open services, those without an owner, and who sees them",
+      "wholeCase": "Whole case",
+      "cell": "{{kind}} · {{country}}: {{open}} open, {{unowned}} without owner, {{people}} people",
+      "open": "{{n}} open",
+      "nobody": "Nobody",
+      "domain": "{{kind}} · {{country}}",
+      "stats": "{{open}} open services · {{unowned}} without owner",
+      "noLead": "This domain has services without an owner but no domain lead; the unowned-service task goes to the manager.",
+      "members": "People in this domain",
+      "empty": "Nobody is in exactly this domain yet.",
+      "wider": "Also see it through wider domains",
+      "from": "{{name}} · from “{{scope}}”",
+      "addPerson": "Add to this domain",
+      "add": "Add"
     }
   },
   "servicesReport": {

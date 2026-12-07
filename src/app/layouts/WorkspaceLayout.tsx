@@ -12,14 +12,19 @@ const SalesWorkspace = lazy(() => import('@/features/sales/SalesWorkspace'));
 const CaseChatDock = lazy(() => import('@/features/supervisor/chat/CaseChatDock'));
 const ExplainPrompt = lazy(() => import('../explanations/ExplainPrompt'));
 const HandoverPrompt = lazy(() => import('../handovers/HandoverPrompt'));
+// PWA builds only; the gate loads the sheet itself on phones that can install.
+const InstallGate =
+  import.meta.env.VITE_ENABLE_PWA === 'true' ? lazy(() => import('@/pwa/InstallGate')) : null;
 
 /**
  * Outside page boundaries: staff drafts, sellers' live calls and supervisors' chat windows survive
  * navigation, including account and panel switches. Both load after the page, for their role only,
  * and put back this tab's drafts and windows. Minimized ones wait in the bottom tray (DockTray). An
  * account's holder with unexplained withdrawals gets the finance popup once a session, and someone
- * handed cash is asked once a session whether they got it. A report being built or a file being
- * written (lib/jobs) shows in the tray on every page, and is gone with the account that asked.
+ * handed cash is asked once a session whether they got it. On a phone, the offer to add the panel
+ * to the home screen comes once a panel page is open (src/pwa/InstallPrompt). A report being built
+ * or a file being written (lib/jobs) shows in the tray on every page, and is gone with the account
+ * that asked.
  */
 export function WorkspaceLayout() {
   const client = useQueryClient();
@@ -54,6 +59,11 @@ export function WorkspaceLayout() {
       {user && (roles.includes('supervisor') || roles.includes('writer')) && (
         <Suspense fallback={null}>
           <CaseChatDock key={user.id} owner={user.id} />
+        </Suspense>
+      )}
+      {user && InstallGate && (
+        <Suspense fallback={null}>
+          <InstallGate key={user.id} />
         </Suspense>
       )}
     </DockTray>

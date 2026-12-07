@@ -49,6 +49,14 @@ export interface ScopeDifference {
   side: 'old_only' | 'new_only';
 }
 
+/** One cell of the domain map: a kind's open services in one country (null: a kind not per country). */
+export interface ScopeDomain {
+  kind: string;
+  country: number | null;
+  open: number;
+  unowned: number;
+}
+
 export interface ScopesData {
   applied: boolean;
   people: ScopePerson[];
@@ -56,6 +64,8 @@ export interface ScopesData {
   kinds: ScopeKind[];
   countries: ScopeCountry[];
   differences: { count: number; results: ScopeDifference[] };
+  /** The domain map's numbers; missing from an older Django (then the map shows no counts). */
+  domains?: ScopeDomain[];
 }
 
 export interface NewScope {
