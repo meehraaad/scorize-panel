@@ -241,12 +241,7 @@ export default function AccountPage() {
             managesAll={accounts.manages_all}
           />
           {account.kind === 'account' && (
-            <DevicesCard
-              key={account.id}
-              account={account}
-              accounts={accounts.results}
-              managesAll={accounts.manages_all}
-            />
+            <DevicesCard key={account.id} account={account} managesAll={accounts.manages_all} />
           )}
           <DetailsCard
             key={`details-${String(account.id)}`}

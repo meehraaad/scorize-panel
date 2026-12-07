@@ -349,7 +349,8 @@ export interface SmsTemplate {
   name: string;
   /** A built-in bank's key; empty for the team's own. */
   preset: string;
-  senders: string[];
+  /** The account whose own template this is; null: shared. */
+  account: number | null;
   unit: SmsUnit;
   parts: SmsPart[];
   samples: string[];
@@ -437,6 +438,72 @@ export const accountChangesQuery = (id: number) =>
     queryFn: ({ signal }) =>
       api<AccountChange[]>(`${FINANCE_API}/accounts/${String(id)}/changes/`, { signal }),
   });
+
+/** A template as the setup popup names it. */
+export interface TemplateBrief {
+  id: number;
+  name: string;
+  preset: string;
+  /** The account whose own template it is; null: shared. */
+  account: number | null;
+  status: TemplateStatus;
+  unit: SmsUnit;
+}
+
+export type SetupDirection = 'in' | 'out';
+
+export interface SetupRead {
+  template: TemplateBrief;
+  reading: SmsReading;
+}
+
+export interface SetupCandidate {
+  template: TemplateBrief;
+  fits: Record<SetupDirection, boolean>;
+  readings: Record<SetupDirection, SmsReading | null>;
+}
+
+/**
+ * «اتصال گوشی و پیامک» of one account (lang `api/finance/v1/setup.py`): everything the popup shows,
+ * derived on the server. The two pasted samples are the holder's own bank messages: shown only here,
+ * never kept in a list, and cleared by the server 30 days after activation. `version` grows with each
+ * change, and a write with an old one is refused (409 `stale`).
+ */
+export interface SmsSetup {
+  account: number;
+  version: number;
+  phone: {
+    connected: boolean;
+    device: { id: number; name: string; last_seen_at: string | null } | null;
+    /** Phones the person may use for this account too («همین گوشی»). */
+    reusable: { id: number; name: string }[];
+  };
+  samples: Record<SetupDirection, string | null>;
+  /** What reads each sample today (the account's own active template first). */
+  read: Record<SetupDirection, SetupRead | null>;
+  candidates: SetupCandidate[];
+  /** The two best templates read both samples equally well: the holder picks. */
+  tied: boolean;
+  template: TemplateBrief | null;
+  activated_at: string | null;
+  live: { id: number; direction: SetupDirection; amount: number; received_at: string } | null;
+}
+
+export const setupKey = (account: number) => [...DEVICES_KEY, 'setup', account] as const;
+
+export const smsSetupQuery = (account: number) =>
+  queryOptions({
+    queryKey: setupKey(account),
+    queryFn: ({ signal }) =>
+      api<SmsSetup>(`${FINANCE_API}/accounts/${String(account)}/sms/setup/`, { signal }),
+    // Holds the holder's raw bank messages: never saved in the tab's storage (lib/api/persist).
+    meta: { persist: false },
+  });
+
+export interface SetupCheck {
+  fits: Record<SetupDirection, boolean>;
+  readings: Record<SetupDirection, SmsReading | null>;
+}
 
 export const devicesQuery = queryOptions({
   queryKey: DEVICES_KEY,

@@ -1,4 +1,4 @@
-import { Navigate, redirect } from 'react-router';
+import { redirect } from 'react-router';
 import {
   STAFF_ACCESS_PERMISSION,
   groupsQuery,
@@ -20,6 +20,7 @@ import {
   todayValue,
 } from '@/features/attendance/api';
 import {
+  HR_OR_PAY_PERMISSIONS,
   HR_PERMISSION,
   OFFICE_HOURS_PERMISSIONS,
   PAY_PERMISSION,
@@ -28,18 +29,19 @@ import {
   movesQuery,
   optionsQuery,
   staffQuery,
-  todayQuery,
 } from '@/features/hr/api';
 import {
   catalogQuery,
   kpisQuery,
   payMonth,
+  paySettingsQuery,
   payrollQuery,
   plansQuery,
   resultsQuery,
   rulesQuery,
   writerRatesQuery,
 } from '@/features/hr/pay/api';
+import { pulseQuery, staffOverviewQuery } from '@/features/hr/profileApi';
 import { hrPath, movesPath } from '@/features/hr/paths';
 import { teamQuery, teamsQuery } from '@/features/hr/teams/api';
 import { queryClient } from '@/lib/api/queryClient';
@@ -54,16 +56,28 @@ import { officeHoursQuery } from '@/lib/sales/phoneCalls';
 import { hubAddressFor } from '@/lib/tasks/api';
 import type { PanelDefinition } from '../types';
 
+const SETTINGS_PERMISSIONS = [
+  ...OFFICE_HOURS_PERMISSIONS,
+  STAFF_ACCESS_PERMISSION,
+  PAY_PERMISSION,
+] as const;
+
 /**
  * The pages check the key too: the role only decides what the menu shows. Someone without this
- * page's key goes to the first part of the panel they may open: HR's day, else attendance, else
- * the phone hours (the attendance key or the hours key alone opens the panel for its section only).
+ * page's key goes to the first part of the panel they may open: unified staff (HR or Pay), else
+ * attendance, else settings.
  */
 const holders = (permission: string | readonly string[]) => async () => {
   const me = await queryClient.query({ ...sessionQuery, staleTime: 'static' });
   if (!me) return redirect(START_PATH);
   if (hasAnyPermission(me, permission)) return null;
-  if (permission !== HR_PERMISSION && hasPermission(me, HR_PERMISSION)) return redirect('/hr');
+  if (
+    permission !== HR_OR_PAY_PERMISSIONS &&
+    permission !== HR_PERMISSION &&
+    permission !== PAY_PERMISSION &&
+    hasAnyPermission(me, HR_OR_PAY_PERMISSIONS)
+  )
+    return redirect('/hr/staff');
   if (permission !== ATTENDANCE_PERMISSION && hasPermission(me, ATTENDANCE_PERMISSION))
     return redirect('/hr/attendance');
   if (
@@ -72,32 +86,42 @@ const holders = (permission: string | readonly string[]) => async () => {
     hasPermission(me, OFFICE_HOURS_PERMISSION)
   )
     return redirect('/hr/settings/phone-hours');
+  if (permission !== SETTINGS_PERMISSIONS && hasAnyPermission(me, SETTINGS_PERMISSIONS))
+    return redirect('/hr/settings');
   return redirect(START_PATH);
 };
 const hrOnly = holders(HR_PERMISSION);
+const hrOrPay = holders(HR_OR_PAY_PERMISSIONS);
 const payOnly = holders(PAY_PERMISSION);
 const attendanceOnly = holders(ATTENDANCE_PERMISSION);
 const accessOnly = holders(STAFF_ACCESS_PERMISSION);
 const phoneHoursOnly = holders(OFFICE_HOURS_PERMISSIONS);
-const SETTINGS_PERMISSIONS = [...OFFICE_HOURS_PERMISSIONS, STAFF_ACCESS_PERMISSION] as const;
 const settingsOnly = holders(SETTINGS_PERMISSIONS);
-/** «تنظیمات» opens on the phone hours, else the access, whichever the user may open. */
+
+/** `/hr` opens on unified staff for HR/Pay, else attendance, else settings. */
+const firstHrPage = async () => {
+  const me = await queryClient.query({ ...sessionQuery, staleTime: 'static' });
+  if (!me) return redirect(START_PATH);
+  if (hasAnyPermission(me, HR_OR_PAY_PERMISSIONS)) return redirect(hrPath('staff'));
+  if (hasPermission(me, ATTENDANCE_PERMISSION)) return redirect(hrPath('attendance'));
+  if (hasAnyPermission(me, SETTINGS_PERMISSIONS)) return redirect(hrPath('settings'));
+  return redirect(START_PATH);
+};
+
+/** «تنظیمات» opens on phone hours, else access, else score plans — whichever the user may open. */
 const firstSetting = async () => {
   const me = await queryClient.query({ ...sessionQuery, staleTime: 'static' });
-  return redirect(
-    hrPath(
-      me && ON_SERVER.officeHours && hasAnyPermission(me, OFFICE_HOURS_PERMISSIONS)
-        ? 'settings/phone-hours'
-        : 'settings/access',
-    ),
-  );
+  if (!me) return redirect(START_PATH);
+  if (ON_SERVER.officeHours && hasAnyPermission(me, OFFICE_HOURS_PERMISSIONS))
+    return redirect(hrPath('settings/phone-hours'));
+  if (hasPermission(me, STAFF_ACCESS_PERMISSION)) return redirect(hrPath('settings/access'));
+  return redirect(hrPath('settings/plans'));
 };
 
 /**
- * Human resources, for holders of `can_manage_support_staff` (design: "HR panel" canvas v2): HR's
- * day, tasks and calendar like every panel, the staff files, joining and leaving checklists, and
- * the office terminal's attendance (its day, month and settings: holders of the attendance key
- * alone see only that section). Django: `api/hr/v1/`, `api/attendance/v1/`. Every page is its own lazy chunk.
+ * Human resources panel: unified staff directory + payroll workflow (`/hr/staff`), calendar, board,
+ * attendance, and settings (phone hours, staff access, score plans, pay rules, writer rates, pay
+ * settings). Django: `api/hr/v1/`, `api/attendance/v1/`. Every page is its own lazy chunk.
  */
 export const hrPanel: PanelDefinition = {
   id: 'hr',
@@ -109,12 +133,12 @@ export const hrPanel: PanelDefinition = {
   navLabel: 'panels.hr.nav.label',
   navigation: [
     {
-      id: 'today',
-      permission: HR_PERMISSION,
-      to: '',
-      label: 'panels.hr.nav.today',
-      tab: 'panels.hr.tabs.today',
-      icon: 'home',
+      id: 'staff',
+      permission: HR_OR_PAY_PERMISSIONS,
+      to: 'staff',
+      label: 'panels.hr.nav.staff',
+      tab: 'panels.hr.tabs.staff',
+      icon: 'user',
     },
     {
       id: 'calendar',
@@ -132,29 +156,13 @@ export const hrPanel: PanelDefinition = {
       icon: 'grid',
     },
     {
-      id: 'staff',
-      permission: HR_PERMISSION,
-      to: 'staff',
-      label: 'panels.hr.nav.staff',
-      tab: 'panels.hr.tabs.staff',
-      icon: 'user',
-    },
-    {
       id: 'attendance',
       to: 'attendance',
       label: 'panels.hr.nav.attendance',
       icon: 'clock',
       permission: ATTENDANCE_PERMISSION,
     },
-    {
-      id: 'pay',
-      to: 'pay',
-      label: 'panels.hr.nav.pay',
-      icon: 'chart',
-      permission: PAY_PERMISSION,
-    },
-    // «تنظیمات»: the office line's hours (the same page as Sales' phone tab: attendance reads its
-    // workdays from them) and the staff's access, each a sub-tab for its own key.
+    // «تنظیمات»: phone hours, staff access, and KPI/Pay setup (plans, rules, writers, pay settings).
     {
       id: 'settings',
       to: 'settings',
@@ -165,14 +173,8 @@ export const hrPanel: PanelDefinition = {
   ],
   // Each route lists what its page shows first (docs/performance.md, "Page data").
   routes: [
-    {
-      index: true,
-      ...lazyPage(() => import('@/features/hr/TodayPage'), ['hr'], {
-        guard: hrOnly,
-        data: () => [todayQuery],
-        skeleton: 'dashboard',
-      }),
-    },
+    // Today and Pay are unified into `/hr/staff`.
+    { index: true, loader: firstHrPage },
     // Its tasks are on the shared page now: old links and bookmarks open them there.
     { path: 'tasks', loader: ({ request }) => redirect(hubAddressFor('hr', request.url)) },
     {
@@ -196,11 +198,20 @@ export const hrPanel: PanelDefinition = {
     {
       path: 'staff',
       ...lazyPage(() => import('@/features/hr/StaffPage'), ['hr'], {
-        guard: hrOnly,
-        // «تیم‌ها» (`?view=teams`): the teams' cards; «استخدام و جدایی» (`?view=moves`): the moves.
+        guard: hrOrPay,
         data: ({ request }) => {
           const view = new URL(request.url).searchParams.get('view');
-          return [staffQuery(), view === 'teams' && teamsQuery, view === 'moves' && movesQuery];
+          const me = queryClient.getQueryData(sessionQuery.queryKey);
+          const canPay = !!me && hasPermission(me, PAY_PERMISSION);
+          const last = payMonth(-1);
+          return [
+            staffQuery(),
+            pulseQuery(),
+            canPay && resultsQuery(last),
+            canPay && payrollQuery(last),
+            view === 'teams' && teamsQuery,
+            view === 'moves' && movesQuery,
+          ];
         },
         skeleton: 'list',
       }),
@@ -217,10 +228,10 @@ export const hrPanel: PanelDefinition = {
     {
       path: 'staff/:id',
       ...lazyPage(() => import('@/features/hr/PersonPage'), ['hr'], {
-        guard: hrOnly,
+        guard: hrOrPay,
         data: ({ params }) => {
           const id = idParam(params.id);
-          return [id !== null && fileQuery(id)];
+          return id !== null ? [fileQuery(id), staffOverviewQuery(id)] : [];
         },
         skeleton: 'detail',
       }),
@@ -261,71 +272,24 @@ export const hrPanel: PanelDefinition = {
         },
       ],
     },
-    // Pay and KPIs: this month's scores, the groups' score plans, the month's pay, the settings;
-    // the detailed pages (values, KPIs, rules) stay reachable from them.
+    // Retired `/hr/pay/*` addresses redirect cleanly to `/hr/staff` or `/hr/settings/*`.
+    { path: 'pay', loader: () => redirect(hrPath('staff')) },
+    { path: 'pay/payroll', loader: () => redirect(hrPath('staff')) },
+    { path: 'pay/plans', loader: () => redirect(hrPath('settings/plans')) },
     {
-      path: 'pay',
-      ...lazyPage(() => import('@/features/hr/pay/PayLayout'), ['hr'], { guard: payOnly }),
-      children: [
-        {
-          index: true,
-          ...lazyPage(() => import('@/features/hr/pay/MonthPage'), [], {
-            data: () => [resultsQuery(payMonth(-1)), payrollQuery(payMonth(-1))],
-            skeleton: 'list',
-          }),
-        },
-        {
-          path: 'plans',
-          ...lazyPage(() => import('@/features/hr/pay/PlansPage'), [], {
-            data: () => [plansQuery, optionsQuery],
-            skeleton: 'list',
-          }),
-        },
-        {
-          path: 'plans/:key',
-          ...lazyPage(() => import('@/features/hr/pay/PlanPage'), [], {
-            data: () => [plansQuery, catalogQuery, optionsQuery],
-            skeleton: 'detail',
-          }),
-        },
-        // What a writer earns per delivered order (moved from finance; finance still pays it).
-        {
-          path: 'writers',
-          ...lazyPage(() => import('@/features/hr/pay/WritersPage'), [], {
-            data: () => [writerRatesQuery],
-            skeleton: 'list',
-          }),
-        },
-        // The month's pay and the settings once had their own pages: both are on «ماه» now.
-        { path: 'payroll', element: <Navigate to={hrPath('pay')} replace /> },
-        { path: 'settings', element: <Navigate to={hrPath('pay')} replace /> },
-        {
-          path: 'results',
-          ...lazyPage(() => import('@/features/hr/pay/ResultsPage'), [], {
-            data: () => [resultsQuery(payMonth())],
-            skeleton: 'list',
-          }),
-        },
-        {
-          path: 'kpis',
-          ...lazyPage(() => import('@/features/hr/pay/KpisPage'), [], {
-            data: () => [kpisQuery, optionsQuery, catalogQuery],
-            skeleton: 'list',
-          }),
-        },
-        {
-          path: 'rules',
-          ...lazyPage(() => import('@/features/hr/pay/RulesPage'), [], {
-            data: () => [rulesQuery, kpisQuery, optionsQuery, catalogQuery],
-            skeleton: 'list',
-          }),
-        },
-      ],
+      path: 'pay/plans/:key',
+      loader: ({ params }) =>
+        redirect(hrPath(`settings/plans/${encodeURIComponent(params.key ?? '')}`)),
     },
-    // «تنظیمات»: its first sub-tab the user may open; the old addresses open the same pages.
+    { path: 'pay/rules', loader: () => redirect(hrPath('settings/rules')) },
+    { path: 'pay/writers', loader: () => redirect(hrPath('settings/writers')) },
+    { path: 'pay/settings', loader: () => redirect(hrPath('settings/pay')) },
+    { path: 'pay/results', loader: () => redirect(hrPath('settings/results')) },
+    { path: 'pay/kpis', loader: () => redirect(hrPath('settings/kpis')) },
+    // «تنظیمات»: phone hours, staff access, and KPI/Pay setup.
     {
       path: 'settings',
-      ...lazyPage(() => import('@/features/hr/SettingsLayout'), [], { guard: settingsOnly }),
+      ...lazyPage(() => import('@/features/hr/SettingsLayout'), ['hr'], { guard: settingsOnly }),
       children: [
         { index: true, loader: firstSetting },
         ...(ON_SERVER.officeHours
@@ -380,6 +344,63 @@ export const hrPanel: PanelDefinition = {
               }),
             },
           ],
+        },
+        // KPI & Payroll setup (gated by `manage_pay`).
+        {
+          path: 'plans',
+          ...lazyPage(() => import('@/features/hr/pay/PlansPage'), ['hr'], {
+            guard: payOnly,
+            data: () => [plansQuery, optionsQuery],
+            skeleton: 'list',
+          }),
+        },
+        {
+          path: 'plans/:key',
+          ...lazyPage(() => import('@/features/hr/pay/PlanPage'), ['hr'], {
+            guard: payOnly,
+            data: () => [plansQuery, catalogQuery, optionsQuery],
+            skeleton: 'detail',
+          }),
+        },
+        {
+          path: 'rules',
+          ...lazyPage(() => import('@/features/hr/pay/RulesPage'), ['hr'], {
+            guard: payOnly,
+            data: () => [rulesQuery, kpisQuery, optionsQuery, catalogQuery],
+            skeleton: 'list',
+          }),
+        },
+        {
+          path: 'writers',
+          ...lazyPage(() => import('@/features/hr/pay/WritersPage'), ['hr'], {
+            guard: payOnly,
+            data: () => [writerRatesQuery],
+            skeleton: 'list',
+          }),
+        },
+        {
+          path: 'pay',
+          ...lazyPage(() => import('@/features/hr/pay/PaySettingsPage'), ['hr'], {
+            guard: payOnly,
+            data: () => [paySettingsQuery],
+            skeleton: 'form',
+          }),
+        },
+        {
+          path: 'results',
+          ...lazyPage(() => import('@/features/hr/pay/ResultsPage'), ['hr'], {
+            guard: payOnly,
+            data: () => [resultsQuery(payMonth())],
+            skeleton: 'list',
+          }),
+        },
+        {
+          path: 'kpis',
+          ...lazyPage(() => import('@/features/hr/pay/KpisPage'), ['hr'], {
+            guard: payOnly,
+            data: () => [kpisQuery, optionsQuery, catalogQuery],
+            skeleton: 'list',
+          }),
         },
       ],
     },

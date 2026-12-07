@@ -25,6 +25,10 @@ interface Saved {
   state: DehydratedState;
 }
 
+/** Bank SMS samples of a setup popup: never written to the tab's storage, nor put back from it. */
+const isSensitive = (key: readonly unknown[]) =>
+  key[0] === 'finance' && key[1] === 'devices' && key[2] === 'setup';
+
 const storage = () => {
   try {
     return window.sessionStorage;
@@ -73,7 +77,13 @@ export function restoreCacheFor(id: number) {
   user = id;
   const restore = saved;
   saved = null;
-  if (restore?.user === id) hydrate(queryClient, restore.state);
+  // Older copies (saved before setup answers were kept out) may still hold bank samples.
+  if (restore?.user === id) {
+    hydrate(queryClient, {
+      ...restore.state,
+      queries: restore.state.queries.filter((query) => !isSensitive(query.queryKey)),
+    });
+  }
 }
 
 /** Logout and login: nothing from this account stays in the tab. */
@@ -82,6 +92,8 @@ export function clearPersistedCache() {
   // (each restores only its own owner's saved state).
   void import('@/lib/sales/contactDrafts').then((drafts) => drafts.clearContactDrafts());
   void import('@/lib/supervisor/caseChats').then((chats) => chats.clearCaseChats());
+  // Reports being built and files kept in memory for the tray (lib/jobs, loaded with the first job).
+  void import('@/lib/jobs/jobs').then((jobs) => jobs.clearJobs());
   saved = null;
   user = null;
   try {
@@ -97,6 +109,7 @@ function write() {
     shouldDehydrateQuery: (query) =>
       query.state.status === 'success' &&
       query.queryKey[0] !== 'session' &&
+      !isSensitive(query.queryKey) &&
       query.meta?.persist !== false,
   });
   const value: Saved = { build: BUILD, user, language: i18n.language, savedAt: Date.now(), state };

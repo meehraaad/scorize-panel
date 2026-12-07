@@ -820,6 +820,27 @@ const SCOPE_COUNTRIES = [
   { id: 3, name: 'کانادا' },
 ];
 let mockScopes: Scope[] = [];
+
+/** Django's `domains()`: open services per kind and country, and how many nobody owns. */
+function scopeDomains() {
+  const all = casesOrError();
+  const cells = new Map<
+    string,
+    { kind: string; country: number | null; open: number; unowned: number }
+  >();
+  if (all instanceof Response) return [];
+  for (const item of all.values())
+    for (const service of item.services) {
+      if (service.status === 'closed') continue;
+      const country = SCOPE_COUNTRIES.find((entry) => entry.name === service.country)?.id ?? null;
+      const key = `${service.kind}:${String(country)}`;
+      const cell = cells.get(key) ?? { kind: service.kind, country, open: 0, unowned: 0 };
+      cell.open += 1;
+      if (!service.owner) cell.unowned += 1;
+      cells.set(key, cell);
+    }
+  return [...cells.values()];
+}
 /** Each visa service's results (Django's VisaResult rows of its case and country). */
 const visaResults = new Map<number, ServiceVisaResult[]>();
 function visaResultsOf(service: number) {
@@ -847,6 +868,21 @@ function visaResultsOf(service: number) {
 function admissionStageOf(stage: CaseStage) {
   if (stage === 'admitted' || stage === 'visa') return 'admitted';
   return stage === 'on_hold' || stage === 'closed' ? 'documents' : stage;
+}
+
+/** Started cases with their services, for the contracts page (src/mocks/contracts.ts). */
+export function startedCases() {
+  const all = casesOrError();
+  if (all instanceof Response) return all;
+  return [...all.values()]
+    .filter((item) => item.data.stage !== 'closed')
+    .map((item) => ({ data: item.data, services: item.services }));
+}
+
+/** A service changed hands on the contracts page: the case's history says so, as on the case page. */
+export function recordOwner(caseId: number, text: string) {
+  const item = cases?.get(caseId);
+  if (item) record(item, text);
 }
 
 /** Open services nobody owns, as the new-cases page lists them (called by the handoff mock). */
@@ -1629,6 +1665,7 @@ export const supervisorHandlers = [
       ],
       countries: SCOPE_COUNTRIES,
       differences: { count: results.length, results },
+      domains: scopeDomains(),
     });
   }),
 

@@ -145,16 +145,11 @@ export function AccountMenu({ user, customerLink, extra, panel, panels }: Props)
           )}
 
           <div className="flex flex-col gap-1 border-t border-hair pt-1">
-            <Link to="/account" className={itemClass}>
+            {/* Staff: their account is «من» (work, pay and contract); everyone else: /account. */}
+            <Link to={user.staff?.is_active ? '/me' : '/account'} className={itemClass}>
               <Icon name="user" />
               {t('account.profile')}
             </Link>
-            {user.staff?.is_active && (
-              <Link to="/me" className={itemClass}>
-                <Icon name="chart" />
-                {t('account.myPay')}
-              </Link>
-            )}
             {ON_SERVER.hrOnboarding && user.staff?.onboarding && (
               <Link to={ONBOARDING_PATH} className={itemClass}>
                 <Icon name="document" />

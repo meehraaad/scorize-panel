@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
@@ -62,18 +63,31 @@ function KindCard({ kind, data }: { kind: ServiceKind; data: ServiceKindsData })
 
   return (
     <li aria-label={kind.name}>
-      <Card className="flex flex-col gap-3 p-5 lg:px-8">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="m-0 text-lead font-semibold">{kind.name}</h2>
-          {!kind.is_active && <Chip tone="neutral">{t('manager.kinds.inactive')}</Chip>}
-          <span className="text-sm text-text-2">
-            {[
-              team ?? t('manager.kinds.noTeam'),
-              t(kind.needs_country ? 'manager.kinds.perCountry' : 'manager.kinds.oncePerCase'),
-              t('manager.kinds.open', { n: f.number(kind.services) }),
-            ].join(' · ')}
-          </span>
-          <span className="ms-auto flex gap-2">
+      <Card className={`flex flex-col gap-4 p-5 lg:px-7 ${kind.is_active ? '' : 'opacity-75'}`}>
+        <div className="flex flex-wrap items-center gap-3">
+          <Avatar name={kind.name} shape="rounded" />
+          <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="m-0 text-section font-bold">{kind.name}</h2>
+              {!kind.is_active && (
+                <Chip tone="neutral" small>
+                  {t('manager.kinds.inactive')}
+                </Chip>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Chip tone={team ? 'primary' : 'neutral'} small>
+                {team ?? t('manager.kinds.noTeam')}
+              </Chip>
+              <Chip tone="info" small>
+                {t(kind.needs_country ? 'manager.kinds.perCountry' : 'manager.kinds.oncePerCase')}
+              </Chip>
+              <span className="text-label text-text-2">
+                {t('manager.kinds.open', { n: f.number(kind.services) })}
+              </span>
+            </div>
+          </div>
+          <span className="flex gap-2">
             {kind.has_stages && (
               <Button variant="outline" className="h-11 text-sm" onClick={() => setStaging(true)}>
                 {t('manager.kinds.stages.open')}
@@ -84,18 +98,25 @@ function KindCard({ kind, data }: { kind: ServiceKind; data: ServiceKindsData })
             </Button>
           </span>
         </div>
-        <p className="m-0 text-sm text-text-2">{tool}</p>
         {kind.has_stages &&
           (kind.stages.length === 0 ? (
-            <p className="m-0 text-sm text-warn">{t('manager.kinds.stages.none')}</p>
+            <p className="m-0 rounded-2xl bg-warn-tint px-4 py-3 text-small text-warn">
+              {t('manager.kinds.stages.none')}
+            </p>
           ) : (
             <ol
               aria-label={t('manager.kinds.stages.of', { name: kind.name })}
-              className="m-0 flex list-none flex-wrap gap-1.5 p-0"
+              className="m-0 flex list-none flex-wrap items-center gap-y-2 p-0"
             >
               {kind.stages.map((stage, index) => (
-                <li key={stage.id}>
-                  <Chip tone={stage.final ? 'good' : 'neutral'}>
+                <li key={stage.id} className="flex items-center">
+                  {index > 0 && <Icon name="chevronEnd" size={14} className="mx-1 text-text-3" />}
+                  <span
+                    className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-small font-semibold ${
+                      stage.final ? 'bg-good-tint text-good' : 'bg-canvas text-text'
+                    }`}
+                  >
+                    {stage.final && <Icon name="check" size={14} />}
                     {t('manager.kinds.stages.chip', {
                       n: f.number(index + 1),
                       name: stage.country
@@ -105,11 +126,15 @@ function KindCard({ kind, data }: { kind: ServiceKind; data: ServiceKindsData })
                           })
                         : stage.name,
                     })}
-                  </Chip>
+                  </span>
                 </li>
               ))}
             </ol>
           ))}
+        <p className="m-0 flex items-center gap-2 rounded-2xl bg-tint px-4 py-2.5 text-small text-primary-text">
+          <Icon name="settings" size={16} />
+          {tool}
+        </p>
       </Card>
       <KindDialog kind={kind} data={data} open={editing} onClose={() => setEditing(false)} />
       {kind.has_stages && (

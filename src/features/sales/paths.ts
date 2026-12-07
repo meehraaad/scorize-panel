@@ -21,6 +21,26 @@ export function customerPath(id: number, log?: LogIntent, reservation?: number) 
   return `${SALES_ROOT}/customers/${String(id)}${query ? `?${query}` : ''}`;
 }
 
-/** A contract's page on the manager's side (S74): the standard one is "standard", the rest their id. */
+/** The manager's «قراردادها» area (round 3): contract text, the agreement desk, customers' contracts. */
+export const CONTRACTS_AREA = 'manager/contracts';
+
+/** A contract's text on the manager's side (S74): the standard one is "standard", the rest their id. */
 export const contractPath = (id: number | null) =>
-  salesPath(`manager/contract/${id === null ? 'standard' : String(id)}`);
+  salesPath(`${CONTRACTS_AREA}/templates/${id === null ? 'standard' : String(id)}`);
+
+/** The agreement desk, on one offer (`?draft=`) or none. */
+export const approvalsPath = (draft?: number) =>
+  salesPath(`${CONTRACTS_AREA}/agreements${draft === undefined ? '' : `?draft=${String(draft)}`}`);
+
+/** An offer's contract to print before the manager approves it (S68). */
+export const approvalPrintPath = (draft: number) =>
+  salesPath(`${CONTRACTS_AREA}/agreements/${String(draft)}/contract`);
+
+/**
+ * The manager's «تنظیمات» area (round 3): customer tags, migration pathways, board stages,
+ * consultation types and the office phone line.
+ */
+export const SETTINGS_AREA = 'manager/settings';
+
+/** A page in the settings area: `settingsPath('phone/hours')`, `settingsPath('consultations/3')`. */
+export const settingsPath = (to: string) => salesPath(`${SETTINGS_AREA}/${to}`);

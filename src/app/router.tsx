@@ -19,6 +19,7 @@ import {
 import { draftsQuery, healthQuery, optionsQuery } from '@/features/assessments/api';
 import { myOnboardingQuery } from '@/features/hr/onboarding/me';
 import { ONBOARDING_PATH } from '@/features/hr/paths';
+import { myOverviewQuery } from '@/features/hr/profileApi';
 import { ON_SERVER } from '@/lib/applicant/onServer';
 import { ApiError, api } from '@/lib/api/client';
 import type { SessionUser } from '@/lib/auth/session';
@@ -242,8 +243,9 @@ const pageRoutes: RouteObject[] = [
             children: [
               {
                 index: true,
-                // No data on open: my pay is read only after I type my password.
+                // Work overview loads without password; pay details unlock after typing password.
                 ...lazyPage(() => import('@/features/hr/me/MyPayPage'), ['hr'], {
+                  data: () => [myOverviewQuery()],
                   skeleton: 'form',
                 }),
               },

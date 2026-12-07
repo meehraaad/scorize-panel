@@ -23,14 +23,14 @@ import {
   type PhoneTeams,
   type TeamBreaks,
 } from '@/lib/sales/phoneCalls';
-import { salesPath } from '../paths';
+import { settingsPath } from '../paths';
 import { LineSwitch } from './LineSwitch';
 import { CLOSED_MENU, MAIN_MENU, phoneIssues, teamEntrances, type PhoneIssue } from './phoneMap';
 import { useKeyTarget, useMenuName } from './phoneNames';
 import { KeyBadge } from './KeyBadge';
 import { WhoRings } from './WhoRings';
 
-const phonePath = (section: string) => salesPath(`manager/phone/${section}`);
+const phonePath = (section: string) => settingsPath(`phone/${section}`);
 
 /**
  * The office line at a glance (manager section): open or closed now with today's switch, each

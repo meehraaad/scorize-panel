@@ -9,6 +9,7 @@ import { accountHandlers, resetAccountMocks } from './account';
 import { activityHandlers, resetActivityMocks } from './activities';
 import { applicantHandlers, resetApplicantMocks } from './applicant';
 import { assistantHandlers, resetAssistantMocks } from './assistant';
+import { contractsHandlers } from './contracts';
 import { handoffHandlers, resetHandoffMocks } from './handoff';
 import { mailHandlers, resetMailMocks } from './mail';
 import { attendanceHandlers, resetAttendanceMocks } from './attendance';
@@ -511,6 +512,7 @@ export const handlers = [
   ...taskHandlers,
   ...supervisorHandlers,
   ...handoffHandlers,
+  ...contractsHandlers,
   ...writerHandlers,
   ...executiveHandlers,
   ...assistantHandlers,

@@ -40,7 +40,7 @@ import {
 } from '../api/managerMutations';
 import { ContractSheet } from '../components/ContractSheet';
 import { useSalesFormat } from '../format';
-import { salesPath } from '../paths';
+import { CONTRACTS_AREA, salesPath } from '../paths';
 import { previewClauses, sampleDocument, sampleValues, type ClauseDraft } from './contractPreview';
 
 const TABS = ['settings', 'text', 'history'] as const;
@@ -53,7 +53,7 @@ const DURATION_STEPS = [3, 6, 9, 12, 18, 24];
  * One contract's page (S74): its name and whether sellers can pick it on top, then three tabs:
  * settings and restrictions (services and price in its currency, who it is for, what a seller may
  * change), its text (clauses beside the printed contract), and the history of its text. The
- * standard contract is `/manager/contract/standard`, the others their id.
+ * standard contract is `/manager/contracts/templates/standard`, the others their id.
  */
 export default function ContractBuilderPage() {
   const { t } = useTranslation('sales');
@@ -66,7 +66,9 @@ export default function ContractBuilderPage() {
 
   return (
     <>
-      <BackLink to={salesPath('manager/contract')}>{t('manager.contracts.back')}</BackLink>
+      <BackLink to={salesPath(`${CONTRACTS_AREA}/templates`)}>
+        {t('manager.contracts.back')}
+      </BackLink>
       <Header key={`header-${kind}`} template={data.template} />
       <ChoiceGroup
         legend={t('manager.builder.tabs')}

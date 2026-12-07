@@ -15,16 +15,6 @@ import { useSalesFormat } from '../format';
 
 const PARTIES = ['first', 'second'] as const;
 
-/** The mark of a clause written for this customer: an outline, so it shows in black and white. */
-function Mark() {
-  const { t } = useTranslation('sales');
-  return (
-    <span className="ms-2 inline-block rounded-full px-2 text-[11.5px] font-bold shadow-[inset_0_0_0_1px_var(--text)]">
-      {t('print.mark')}
-    </span>
-  );
-}
-
 /** A row of the summary table: a label and its value. */
 function Term({ label, value }: { label: string; value: string }) {
   return (
@@ -137,6 +127,7 @@ export function ContractSheet({
   doc,
   framed = true,
   highlight = null,
+  markChanges = false,
   emptyClauses,
   values,
 }: {
@@ -145,6 +136,8 @@ export function ContractSheet({
   framed?: boolean;
   /** The clause (index) being edited beside the sheet: outlined, and kept in view. */
   highlight?: number | null;
+  /** Highlight clauses changed from the standard contract (manager review only, not customer print). */
+  markChanges?: boolean;
   /** What to say when the contract has no clauses yet. */
   emptyClauses?: string;
   /** The builder's preview: the text still names its variables; fill them with these samples. */
@@ -158,7 +151,7 @@ export function ContractSheet({
   const focusRef = useRef<HTMLLIElement>(null);
   const dash = t('print.none');
   const version = doc.agreement?.version ?? null;
-  const changed = new Set(doc.agreement?.changed ?? []);
+  const changed = new Set(markChanges ? (doc.agreement?.changed ?? []) : []);
   const numbers = numberClauses(doc.clauses);
 
   useEffect(() => {
@@ -336,12 +329,6 @@ export function ContractSheet({
             <h2 id={`${ids}-clauses`} className="m-0 text-lg font-extrabold">
               {t('print.clauses')}
             </h2>
-            {changed.size > 0 && (
-              <span className="text-[12.5px] text-text-2">
-                <Mark />
-                {t('print.markLegend')}
-              </span>
-            )}
           </div>
           <ol className="m-0 flex list-none flex-col gap-2 p-0">
             {doc.clauses.map((clause, index) => {
@@ -352,11 +339,12 @@ export function ContractSheet({
                 <li
                   key={index}
                   ref={editing ? focusRef : undefined}
+                  data-changed={agreed ? 'true' : undefined}
                   className={`break-inside-avoid ${number.kind === 'article' && index > 0 ? 'mt-4' : ''} ${
                     editing
                       ? 'rounded-xl bg-tint px-3.5 py-3 shadow-[inset_0_0_0_1.5px_var(--primary)]'
                       : agreed
-                        ? 'rounded-xl px-3.5 py-3 shadow-[inset_0_0_0_1.5px_var(--text)]'
+                        ? 'rounded-xl bg-warn-tint px-3.5 py-3'
                         : ''
                   }`}
                 >
@@ -369,8 +357,6 @@ export function ContractSheet({
                         <span className="ms-2 text-[11.5px] font-bold text-primary-text">
                           {t('print.editing')}
                         </span>
-                      ) : agreed ? (
-                        <Mark />
                       ) : null
                     }
                   />

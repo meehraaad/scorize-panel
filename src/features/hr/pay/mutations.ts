@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
-import { HR_API } from '../api';
+import { HR_API, HR_KEY } from '../api';
 import {
   PAY_KEY,
   type PayMonth,
@@ -20,6 +20,10 @@ import {
   type PlanInput,
   type HandKind,
   type WriterRate,
+  type BulkSalaryInput,
+  type BulkSalaryResult,
+  type BulkLineInput,
+  type BulkLineResult,
 } from './api';
 
 /**
@@ -103,7 +107,7 @@ export const useSavePlan = () =>
   usePayMutation((body: PlanInput) => api<Plan>(`${HR_API}/kpi-plans/`, { method: 'PUT', body }));
 
 export const useAddSlipLine = (slip: number) =>
-  usePayMutation((body: { kind: HandKind; amount: number; note: string }) =>
+  usePayMutation((body: { kind: HandKind; amount: number; note: string; label?: string }) =>
     api<SlipDetail>(`${HR_API}/payslips/${String(slip)}/lines/`, { method: 'POST', body }),
   );
 
@@ -146,4 +150,37 @@ export const useNewWriterRate = () =>
 export const useDeleteWriterRate = () =>
   useRateMutation((id: number) =>
     api(`${HR_API}/writer-rates/${String(id)}/`, { method: 'DELETE' }),
+  );
+
+/** Everything HR shows can follow a salary change (the file, its history, the month's pay). */
+function useHrWrite<V, T>(send: (value: V) => Promise<T>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: () => client.invalidateQueries({ queryKey: HR_KEY }),
+  });
+}
+
+/** One person's salary in its two parts from a day on (`official` null: all of it official). */
+export const useSaveSalary = (id: number) =>
+  useHrWrite((body: { amount: number; official: number | null; effective: string; note: string }) =>
+    api<unknown>(`${HR_API}/staff/${String(id)}/salary/`, { method: 'POST', body }),
+  );
+
+/** A salary change for many people (the «افزودن» form). */
+export const useBulkSalary = () =>
+  useHrWrite((body: Omit<BulkSalaryInput, 'dry_run'>) =>
+    api<BulkSalaryResult>(`${HR_API}/salary-changes/`, {
+      method: 'POST',
+      body: { ...body, dry_run: false },
+    }),
+  );
+
+/** One line by hand on many people's slips of a month (the «افزودن» form). */
+export const useBulkLines = () =>
+  usePayMutation((body: Omit<BulkLineInput, 'dry_run'>) =>
+    api<BulkLineResult>(`${HR_API}/payslip-lines/bulk/`, {
+      method: 'POST',
+      body: { ...body, dry_run: false },
+    }),
   );

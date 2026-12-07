@@ -166,12 +166,8 @@ export const financePanel: PanelDefinition = {
           ...lazyPage(() => import('@/features/finance/TransactionsPage'), ['finance'], {
             guard: holders(TRANSACTION_KEYS),
             data: ({ request }) => {
-              const filter = transactionFilterOf(new URL(request.url).searchParams);
-              // The month's totals above the list, for those who read the reports.
-              return [
-                transactionsQuery(filter),
-                filter.tab !== 'waiting' && holds(REPORTS_PERMISSION) && monthQuery(filter.month),
-              ];
+              // The totals above the list come with it (`summary`).
+              return [transactionsQuery(transactionFilterOf(new URL(request.url).searchParams))];
             },
             skeleton: 'list',
           }),
@@ -273,7 +269,7 @@ export const financePanel: PanelDefinition = {
           }),
         },
         // Writers' rates moved to HR («حقوق و پاداش» → «نویسنده‌ها», key `manage_pay`).
-        { path: 'settings/writers', loader: () => redirect(hrPath('pay/writers')) },
+        { path: 'settings/writers', loader: () => redirect(hrPath('settings/writers')) },
         {
           path: 'settings/partners',
           ...lazyPage(() => import('@/features/finance/PartnersPage'), ['finance'], {

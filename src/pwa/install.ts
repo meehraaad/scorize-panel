@@ -1,5 +1,7 @@
 import { androidPrompt } from './captureInstallPrompt';
 
+export { forgetAndroidPrompt, subscribeToAndroidPrompt } from './captureInstallPrompt';
+
 export type InstallPlatform = 'android' | 'iphone-safari' | 'iphone-other';
 
 export function isIphoneSafari(userAgent: string): boolean {
@@ -11,9 +13,19 @@ export function isIphoneSafari(userAgent: string): boolean {
   );
 }
 
-const dismissalKey = 'scorize.pwaInstallDismissed';
+/** Which install offer this phone can get, or null (desktop, already installed, PWA off). */
+export function detectInstallPlatform(
+  userAgent: string,
+  standalone: boolean,
+): InstallPlatform | null {
+  if (standalone) return null;
+  if (/Android/i.test(userAgent)) return 'android';
+  if (/\biPhone\b/i.test(userAgent))
+    return isIphoneSafari(userAgent) ? 'iphone-safari' : 'iphone-other';
+  return null;
+}
 
-function detectInstallPlatform(): InstallPlatform | null {
+function currentPlatform(): InstallPlatform | null {
   if (
     !import.meta.env.PROD ||
     import.meta.env.VITE_ENABLE_PWA !== 'true' ||
@@ -21,37 +33,35 @@ function detectInstallPlatform(): InstallPlatform | null {
   ) {
     return null;
   }
-
   const { userAgent, standalone } = navigator as Navigator & { standalone?: boolean };
-  if (standalone || window.matchMedia('(display-mode: standalone)').matches) return null;
-
-  try {
-    if (sessionStorage.getItem(dismissalKey)) return null;
-  } catch {
-    // The dialog still works if storage is blocked.
-  }
-
-  if (/Android/i.test(userAgent)) return 'android';
-  if (/\biPhone\b/i.test(userAgent))
-    return isIphoneSafari(userAgent) ? 'iphone-safari' : 'iphone-other';
-  return null;
+  return detectInstallPlatform(
+    userAgent,
+    Boolean(standalone) || window.matchMedia('(display-mode: standalone)').matches,
+  );
 }
 
-export const installPlatform = detectInstallPlatform();
+export const installPlatform = currentPlatform();
 
 export function getAndroidPrompt() {
   return androidPrompt;
 }
 
-export function subscribeToAndroidPrompt(notify: () => void) {
-  window.addEventListener('beforeinstallprompt', notify);
-  return () => window.removeEventListener('beforeinstallprompt', notify);
+// «فعلاً نه» (or any close) hides the offer on this device for two weeks.
+const snoozeKey = 'scorize.pwaInstallSnoozedUntil';
+export const SNOOZE_DAYS = 14;
+
+export function isInstallSnoozed(now = Date.now()): boolean {
+  try {
+    return Number(localStorage.getItem(snoozeKey) ?? 0) > now;
+  } catch {
+    return false; // Storage blocked: the offer may come back next visit, nothing worse.
+  }
 }
 
-export function rememberInstallDismissal() {
+export function snoozeInstall(now = Date.now()) {
   try {
-    sessionStorage.setItem(dismissalKey, 'true');
+    localStorage.setItem(snoozeKey, String(now + SNOOZE_DAYS * 24 * 60 * 60_000));
   } catch {
-    // Dismissal still applies to the current page.
+    // It stays closed on this page.
   }
 }

@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from './Icon';
+import { useModal } from './useModal';
 
 const sheetClass =
-  'm-0 mt-auto max-h-[85dvh] w-full max-w-none rounded-t-card bg-surface p-0 text-text outline-none backdrop:bg-black/40';
+  'm-0 mt-auto max-h-[85dvh] w-full max-w-none rounded-t-card bg-surface p-0 text-text outline-none';
 
 /**
  * A bottom sheet (native <dialog>: focus trap, Esc and the back gesture close it), opened by its
@@ -22,30 +23,12 @@ export function Sheet({
   closeLabel: string;
   children: ReactNode;
 }) {
-  const sheet = useRef<HTMLDialogElement>(null);
+  const modal = useModal({ open, onClose, focusSelf: true });
   const titleId = useId();
-  useEffect(() => {
-    const dialog = sheet.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      dialog.showModal();
-      // Start on the sheet itself, not its close button (a ring on a button the person didn't pick).
-      dialog.focus();
-    }
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
-  const close = () => sheet.current?.close();
   return (
-    <dialog
-      ref={sheet}
-      aria-labelledby={titleId}
-      tabIndex={-1}
-      onClose={onClose}
-      onClick={(event) => event.target === event.currentTarget && close()}
-      className={sheetClass}
-    >
+    <dialog aria-labelledby={titleId} tabIndex={-1} {...modal.props} className={sheetClass}>
       {open && (
-        <SheetBody titleId={titleId} title={title} closeLabel={closeLabel} onClose={close}>
+        <SheetBody titleId={titleId} title={title} closeLabel={closeLabel} onClose={modal.close}>
           {children}
         </SheetBody>
       )}

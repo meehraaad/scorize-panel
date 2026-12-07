@@ -23,7 +23,7 @@ import { queryClient } from '@/lib/api/queryClient';
 import { FOUNDERS_PERMISSION, MESSAGES_PERMISSIONS, hasPermission } from '@/lib/auth/roles';
 import { START_PATH, sessionQuery, useUser, type SessionUser } from '@/lib/auth/session';
 import { idParam, keepOnSearchChange, lazyPage } from '@/lib/router/lazyPage';
-import { reportPageQuery } from '@/features/sales/report/api';
+import { reportPageQuery } from '@/features/sales/report/query';
 import type { NavItem, PanelDefinition } from '../types';
 
 const assistantPage = () => import('@/features/assistant/AssistantPage');
@@ -176,7 +176,7 @@ export const foundersPanel: PanelDefinition = {
             shouldRevalidate: keepOnSearchChange,
             ...lazyPage(() => import('@/features/sales/report/SalesReportPage'), ['sales'], {
               guard: assistantOnly,
-              data: ({ request }) => [reportPageQuery(new URL(request.url).searchParams)],
+              data: ({ request }) => [reportPageQuery(new URL(request.url))],
               skeleton: 'dashboard',
             }),
           },

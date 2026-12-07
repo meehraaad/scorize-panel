@@ -5,6 +5,7 @@ import { afterEach } from 'vitest';
 import '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { clearContactDrafts } from '@/lib/sales/contactDrafts';
+import { clearJobs } from '@/lib/jobs/jobs';
 import './xhr';
 
 // Integration tests load lazy page chunks through Vite's transform: allow more than the 1 s default.
@@ -15,6 +16,7 @@ configure({ asyncUtilTimeout: 12_000 });
 afterEach(() => {
   cleanup();
   clearContactDrafts();
+  clearJobs();
   toast.clear();
 });
 

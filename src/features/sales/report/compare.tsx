@@ -81,11 +81,12 @@ export function useComparison(report: Pick<SalesReport, 'compare'> | undefined, 
       then: number | null | undefined,
       unit: 'days' | 'plain',
       goodWhen: GoodWhen,
+      onHero = false,
     ) => {
       if (!other || now === null || then === null || then === undefined) return null;
       const change = Math.round((now - then) * 10) / 10;
       const n = format.number(Math.abs(change));
-      return chip(change, unit === 'days' ? t('report.compare.days', { n }) : n, goodWhen, false);
+      return chip(change, unit === 'days' ? t('report.compare.days', { n }) : n, goodWhen, onHero);
     },
   };
 }

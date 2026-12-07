@@ -6,6 +6,12 @@ import { renderApp } from '@/test/renderApp';
 import '@/test/server';
 import { toasts } from '@/test/toasts';
 
+// The old new-cases page, kept as the contracts page's fallback (ON_SERVER.contractsPage off).
+vi.mock('@/lib/applicant/onServer', async (original) => {
+  const { ON_SERVER } = await original<{ ON_SERVER: Record<string, boolean> }>();
+  return { ON_SERVER: { ...ON_SERVER, contractsPage: false } };
+});
+
 const MARYAM = 2; // supervisor with can_assign_supervisor (src/mocks/handlers.ts)
 const NIMA = 3; // seller
 
@@ -50,8 +56,8 @@ describe('contract handoff', () => {
     // Articles print with their number (S69), their clauses as ۴-۱، ۴-۲.
     expect(within(doc).getByRole('heading', { name: 'ماده ۳: فسخ قرارداد' })).toBeInTheDocument();
     expect(within(doc).getByText('۴\u200f-\u200f۱')).toBeInTheDocument();
-    // The clause written for this customer is marked; who agreed online, on which version.
-    expect(within(doc).getAllByText('توافقی').length).toBeGreaterThan(0);
+    // Main print for the customer stays clean (no توافقی mark); who agreed online, on which version.
+    expect(within(doc).queryByText('توافقی')).not.toBeInTheDocument();
     expect(
       within(doc).getByRole('region', { name: 'موافقت آنلاین روی نسخه‌ی ۲' }),
     ).toHaveTextContent('نیما رستمی');

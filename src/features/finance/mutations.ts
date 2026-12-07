@@ -11,6 +11,7 @@ import {
   FINANCE_KEY,
   FLOW_KEY,
   OUTGOING_KEY,
+  setupKey,
   TEMPLATES_KEY,
   type Account,
   type BalanceGap,
@@ -22,7 +23,10 @@ import {
   type ExpenseCategory,
   type Handover,
   type Pairing,
+  type SetupCheck,
+  type SetupDirection,
   type SmsPart,
+  type SmsSetup,
   type SmsTemplate,
   type SmsToken,
   type SmsUnit,
@@ -137,12 +141,68 @@ export const useDeactivateAccount = () =>
 export const usePairing = () => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { wallets: number[] } | { device: number }) =>
-      post<Pairing>('devices/pairings/', body),
+    mutationFn: (
+      body: { wallets: number[]; setup?: number } | { device: number; setup?: number },
+    ) => post<Pairing>('devices/pairings/', body),
     gcTime: 0,
     onSuccess: () => client.invalidateQueries({ queryKey: DEVICES_KEY }),
   });
 };
+
+// The popup's own writes answer the whole state: it replaces the cached one.
+const setupPath = (account: number, tail = '') =>
+  `${FINANCE_API}/accounts/${String(account)}/sms/setup/${tail}`;
+
+function useSetupWrite<V>(account: number, send: (value: V) => Promise<SmsSetup>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: (state) => {
+      client.setQueryData(setupKey(account), state);
+      void client.invalidateQueries({ queryKey: DEVICES_KEY });
+      void client.invalidateQueries({ queryKey: TEMPLATES_KEY });
+    },
+    onError: (error) => {
+      if (stale(error)) void client.invalidateQueries({ queryKey: setupKey(account) });
+    },
+  });
+}
+
+/** The pasted deposit and withdrawal; '' clears one. */
+export const useSetupSamples = (account: number) =>
+  useSetupWrite(account, (body: { version: number; in?: string; out?: string }) =>
+    api<SmsSetup>(setupPath(account), { method: 'PATCH', body }),
+  );
+
+export const useSetupPhone = (account: number) =>
+  useSetupWrite(account, (device: number) =>
+    api<SmsSetup>(setupPath(account, 'phone/'), { method: 'POST', body: { device } }),
+  );
+
+export const useSetupActivate = (account: number) =>
+  useSetupWrite(
+    account,
+    (
+      body:
+        | { version: number; template: number }
+        | { version: number; parts: SmsPart[]; unit: SmsUnit; name: string },
+    ) => api<SmsSetup>(setupPath(account, 'activate/'), { method: 'POST', body }),
+  );
+
+export const useSetupTokenise = (account: number) =>
+  useMutation({
+    mutationFn: (direction: SetupDirection) =>
+      api<{ tokens: SmsToken[] }>(setupPath(account, 'tokenise/'), {
+        method: 'POST',
+        body: { direction },
+      }),
+  });
+
+export const useSetupCheck = (account: number) =>
+  useMutation({
+    mutationFn: (body: { parts: SmsPart[]; unit: SmsUnit }) =>
+      api<SetupCheck>(setupPath(account, 'check/'), { method: 'POST', body }),
+  });
 
 export const useRevokeDevice = () =>
   useWrite((id: number) => post(`devices/${String(id)}/revoke/`), [DEVICES_KEY]);
@@ -151,7 +211,6 @@ export const useRevokeDevice = () =>
 export interface TemplateWrite {
   name: string;
   unit: SmsUnit;
-  senders: string[];
   parts: SmsPart[];
   samples: string[];
 }
@@ -179,7 +238,7 @@ export const useSaveTemplate = () =>
     [TEMPLATES_KEY],
   );
 
-/** Adds the banks' starting templates that are missing, as drafts with no senders. */
+/** Adds the banks' starting templates that are missing, as shared drafts. */
 export const useAddPresets = () =>
   useWrite(
     () => post<{ added: string[]; missing: string[] }>('sms-templates/presets/'),

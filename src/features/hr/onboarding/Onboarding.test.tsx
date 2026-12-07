@@ -173,12 +173,10 @@ describe('new-hire form', () => {
     mockSubmittedForm(BAHAR_FILE);
     loginAs(AMIR);
     renderApp('/hr/staff');
-    const list = await screen.findByRole('list', { name: 'کارکنان' });
+    const list = await screen.findByRole('table', { name: 'کارکنان' });
     expect(within(list).getByText('فرم در انتظار بررسی')).toBeInTheDocument();
-    cleanup();
-    renderApp('/hr');
-    const counts = await screen.findByRole('region', { name: 'شمار کارکنان' });
-    expect(within(counts).getByText('فرم‌های در انتظار بررسی')).toBeInTheDocument();
+    // The staff page's headcount chips carry the count too (the day page no longer does).
+    expect(await screen.findByText(/فرم‌های در انتظار بررسی/)).toBeInTheDocument();
   });
 
   it('lets HR approve a sent form into the staff file', async () => {
@@ -195,7 +193,7 @@ describe('new-hire form', () => {
     await waitFor(() => {
       expect(within(card).getByText('تأیید شده')).toBeInTheDocument();
     });
-    await user.click(screen.getByRole('button', { name: 'مشخصات' }));
+    await user.click(screen.getByRole('button', { name: 'مشخصات، قرارداد و مدارک' }));
     expect(await screen.findByText('اطلاعات تکمیلی')).toBeInTheDocument();
     expect(screen.getByText('مشمول نیستم')).toBeInTheDocument();
   });
@@ -252,6 +250,7 @@ describe('new-hire form', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/hr/staff/1');
+    await user.click(await screen.findByRole('button', { name: 'پرونده' }));
     await user.click(await screen.findByRole('button', { name: 'فرم استخدام' }));
     expect(
       await screen.findByText('هنوز فرمی برای این کارمند فرستاده نشده است.'),
@@ -320,6 +319,7 @@ describe('new-hire form', () => {
     try {
       loginAs(AMIR);
       renderApp('/hr/staff/3');
+      await user.click(await screen.findByRole('button', { name: 'پرونده' }));
       await user.click(await screen.findByRole('button', { name: 'فرم استخدام' }));
       const invite = await screen.findByRole('region', { name: 'دعوت به فرم' });
       await user.click(within(invite).getByRole('button', { name: 'اشتراک‌گذاری' }));
@@ -525,6 +525,7 @@ describe('new-hire form', () => {
     const user = userEvent.setup();
     loginAs(AMIR);
     renderApp('/hr/staff/3');
+    await user.click(await screen.findByRole('button', { name: 'پرونده' }));
     await user.click(await screen.findByRole('button', { name: 'دسترسی‌ها' }));
     const card = await screen.findByRole('region', { name: 'دسترسی‌ها' });
     await user.click(await within(card).findByRole('switch', { name: /^منابع انسانی/ }));

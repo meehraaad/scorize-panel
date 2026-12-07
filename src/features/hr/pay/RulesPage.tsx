@@ -12,7 +12,6 @@ import { IconButton } from '@/components/ui/IconButton';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
 import { Switch } from '@/components/ui/Switch';
 import { TextField } from '@/components/ui/TextField';
-import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { optionsQuery, type HrOptions } from '../api';
 import {
@@ -26,6 +25,7 @@ import {
   type PayRule,
 } from './api';
 import { useRemoveRule, useSaveRule } from './mutations';
+import { useRuleSummary } from './ruleSummary';
 import { ScopeFields } from './components/ScopeFields';
 import { scopeBody, scopeDraft, useScopeName } from './scope';
 import { useMetricNames } from './metricNames';
@@ -85,44 +85,6 @@ export default function RulesPage() {
       )}
     </>
   );
-}
-
-function useRuleSummary(kpis: Kpi[], calculators: Calculator[]) {
-  const { t } = useTranslation('hr');
-  const f = useFormat();
-  const names = useMetricNames();
-  const money = (rule: PayRule, amount: number) =>
-    rule.amount_unit === 'percent'
-      ? t('pay.rules.percentOfBase', { n: f.number(amount) })
-      : t('toman', { amount: f.number(amount) });
-  return (rule: PayRule) => {
-    if (rule.basis === 'calculator') {
-      const found = calculators.find((row) => row.key === rule.calculator);
-      return names.calculator(rule.calculator, found?.label);
-    }
-    const what =
-      rule.basis === 'score'
-        ? t('pay.rules.basis.score')
-        : (kpis.find((kpi) => kpi.id === rule.kpi)?.name ?? t('pay.rules.basis.kpi'));
-    if (rule.method === 'per_unit')
-      return t('pay.rules.perUnitSummary', {
-        what,
-        amount: money(rule, rule.amount),
-        above: f.number(rule.above),
-      });
-    const steps = rule.steps
-      .map((step) =>
-        t('pay.rules.stepSummary', {
-          range:
-            step.to === null
-              ? t('pay.rules.fromOnly', { from: f.number(step.from ?? 0) })
-              : t('pay.rules.range', { from: f.number(step.from ?? 0), to: f.number(step.to) }),
-          amount: money(rule, step.amount),
-        }),
-      )
-      .join('، ');
-    return `${what}: ${steps}`;
-  };
 }
 
 function RuleList({

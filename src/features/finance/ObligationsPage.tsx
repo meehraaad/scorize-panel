@@ -17,7 +17,7 @@ import { ALL_EXPENSES_PERMISSION, OWN_EXPENSES_PERMISSION, type Currency } from 
 
 /** Writers' rates are set in HR: its key (human_resource.manage_pay) and page (features don't import each other). */
 const PAY_PERMISSION = 'manage_pay';
-const WRITER_RATES_PATH = '/hr/pay/writers';
+const WRITER_RATES_PATH = '/hr/settings/writers';
 import {
   obligationsQuery,
   type ObligationsData,
@@ -416,7 +416,7 @@ function Payables({
           <li className="flex items-center gap-3 border-t border-hair py-3">
             <SourceIcon icon="users" tone="info" />
             <span className="flex-1 text-sm text-text-2">{t('obligations.payroll.none')}</span>
-            <Link to="/hr/pay" className="text-sm font-semibold text-primary-text">
+            <Link to="/hr/staff" className="text-sm font-semibold text-primary-text">
               {t('obligations.payroll.open')}
             </Link>
           </li>

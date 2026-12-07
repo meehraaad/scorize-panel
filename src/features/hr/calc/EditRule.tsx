@@ -1,0 +1,35 @@
+import { useSuspenseQuery } from '@tanstack/react-query';
+import type { PayMonth } from '../pay/api';
+import { ChangeSheet, type ChangeTarget } from './ChangeSheet';
+import { personRowsQuery } from './changeApi';
+import type { EditTarget } from './PayCalculation';
+
+/**
+ * Finds the full row behind a «تغییر» (who it is for, its months, its metric) in the person's
+ * rows for the month, then opens the change panel. Shown inside a Suspense boundary.
+ */
+export function EditRule({
+  target,
+  staff,
+  month,
+  kpis,
+  onClose,
+}: {
+  target: EditTarget;
+  staff: { id: number; name: string };
+  month: PayMonth;
+  kpis: readonly { id: number; name: string }[];
+  onClose: () => void;
+}) {
+  const { data } = useSuspenseQuery(personRowsQuery(staff.id, month));
+  let change: ChangeTarget | null = null;
+  if (target.kind === 'kpi') {
+    const row = data.kpis.find((kpi) => kpi.id === target.kpi.id);
+    if (row) change = { kind: 'kpi', row };
+  } else {
+    const row = data.rules.find((rule) => rule.id === target.rule.id);
+    if (row) change = { kind: 'rule', row };
+  }
+  if (!change) return null;
+  return <ChangeSheet target={change} staff={staff} kpis={kpis} onClose={onClose} />;
+}

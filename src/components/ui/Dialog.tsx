@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Icon } from './Icon';
+import { useModal } from './useModal';
 
 /**
  * A modal panel (native <dialog>: focus trap, Esc and the back gesture close it): a bottom sheet on
@@ -34,30 +35,14 @@ export function Dialog({
   className?: string | undefined;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const modal = useModal({ open, onClose, guard });
   const titleId = useId();
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
 
   return (
     <dialog
-      ref={ref}
       aria-labelledby={titleId}
-      // A window opened from this one (a picker) closes on its own: React hands its close event
-      // on to this one, which must stay open.
-      onClose={(event) => event.target === event.currentTarget && onClose()}
-      onCancel={(event) => {
-        if (guard) event.preventDefault();
-      }}
-      onClick={(event) => {
-        if (!guard && event.target === event.currentTarget) ref.current?.close();
-      }}
-      className={`p-0 text-text backdrop:bg-black/40 ${
+      {...modal.props}
+      className={`p-0 text-text ${
         size === 'wide'
           ? 'm-0 h-dvh max-h-dvh w-full max-w-none bg-canvas lg:m-auto lg:h-[min(940px,94dvh)] lg:max-h-[94dvh] lg:w-[min(1280px,95vw)] lg:rounded-card'
           : size === 'center'
@@ -87,7 +72,7 @@ export function Dialog({
             </div>
             <button
               type="button"
-              onClick={() => ref.current?.close()}
+              onClick={modal.close}
               aria-label={closeLabel}
               className="inline-flex size-11 flex-none items-center justify-center rounded-full text-text-2 hover:bg-canvas"
             >

@@ -73,6 +73,8 @@ const ATTENDANCE_PERMISSION = 'manage_attendance';
 
 /** apply.can_manage_support_staff: the HR panel (src/features/hr/api.ts). */
 const HR_PERMISSION = 'can_manage_support_staff';
+/** human_resource.manage_pay: the HR panel's pay and unified staff reporting sections. */
+const PAY_PERMISSION = 'manage_pay';
 
 /**
  * apply.can_manage_office_hours: the HR panel's «تلفن» (the office line's hours). Alone, it opens
@@ -172,6 +174,7 @@ export function getRoles(user: SessionUser): Role[] {
   if (
     ON_SERVER.hr &&
     (hasPermission(user, HR_PERMISSION) ||
+      hasPermission(user, PAY_PERMISSION) ||
       (ON_SERVER.attendance && hasPermission(user, ATTENDANCE_PERMISSION)) ||
       (ON_SERVER.officeHours && hasPermission(user, OFFICE_HOURS_PERMISSION)))
   )

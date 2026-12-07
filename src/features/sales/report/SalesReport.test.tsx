@@ -9,8 +9,8 @@ import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { PHONE_QUERY } from '@/lib/useMediaQuery';
 import { queryClient } from '@/lib/api/queryClient';
-import { MANAGER_KEY } from '../api/manager';
-import { BUILD_WAIT_MS, rangeProblem } from './api';
+import { SALES_KEY } from '@/lib/sales/api';
+import { BUILD_WAIT_MS, rangeProblem, REPORT_KEY, reportFilterOf, reportQueryKey } from './api';
 
 /** This test runs at a phone's width (below `sm`). */
 function onPhone() {
@@ -329,14 +329,28 @@ describe('sales report', () => {
     expect(asked).toBe(3);
   }, 15_000);
 
-  it('shows the last numbers while newer ones are built, then the new ones (phase 4)', async () => {
-    let asked = 0;
+  it('shows the last numbers dimmed while a refresh builds newer ones, then the new ones (phase 3)', async () => {
+    const asked: string[] = [];
     server.use(
       http.get(REPORT, ({ request }) => {
-        const report = salesReportOf(new URL(request.url).searchParams);
-        return HttpResponse.json(
-          ++asked === 1 ? { ...report, stale: true, built_at: '2026-12-04T07:12:00Z' } : report,
-        );
+        const search = new URL(request.url).searchParams;
+        asked.push(search.get('refresh') ? 'refresh' : search.get('since') ? 'since' : 'plain');
+        const report = salesReportOf(search);
+        if (search.get('refresh'))
+          return HttpResponse.json(
+            { code: 'report_building', since: '2026-12-04T07:20:00Z' },
+            { status: 202, headers: { 'Retry-After': '1' } },
+          );
+        if (search.get('since')) {
+          expect(search.get('since')).toBe('2026-12-04T07:20:00Z');
+          return asked.filter((one) => one === 'since').length < 2
+            ? HttpResponse.json(
+                { code: 'report_building', since: '2026-12-04T07:20:00Z' },
+                { status: 202 },
+              )
+            : HttpResponse.json(report);
+        }
+        return HttpResponse.json({ ...report, stale: true, built_at: '2026-12-04T07:12:00Z' });
       }),
     );
     loginAs(REZA);
@@ -345,7 +359,104 @@ describe('sales report', () => {
     expect(screen.getByText(/^اعداد زیر از ساعت ۱۰:۴۲/)).toBeInTheDocument();
     expect(screen.getByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
     await waitForGone('در حال به‌روزرسانی…');
-    expect(asked).toBe(2);
+    expect(screen.getByRole('button', { name: 'به‌روزرسانی گزارش' })).toBeVisible();
+    // The stale copy, one refresh, its `since` sent back until the new numbers came; then quiet.
+    expect(asked).toEqual(['plain', 'refresh', 'since', 'since']);
+  }, 15_000);
+
+  it('refreshes once a stale report restored from a saved visit, and says so (R4)', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(REPORT, ({ request }) => {
+        const search = new URL(request.url).searchParams;
+        asked.push(search.get('refresh') ? 'refresh' : search.get('since') ? 'since' : 'plain');
+        return search.get('refresh')
+          ? HttpResponse.json(
+              { code: 'report_building', since: '2026-12-04T07:20:00Z' },
+              { status: 202, headers: { 'Retry-After': '1' } },
+            )
+          : HttpResponse.json(salesReportOf(search));
+      }),
+    );
+    loginAs(REZA);
+    const router = renderApp('/sales/manager');
+    await screen.findByRole('main');
+    // What a reload leaves: the last copy in the cache, no job, no request.
+    queryClient.setQueryData(reportQueryKey(reportFilterOf(new URLSearchParams())), {
+      ...salesReportOf(new URLSearchParams()),
+      stale: true,
+      built_at: '2026-12-04T07:12:00Z',
+    });
+    await router.navigate('/sales/manager/report');
+    // Never the claim of a failure nobody tried.
+    expect(screen.queryByText(/به‌روز کردن گزارش ناموفق بود/)).not.toBeInTheDocument();
+    await waitFor(() => expect(asked).toEqual(['refresh', 'since']));
+    await waitForGone('در حال به‌روزرسانی…');
+    expect(asked).toEqual(['refresh', 'since']);
+    expect(screen.queryByText(/اعداد زیر قدیمی‌اند/)).not.toBeInTheDocument();
+  }, 15_000);
+
+  it('stops after one failed refresh of a restored stale report and offers a retry (R4)', async () => {
+    const user = userEvent.setup();
+    let asks = 0;
+    server.use(
+      http.get(REPORT, () => {
+        asks += 1;
+        return HttpResponse.json({ code: 'report_failed' }, { status: 500 });
+      }),
+    );
+    loginAs(REZA);
+    const router = renderApp('/sales/manager');
+    await screen.findByRole('main');
+    queryClient.setQueryData(reportQueryKey(reportFilterOf(new URLSearchParams())), {
+      ...salesReportOf(new URLSearchParams()),
+      stale: true,
+      built_at: '2026-12-04T07:12:00Z',
+    });
+    await router.navigate('/sales/manager/report');
+    expect(await screen.findByText(/به‌روز کردن گزارش ناموفق بود/)).toBeVisible();
+    const once = asks;
+    await new Promise((done) => setTimeout(done, 300));
+    expect(asks).toBe(once);
+    await user.click(screen.getByRole('button', { name: 'تلاش دوباره' }));
+    await waitFor(() => expect(asks).toBeGreaterThan(once));
+  }, 15_000);
+
+  it('asks for a refresh again when its first ask failed, never the last copy (AUDIT-R3 R3-1)', async () => {
+    const user = userEvent.setup();
+    const asked: string[] = [];
+    server.use(
+      http.get(REPORT, ({ request }) => {
+        const search = new URL(request.url).searchParams;
+        const kind = search.get('refresh') ? 'refresh' : search.get('since') ? 'since' : 'plain';
+        asked.push(kind);
+        const report = salesReportOf(search);
+        // The gateway dropped the first refresh: no `since` was ever given.
+        if (kind === 'refresh' && asked.filter((one) => one === 'refresh').length === 1)
+          return new HttpResponse(null, { status: 502 });
+        if (kind === 'refresh')
+          return HttpResponse.json(
+            { code: 'report_building', since: '2026-12-04T07:20:00Z' },
+            { status: 202, headers: { 'Retry-After': '1' } },
+          );
+        if (kind === 'since') return HttpResponse.json(report);
+        // A plain read after the first one is lang's last copy while it rebuilds.
+        return HttpResponse.json(
+          asked.length === 1
+            ? report
+            : { ...report, stale: true, built_at: '2026-12-04T07:12:00Z' },
+        );
+      }),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'به‌روزرسانی گزارش' }));
+    await waitForGone('در حال به‌روزرسانی…');
+    expect(asked).toEqual(['plain', 'refresh', 'refresh', 'since']);
+    expect(
+      screen.queryByText('به‌روز کردن گزارش ناموفق بود. اعداد زیر از آخرین بارگذاری‌اند.'),
+    ).not.toBeInTheDocument();
   }, 15_000);
 
   it('says the report is busy after four minutes of building, and tries again (review P2-5)', async () => {
@@ -373,7 +484,8 @@ describe('sales report', () => {
     expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
   }, 15_000);
 
-  it('drops the numbers at once when lang refuses a refetch (review P1)', async () => {
+  it('drops the numbers at once when lang refuses a refresh (review P1)', async () => {
+    const user = userEvent.setup();
     let refuse = false;
     let asked = 0;
     server.use(
@@ -392,17 +504,17 @@ describe('sales report', () => {
     ).toBeVisible();
     // The key was taken away; the session itself is still good.
     refuse = true;
-    await queryClient.refetchQueries({ queryKey: [...MANAGER_KEY, 'report'] });
+    await user.click(screen.getByRole('button', { name: 'به‌روزرسانی گزارش' }));
     expect(await screen.findByText('شما به گزارش فروش دسترسی ندارید.')).toBeInTheDocument();
     expect(screen.queryByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'تلاش دوباره' })).not.toBeInTheDocument();
-    const cached = queryClient.getQueriesData({ queryKey: [...MANAGER_KEY, 'report'] });
+    const cached = queryClient.getQueriesData({ queryKey: REPORT_KEY });
     expect(cached.every(([, data]) => data === undefined)).toBe(true);
     const after = asked;
-    await new Promise((resolve) => setTimeout(resolve, 3500)); // past a stale poll's 3 s
+    await new Promise((resolve) => setTimeout(resolve, 3500));
     expect(asked).toBe(after);
   }, 15_000);
 
@@ -422,8 +534,8 @@ describe('sales report', () => {
     await user.click(screen.getByText('۳ قرارداد دورافتاده (بیش از ۲ سال) جدا شد'));
     expect(screen.getByRole('link', { name: 'سارا محمدی' })).toBeVisible();
 
-    const prefix = [...MANAGER_KEY, 'report'];
-    queryClient.setQueryData([...prefix, 'another-view'], { private: 'another result' });
+    const prefix = REPORT_KEY;
+    queryClient.setQueryData([...prefix, 'fa', 'another-view'], { private: 'another result' });
     const requestsBeforeDownload = asked.mock.calls.length;
     const exportButton = screen.getByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' });
     await user.click(exportButton);
@@ -438,7 +550,8 @@ describe('sales report', () => {
     expect(asked).toHaveBeenCalledTimes(requestsBeforeDownload);
   });
 
-  it('keeps the numbers through a server error, with a warning and a retry', async () => {
+  it('keeps the numbers through a failed refresh, with a warning and a retry', async () => {
+    const user = userEvent.setup();
     let fail = false;
     server.use(
       http.get(REPORT, ({ request }) =>
@@ -451,9 +564,7 @@ describe('sales report', () => {
     renderApp('/sales/manager/report');
     expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
     fail = true;
-    await queryClient
-      .refetchQueries({ queryKey: [...MANAGER_KEY, 'report'] }, { throwOnError: false })
-      .catch(() => {});
+    await user.click(screen.getByRole('button', { name: 'به‌روزرسانی گزارش' }));
     expect(
       await screen.findByText(
         'به‌روز کردن گزارش ناموفق بود. اعداد زیر از آخرین بارگذاری‌اند.',
@@ -462,7 +573,11 @@ describe('sales report', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'تلاش دوباره' })).toBeInTheDocument();
+    // Said on the page only: the corner tray has nothing about it.
+    expect(screen.queryByText(/آماده نشد/)).not.toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole('button', { name: 'تلاش دوباره' }));
+    await waitForGone('به‌روز کردن گزارش ناموفق بود. اعداد زیر از آخرین بارگذاری‌اند.');
   }, 15_000);
 
   it('keeps waiting while lang builds for a minute and a half, then shows the report', async () => {
@@ -508,24 +623,51 @@ describe('sales report', () => {
     expect(asked).toBe(2);
   }, 15_000);
 
-  it('stops asking when the page is left mid-build', async () => {
+  it('keeps building when the page is left, and the corner takes the user back to that view (phase 3)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    let building = true;
     let asked = 0;
     server.use(
-      http.get(REPORT, () => {
+      http.get(REPORT, ({ request }) => {
         asked += 1;
-        return HttpResponse.json({ code: 'report_building' }, { status: 202 });
+        return building
+          ? HttpResponse.json({ code: 'report_building' }, { status: 202 })
+          : HttpResponse.json(salesReportOf(new URL(request.url).searchParams));
       }),
     );
     loginAs(REZA);
-    const router = renderApp('/sales/manager/report');
+    const router = renderApp('/sales/manager/report?period=last&compare=previous');
     await screen.findByText(/در حال آماده شدن است/);
     await router.navigate('/sales/manager');
-    await waitFor(() => expect(screen.queryByText(/در حال آماده شدن است/)).not.toBeInTheDocument());
-    const left = asked;
+    // A short title in the pill; the view's name, range and comparison in its tooltip and name.
+    const pill = await screen.findByRole('group', { name: /^گزارش در حال ساخت…/ });
+    expect(pill).toHaveAccessibleName(/گزارش فروش.*ماه قبل.*در برابر دورهٔ قبل/);
+    expect(within(pill).getByText('گزارش در حال ساخت…')).toBeVisible();
+    // Nothing to close while it's still being made.
+    expect(screen.queryByRole('button', { name: 'بستن این پیام' })).not.toBeInTheDocument();
+    building = false;
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(await screen.findByRole('button', { name: 'مشاهده' })).toBeVisible();
+    expect(screen.getByRole('group', { name: /^گزارش آماده شد/ })).toHaveAccessibleName(
+      /در برابر دورهٔ قبل/,
+    );
+    // Said once, politely, for screen readers.
+    expect(
+      screen.getAllByRole('status').filter((one) => /گزارش آماده شد/.test(one.textContent)),
+    ).toHaveLength(1);
+    const done = asked;
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(asked).toBe(left);
-  }, 15_000);
+    expect(asked).toBe(done);
+    await user.click(screen.getByRole('button', { name: 'مشاهده' }));
+    expect(router.state.location.pathname).toBe('/sales/manager/report');
+    expect(new URLSearchParams(router.state.location.search).get('period')).toBe('last');
+    expect(new URLSearchParams(router.state.location.search).get('compare')).toBe('previous');
+    expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
+    // Its numbers were kept: going back asked nothing, and the corner is empty again.
+    expect(asked).toBe(done);
+    expect(screen.queryByRole('button', { name: 'مشاهده' })).not.toBeInTheDocument();
+  }, 20_000);
 
   it('downloads the Excel file once lang has built it, one download at a time', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -649,6 +791,9 @@ describe('sales report', () => {
     expect(screen.queryByText('ماه قبل را ببینید')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'نمایش همهٔ منابع' }));
     expect(router.state.location.search).toBe('');
+    // Let that view's report arrive here: left in flight, a slow runner answered it during the
+    // next test, which counts every request (F09 saw a stray `period=month`).
+    expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
   });
 
   it('checks a custom range’s days before asking lang (F09)', async () => {
@@ -783,6 +928,106 @@ describe('sales report', () => {
     expect(within(section).queryByRole('img')).toBeNull();
   });
   // endregion
+  // region «منابع قراردادها» (round 3, phase 4)
+  it('traces every contract of the range back to its source, whatever the funnel shows', async () => {
+    loginAs(REZA);
+    renderApp('/sales/manager/report?source=c2');
+    const card = await screen.findByRole('region', { name: 'منابع قراردادها' });
+    // The funnel follows one source's assigned leads; the card still counts all 61 wins.
+    expect(within(card).getByText('۶۱')).toBeInTheDocument();
+    expect(
+      within(card).getByText(/به منبع لیدی که فروشش به نام فروشنده ثبت شد.$/),
+    ).toBeInTheDocument();
+    expect(within(card).queryByText(/اولین آشنایی/)).toBeNull();
+    const rows = within(within(card).getByRole('list')).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^کمپین وبینار آلمانکمپین۱۸۳۰٪$/),
+      expect.stringMatching(/^درخواست تماسسیستم۱۲۲۰٪$/),
+      expect.stringMatching(/^اینستاگراممنبع تیم۹۱۵٪$/),
+      expect.stringMatching(/^تخمین شانس پذیرشسیستم۸۱۳٪$/),
+      expect.stringMatching(/^کمپین جشنوارهٔ پاییزکمپین۶۹٫۸٪$/),
+      expect.stringMatching(/^گوگل ادزمنبع تیم۴۶٫۶٪$/),
+      expect.stringMatching(/^نامشخص یا حذف‌شدهنامشخص یا حذف‌شده۴۶٫۶٪$/),
+    ]);
+    expect(within(card).getByText(/جمعشان ممکن است ۱۰۰ نشود/)).toBeInTheDocument();
+    // The funnel's own end says whose contracts it counts.
+    expect(screen.getAllByText('قرارداد از این لیدها').length).toBeGreaterThan(0);
+  });
+
+  it('says the forward funnel and the card count different contracts', async () => {
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    expect(
+      await screen.findByText(/قیف لیدهایی را دنبال می‌کند که در این بازه تخصیص یافتند/),
+    ).toBeInTheDocument();
+  });
+
+  it('switches the contract sources to a table', async () => {
+    const user = userEvent.setup();
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    const card = await screen.findByRole('region', { name: 'منابع قراردادها' });
+    await user.click(within(card).getByRole('button', { name: 'فهرست' }));
+    const table = within(card).getByRole('table', { name: /^۶۱ قرارداد در .*، به ترتیب تعداد$/ });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['منبع', 'نوع', 'قرارداد', 'سهم']);
+    expect(
+      within(table).getByRole('rowheader', { name: 'کمپین وبینار آلمان' }),
+    ).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'فهرست' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('compares each source with the other range, new and gone ones too', async () => {
+    const user = userEvent.setup();
+    loginAs(REZA);
+    renderApp('/sales/manager/report?compare=previous');
+    const card = await screen.findByRole('region', { name: 'منابع قراردادها' });
+    expect(within(card).getByText('قبل: ۴۹')).toBeInTheDocument();
+    // «کمپین جشنوارهٔ پاییز» had no contracts before: «تازه», not a percentage of nothing.
+    expect(
+      within(card).getByRole('img', { name: 'در دورهٔ قبل قراردادی از این منبع نبود' }),
+    ).toHaveTextContent('تازه');
+    expect(within(card).getByRole('img', { name: '۴ بیشتر از دورهٔ قبل' })).toHaveAttribute(
+      'data-tone',
+      'good',
+    );
+    await user.click(within(card).getByRole('button', { name: 'فهرست' }));
+    expect(within(card).getByRole('columnheader', { name: 'دورهٔ قبل' })).toBeInTheDocument();
+  });
+
+  it('shows zero contracts as zero, with no percentages', async () => {
+    loginAs(REZA);
+    renderApp('/sales/manager/report?period=range&from=2026-11-01&to=2026-11-02');
+    const card = await screen.findByRole('region', { name: 'منابع قراردادها' });
+    expect(within(card).getByText(/قراردادی بسته نشده$/)).toBeInTheDocument();
+    expect(within(card).queryByText(/٪/)).toBeNull();
+    expect(within(card).queryByRole('button', { name: 'فهرست' })).toBeNull();
+  });
+
+  it('lists the contract sources with bars on a phone, each read as one line', async () => {
+    onPhone();
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    const card = await screen.findByRole('region', { name: 'منابع قراردادها' });
+    expect(within(card).queryByRole('button', { name: 'نمودار' })).toBeNull();
+    expect(
+      within(card).getByRole('listitem', { name: 'کمپین وبینار آلمان، کمپین: ۱۸ قرارداد، ۳۰٪' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the contract sources on the founders’ report too', async () => {
+    loginAs(BAHAR);
+    renderApp('/founders/sales-report');
+    expect(await screen.findByRole('region', { name: 'منابع قراردادها' })).toBeInTheDocument();
+  });
+  // endregion
+
   it('compares with the previous period from the address, coloured by meaning (phase 7)', async () => {
     loginAs(REZA);
     renderApp('/sales/manager/report?compare=previous');
@@ -806,7 +1051,8 @@ describe('sales report', () => {
       'data-tone',
       'good',
     );
-    expect(screen.getAllByText('قبل: ۴۹')).toHaveLength(2); // the funnel's end and the contracts
+    // The funnel's end, the contracts and «منابع قراردادها»'s total.
+    expect(screen.getAllByText('قبل: ۴۹')).toHaveLength(3);
     expect(screen.getByText(/ستون کم‌رنگ: همان روزِ دورهٔ قبل/)).toBeInTheDocument();
     expect(screen.getByText(/در برابر/)).toBeInTheDocument();
   });
@@ -866,4 +1112,224 @@ describe('sales report', () => {
     expect(await screen.findByText(/بازهٔ مقایسه حداکثر ۳۶۶ روز است/)).toBeInTheDocument();
     expect(asked).not.toHaveBeenCalled();
   });
+  // region Round 3, phase 3: snapshots and the corner tray
+  it('keeps a finished report as it is: time, focus, reconnect, coming back and sales changes ask nothing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const asked = counted();
+    loginAs(REZA);
+    const router = renderApp('/sales/manager/report');
+    expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
+    expect(asked).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('online'));
+    // A lead assigned, a payment: every sales query is refreshed, the report is not.
+    await queryClient.invalidateQueries({ queryKey: SALES_KEY });
+    await router.navigate('/sales/manager');
+    await router.navigate('/sales/manager/report');
+    expect(await screen.findByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(asked).toHaveLength(1);
+    expect(screen.getByText(/^ساخته‌شده امروز ساعت /)).toBeInTheDocument();
+  }, 20_000);
+
+  it('keeps a job’s address without the app’s base, as the router navigates', async () => {
+    const { routerPath } = await import('./query');
+    expect(routerPath('/panel/sales/manager/report', '/panel')).toBe('/sales/manager/report');
+    expect(routerPath('/sales/manager/report', '/panel')).toBe('/sales/manager/report');
+    expect(routerPath('/panelist/x', '/panel')).toBe('/panelist/x');
+    expect(routerPath('/sales/manager/report', '')).toBe('/sales/manager/report');
+  });
+
+  it('asks once for the same view from two places', async () => {
+    const asked = counted();
+    loginAs(REZA);
+    const search = new URLSearchParams('period=last');
+    await Promise.all([
+      queryClient.query(
+        (await import('./query')).salesReportQuery(
+          (await import('./api')).reportFilterOf(search),
+          '/sales/manager/report',
+        ),
+      ),
+      (await import('./reportJobs')).startReportJob(
+        (await import('./api')).reportFilterOf(search),
+        { returnTo: '/founders/sales-report?period=last' },
+      ),
+    ]);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('labels each build when the range changes mid-build, in one card', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server.use(
+      http.get(REPORT, () => HttpResponse.json({ code: 'report_building' }, { status: 202 })),
+    );
+    loginAs(REZA);
+    const router = renderApp('/sales/manager/report');
+    await screen.findByText(/در حال آماده شدن است/);
+    await router.navigate('/sales/manager/report?period=last');
+    await screen.findByText(/ماه قبل در حال آماده شدن است/);
+    await router.navigate('/sales/manager');
+    await screen.findByRole('group', { name: /ماه قبل/ });
+    // One pill each, stacked, newest first; each names its own range.
+    const pills = screen.getAllByRole('group', { name: /^گزارش در حال ساخت…/ });
+    expect(pills).toHaveLength(2);
+    expect(pills[0]).toHaveAccessibleName(/ماه قبل/);
+    expect(pills[1]).toHaveAccessibleName(/این ماه/);
+  }, 20_000);
+
+  it('says a build took too long in the corner, with a retry, and stops asking', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    let building = true;
+    let asked = 0;
+    server.use(
+      http.get(REPORT, ({ request }) => {
+        asked += 1;
+        return building
+          ? HttpResponse.json({ code: 'report_building' }, { status: 202 })
+          : HttpResponse.json(salesReportOf(new URL(request.url).searchParams));
+      }),
+    );
+    loginAs(REZA);
+    const router = renderApp('/sales/manager/report');
+    await screen.findByText(/در حال آماده شدن است/);
+    await router.navigate('/sales/manager');
+    await vi.advanceTimersByTimeAsync(BUILD_WAIT_MS + 6_000);
+    expect(await screen.findByRole('group', { name: /^زمان تمام شد/ })).toBeVisible();
+    const stopped = asked;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(asked).toBe(stopped);
+    building = false;
+    await user.click(screen.getByRole('button', { name: 'دوباره' }));
+    expect(await screen.findByRole('button', { name: 'مشاهده' })).toBeVisible();
+  }, 20_000);
+
+  it('finishes the Excel file after the page is left, and downloads it from the corner', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    const saved: string[] = [];
+    const created = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report');
+    const revoked = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
+    onTestFinished(() => {
+      created.mockRestore();
+      revoked.mockRestore();
+      click.mockRestore();
+    });
+    let polls = 0;
+    server.use(
+      http.get(`${REPORT}export/`, () =>
+        ++polls < 4
+          ? HttpResponse.json({ code: 'report_building', since: 's1' }, { status: 202 })
+          : new HttpResponse(new Blob(['xlsx']), {
+              headers: { 'Content-Disposition': 'attachment; filename="sales-report.xlsx"' },
+            }),
+      ),
+    );
+    loginAs(REZA);
+    const router = renderApp('/sales/manager/report');
+    await user.click(
+      await screen.findByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
+    );
+    await screen.findByRole('status', { name: 'در حال آماده کردن فایل اکسل…' });
+    await router.navigate('/sales/manager');
+    expect(await screen.findByRole('group', { name: /^اکسل در حال ساخت…/ })).toBeVisible();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await screen.findByRole('group', { name: /^اکسل آماده شد/ })).toBeVisible();
+    // Away from its page it waits for a click: nothing saved by itself.
+    expect(saved).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'دانلود' }));
+    expect(saved).toEqual(['sales-report.xlsx']);
+    expect(screen.queryByRole('group', { name: /^اکسل آماده شد/ })).not.toBeInTheDocument();
+  }, 20_000);
+
+  it('waits as long as lang says on a busy 503 and keeps its freshness target (R2)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const asks: (string | null)[] = [];
+    server.use(
+      http.get(`${REPORT}export/`, ({ request }) => {
+        asks.push(new URL(request.url).searchParams.get('since'));
+        if (asks.length === 1)
+          return HttpResponse.json(
+            { code: 'report_busy', since: 's1' },
+            { status: 503, headers: { 'Retry-After': '30' } },
+          );
+        // No `since` of its own: the first target stays.
+        if (asks.length === 2) return HttpResponse.json({ code: 'report_busy' }, { status: 503 });
+        return new HttpResponse(new Blob(['xlsx']), {
+          headers: { 'Content-Disposition': 'attachment; filename="sales-report.xlsx"' },
+        });
+      }),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    await user.click(
+      await screen.findByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
+    );
+    await waitFor(() => expect(asks).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(asks).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await waitFor(() => expect(asks).toHaveLength(2));
+    // No Retry-After on the second 503: the 5 s fallback.
+    await vi.advanceTimersByTimeAsync(6_000);
+    await waitFor(() => expect(asks).toHaveLength(3));
+    expect(asks).toEqual([null, 's1', 's1']);
+  }, 20_000);
+
+  it('says so when the Excel file is an older copy (R3)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    server.use(
+      http.get(
+        `${REPORT}export/`,
+        () =>
+          new HttpResponse(new Blob(['xlsx']), {
+            headers: {
+              'Content-Disposition': 'attachment; filename="sales-report.xlsx"',
+              'X-Report-Stale': '1',
+            },
+          }),
+      ),
+    );
+    loginAs(REZA);
+    renderApp('/sales/manager/report');
+    await user.click(
+      await screen.findByRole('button', { name: 'دریافت فایل اکسل گزارش کل این بازه' }),
+    );
+    expect(await screen.findByText(/از آخرین نسخهٔ ذخیره‌شده ساخته شده/)).toBeVisible();
+  }, 15_000);
+
+  it('forgets the builds and files of an account that logs out', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server.use(
+      http.get(REPORT, () => HttpResponse.json({ code: 'report_building' }, { status: 202 })),
+    );
+    loginAs(REZA);
+    const router = renderApp('/sales/manager/report');
+    await screen.findByText(/در حال آماده شدن است/);
+    await router.navigate('/sales/manager');
+    await screen.findByRole('group', { name: /^گزارش در حال ساخت…/ });
+    const { clearPersistedCache } = await import('@/lib/api/persist');
+    clearPersistedCache();
+    await waitFor(() =>
+      expect(screen.queryByRole('group', { name: /^گزارش در حال ساخت…/ })).not.toBeInTheDocument(),
+    );
+  }, 20_000);
+  // endregion
 });

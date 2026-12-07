@@ -741,6 +741,23 @@
       "exists": "This supervisor already has this scope.",
       "leads": "Also lead this domain",
       "leadsHint": "Chooses the owners of this domain's services and gets the task about those nobody owns. Applies at once."
+    },
+    "map": {
+      "title": "Domain map",
+      "legend": "Each cell: open services, those without an owner, and who sees them",
+      "wholeCase": "Whole case",
+      "cell": "{{kind}} · {{country}}: {{open}} open, {{unowned}} without owner, {{people}} people",
+      "open": "{{n}} open",
+      "nobody": "Nobody",
+      "domain": "{{kind}} · {{country}}",
+      "stats": "{{open}} open services · {{unowned}} without owner",
+      "noLead": "This domain has services without an owner but no domain lead; the unowned-service task goes to the manager.",
+      "members": "People in this domain",
+      "empty": "Nobody is in exactly this domain yet.",
+      "wider": "Also see it through wider domains",
+      "from": "{{name}} · from “{{scope}}”",
+      "addPerson": "Add to this domain",
+      "add": "Add"
     }
   },
   "servicesReport": {
@@ -807,7 +824,8 @@
       "services": "Service status",
       "scopes": "Supervisors",
       "kinds": "Services",
-      "mail": "Email"
+      "mail": "Email",
+      "contracts": "Contracts"
     },
     "cases": {
       "title": "Team cases",
@@ -914,6 +932,104 @@
         "conflict": "A stage you removed still has open services, or the system uses it.",
         "note": "A stage with open services, or one the system moves services to, can be renamed but not removed."
       }
+    }
+  },
+  "contracts": {
+    "title": "Contracts",
+    "subtitle": "Every contract in one place: new ones, services without an owner, and cases in progress",
+    "summary": "Contracts summary",
+    "search": "Search a customer name or file number",
+    "empty": "No contracts match this filter.",
+    "view": {
+      "label": "View",
+      "customers": "By customer",
+      "people": "By owner"
+    },
+    "lane": {
+      "label": "State",
+      "all": "All",
+      "new": "New from sales",
+      "unowned": "Without owner",
+      "active": "In progress"
+    },
+    "people": {
+      "label": "Owner",
+      "choose": "Choose a person",
+      "option": "{{name}} · {{team}} · {{n}} services",
+      "moveAll": "Move all {{n}} services",
+      "hint": "For leave or someone leaving: hand all their services to others at once."
+    },
+    "team": {
+      "sales": "Sales",
+      "executive": "Executive",
+      "marketing": "Marketing",
+      "management": "Management",
+      "support": "Support",
+      "technical": "Technical",
+      "writing": "Writing",
+      "search": "Search",
+      "language": "Language",
+      "visa": "Visa",
+      "admin": "Admin & finance",
+      "other": "No team"
+    },
+    "card": {
+      "file": "File {{n}}",
+      "state": {
+        "signing": "Waiting for signature",
+        "payment": "Waiting for prepayment",
+        "supervisor": "Ready to start"
+      },
+      "unowned": "{{n}} services without owner",
+      "supervisors": "Supervisor: {{names}}",
+      "seller": "Seller: {{name}}",
+      "approved": "Approved {{when}}",
+      "allToOne": "All to one person",
+      "selectAll": "Select all services of {{name}}",
+      "select": "Select {{service}} of {{name}}",
+      "wholeCase": "Whole case",
+      "quick": "To {{name}}",
+      "someoneElse": "Someone else"
+    },
+    "start": {
+      "planned": "Services of this contract",
+      "ownerOf": "Owner of {{service}}",
+      "ownerOption": "{{name}} · {{n}} services {{suggested}}",
+      "suggested": "(suggested)",
+      "suggestedChip": "Suggested",
+      "supervisorOption": "{{name}} · {{n}} cases · {{countries}} {{suggested}}",
+      "button": "Start the case and hand over {{n}} services",
+      "ready": "The contract is signed and the prepayment is in; the case is ready to start.",
+      "cancel": "Cancel contract",
+      "done": "{{name}}'s case started with {{supervisor}} as supervisor and {{n}} services handed over."
+    },
+    "bulk": {
+      "label": "Bulk actions",
+      "chosen": "{{n}} services of {{cases}} customers chosen",
+      "assign": "Hand over to…",
+      "clear": "Clear selection"
+    },
+    "owner": {
+      "titleOne": "Owner of {{service}}",
+      "titleMany": "Hand over {{n}} services",
+      "fromCases": "From {{n}} customers",
+      "eachSuggested": "Each to its suggested owner",
+      "eachSuggestedHint": "The least busy person of that service's team who covers its country",
+      "orOne": "Or all to one person",
+      "canAll": "Can take all {{n}} services",
+      "canSome": "{{n}} of {{of}} services are in their team",
+      "canNone": "None of these services are in their team",
+      "load": "{{now}} → {{after}} services",
+      "reviewTitle": "Review {{n}} changes",
+      "reviewText": "See every change before saving.",
+      "notTheirTeam": "Outside their team; unchanged",
+      "same": "No change",
+      "removePrevious": "Remove the previous owner from the case",
+      "removePreviousHint": "If the previous owner has no other service in that case, take them off the case's owners.",
+      "save": "Save {{n}} changes",
+      "back": "Back",
+      "doneOne": "{{n}} services handed to {{name}}.",
+      "doneMany": "{{n}} services handed to {{people}} people."
     }
   }
 }
