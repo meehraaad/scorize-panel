@@ -5,13 +5,15 @@ import { MOCK_CRASH_CODE } from '@/mocks/clientErrors';
 import '@/test/server';
 import { isClientCrash, reportClientCrash, safePage } from './clientErrors';
 
-// A copy the tests can switch: the endpoint is off in the real file until Django ships it.
+// A copy the tests can switch on and off.
 vi.mock('@/lib/applicant/onServer', async (original) => {
   const { ON_SERVER } = await original<{ ON_SERVER: Record<string, boolean> }>();
   return { ON_SERVER: { ...ON_SERVER } };
 });
+// Site health sends crashes too, so the switch covers both entries.
 const setClientErrors = (on: boolean) => {
   (ON_SERVER as Record<string, boolean>).clientErrors = on;
+  (ON_SERVER as Record<string, boolean>).siteHealth = on;
 };
 
 describe('a crash in the panel', () => {
