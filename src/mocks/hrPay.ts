@@ -330,8 +330,12 @@ function slipOf(month: MockMonth, row: MockSlip): Slip | null {
       ? Math.round((((base * settings.kpi_bonus_percent) / 100) * score) / 100)
       : 0;
   const gross = Math.max(base + bonus + row.addition + adjustment, 0);
-  const insurance = person.insured ? Math.round((gross * settings.insurance_percent) / 100) : 0;
-  const tax = incomeTax(Math.max(gross - insurance, 0));
+  // Django's `taxed_of`: with an official part, insurance and tax come from it alone
+  const official = person.official === null ? null : Math.min(person.official, base);
+  const taxed = official === null ? gross : Math.min(official, gross);
+  const insurance = person.insured ? Math.round((taxed * settings.insurance_percent) / 100) : 0;
+  const tax = incomeTax(Math.max(taxed - insurance, 0));
+  const net = gross - insurance - tax - row.deduction - after;
   const rewards_total =
     bonus +
     row.addition +
@@ -344,6 +348,8 @@ function slipOf(month: MockMonth, row: MockSlip): Slip | null {
     personnel_code: person.personnel_code,
     insured: person.insured,
     base,
+    official,
+    official_net: official === null ? net : Math.max(Math.min(official - insurance - tax, net), 0),
     kpi_score: score,
     kpi_bonus: bonus,
     addition: row.addition,
@@ -358,7 +364,7 @@ function slipOf(month: MockMonth, row: MockSlip): Slip | null {
     after_tax: after,
     rewards_total,
     deductions_total,
-    net: gross - insurance - tax - row.deduction - after,
+    net,
     seen_at: row.seen_at ?? null,
   };
 }
@@ -1106,17 +1112,132 @@ export const hrPayHandlers = [
     const found = findSlip(Number(params.id));
     if (!found) return notFound();
     if (found.month.status === 'final') return finalConflict();
-    const body = (await request.json()) as { kind: LineKind; amount: number; note: string };
+    const body = (await request.json()) as {
+      kind: LineKind;
+      amount: number;
+      note: string;
+      label?: string;
+    };
     const off = body.kind === 'advance' || body.kind === 'deduction';
     (found.slip.hand ??= []).push({
       id: ++nextId,
       kind: body.kind,
-      label: HAND_LABELS[body.kind],
+      label: body.label || HAND_LABELS[body.kind],
       amount: off ? -Math.abs(body.amount) : Math.abs(body.amount),
       detail: body.note,
       trial: false,
     });
     return slipAnswer(found.month, found.slip, 201);
+  }),
+  // Django's `glance.BulkLinesView`: one hand line on many slips of a month that isn't final
+  http.post(`${API}/payslip-lines/bulk/`, async ({ request }) => {
+    if (!hrAllowed()) return forbidden();
+    const body = (await request.json()) as PayMonth & {
+      staff: number[];
+      kind: LineKind;
+      amount: number;
+      note: string;
+      label?: string;
+      dry_run?: boolean;
+    };
+    if (isFinal(body)) return finalConflict();
+    const people = payStaff()
+      .filter((person) => body.staff.includes(person.id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    let row = months.find((item) => item.year === body.year && item.month === body.month);
+    if (!body.dry_run) {
+      if (!row) {
+        row = {
+          year: body.year,
+          month: body.month,
+          id: ++nextId,
+          status: 'draft',
+          finalized_at: null,
+          slips: [],
+        };
+        months.push(row);
+      }
+      for (const person of people) {
+        if (row.slips.some((slip) => slip.staff === person.id)) continue;
+        row.slips.push({
+          id: ++nextId,
+          staff: person.id,
+          addition: 0,
+          addition_note: '',
+          deduction: 0,
+          deduction_note: '',
+        });
+      }
+      const off = body.kind === 'advance' || body.kind === 'deduction';
+      for (const slip of row.slips.filter((item) => body.staff.includes(item.staff)))
+        (slip.hand ??= []).push({
+          id: ++nextId,
+          kind: body.kind,
+          label: body.label || HAND_LABELS[body.kind],
+          amount: off ? -Math.abs(body.amount) : Math.abs(body.amount),
+          detail: body.note,
+          trial: false,
+        });
+    }
+    return HttpResponse.json(
+      {
+        rows: people.map((person) => ({
+          staff: { id: person.id, name: person.name },
+          found: true,
+        })),
+        saved: !body.dry_run,
+      },
+      { status: body.dry_run ? 200 : 201 },
+    );
+  }),
+  // Django's `glance.PersonPayView`: one person's salary, KPIs and rules in a month
+  http.get(`${API}/staff/:id/pay/`, ({ params, request }) => {
+    if (!hrAllowed()) return forbidden();
+    const person = payStaff().find((item) => item.id === Number(params.id));
+    if (!person) return notFound();
+    const month = monthOf(request.url);
+    const { own, values } = mine(month, person);
+    const score = scoreOf(own, values);
+    const weights = own.reduce((sum, kpi) => sum + (kpi.trial ? 0 : kpi.weight), 0) || 1;
+    const row = months.find((item) => item.year === month.year && item.month === month.month);
+    const mock = row?.slips.find((slip) => slip.staff === person.id);
+    const slip = row && mock ? slipOf(row, mock) : null;
+    const amountOf = (rule: PayRule) =>
+      slip
+        ? slip.lines
+            .filter((line) => line.kind === 'rule' && line.label === rule.name)
+            .reduce((sum, line) => sum + line.amount, 0)
+        : null;
+    return HttpResponse.json({
+      staff: { id: person.id, name: person.name, position: person.position, team: person.team },
+      year: month.year,
+      month: month.month,
+      salary: {
+        total: person.salary,
+        official: person.official,
+        has_insurance: person.insured,
+        next: null,
+      },
+      score,
+      kpis: own.map((kpi) => {
+        const value = values[String(kpi.id)];
+        return {
+          ...kpi,
+          value: value ?? null,
+          part: value === undefined ? null : Math.round(partOf(kpi, value) * 1000) / 10,
+          share: kpi.trial ? 0 : Math.round((kpi.weight / weights) * 1000) / 10,
+        };
+      }),
+      rules: rules
+        .filter((rule) => appliesTo(rule, person))
+        .map((rule) => ({ ...rule, month_amount: amountOf(rule) })),
+      kpi_bonus:
+        settings.kpi_affects_pay && settings.kpi_bonus_percent
+          ? { percent: settings.kpi_bonus_percent, amount: slip ? slip.kpi_bonus : null }
+          : null,
+      penalty_cap_percent: settings.penalty_cap_percent,
+      slip: slip && row ? { ...slip, status: row.status } : null,
+    });
   }),
   http.delete(`${API}/payslip-lines/:id/`, ({ params }) => {
     if (!hrAllowed()) return forbidden();

@@ -144,7 +144,13 @@ function person(
       office_extension: null,
       mobile_extension: null,
     },
-    pay: { salary: 25_000_000, has_insurance: true, commission: '', changes: [] },
+    pay: {
+      salary: 25_000_000,
+      official_salary: 12_000_000,
+      has_insurance: true,
+      commission: '',
+      changes: [],
+    },
     contracts: [{ id: newId(), kind, start, end, note: '', file: null }],
     documents: [],
     devices: [10 + id],
@@ -174,12 +180,14 @@ function initial(): MockStaff[] {
       end: null,
       pay: {
         salary: 32_000_000,
+        official_salary: null,
         has_insurance: true,
         commission: '۲٪',
         changes: [
           {
             id: 1,
             amount: 32_000_000,
+            official: null,
             effective: '2025-03-21',
             note: 'افزایش سالانه',
             by: ME.name,
@@ -315,6 +323,7 @@ export const payStaff = () =>
       team: row.team,
       personnel_code: row.personnel_code,
       salary: row.pay.salary ?? 0,
+      official: row.pay.official_salary,
       insured: row.pay.has_insurance,
     }));
 export const hrAllowed = allowed;
@@ -813,7 +822,13 @@ export const hrHandlers = [
     row.info.phone_number = body.phone_number;
     row.info.full_name = name;
     row.info.id_number = body.id_number ?? '';
-    row.pay = { salary: body.salary, has_insurance: false, commission: '', changes: [] };
+    row.pay = {
+      salary: body.salary,
+      official_salary: null,
+      has_insurance: false,
+      commission: '',
+      changes: [],
+    };
     row.moves = [makeMove(row, 'entry', body.entry_date)];
     staff.push(row);
     openForm(row, row.moves[0] ?? null);
@@ -866,17 +881,98 @@ export const hrHandlers = [
     if (!allowed()) return forbidden();
     const row = find(params.id);
     if (!row) return notFound();
-    const body = (await request.json()) as { amount: number; effective: string; note?: string };
+    const body = (await request.json()) as {
+      amount: number;
+      official?: number | null;
+      effective: string;
+      note?: string;
+    };
+    // Left out: the official part stays (never more than the whole), as in Django
+    const official =
+      body.official !== undefined
+        ? body.official
+        : row.pay.official_salary === null
+          ? null
+          : Math.min(row.pay.official_salary, body.amount);
     row.pay.changes.unshift({
       id: newId(),
       amount: body.amount,
+      official,
       effective: body.effective,
       note: body.note ?? '',
       by: ME.name,
       at: new Date().toISOString(),
     });
-    if (body.effective <= inDays(0)) row.pay.salary = body.amount;
+    if (body.effective <= inDays(0)) {
+      row.pay.salary = body.amount;
+      row.pay.official_salary = official;
+    }
     return HttpResponse.json(fileOf(row), { status: 201 });
+  }),
+  // Django's `glance.BulkSalaryView`: a salary change for many at once, `dry_run` first
+  http.post(`${API}/salary-changes/`, async ({ request }) => {
+    if (!allowed()) return forbidden();
+    const body = (await request.json()) as {
+      staff: number[];
+      part: 'total' | 'official' | 'extra';
+      percent: number | null;
+      amount: number | null;
+      round_to: number;
+      effective: string;
+      note?: string;
+      dry_run?: boolean;
+    };
+    const people = staff
+      .filter((row) => row.is_active && body.staff.includes(row.id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const rows = people.map((row) => {
+      const total = row.pay.salary ?? 0;
+      const official = row.pay.official_salary;
+      const base = official ?? total;
+      const now = { total, official: base, extra: total - base }[body.part];
+      const grown =
+        body.percent !== null ? now * (1 + body.percent / 100) : now + (body.amount ?? 0);
+      const next = Math.max(Math.round(grown / body.round_to) * body.round_to, 0);
+      const after =
+        body.part === 'total'
+          ? { total: next, official: official === null ? null : Math.min(official, next) }
+          : body.part === 'official'
+            ? official === null
+              ? { total: next, official: null }
+              : { total: total + next - now, official: next }
+            : { total: base + next, official };
+      return {
+        staff: { id: row.id, name: row.name },
+        before: { total: row.pay.salary, official },
+        after,
+      };
+    });
+    if (!body.dry_run)
+      people.forEach((row, index) => {
+        const after = rows[index]?.after;
+        if (!after) return;
+        row.pay.changes.unshift({
+          id: newId(),
+          amount: after.total,
+          official: after.official,
+          effective: body.effective,
+          note: body.note ?? '',
+          by: ME.name,
+          at: new Date().toISOString(),
+        });
+        if (body.effective <= inDays(0)) {
+          row.pay.salary = after.total;
+          row.pay.official_salary = after.official;
+        }
+      });
+    return HttpResponse.json(
+      {
+        rows,
+        difference: rows.reduce((sum, row) => sum + row.after.total - (row.before.total ?? 0), 0),
+        saved: !body.dry_run,
+      },
+      { status: body.dry_run ? 200 : 201 },
+    );
   }),
   http.post(`${API}/staff/:id/documents/`, ({ params }) => {
     if (!allowed()) return forbidden();

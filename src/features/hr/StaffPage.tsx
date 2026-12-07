@@ -44,6 +44,7 @@ const NewStaffDialog = lazy(() => import('./components/NewStaffDialog'));
 const TeamsView = lazy(() => import('./teams/TeamsView'));
 const MovesView = lazy(() => import('./MovesView'));
 const PersonSheet = lazy(() => import('./pay/components/PersonSheet'));
+const AddDialog = lazy(() => import('./pay/components/AddDialog'));
 
 type Filter = 'all' | 'attention' | Exclude<StaffState, 'active'>;
 const FILTERS: readonly Filter[] = ['all', 'attention', 'trial', 'joining', 'leaving', 'inactive'];
@@ -80,6 +81,7 @@ export default function StaffPage() {
   const [teamFilter, setTeamFilter] = useState<string>('');
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
+  const [composing, setComposing] = useState(false);
 
   // Pulse period state
   const [period, setPeriod] = useState<ReportPeriod>('week');
@@ -158,11 +160,25 @@ export default function StaffPage() {
         title={t('staff.title')}
         subtitle={t('staff.subtitle', { n: f.number(data.results.length) })}
         actions={
-          canManage ? (
-            <Button onClick={() => setAdding(true)}>
-              <Icon name="plus" size={18} />
-              {t('staff.new')}
-            </Button>
+          canManage || canPay ? (
+            <>
+              {/* «افزودن»: a salary change or a line (bonus, fine, advance) for many people at once */}
+              {canPay && (
+                <Button
+                  variant={canManage ? 'outline' : 'primary'}
+                  onClick={() => setComposing(true)}
+                >
+                  <Icon name="plus" size={18} />
+                  {t('pay.add.open')}
+                </Button>
+              )}
+              {canManage && (
+                <Button onClick={() => setAdding(true)}>
+                  <Icon name="plus" size={18} />
+                  {t('staff.new')}
+                </Button>
+              )}
+            </>
           ) : undefined
         }
       />
@@ -338,6 +354,11 @@ export default function StaffPage() {
             )}
           </Card>
         </>
+      )}
+      {composing && canPay && (
+        <Suspense fallback={null}>
+          <AddDialog onClose={() => setComposing(false)} />
+        </Suspense>
       )}
       {adding && canManage && (
         <Suspense fallback={null}>

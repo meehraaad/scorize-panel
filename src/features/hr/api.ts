@@ -131,6 +131,8 @@ export interface StaffInfo {
 export interface SalaryChange {
   id: number;
   amount: number;
+  /** The official part (contract and insurance list); null: all of it. */
+  official: number | null;
   effective: string;
   note: string;
   by: string | null;
@@ -153,6 +155,8 @@ export interface StaffFile extends StaffRow {
   pay: {
     /** Tomans a month. */
     salary: number | null;
+    /** The part on the contract and insurance list; null: all of it. */
+    official_salary: number | null;
     has_insurance: boolean;
     commission: string;
     changes: SalaryChange[];
