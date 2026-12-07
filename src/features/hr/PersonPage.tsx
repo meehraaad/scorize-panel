@@ -9,24 +9,39 @@ import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterTabs } from '@/components/ui/Filters';
 import { Icon } from '@/components/ui/Icon';
+import { IconButton } from '@/components/ui/IconButton';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionCard } from '@/components/ui/SectionCard';
+import { SkeletonRows } from '@/components/ui/Skeleton';
 import { STAFF_ACCESS_PERMISSION } from '@/lib/access/api';
 import { ON_SERVER } from '@/lib/applicant/onServer';
 import { hasPermission } from '@/lib/auth/roles';
 import { useUser } from '@/lib/auth/session';
-import { SkeletonRows } from '@/components/ui/Skeleton';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { idParam } from '@/lib/router/lazyPage';
 import { safeHref } from '@/lib/url';
-import { fileQuery, type HistoryRow, type StaffFile } from './api';
+import {
+  HR_PERMISSION,
+  PAY_PERMISSION,
+  fileQuery,
+  isStaffFile,
+  type HistoryRow,
+  type StaffFile,
+} from './api';
 import { Facts } from './components/Facts';
+import { FileAlerts, FileHero } from './components/FileSummary';
 import { MoveCard } from './components/MoveCard';
+import { PayDetailsSections } from './components/PayDetailsSections';
+import { EditRule } from './calc/EditRule';
+import { PayCalculation, type EditTarget } from './calc/PayCalculation';
+import { WorkOverview } from './components/WorkOverview';
 import { CONTRACT_TONE, STATE_TONE, dayOf, isPhoneName, waitsForForm } from './format';
 import { useAnswerText } from './onboarding/answerText';
 import { EMPTY_ANSWERS, type FieldKey } from './onboarding/fields';
 import { hrPath, planPath } from './paths';
+import { firstDayOf, payMonth, type PayMonth } from './pay/api';
+import { staffOverviewQuery, type ReportPeriod, type StaffPayMonth } from './profileApi';
 
 const dialogs = () => import('./components/FileDialogs');
 const InfoDialog = lazy(() => dialogs().then((module) => ({ default: module.InfoDialog })));
@@ -40,12 +55,13 @@ const DocumentDialog = lazy(() => dialogs().then((module) => ({ default: module.
 const OnboardingTab = lazy(() => import('./onboarding/components/OnboardingTab'));
 // The access tab too: HR's access section's form, for this person.
 const AccessTab = lazy(() => import('./components/AccessTab'));
+// The slip sheet: opened from the Pay tab when editing a person's slip.
+const PersonSheet = lazy(() => import('./pay/components/PersonSheet'));
 
-type Tab = 'info' | 'form' | 'work' | 'documents' | 'moves' | 'history' | 'access';
-/** «فرم استخدام» only once Django serves the form (`ON_SERVER.hrOnboarding`). */
-const TABS: readonly Tab[] = ON_SERVER.hrOnboarding
-  ? ['info', 'form', 'work', 'documents', 'moves', 'history']
-  : ['info', 'work', 'documents', 'moves', 'history'];
+/** The profile's five places (canvas «پرونده‌ی همکار»): HR's file and history only for HR. */
+type Tab = 'overview' | 'pay' | 'file' | 'history';
+/** Inside «پرونده»: the file itself, the new-hire form (once Django serves it) and access. */
+type FilePart = 'details' | 'form' | 'access';
 /** What an approved form added to the file, in the form's order. */
 const PERSONAL: readonly FieldKey[] = [
   'preferred_name',
@@ -65,7 +81,7 @@ const PERSONAL: readonly FieldKey[] = [
 ];
 type Open = 'info' | 'contract' | 'salary' | 'exit' | 'return' | 'document' | null;
 
-/** `/hr/staff/:id`: a staff member's file, or a short note when the id is wrong. */
+/** `/hr/staff/:id`: a staff member's unified profile (work overview, payroll, and HR file). */
 export default function PersonPage() {
   const id = idParam(useParams().id);
   const { t } = useTranslation('hr');
@@ -80,32 +96,65 @@ export default function PersonPage() {
 }
 
 /**
- * One staff member's file (canvas "پرونده‌ی کارمند"): details, contracts and salary with their
- * history, documents, joining and leaving checklists, and what happened to the file.
+ * One staff member's unified profile: work overview & reports (for HR and Payroll), payroll & KPI
+ * details (for Payroll), and personal details, contracts, documents, moves, history & access (for HR).
  */
 function PersonFile({ id }: { id: number }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
-  const { data: file } = useSuspenseQuery(fileQuery(id));
-  const phoneName = isPhoneName(file.name);
-  const pending = waitsForForm(file.name, file.onboarding);
-  // Just made (the new staff dialog asks for the form's tab: the invite to send), or a form waiting
-  // for HR, come first; then a joining or leaving under way.
-  const opened = (useLocation().state as { tab?: Tab } | null)?.tab;
-  const [tab, setTab] = useState<Tab>(() =>
-    ON_SERVER.hrOnboarding && (opened === 'form' || file.onboarding?.status === 'submitted')
-      ? 'form'
-      : file.moves.some((move) => move.status === 'open')
-        ? 'moves'
-        : 'info',
-  );
-  const [open, setOpen] = useState<Open>(null);
-  // «دسترسی‌ها» last: for whoever gives staff access (HR's key or a superuser), while they work here.
   const me = useUser();
-  const tabs: readonly Tab[] =
-    file.is_active && hasPermission(me, STAFF_ACCESS_PERMISSION) ? [...TABS, 'access'] : TABS;
-  const leaving = file.moves.some((move) => move.kind === 'exit' && move.status === 'open');
-  const sub = [file.position?.name, file.team && t(`team.${file.team}`), file.manager?.name]
+  const canManage = hasPermission(me, HR_PERMISSION);
+  const canPay = hasPermission(me, PAY_PERMISSION);
+  const { data: record } = useSuspenseQuery(fileQuery(id));
+  const fullFile = isStaffFile(record) ? record : null;
+
+  const [period, setPeriod] = useState<ReportPeriod>('week');
+  const [reportShift, setReportShift] = useState(0);
+  const [payShift, setPayShift] = useState(0);
+  const reportMonth = payMonth(reportShift);
+  const payPeriod = payMonth(payShift);
+
+  const { data: overview } = useSuspenseQuery(
+    staffOverviewQuery(id, {
+      period,
+      year: period === 'month' ? reportMonth.year : undefined,
+      month: period === 'month' ? reportMonth.month : undefined,
+      pay: payShift === 0 ? undefined : payPeriod,
+    }),
+  );
+
+  const phoneName = isPhoneName(record.name);
+  const pending = waitsForForm(record.name, record.onboarding);
+  const opened = (useLocation().state as { tab?: string } | null)?.tab;
+  const formFirst =
+    !!fullFile &&
+    canManage &&
+    ON_SERVER.hrOnboarding &&
+    (opened === 'form' || fullFile.onboarding?.status === 'submitted');
+  const [tab, setTab] = useState<Tab>(() => {
+    if (!fullFile || !canManage) return 'overview';
+    if (formFirst) return 'file';
+    if (fullFile.moves.some((move) => move.status === 'open')) return 'history';
+    return 'overview';
+  });
+  const [part, setPart] = useState<FilePart>(formFirst ? 'form' : 'details');
+  const [open, setOpen] = useState<Open>(null);
+
+  const hrFile = !!fullFile && canManage;
+  const tabs: readonly Tab[] = [
+    'overview',
+    ...(canPay ? (['pay'] as const) : []),
+    ...(hrFile ? (['file', 'history'] as const) : []),
+  ];
+  const parts: readonly FilePart[] = [
+    'details',
+    ...(ON_SERVER.hrOnboarding ? (['form'] as const) : []),
+    ...(fullFile?.is_active && hasPermission(me, STAFF_ACCESS_PERMISSION)
+      ? (['access'] as const)
+      : []),
+  ];
+  const leaving = fullFile?.moves.some((move) => move.kind === 'exit' && move.status === 'open');
+  const sub = [record.position?.name, record.team && t(`team.${record.team}`), record.manager?.name]
     .filter(Boolean)
     .join(' · ');
   const close = () => setOpen(null);
@@ -113,122 +162,291 @@ function PersonFile({ id }: { id: number }) {
   return (
     <PageStack>
       <BackLink to={hrPath('staff')}>{t('person.back')}</BackLink>
-      <PageHeader
-        // A file made before names were asked is named by the phone until its form is approved.
-        title={phoneName ? f.digits(file.name) : file.name}
-        subtitle={
-          <span className="flex flex-wrap items-center gap-2">
-            {sub && <span>{sub}</span>}
-            {pending && (
-              <Chip tone="neutral" small>
-                {t('onboarding.pending')}
+      {fullFile && canManage ? (
+        <>
+          <FileHero
+            file={fullFile}
+            actions={
+              <>
+                <Button variant="outline" onClick={() => setOpen('info')}>
+                  <Icon name="pen" size={16} />
+                  {t('person.edit')}
+                </Button>
+                {fullFile.is_active && !leaving && (
+                  <Button variant="danger" onClick={() => setOpen('exit')}>
+                    {t('person.exit')}
+                  </Button>
+                )}
+                {!fullFile.is_active && (
+                  <Button variant="outline" onClick={() => setOpen('return')}>
+                    {t('person.return')}
+                  </Button>
+                )}
+              </>
+            }
+          />
+          <FileAlerts
+            file={fullFile}
+            onAction={(to) => {
+              if (to === 'form') {
+                setTab('file');
+                setPart('form');
+              } else if (to === 'moves') setTab('history');
+              else setOpen(to);
+            }}
+          />
+        </>
+      ) : (
+        <PageHeader
+          // A file made before names were asked is named by the phone until its form is approved.
+          title={phoneName ? f.digits(record.name) : record.name}
+          subtitle={
+            <span className="flex flex-wrap items-center gap-2">
+              {sub && <span>{sub}</span>}
+              {pending && (
+                <Chip tone="neutral" small>
+                  {t('onboarding.pending')}
+                </Chip>
+              )}
+              <Chip tone={STATE_TONE[record.state]} small dot>
+                {t(`state.${record.state}`)}
               </Chip>
-            )}
-            <Chip tone={STATE_TONE[file.state]} small dot>
-              {t(`state.${file.state}`)}
-            </Chip>
-          </span>
-        }
-        actions={
-          <>
-            <Button variant="outline" onClick={() => setOpen('info')}>
-              <Icon name="pen" size={16} />
-              {t('person.edit')}
-            </Button>
-            {file.is_active && !leaving && (
-              <Button variant="danger" onClick={() => setOpen('exit')}>
-                {t('person.exit')}
-              </Button>
-            )}
-            {!file.is_active && (
-              <Button onClick={() => setOpen('return')}>{t('person.return')}</Button>
-            )}
-          </>
-        }
-      />
+            </span>
+          }
+          actions={
+            fullFile && canManage ? (
+              <>
+                <Button variant="outline" onClick={() => setOpen('info')}>
+                  <Icon name="pen" size={16} />
+                  {t('person.edit')}
+                </Button>
+                {fullFile.is_active && !leaving && (
+                  <Button variant="danger" onClick={() => setOpen('exit')}>
+                    {t('person.exit')}
+                  </Button>
+                )}
+                {!fullFile.is_active && (
+                  <Button onClick={() => setOpen('return')}>{t('person.return')}</Button>
+                )}
+              </>
+            ) : undefined
+          }
+        />
+      )}
       <FilterTabs
         label={t('person.tabs')}
         value={tab}
         onChange={setTab}
         options={tabs.map((value) => ({ value, label: t(`person.tab.${value}`) }))}
       />
-      {tab === 'info' && <InfoTab file={file} />}
-      {tab === 'work' && (
-        <WorkTab
-          file={file}
-          onContract={() => setOpen('contract')}
-          onSalary={() => setOpen('salary')}
+      {tab === 'overview' && (
+        <WorkOverview
+          overview={overview}
+          period={period}
+          month={reportMonth}
+          shift={reportShift}
+          onPeriod={setPeriod}
+          onShift={setReportShift}
         />
       )}
-      {tab === 'documents' && (
-        <SectionCard
-          id="hr-documents"
-          title={t('person.documents')}
-          end={
-            <Button variant="outline" onClick={() => setOpen('document')}>
-              <Icon name="upload" size={16} />
-              {t('person.addDocument')}
-            </Button>
-          }
-        >
-          {file.documents.length === 0 ? (
-            <EmptyState variant="inset">{t('person.noDocuments')}</EmptyState>
-          ) : (
-            <ul className="m-0 list-none p-0 pb-3">
-              {file.documents.map((document) => {
-                const href = safeHref(document.url);
-                return (
-                  <li
-                    key={document.id}
-                    className="flex min-h-11 items-center gap-3 border-t border-hair px-5 py-2 first:border-t-0 lg:px-8"
-                  >
-                    <Icon name="document" size={18} className="text-text-2" />
-                    <span className="flex-1 font-medium">{document.type.name}</span>
-                    {href && (
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-sm font-semibold text-primary-text"
-                      >
-                        {t('person.open')}
-                      </a>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+      {tab === 'pay' && canPay && overview.pay && (
+        <ProfilePayTab
+          payData={overview.pay}
+          month={payPeriod}
+          shift={payShift}
+          onShift={setPayShift}
+          person={record.name.split(' ')[0] ?? record.name}
+          positionName={record.position?.name ?? null}
+          staff={{ id, name: record.name }}
+        />
+      )}
+      {tab === 'file' && fullFile && (
+        <div className="flex flex-col gap-4 lg:gap-5">
+          {parts.length > 1 && (
+            <FilterTabs
+              label={t('person.fileParts')}
+              value={part}
+              onChange={setPart}
+              options={parts.map((value) => ({ value, label: t(`person.part.${value}`) }))}
+            />
           )}
-        </SectionCard>
+          {part === 'details' && (
+            <>
+              <InfoTab file={fullFile} />
+              <WorkTab
+                file={fullFile}
+                onContract={() => setOpen('contract')}
+                onSalary={() => setOpen('salary')}
+              />
+              <SectionCard
+                id="hr-documents"
+                title={t('person.documents')}
+                end={
+                  <Button variant="outline" onClick={() => setOpen('document')}>
+                    <Icon name="upload" size={16} />
+                    {t('person.addDocument')}
+                  </Button>
+                }
+              >
+                {fullFile.documents.length === 0 ? (
+                  <EmptyState variant="inset">{t('person.noDocuments')}</EmptyState>
+                ) : (
+                  <ul className="m-0 list-none p-0 pb-3">
+                    {fullFile.documents.map((document) => {
+                      const href = safeHref(document.url);
+                      return (
+                        <li
+                          key={document.id}
+                          className="flex min-h-11 items-center gap-3 border-t border-hair px-5 py-2 first:border-t-0 lg:px-8"
+                        >
+                          <Icon name="document" size={18} className="text-text-2" />
+                          <span className="flex-1 font-medium">{document.type.name}</span>
+                          {href && (
+                            <a
+                              href={href}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-sm font-semibold text-primary-text"
+                            >
+                              {t('person.open')}
+                            </a>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </SectionCard>
+            </>
+          )}
+          {part === 'form' && (
+            <Suspense fallback={<SkeletonRows rows={4} />}>
+              <OnboardingTab file={fullFile} />
+            </Suspense>
+          )}
+          {part === 'access' && parts.includes('access') && (
+            <Suspense fallback={<SkeletonRows rows={4} />}>
+              <AccessTab file={fullFile} />
+            </Suspense>
+          )}
+        </div>
       )}
-      {tab === 'moves' &&
-        (file.moves.length === 0 ? (
-          <EmptyState variant="card">{t('person.noMoves')}</EmptyState>
-        ) : (
-          file.moves.map((move) => <MoveCard key={move.id} move={move} />)
-        ))}
-      {tab === 'form' && (
-        <Suspense fallback={<SkeletonRows rows={4} />}>
-          <OnboardingTab file={file} />
-        </Suspense>
+      {tab === 'history' && fullFile && (
+        <div className="flex flex-col gap-4 lg:gap-5">
+          {fullFile.moves.map((move) => (
+            <MoveCard key={move.id} move={move} />
+          ))}
+          <HistoryTab rows={fullFile.history} />
+        </div>
       )}
-      {tab === 'history' && <HistoryTab rows={file.history} />}
-      {tab === 'access' && tabs.includes('access') && (
-        <Suspense fallback={<SkeletonRows rows={4} />}>
-          <AccessTab file={file} />
-        </Suspense>
-      )}
-      {open && (
+      {open && fullFile && (
         <Suspense fallback={null}>
-          {open === 'info' && <InfoDialog file={file} onClose={close} />}
-          {open === 'contract' && <ContractDialog file={file} onClose={close} />}
-          {open === 'salary' && <SalaryDialog file={file} onClose={close} />}
-          {open === 'exit' && <ExitDialog file={file} onClose={close} />}
-          {open === 'return' && <ReturnDialog file={file} onClose={close} />}
-          {open === 'document' && <DocumentDialog file={file} onClose={close} />}
+          {open === 'info' && <InfoDialog file={fullFile} onClose={close} />}
+          {open === 'contract' && <ContractDialog file={fullFile} onClose={close} />}
+          {open === 'salary' && <SalaryDialog file={fullFile} onClose={close} />}
+          {open === 'exit' && <ExitDialog file={fullFile} onClose={close} />}
+          {open === 'return' && <ReturnDialog file={fullFile} onClose={close} />}
+          {open === 'document' && <DocumentDialog file={fullFile} onClose={close} />}
         </Suspense>
       )}
     </PageStack>
+  );
+}
+
+function ProfilePayTab({
+  payData,
+  month,
+  shift,
+  onShift,
+  person,
+  positionName,
+  staff,
+}: {
+  payData: StaffPayMonth;
+  month: PayMonth;
+  shift: number;
+  onShift: (nextShift: number) => void;
+  person: string;
+  positionName: string | null;
+  /** Who «تغییر» changes rules for (the tab itself needs the pay key). */
+  staff: { id: number; name: string };
+}) {
+  const { t } = useTranslation('hr');
+  const f = useFormat();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [editing, setEditing] = useState<EditTarget | null>(null);
+  // «تغییر» needs a Django that sends the month's rules (lang PR 465): until then it stays hidden.
+  const canEdit = Array.isArray(payData.rules);
+  const kpisMap = new Map(payData.results.kpis.map((kpi) => [kpi.id, kpi]));
+  const resultRow = payData.results.rows[0];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1">
+          <IconButton
+            icon="chevronEnd"
+            aria-label={t('pay.previous')}
+            onClick={() => onShift(shift - 1)}
+          />
+          <span className="min-w-32 text-center text-sm font-bold" aria-live="polite">
+            {f.monthYear(firstDayOf(month))}
+          </span>
+          <IconButton
+            icon="chevronStart"
+            aria-label={t('pay.next')}
+            disabled={shift >= 0}
+            onClick={() => onShift(shift + 1)}
+          />
+        </div>
+        {payData.payroll_slip && (
+          <Button variant="outline" onClick={() => setSheetOpen(true)}>
+            {t('profile.openSlip')}
+          </Button>
+        )}
+      </div>
+
+      {payData.worked || payData.kpis.length > 0 ? (
+        <PayCalculation
+          data={payData}
+          person={person}
+          positionName={positionName}
+          onEdit={canEdit ? setEditing : undefined}
+        />
+      ) : (
+        <EmptyState variant="card" title={t('me.none')}>
+          {t('me.noneHint')}
+        </EmptyState>
+      )}
+
+      <PayDetailsSections data={payData} />
+
+      {editing && (
+        <Suspense fallback={null}>
+          <EditRule
+            target={editing}
+            staff={staff}
+            month={month}
+            kpis={payData.kpis}
+            onClose={() => setEditing(null)}
+          />
+        </Suspense>
+      )}
+
+      {sheetOpen && payData.payroll_slip && (
+        <Suspense fallback={null}>
+          <PersonSheet
+            slip={payData.payroll_slip}
+            month={month}
+            row={resultRow}
+            kpis={kpisMap}
+            results={payData.results}
+            paid={payData.final}
+            onClose={() => setSheetOpen(false)}
+          />
+        </Suspense>
+      )}
+    </div>
   );
 }
 
@@ -239,7 +457,7 @@ function InfoTab({ file }: { file: StaffFile }) {
   const date = (value: string | null) => (value ? f.date(dayOf(value)) : '');
   const latin = (value: string | null) => (value ? <bdi dir="ltr">{f.digits(value)}</bdi> : '');
   return (
-    <>
+    <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
       <SectionCard id="hr-person" title={t('person.personal')}>
         <Facts
           label={t('person.personal')}
@@ -281,8 +499,12 @@ function InfoTab({ file }: { file: StaffFile }) {
           ]}
         />
       </SectionCard>
-      {file.personal && <PersonalCard personal={file.personal} />}
-    </>
+      {file.personal && (
+        <div className="lg:col-span-2">
+          <PersonalCard personal={file.personal} />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -420,7 +642,7 @@ function WorkTab({
           </Link>
           <Link
             className="min-h-11 content-center font-semibold text-primary-text"
-            to={hrPath('pay')}
+            to={hrPath('staff')}
           >
             {t('person.slips')}
           </Link>

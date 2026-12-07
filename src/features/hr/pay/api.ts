@@ -232,6 +232,10 @@ export interface Slip {
   personnel_code: string;
   insured: boolean;
   base: number;
+  /** The part of `base` on the contract and insurance list (insurance and tax come from it alone); null: all of it. */
+  official: number | null;
+  /** Paid on the official list (the official part less insurance and tax); the rest of `net` is paid on top. */
+  official_net: number;
   kpi_score: number | null;
   kpi_bonus: number;
   addition: number;
@@ -246,6 +250,8 @@ export interface Slip {
   deduction_note: string;
   /** What the lines added by hand after tax take (an advance, another deduction). */
   after_tax: number;
+  rewards_total?: number;
+  deductions_total?: number;
   net: number;
   /** When the person first opened it in «من» (once the month was shown to staff). */
   seen_at: string | null;
@@ -262,6 +268,8 @@ export type Totals = Pick<
   | 'tax'
   | 'deduction'
   | 'after_tax'
+  | 'rewards_total'
+  | 'deductions_total'
   | 'net'
 >;
 
@@ -446,3 +454,117 @@ export const writerRatesQuery = queryOptions({
   queryKey: [...PAY_KEY, 'writer-rates'],
   queryFn: ({ signal }) => api<WriterRatesData>(`${HR_API}/writer-rates/`, { signal }),
 });
+
+/**
+ * One person's pay at a glance (`staff/<id>/pay/`, the staff list's side panel): the salary in its two
+ * parts and a change set for a later day, every KPI and rule that applies in the month with where it
+ * comes from (`scope`), what each gave that month (`month_amount`, null before the month's pay is worked
+ * out), the settings' KPI bonus while it is on, the penalty cap and the month's slip.
+ */
+export interface PersonPay extends PayMonth {
+  staff: {
+    id: number;
+    name: string;
+    position: { id: number; name: string } | null;
+    team: string | null;
+  };
+  salary: {
+    total: number;
+    official: number | null;
+    has_insurance: boolean;
+    next: { amount: number; official: number | null; effective: string; note: string } | null;
+  };
+  score: number | null;
+  kpis: (Kpi & { value: number | null; part: number | null; share: number })[];
+  rules: (PayRule & { month_amount: number | null })[];
+  kpi_bonus: { percent: number; amount: number | null } | null;
+  penalty_cap_percent: number | null;
+  slip: (Slip & { status: 'draft' | 'final' }) | null;
+}
+
+export const personPayQuery = (id: number, month: PayMonth) =>
+  queryOptions({
+    queryKey: [...PAY_KEY, 'person', id, month.year, month.month],
+    queryFn: ({ signal }) =>
+      api<PersonPay>(`${HR_API}/staff/${String(id)}/pay/?${monthQuery(month)}`, { signal }),
+  });
+
+/** Which part of a salary a change for many people moves. */
+export type SalaryPart = 'total' | 'official' | 'extra';
+
+export interface BulkSalaryInput {
+  staff: number[];
+  part: SalaryPart;
+  percent: number | null;
+  amount: number | null;
+  round_to: number;
+  /** ISO day. */
+  effective: string;
+  note: string;
+  dry_run: boolean;
+}
+
+export interface BulkSalaryResult {
+  rows: {
+    staff: { id: number; name: string };
+    before: { total: number; official: number | null };
+    after: { total: number; official: number | null };
+  }[];
+  /** What the month's salaries grow by, all together. */
+  difference: number;
+  saved: boolean;
+}
+
+export interface BulkLineInput extends PayMonth {
+  staff: number[];
+  kind: HandKind;
+  amount: number;
+  note: string;
+  /** The line's name on the slip; empty: the kind's own. */
+  label: string;
+  dry_run: boolean;
+}
+
+export interface BulkLineResult {
+  /** `found`: has pay that month, so gets the line. */
+  rows: { staff: { id: number; name: string }; found: boolean }[];
+  saved: boolean;
+}
+
+/** What a salary change for many people would give each (nothing saved). */
+export const bulkSalaryPreviewQuery = (body: Omit<BulkSalaryInput, 'dry_run'>) =>
+  queryOptions({
+    queryKey: [...PAY_KEY, 'salary-preview', body],
+    queryFn: ({ signal }) =>
+      api<BulkSalaryResult>(`${HR_API}/salary-changes/`, {
+        method: 'POST',
+        body: { ...body, dry_run: true },
+        signal,
+      }),
+  });
+
+/** Who a line for many people would reach (nothing saved). */
+export const bulkLinesPreviewQuery = (body: Omit<BulkLineInput, 'dry_run'>) =>
+  queryOptions({
+    queryKey: [...PAY_KEY, 'lines-preview', body],
+    queryFn: ({ signal }) =>
+      api<BulkLineResult>(`${HR_API}/payslip-lines/bulk/`, {
+        method: 'POST',
+        body: { ...body, dry_run: true },
+        signal,
+      }),
+  });
+
+/** A group's plan key (`planPath`): `all`, `position:<id>`, `team:<name>`, `person:<id>`. */
+export function planKeyOf(item: Scoped): string {
+  switch (item.scope) {
+    case 'all':
+      return 'all';
+    case 'position':
+      return `position:${String(item.position)}`;
+    case 'team':
+      return `team:${item.team ?? ''}`;
+    case 'person':
+      return `person:${String(item.staff?.id)}`;
+  }
+}

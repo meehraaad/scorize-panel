@@ -849,6 +849,21 @@ function admissionStageOf(stage: CaseStage) {
   return stage === 'on_hold' || stage === 'closed' ? 'documents' : stage;
 }
 
+/** Started cases with their services, for the contracts page (src/mocks/contracts.ts). */
+export function startedCases() {
+  const all = casesOrError();
+  if (all instanceof Response) return all;
+  return [...all.values()]
+    .filter((item) => item.data.stage !== 'closed')
+    .map((item) => ({ data: item.data, services: item.services }));
+}
+
+/** A service changed hands on the contracts page: the case's history says so, as on the case page. */
+export function recordOwner(caseId: number, text: string) {
+  const item = cases?.get(caseId);
+  if (item) record(item, text);
+}
+
 /** Open services nobody owns, as the new-cases page lists them (called by the handoff mock). */
 export function unassignedServices(): UnassignedServices {
   const all = casesOrError();

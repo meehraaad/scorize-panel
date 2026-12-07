@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { BackLink } from '@/components/ui/BackLink';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -64,17 +64,44 @@ export default function PlanPage() {
   const { key = '' } = useParams();
   const { data } = useSuspenseQuery(plansQuery);
   const catalog = useSuspenseQuery(catalogQuery);
-  const plan = data.plans.find((row) => row.key === key);
+  const [params] = useSearchParams();
+  const plan = data.plans.find((row) => row.key === key) ?? personPlan(key, params.get('name'));
   if (!plan)
     return (
       <>
-        <BackLink to={hrPath('pay/plans')}>{t('pay.plans.back')}</BackLink>
+        <BackLink to={hrPath('settings/plans')}>{t('pay.plans.back')}</BackLink>
         <EmptyState variant="card">{t('pay.plans.notFound')}</EmptyState>
       </>
     );
   return (
     <PlanEditor key={plan.key} plan={plan} plans={data.plans} metrics={catalog.data.metrics} />
   );
+}
+
+/**
+ * A person with no rules of their own isn't in the plans list: «قاعده‌ی جدا برای …» (the staff
+ * list's side panel, `?name=`) opens an empty one for them, which saving creates.
+ */
+function personPlan(key: string, name: string | null): Plan | null {
+  const match = /^person:(\d+)$/.exec(key);
+  if (!match || !name) return null;
+  const id = Number(match[1]);
+  return {
+    key,
+    name,
+    scope: 'person',
+    position: null,
+    team: null,
+    staff: { id, name },
+    people: 1,
+    goals: [],
+    reward: null,
+    penalty: null,
+    others: [],
+    commission: false,
+    team_bonus: null,
+    trial: false,
+  };
 }
 
 function PlanEditor({ plan, plans, metrics }: { plan: Plan; plans: Plan[]; metrics: Metric[] }) {
@@ -87,7 +114,7 @@ function PlanEditor({ plan, plans, metrics }: { plan: Plan; plans: Plan[]; metri
   const title = plan.name || scopeName(plan);
   return (
     <>
-      <BackLink to={hrPath('pay/plans')}>{t('pay.plans.back')}</BackLink>
+      <BackLink to={hrPath('settings/plans')}>{t('pay.plans.back')}</BackLink>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h2 className="m-0 text-[22px] font-extrabold">
@@ -521,11 +548,11 @@ function Editor({
             <p className="m-0">{t('pay.plans.advancedGoals')}</p>
             <p className="m-0">
               {t('pay.plans.advancedMore')}{' '}
-              <Link className="font-semibold text-primary-text" to={hrPath('pay/rules')}>
+              <Link className="font-semibold text-primary-text" to={hrPath('settings/rules')}>
                 {t('pay.section.rules')}
               </Link>
               {' · '}
-              <Link className="font-semibold text-primary-text" to={hrPath('pay/kpis')}>
+              <Link className="font-semibold text-primary-text" to={hrPath('settings/kpis')}>
                 {t('pay.section.kpis')}
               </Link>
             </p>
@@ -536,7 +563,7 @@ function Editor({
       {plan.others.length > 0 && (
         <p className="m-0 text-[14px] text-text-2">
           {t('pay.plans.others', { names: f.list(plan.others.map((rule) => rule.name)) })}{' '}
-          <Link className="font-semibold text-primary-text" to={hrPath('pay/rules')}>
+          <Link className="font-semibold text-primary-text" to={hrPath('settings/rules')}>
             {t('pay.section.rules')}
           </Link>
         </p>

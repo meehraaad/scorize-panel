@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Outlet } from 'react-router';
 import { PageStack } from '@/components/ui/PageColumns';
-import { salesPath } from '../paths';
+import { settingsPath } from '../paths';
 import { PHONE_SECTIONS } from './phoneSections';
 import { SectionNav } from '@/components/ui/SectionNav';
 
@@ -12,10 +12,11 @@ export default function PhoneLayout() {
     <PageStack>
       {PHONE_SECTIONS.length > 1 && (
         <SectionNav
+          look="underline"
           label={t('manager.phone.nav')}
           sections={PHONE_SECTIONS.map((section) => ({
             id: section.id,
-            to: salesPath(`manager/phone/${section.path}`),
+            to: settingsPath(`phone/${section.path}`),
             label: t(`manager.phone.section.${section.id}`),
           }))}
         />

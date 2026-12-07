@@ -208,6 +208,64 @@ export const approvalsQuery = queryOptions({
     api<{ drafts: ContractDraft[] }>(`${MANAGER_API}/approvals/`, { signal }),
 });
 
+/** `apply.Contract.Status`: 1 pending, 2 active, 3 rejected, 4 terminated, 5 on hold, 6 finished, 7 end of contract. */
+export const CONTRACT_STATUSES = [1, 2, 5, 3, 4, 6, 7] as const;
+export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
+
+/** One customer's contract in the manager's register (round 3, phase 5): read only. */
+export interface RegisterContract {
+  id: number;
+  title: string;
+  /** The kind of contract; null: the standard one. */
+  template: string | null;
+  /** `phone` is masked ("0912 ••• 4580"). */
+  customer: { id: number; name: string; phone: string };
+  status: { code: ContractStatus; label: string };
+  start_date: string;
+  offered_at: string;
+  /** Toman; null for another currency (`amount_text`). */
+  amount: number | null;
+  amount_text: string | null;
+  /** Whom the customer's latest won lead counts for; null: nobody. */
+  seller: { id: number; name: string } | null;
+}
+
+export interface ContractRegister extends Page<RegisterContract> {
+  /** Contracts per status code under the other filters (not the status). */
+  counts: Record<string, number>;
+  total: number;
+  sellers: { id: number; name: string }[];
+}
+
+/** The register's server filters, read from the page's address (`status`, `seller`, `page`). */
+export function registerFilters(search: URLSearchParams) {
+  const status = Number(search.get('status'));
+  const seller = search.get('seller');
+  return {
+    status: CONTRACT_STATUSES.find((code) => code === status) ?? null,
+    seller: seller === 'none' || (seller && Number(seller) > 0) ? seller : null,
+    page: Math.max(1, Number(search.get('page')) || 1),
+  };
+}
+
+/** Every customer's contract with its status (`manager/contracts/`); `typed` searches name, phone or number. */
+export function contractRegisterQuery(search: URLSearchParams, typed = '') {
+  const { status, seller, page } = registerFilters(search);
+  const q = typed.trim();
+  const params = new URLSearchParams();
+  if (status !== null) params.set('status', String(status));
+  if (seller !== null) params.set('seller', seller);
+  if (q) params.set('q', q);
+  if (page > 1) params.set('page', String(page));
+  const query = params.toString();
+  return queryOptions({
+    queryKey: [...MANAGER_KEY, 'contracts', { status, seller, q, page }],
+    queryFn: ({ signal }) =>
+      api<ContractRegister>(`${MANAGER_API}/contracts/${query ? `?${query}` : ''}`, { signal }),
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** An offer's whole contract as it will print, before the manager approves it (S68). */
 export const approvalDocumentQuery = (id: number) =>
   queryOptions({

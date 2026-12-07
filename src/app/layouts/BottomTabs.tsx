@@ -1,4 +1,5 @@
-import { useRef } from 'react';
+import { useModal } from '@/components/ui/useModal';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router';
 import { Icon } from '@/components/ui/Icon';
@@ -20,11 +21,12 @@ interface Props {
 /** Mobile/tablet navigation (< lg). The "More" sheet is a native <dialog>: focus trap and Esc for free. */
 export function BottomTabs({ panel }: Props) {
   const { t } = useTranslation();
-  const sheet = useRef<HTMLDialogElement>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const sheet = useModal({ open: moreOpen, onClose: () => setMoreOpen(false) });
   const bar = useRef<HTMLElement>(null);
   usePinToScreenBottom(bar);
   const { pathname } = useLocation();
-  const close = () => sheet.current?.close();
+  const close = sheet.close;
 
   // Someone who opens only sections without a short label (a single key: attendance, phone hours)
   // gets those as tabs, not a lone «بیشتر».
@@ -71,7 +73,7 @@ export function BottomTabs({ panel }: Props) {
         ))}
         <button
           type="button"
-          onClick={() => sheet.current?.showModal()}
+          onClick={() => setMoreOpen(true)}
           aria-haspopup="dialog"
           className={`${tabClass} ${moreActive ? 'text-primary-text' : 'text-text-2'}`}
         >
@@ -85,10 +87,9 @@ export function BottomTabs({ panel }: Props) {
       </nav>
 
       <dialog
-        ref={sheet}
         aria-labelledby="more-title"
-        onClick={(event) => event.target === event.currentTarget && close()}
-        className="m-0 mt-auto max-h-[85dvh] w-full max-w-none rounded-t-card bg-surface p-0 text-text backdrop:bg-black/40 lg:hidden"
+        {...sheet.props}
+        className="m-0 mt-auto max-h-[85dvh] w-full max-w-none rounded-t-card bg-surface p-0 text-text lg:hidden"
       >
         <div className="flex flex-col gap-2 p-5 pb-[calc(20px+env(safe-area-inset-bottom))]">
           <div className="flex items-center justify-between">

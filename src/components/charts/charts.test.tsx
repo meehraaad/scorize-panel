@@ -10,6 +10,7 @@ import { linearLayout } from './funnel/geometry';
 import { Histogram } from './Histogram';
 import { MarkedColumns } from './MarkedColumns';
 import { Meter } from './Meter';
+import { Ribbons } from './Ribbons';
 import { Ring } from './Ring';
 import { Sparkline } from './Sparkline';
 import { StackBar } from './StackBar';
@@ -365,5 +366,42 @@ describe('ghost series', () => {
     // The dashed line stops at this period's last point; 9 past it doesn't raise the scale.
     const dashed = container.querySelector('path[stroke-dasharray]');
     expect(dashed?.getAttribute('d')?.split('L')).toHaveLength(3);
+  });
+});
+
+describe('Ribbons', () => {
+  it('draws one ribbon per part with contracts, keeps a row for 0, and mirrors left to right', () => {
+    const parts = [
+      { key: 'a', value: 3, tone: 'red' },
+      { key: 'b', value: 0, tone: 'blue' },
+      { key: 'c', value: 1, tone: 'grey', dashed: true },
+    ];
+    const { container, rerender } = render(<Ribbons parts={parts} rowHeight={56} gap={8} rtl />);
+    const svg = container.querySelector('svg');
+    // Three rows of 56 and two gaps: the zero part keeps its row.
+    expect(svg).toHaveAttribute('viewBox', '0 0 220 184');
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    const paths = container.querySelectorAll('path');
+    expect(paths).toHaveLength(2);
+    expect(paths[1]).toHaveAttribute('stroke-dasharray', '4 3');
+    expect(svg?.getAttribute('style')).toBeNull();
+    rerender(<Ribbons parts={parts} rowHeight={56} gap={8} rtl={false} />);
+    expect(container.querySelector('svg')?.getAttribute('style')).toContain('scaleX(-1)');
+  });
+
+  it('keeps its inset clear at the total’s top and bottom', () => {
+    const { container } = render(
+      <Ribbons
+        parts={[{ key: 'a', value: 1, tone: 'red' }]}
+        rowHeight={56}
+        gap={8}
+        rtl
+        inset={20}
+      />,
+    );
+    // One part: from y = 20 to y = 56 − 20 at the total's side.
+    expect(container.querySelector('path')?.getAttribute('d')).toMatch(
+      /^M220,20\.0 .* 220,36\.0 Z$/,
+    );
   });
 });

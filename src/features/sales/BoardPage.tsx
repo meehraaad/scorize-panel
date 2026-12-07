@@ -15,7 +15,7 @@ import { boardQuery, sellerBoardQuery, type BoardData } from './api';
 import { SalesBoard } from './components/SalesBoard';
 import { NewLeadDialog } from './components/NewLeadDialog';
 import { useSalesFormat } from './format';
-import { salesPath } from './paths';
+import { salesPath, settingsPath } from './paths';
 
 // «برد من» (`?board=mine`) and its composer's week: loaded when asked for.
 const MyBoardView = lazy(() =>
@@ -98,7 +98,7 @@ function TeamBoard({ switcher }: { switcher: ReactNode }) {
                     ]}
                   />
                   <Link
-                    to={salesPath('manager/stages')}
+                    to={settingsPath('stages')}
                     className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-hair px-3 text-[13px] font-medium text-text-2 hover:text-text"
                   >
                     <Icon name="settings" size={16} />

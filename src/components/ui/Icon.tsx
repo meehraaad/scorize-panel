@@ -226,6 +226,26 @@ const PATHS = {
     </>
   ),
   /** Paper plane pointing to the end of the line: "send". */
+  tag: (
+    <>
+      <path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.2 6.2a1.5 1.5 0 0 1-2.1 0z" />
+      <circle cx="8" cy="8" r="1.4" />
+    </>
+  ),
+  route: (
+    <>
+      <circle cx="6" cy="18" r="2" />
+      <circle cx="18" cy="6" r="2" />
+      <path d="M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5" />
+    </>
+  ),
+  columns: (
+    <>
+      <rect x="3.5" y="4.5" width="4.5" height="15" rx="1.5" />
+      <rect x="9.75" y="4.5" width="4.5" height="10" rx="1.5" />
+      <rect x="16" y="4.5" width="4.5" height="6" rx="1.5" />
+    </>
+  ),
   pin: (
     <>
       <path d="M12 17v5" />

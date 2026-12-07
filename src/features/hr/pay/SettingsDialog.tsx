@@ -54,12 +54,12 @@ export default function SettingsDialog({ onClose }: { onClose: () => void }) {
   const { data } = useQuery(paySettingsQuery);
   return (
     <Dialog open onClose={onClose} title={t('pay.settings.title')} closeLabel={t('close')}>
-      {data ? <SettingsForm data={data} onDone={onClose} /> : <SkeletonRows rows={5} />}
+      {data ? <PaySettingsForm data={data} onDone={onClose} /> : <SkeletonRows rows={5} />}
     </Dialog>
   );
 }
 
-function SettingsForm({ data, onDone }: { data: PaySettings; onDone: () => void }) {
+export function PaySettingsForm({ data, onDone }: { data: PaySettings; onDone?: () => void }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
   const save = useSavePaySettings();
@@ -106,7 +106,7 @@ function SettingsForm({ data, onDone }: { data: PaySettings; onDone: () => void 
       {
         onSuccess: () => {
           toast.success(t('pay.settings.saved'));
-          onDone();
+          onDone?.();
         },
         onError: () => toast.error(t('error')),
       },
@@ -236,8 +236,8 @@ function SettingsForm({ data, onDone }: { data: PaySettings; onDone: () => void 
             {DETAILED.map((page) => (
               <li key={page}>
                 <Link
-                  to={hrPath(`pay/${page}`)}
-                  onClick={onDone}
+                  to={hrPath(`settings/${page}`)}
+                  onClick={() => onDone?.()}
                   className="inline-flex min-h-11 items-center font-semibold text-primary-text"
                 >
                   {t(`pay.section.${page}`)}

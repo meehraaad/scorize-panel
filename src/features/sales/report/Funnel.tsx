@@ -159,11 +159,20 @@ export function Funnel({
         )}
       </div>
       {body}
+      {funnel.start === 'lead' && funnel.end === 'contract' && answer && (
+        <p className="m-0 text-label text-on-hero-2">{t('report.funnel.cohortNote')}</p>
+      )}
       {answer && before && (
         <CompareSteps
           steps={shown}
           before={before}
-          name={(key) => (key === 'won' ? ending : t(`report.funnel.steps.${key}`))}
+          name={(key) =>
+            key !== 'won'
+              ? t(`report.funnel.steps.${key}`)
+              : funnel.start === 'lead'
+                ? t('report.funnel.fromLeads', { end: ending })
+                : ending
+          }
           comparison={comparison}
         />
       )}
