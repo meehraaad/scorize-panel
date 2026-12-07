@@ -21,7 +21,8 @@ import type {
   Totals,
   WriterRate,
 } from '@/features/hr/pay/api';
-import { payMonth } from '@/features/hr/pay/api';
+import { firstDayOf, payMonth } from '@/features/hr/pay/api';
+import { toValue } from '@/lib/calendar';
 import { formsToReview, hrAllowed, payStaff } from './hr';
 import { forbidden, notFound, storage } from './session';
 
@@ -481,7 +482,7 @@ function resultsOf(month: PayMonth): KpiResults {
 }
 
 const finalConflict = () =>
-  HttpResponse.json({ detail: "This month's pay is final." }, { status: 409 });
+  HttpResponse.json({ detail: "This month's pay is final.", code: 'final' }, { status: 409 });
 
 type KpiBody = Omit<Kpi, 'id' | 'staff' | 'params'> & { staff: number | null };
 type RuleBody = Omit<PayRule, 'id' | 'staff'> & { staff: number | null };
@@ -616,7 +617,9 @@ const lastMonthOf = (rule: PayRule) =>
   rule.trial ? 0 : (rule.effect === 'reward' ? 1 : -1) * (300_000 + (rule.id % 7) * 150_000);
 
 function planOf(key: string, name: string, people: number, scope: Scoped): Plan {
-  const goals = kpis.filter((kpi) => sameScope(kpi, scope));
+  // Weight 0: measured for a rule only, never a goal (lang `plans.measured_rows`)
+  const goals = kpis.filter((kpi) => sameScope(kpi, scope) && kpi.weight > 0);
+  const measured = kpis.filter((kpi) => sameScope(kpi, scope) && kpi.weight === 0);
   const ids = new Set(goals.map((kpi) => kpi.id));
   const own = rules.filter((rule) => sameScope(rule, scope));
   const reward = own.find(isReward) ?? null;
@@ -654,6 +657,7 @@ function planOf(key: string, name: string, people: number, scope: Scoped): Plan 
     others: own
       .filter((rule) => rule !== reward && rule !== penalty && rule !== commission && rule !== team)
       .map((rule) => ({ ...rule, last_month: lastMonthOf(rule) })),
+    measured,
     trial: goals.length > 0 && goals.every((kpi) => kpi.trial),
   };
 }
@@ -715,13 +719,13 @@ function savePlan(body: PlanBody) {
     team: body.team,
     staff: body.staff === null ? null : withStaff({ staff: body.staff }).staff,
   };
-  const saved = body.goals.map(({ id, ...goal }): Kpi => ({
+  const saved = body.goals.map(({ id, trial, ...goal }): Kpi => ({
     ...goal,
     ...scope,
-    trial: body.trial,
+    trial: trial ?? body.trial,
     id: id ?? ++nextId,
   }));
-  kpis = [...kpis.filter((kpi) => !sameScope(kpi, scope)), ...saved];
+  kpis = [...kpis.filter((kpi) => !sameScope(kpi, scope) || kpi.weight === 0), ...saved];
   const before = planOf('', '', 0, scope);
   rules = rules.filter(
     (rule) => !sameScope(rule, scope) || (!isReward(rule) && rule.basis !== 'kpi'),
@@ -807,6 +811,7 @@ function previewOf(body: PlanBody): PlanPreview {
   const goals = body.goals.map((goal, index) => ({
     ...manualKpi(index, goal.name, goal.target, goal.weight, goal.unit),
     ...goal,
+    trial: goal.trial ?? body.trial,
     id: goal.id ?? -1,
   }));
   const rows = people.map((person) => {
@@ -859,6 +864,184 @@ const wrongPassword = () =>
   HttpResponse.json({ password: ['The password is wrong.'] }, { status: 400 });
 
 const staffAllowed = () => STAFF_USERS.has(storage.get() ?? 0);
+
+/** «افزودن»'s group actions (lang `compose.ComposeView`). */
+interface ComposeBody {
+  kind: 'kpi' | 'reward' | 'penalty';
+  scope: Scoped['scope'];
+  positions: number[];
+  teams: string[];
+  staff: number[];
+  name: string;
+  trial: boolean;
+  kpi?: { metric: string; target: number; weight: number };
+  reward?: { percent: number; minimum: number | null };
+  penalty?: { metric: string; free: number; amount: number };
+  dry_run?: boolean;
+}
+
+/** A penalty's number last month in the mock: a steady stand-in per person. */
+const lateOf = (person: Person) => person.id % 4;
+
+function compose(body: ComposeBody) {
+  const none = { position: null, team: null, staff: null };
+  const groups: (Scoped & { label: string })[] =
+    body.scope === 'all'
+      ? [{ scope: 'all', ...none, label: '' }]
+      : body.scope === 'position'
+        ? body.positions.map((id) => ({
+            scope: 'position' as const,
+            ...none,
+            position: id,
+            label:
+              payStaff().find((person) => person.position?.id === id)?.position?.name ??
+              POSITIONS[id] ??
+              '',
+          }))
+        : body.scope === 'team'
+          ? body.teams.map((team) => ({ scope: 'team' as const, ...none, team, label: team }))
+          : body.staff.map((id) => {
+              const staff = withStaff({ staff: id }).staff;
+              return { scope: 'person' as const, ...none, staff, label: staff.name };
+            });
+  const people = payStaff()
+    .filter((person) => groups.some((group) => appliesTo(group, person)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const exists = groups
+    .filter((group) => {
+      const own = rules.filter((rule) => sameScope(rule, group));
+      if (body.kind === 'reward') return own.some(isReward);
+      if (body.kind === 'penalty')
+        return own.some(
+          (rule) =>
+            rule.effect === 'penalty' &&
+            kpis.some((kpi) => kpi.id === rule.kpi && kpi.metric === body.penalty?.metric),
+        );
+      return kpis.some(
+        (kpi) =>
+          sameScope(kpi, group) &&
+          kpi.weight > 0 &&
+          kpi.metric === body.kpi?.metric &&
+          (kpi.metric !== 'manual' || kpi.name === body.name),
+      );
+    })
+    .map((group) => group.label);
+  const month = payMonth(-1);
+  const rows = people.map((person) => {
+    const row = {
+      staff: { id: person.id, name: person.name },
+      position: person.position?.name ?? null,
+      team: person.team,
+      value: null as number | null,
+      share: null as number | null,
+      amount: null as number | null,
+    };
+    if (body.kind === 'kpi') {
+      const weights = mine(month, person)
+        .own.filter((kpi) => !kpi.trial)
+        .reduce((sum, kpi) => sum + kpi.weight, 0);
+      const weight = body.kpi?.weight ?? 1;
+      row.share = body.trial ? 0 : Math.round((weight / (weights + weight)) * 1000) / 10;
+      row.value = body.kpi?.metric === 'manual' ? null : MEASURED;
+    } else if (body.kind === 'reward') {
+      const { own, values } = mine(month, person);
+      const score = scoreOf(own, values);
+      row.value = score;
+      const minimum = body.reward?.minimum ?? 0;
+      row.amount =
+        score !== null && score >= minimum
+          ? Math.round((person.salary * (body.reward?.percent ?? 0) * score) / 10_000)
+          : 0;
+    } else {
+      const value = lateOf(person);
+      row.value = value;
+      row.amount = -Math.round(
+        Math.max(value - (body.penalty?.free ?? 0), 0) * (body.penalty?.amount ?? 0),
+      );
+    }
+    return row;
+  });
+  const answer = {
+    kind: body.kind,
+    ...month,
+    starts: null,
+    groups: groups.map((group) => group.label),
+    people: rows,
+    count: rows.length,
+    cost: body.kind === 'kpi' ? null : rows.reduce((sum, row) => sum + (row.amount ?? 0), 0),
+    trial: body.trial,
+    exists,
+    saved: !body.dry_run,
+  };
+  if (body.dry_run) return HttpResponse.json(answer);
+  if (exists.length)
+    return HttpResponse.json(
+      { detail: 'This group has it already.', code: 'exists', groups: exists },
+      { status: 409 },
+    );
+  const ruleBase = { calculator: '', steps: [], pooled: false, trial: body.trial };
+  for (const group of groups) {
+    const scope: Scoped = {
+      scope: group.scope,
+      position: group.position,
+      team: group.team,
+      staff: group.staff,
+    };
+    if (body.kind === 'kpi' && body.kpi)
+      kpis.push({
+        ...manualKpi(0, body.name || body.kpi.metric, body.kpi.target, body.kpi.weight, ''),
+        ...scope,
+        metric: body.kpi.metric,
+        trial: body.trial,
+        id: ++nextId,
+      });
+    else if (body.kind === 'reward' && body.reward)
+      rules.push({
+        ...scope,
+        ...ruleBase,
+        id: ++nextId,
+        name: body.name || 'پاداش امتیاز',
+        effect: 'reward',
+        basis: 'score',
+        kpi: null,
+        method: 'per_unit',
+        amount: body.reward.percent / 100,
+        above: 0,
+        minimum: body.reward.minimum,
+        amount_unit: 'percent',
+      });
+    else if (body.penalty) {
+      const measured = {
+        ...manualKpi(0, body.penalty.metric, body.penalty.free, 0, ''),
+        ...scope,
+        metric: body.penalty.metric,
+        direction: 'lower' as const,
+        weight: 0,
+        trial: false,
+        id: ++nextId,
+      };
+      kpis.push(measured);
+      rules.push({
+        ...scope,
+        ...ruleBase,
+        id: ++nextId,
+        name: body.name || `جریمه‌ی ${body.penalty.metric}`,
+        effect: 'penalty',
+        basis: 'kpi',
+        kpi: measured.id,
+        method: 'per_unit',
+        amount: body.penalty.amount,
+        above: body.penalty.free,
+        minimum: null,
+        amount_unit: 'toman',
+      });
+    }
+  }
+  return HttpResponse.json({ ...answer, exists: [] }, { status: 201 });
+}
+
+/** The last bulk lines saved (lang refuses the same again within two minutes: `just_saved`). */
+let lastLines: { key: string; at: number } | null = null;
 
 export const hrPayHandlers = [
   http.get(`${API}/writer-rates/`, () =>
@@ -1008,6 +1191,9 @@ export const hrPayHandlers = [
     const plan = savePlan((await request.json()) as PlanBody);
     return plan ? HttpResponse.json(plan) : notFound();
   }),
+  http.post(`${API}/kpi-plans/add/`, async ({ request }) =>
+    hrAllowed() ? compose((await request.json()) as ComposeBody) : forbidden(),
+  ),
   http.post(`${API}/kpi-plans/preview/`, async ({ request }) =>
     hrAllowed() ? HttpResponse.json(previewOf((await request.json()) as PlanBody)) : forbidden(),
   ),
@@ -1168,6 +1354,7 @@ export const hrPayHandlers = [
       amount: number;
       note: string;
       label?: string;
+      instalments?: number;
       dry_run?: boolean;
     };
     if (isFinal(body)) return finalConflict();
@@ -1175,7 +1362,28 @@ export const hrPayHandlers = [
       .filter((person) => body.staff.includes(person.id))
       .sort((a, b) => a.name.localeCompare(b.name));
     let row = months.find((item) => item.year === body.year && item.month === body.month);
+    const instalments = body.instalments ?? 1;
+    const loan = instalments > 1;
+    const next =
+      body.month === 12
+        ? { year: body.year + 1, month: 1 }
+        : { year: body.year, month: body.month + 1 };
+    const extra = {
+      state: row ? 'draft' : 'new',
+      instalments,
+      instalment: loan ? Math.ceil(body.amount / instalments) : null,
+      loan_from: loan ? toValue(firstDayOf(next), false) : null,
+    };
     if (!body.dry_run) {
+      const key = JSON.stringify({ ...body, dry_run: false });
+      if (lastLines && lastLines.key === key && Date.now() - lastLines.at < 120_000)
+        return HttpResponse.json(
+          { detail: 'These lines were just added.', code: 'just_saved' },
+          { status: 409 },
+        );
+      lastLines = { key, at: Date.now() };
+    }
+    if (!body.dry_run && !loan) {
       if (!row) {
         row = {
           year: body.year,
@@ -1215,6 +1423,7 @@ export const hrPayHandlers = [
           staff: { id: person.id, name: person.name },
           found: true,
         })),
+        ...extra,
         saved: !body.dry_run,
       },
       { status: body.dry_run ? 200 : 201 },

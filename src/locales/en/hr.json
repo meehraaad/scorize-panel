@@ -936,39 +936,143 @@
     },
     "add": {
       "open": "Add",
-      "title": "Add for staff",
-      "what": "What?",
+      "title": "Add",
+      "lead": "What, for whom and how much. The preview beside the form shows who it reaches and by how much.",
+      "step": {
+        "what": "1. What",
+        "who": "2. For whom",
+        "kpi": "3. What and how much",
+        "reward": "3. How much reward",
+        "penalty": "3. How much penalty",
+        "once": "3. How much and when",
+        "salary": "3. How much and from when"
+      },
       "kind": {
-        "line": "One-off on the slip",
-        "salary": "Salary change",
-        "rule": "Rule, KPI or standing fine"
+        "kpi": "KPI",
+        "reward": "Reward rule",
+        "penalty": "Penalty rule",
+        "once": "Bonus, fine or advance",
+        "salary": "Salary change"
       },
       "kindHint": {
-        "line": "Bonus, fine, advance or overtime for one month",
-        "salary": "A percent or an amount, for many at once",
-        "rule": "Worked out every month by itself"
+        "kpi": "Measured every month; it makes the score",
+        "reward": "Every month by itself, from the KPI score",
+        "penalty": "Every month by itself, like late days or late tasks",
+        "once": "Once, on one month's slip only",
+        "salary": "A raise for one or more people, from a day"
       },
-      "who": "For whom? ({{n}} people)",
-      "everyone": "Everyone",
+      "scopes": {
+        "all": "All staff",
+        "position": "One or more positions",
+        "team": "One or more teams",
+        "person": "Some people"
+      },
+      "preview": "Preview",
+      "count": "People",
+      "people": "{{n}} people",
+      "pickFirst": "Nobody picked.",
+      "finalNote": "Finalized months don't change; this counts from the draft month on.",
+      "draftMonth": "the draft month",
+      "draft": "(draft)",
+      "errors": {
+        "final": "That month's pay is final and doesn't change; pick a later month or day.",
+        "just_saved": "This was just saved; it wasn't saved again.",
+        "exists": "These groups have it already: {{groups}}. Change it in the group's rules.",
+        "changed": "Someone's salary changed since the preview; check the new preview and save again."
+      },
+      "openRules": "Open rules",
+      "ruleSaved": "Saved; it counts from the draft month.",
+      "kpiNote": "Last month's values from {{month}}; counts in the score from {{starts}}.",
+      "lastMonthNote": "Worked out on {{month}}'s numbers; applies from {{starts}}.",
+      "cost": {
+        "kpi": "Share of the score",
+        "month": "Effect a month",
+        "total": "Total",
+        "loan": "Loans in all",
+        "salary": "More each month"
+      },
+      "save": {
+        "kpi": "Add KPI",
+        "reward": "Add reward rule",
+        "penalty": "Add penalty rule",
+        "once": "Add to {{month}}'s slips",
+        "loan": "Save advance in instalments",
+        "salary": "Save salary change"
+      },
+      "trial": "On trial first: shown, but not counted in score or pay until next month",
+      "trialRule": "On trial: shown on the slip but not paid",
+      "name": "Name (optional)",
+      "nameNeeded": "KPI name",
+      "noScore": "No score",
+      "underMinimum": "Under the minimum",
+      "kpi": {
+        "manual": "By hand (any name)",
+        "metric": "What to measure",
+        "target": "Target",
+        "dir": {
+          "higher": "Higher is better",
+          "lower": "Lower is better"
+        },
+        "weight": "Importance",
+        "weights": {
+          "1": "Low",
+          "2": "Normal",
+          "3": "High"
+        },
+        "sentence": "For {{who}}: “{{metric}}” with a target of {{target}} {{unit}}, {{weight}} importance. Counts in the score from {{starts}}.",
+        "sentenceTrial": "For {{who}}: “{{metric}}” with a target of {{target}} {{unit}}, on trial: shown from {{starts}} but not counted in the score.",
+        "weightOf": "Weight {{n}}",
+        "share": "{{n}}% share",
+        "was": "last month {{value}}"
+      },
+      "reward": {
+        "minimum": "If the month's KPI score is over (%)",
+        "percent": "In step with the score, up to (% of base)",
+        "example": "E.g. with a 90% score and a 25 million salary: {{amount}} Tomans.",
+        "advanced": "Advanced: steps, commission, team",
+        "placeholder": "KPI reward",
+        "sentence": "For {{who}}: with a score of {{minimum}}% or more, up to {{percent}}% of base salary as a reward."
+      },
+      "penalty": {
+        "each": "For each",
+        "free": "Over (a month)",
+        "amount": "Take off (Tomans)",
+        "cap": "Each person's penalties never pass the settings' cap ({{n}}% of base salary).",
+        "placeholder": "{{metric}} penalty",
+        "sentence": "For {{who}}: each “{{metric}}” over {{free}} a month takes off {{amount}} Tomans."
+      },
+      "once": {
+        "kind": "Kind",
+        "kinds": {
+          "bonus": "Bonus",
+          "fine": "Fine",
+          "advance": "Advance",
+          "overtime": "Overtime"
+        },
+        "note": "Note (shown on the slip)",
+        "spread": "Pay back in instalments from later salaries",
+        "instalments": "Instalments",
+        "instalmentsHint": "Up to {{n}} months; one instalment comes off each slip.",
+        "perMonth": "−{{amount}} × {{n}}",
+        "noSlip": "No pay this month",
+        "sentence": "A one-off {{kind}} of {{amount}} Tomans for {{who}}, on {{month}}'s slip.",
+        "sentenceLoan": "An advance of {{amount}} Tomans for {{who}}, paid back in {{n}} instalments from {{from}}.",
+        "newMonth": "{{month}}'s pay isn't started yet; saving starts its draft."
+      },
       "amountEach": "Amount for each person (Tomans)",
-      "onSlip": "On the slip of",
-      "preview": "Before saving",
-      "pickFirst": "Pick people and an amount to see the effect.",
-      "lineAdded": "Added to {{n}} people's slips; {{amount}} Tomans in all.",
-      "lineTaken": "Taken from {{n}} people's net pay; {{amount}} Tomans in all.",
-      "noPay": "These people's slip for the month isn't made yet or is final: {{names}}",
-      "saveLine": "Save on {{month}}'s slips",
+      "onSlip": "On which month's slip",
       "saved": "Saved on the slips.",
+      "loanSaved": "Advance saved; the instalments come off from next month.",
       "part": "Which part of the salary?",
       "parts": {
-        "extra": "On top of official",
+        "extra": "Supplemental pay",
         "official": "Official salary",
         "total": "Whole salary"
       },
       "partHint": {
         "extra": "Insurance and tax don't change.",
         "official": "Insurance and tax come from this; the whole salary goes up as much.",
-        "total": "A percent of the whole salary; the raise goes to the part on top."
+        "total": "A percent of the whole salary; the raise goes to the supplemental part."
       },
       "by": "How?",
       "byKind": {
@@ -978,13 +1082,25 @@
       "percent": "Percent (negative to lower)",
       "amount": "Amount (Tomans)",
       "round": "Round to",
-      "salaryMore": "{{n}} people's salary changes; {{amount}} Tomans more a month in all.",
-      "saveSalary": "Save salary change",
-      "salarySaved": "Salary change saved.",
-      "ruleHint": "Each rule belongs to a group. Pick the group to open its rules page; there you see what each person would get before saving.",
-      "onePerson": "Or for one person only",
-      "pickPerson": "Pick one",
-      "openRules": "Open rules"
+      "salary": {
+        "change": "{{before}} → {{after}} M",
+        "later": "From {{day}}: {{amount}} M (already set)",
+        "sentence": "{{part}} of {{who}} from {{day}}, {{value}}% {{dir}}.",
+        "sentenceAmount": "{{part}} of {{who}} from {{day}}, {{value}} Tomans {{dir}}.",
+        "less": "less",
+        "more": "more",
+        "from": "From",
+        "firstOf": "1 {{month}}",
+        "otherDay": "Another day",
+        "hint": "The official salary usually changes with the ministry's yearly circular, the supplemental part by agreement. Each person is in the preview; their salary stays until that day, then changes by itself.",
+        "placeholder": "Yearly raise",
+        "same": {
+          "extra": "No change: no supplemental pay",
+          "official": "No change",
+          "total": "No change"
+        }
+      },
+      "salarySaved": "Salary change saved."
     },
     "backToList": "Back to staff and pay"
   },
@@ -1705,6 +1821,7 @@
       "taxValue": "On the official salary only",
       "days": "Days to object to a KPI",
       "daysValue": "{{n}} days"
-    }
+    },
+    "measured": "Measured for a rule only (not in the score): {{names}}"
   }
 }

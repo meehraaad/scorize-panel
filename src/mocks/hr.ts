@@ -933,6 +933,7 @@ export const hrHandlers = [
       round_to: number;
       effective: string;
       note?: string;
+      expect?: Record<string, number | null>;
       dry_run?: boolean;
     };
     const people = staff
@@ -954,12 +955,28 @@ export const hrHandlers = [
               ? { total: next, official: null }
               : { total: total + next - now, official: next }
             : { total: base + next, official };
+      // A change already set after that day replaces this one from its own day
+      const later = row.pay.changes
+        .filter((change) => change.effective > body.effective && change.effective > inDays(0))
+        .sort((a, b) => a.effective.localeCompare(b.effective))[0];
       return {
         staff: { id: row.id, name: row.name },
         before: { total: row.pay.salary, official },
         after,
+        later: later
+          ? { amount: later.amount, official: later.official, effective: later.effective }
+          : null,
       };
     });
+    if (
+      !body.dry_run &&
+      body.expect &&
+      rows.some((row) => body.expect?.[String(row.staff.id)] !== row.before.total)
+    )
+      return HttpResponse.json(
+        { detail: "Someone's salary changed since the preview.", code: 'changed' },
+        { status: 409 },
+      );
     if (!body.dry_run)
       people.forEach((row, index) => {
         const after = rows[index]?.after;
@@ -981,6 +998,7 @@ export const hrHandlers = [
     return HttpResponse.json(
       {
         rows,
+        effective: body.effective,
         difference: rows.reduce((sum, row) => sum + row.after.total - (row.before.total ?? 0), 0),
         saved: !body.dry_run,
       },

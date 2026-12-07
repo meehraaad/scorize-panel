@@ -107,9 +107,13 @@ export default function RulesView({
 function Group({ plan, name }: { plan: Plan; name: string }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
+  const names = useMetricNames();
   const sentence = usePlanSentence();
   const catalog = useQuery(catalogQuery);
-  const summary = useRuleSummary(plan.goals, catalog.data?.calculators ?? []);
+  const summary = useRuleSummary(
+    [...plan.goals, ...(plan.measured ?? [])],
+    catalog.data?.calculators ?? [],
+  );
   const counted = plan.goals.filter((goal) => plan.trial || !goal.trial);
   const weights = counted.reduce((sum, goal) => sum + goal.weight, 0) || 1;
   const rules: {
@@ -194,6 +198,13 @@ function Group({ plan, name }: { plan: Plan; name: string }) {
               share={plan.trial || !goal.trial ? (goal.weight / weights) * 100 : 0}
             />
           ))
+        )}
+        {plan.measured && plan.measured.length > 0 && (
+          <p className="m-0 text-[14px] leading-7 text-text-2">
+            {t('rules.measured', {
+              names: f.list(plan.measured.map((kpi) => kpi.name || names.metric(kpi.metric))),
+            })}
+          </p>
         )}
         <Link
           to={edit}

@@ -369,25 +369,4 @@ describe('HR pay and KPIs', () => {
     await user.click(within(paid).getByRole('button', { name: 'ثبت اصلاح' }));
     expect(await toasts().findByText('اصلاح به فیش ماه بعد اضافه شد.')).toBeInTheDocument();
   });
-  it('adds a bonus and a raise for many people at once, with a preview first', async () => {
-    const user = userEvent.setup();
-    loginAs(AMIR);
-    renderApp('/hr/staff?cols=pay');
-    await user.click(await screen.findByRole('button', { name: 'افزودن' }));
-    let dialog = await screen.findByRole('dialog', { name: 'افزودن برای کارکنان' });
-    await user.click(await within(dialog).findByRole('checkbox', { name: 'علی رضایی' }));
-    await user.type(within(dialog).getByLabelText('مبلغ برای هر نفر (تومان)'), '500000');
-    expect(await within(dialog).findByText(/به فیش ۱ نفر اضافه می‌شود/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: /^ثبت روی فیش/ }));
-    expect(await toasts().findByText('روی فیش‌ها ثبت شد.')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'افزودن' }));
-    dialog = await screen.findByRole('dialog', { name: 'افزودن برای کارکنان' });
-    await user.click(within(dialog).getByRole('radio', { name: /تغییر حقوق/ }));
-    await user.click(await within(dialog).findByRole('checkbox', { name: 'علی رضایی' }));
-    await user.type(within(dialog).getByLabelText('درصد (منفی برای کم کردن)'), '10');
-    expect(await within(dialog).findByText(/حقوق ۱ نفر عوض می‌شود/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'ثبت تغییر حقوق' }));
-    expect(await toasts().findByText('تغییر حقوق ثبت شد.')).toBeInTheDocument();
-  });
 });

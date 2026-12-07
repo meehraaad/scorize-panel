@@ -51,7 +51,7 @@ const NewStaffDialog = lazy(() => import('./components/NewStaffDialog'));
 const TeamsView = lazy(() => import('./teams/TeamsView'));
 const MovesView = lazy(() => import('./MovesView'));
 const RulesView = lazy(() => import('./pay/RulesView'));
-const AddDialog = lazy(() => import('./pay/components/AddDialog'));
+const AddDialog = lazy(() => import('./pay/components/add/AddDialog'));
 
 const PERIODS: readonly ReportPeriod[] = ['week', 'month'];
 const ENDING_DAYS = 30;
