@@ -7,13 +7,13 @@ import { Button } from '@/components/ui/Button';
 import { ChoiceGroup } from '@/components/ui/Choices';
 import { Chip } from '@/components/ui/Chip';
 import { DatePicker } from '@/components/ui/DatePicker';
-import { SkeletonRows } from '@/components/ui/Skeleton';
+import { QuerySection } from '@/components/ui/QuerySection';
 import { TextField } from '@/components/ui/TextField';
 import { toValue } from '@/lib/calendar';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import type { EditRef } from '../../calc/EditRule';
-import { todayValue } from '../../format';
+import { firstName, todayValue } from '../../format';
 import { planPath } from '../../paths';
 import {
   catalogQuery,
@@ -46,18 +46,27 @@ const EditRule = lazy(() =>
  */
 export default function PersonGlance({ staff, month }: { staff: number; month: PayMonth }) {
   const { t } = useTranslation('hr');
+  const f = useFormat();
   const query = useQuery(personPayQuery(staff, month));
   const [editing, setEditing] = useState<EditRef | null>(null);
-  if (!query.data) return <SkeletonRows rows={6} />;
+  if (!query.data)
+    return (
+      <QuerySection pending={!query.isError} error={query.error} retry={() => void query.refetch()}>
+        {null}
+      </QuerySection>
+    );
   const data = query.data;
   const onEdit: OnEdit = setEditing;
-  const first = data.staff.name.split(' ')[0] ?? data.staff.name;
+  const first = firstName(data.staff.name);
   const rewards = data.rules.filter((rule) => rule.effect === 'reward');
   const penalties = data.rules.filter((rule) => rule.effect === 'penalty');
   const score =
     data.score === null
       ? t('pay.glance.noScore')
-      : t('pay.glance.score', { n: Math.round(data.score * 10) / 10 });
+      : t('pay.glance.score', {
+          n: f.number(Math.round(data.score * 10) / 10),
+          month: f.month(firstDayOf(month)),
+        });
   const mine = `${planPath(`person:${String(data.staff.id)}`)}?name=${encodeURIComponent(data.staff.name)}`;
   return (
     <div className="flex flex-col gap-6">

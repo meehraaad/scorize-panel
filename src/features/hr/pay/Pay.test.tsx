@@ -425,6 +425,9 @@ describe('HR pay and KPIs', () => {
       expect(screen.getByRole('button', { name: 'نشان دادن به کارکنان' })).toBeEnabled();
     });
     await user.click(screen.getByRole('button', { name: 'نشان دادن به کارکنان' }));
+    // A second click: every slip becomes visible to its person
+    const confirm = screen.getByRole('group', { name: /به خودشان نشان داده می‌شود/ });
+    await user.click(within(confirm).getByRole('button', { name: 'نشان دادن به کارکنان' }));
     expect(await toasts().findByText('ماه به کارکنان نشان داده شد.')).toBeInTheDocument();
     expect(await screen.findByText(/نفر فیششان را دیده‌اند/)).toBeInTheDocument();
 

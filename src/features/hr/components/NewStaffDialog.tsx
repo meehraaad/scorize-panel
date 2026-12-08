@@ -16,6 +16,7 @@ import { useFormat } from '@/lib/i18n/useFormat';
 import { normalizePhone } from '@/lib/text';
 import { toast } from '@/lib/toast';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
+import { useDirty } from '@/lib/useDirty';
 import { accountSearchQuery, phonePrefix, type AccountMatch } from '../accounts';
 import { HR_KEY, optionsQuery, type ContractKind, type Team } from '../api';
 import { useNewStaff } from '../mutations';
@@ -62,6 +63,7 @@ export default function NewStaffDialog({ open, onClose }: { open: boolean; onClo
     contract_end: '',
     salary: '',
   });
+  const dirty = useDirty(form);
   const [touched, setTouched] = useState<ReadonlySet<Key>>(new Set());
   const [attempted, setAttempted] = useState(false);
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
@@ -163,6 +165,7 @@ export default function NewStaffDialog({ open, onClose }: { open: boolean; onClo
     <Dialog
       open={open}
       onClose={onClose}
+      guard={dirty}
       title={t('newStaff.title')}
       subtitle={t('newStaff.subtitle')}
       closeLabel={t('close')}

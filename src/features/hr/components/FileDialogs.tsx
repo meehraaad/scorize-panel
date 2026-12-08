@@ -12,6 +12,7 @@ import { toast } from '@/lib/toast';
 import { uploadFile } from '@/lib/upload';
 import { SearchSelect, type SearchOption } from '@/components/ui/SearchSelect';
 import { matchesSearch } from '@/lib/text';
+import { useDirty } from '@/lib/useDirty';
 import {
   documentPath,
   fileQuery,
@@ -68,6 +69,7 @@ export function ContractDialog({ file, onClose }: DialogProps) {
   const [start, setStart] = useState(last?.end ?? todayValue());
   const [end, setEnd] = useState('');
   const [note, setNote] = useState('');
+  const dirty = useDirty({ kind, start, end, note });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const submit = () =>
     save.mutate(
@@ -87,6 +89,7 @@ export function ContractDialog({ file, onClose }: DialogProps) {
     <Dialog
       open
       onClose={onClose}
+      guard={dirty}
       title={t('contractDialog.title')}
       subtitle={file.name}
       closeLabel={t('close')}
@@ -132,29 +135,47 @@ export function ContractDialog({ file, onClose }: DialogProps) {
   );
 }
 
-/** A base salary from a day on: today's or an earlier day at once, a later one on that day. */
+/** A base salary from a day on: today's or an earlier day at once, a later one on that day. For
+ *  someone paid in two parts, its official part too (on the contract and insurance list). */
 export function SalaryDialog({ file, onClose }: DialogProps) {
   const { t } = useTranslation('hr');
   const f = useFormat();
   const save = useNewSalary(file.id);
+  const split = file.pay.official_salary !== null;
   const [amount, setAmount] = useState('');
+  const [official, setOfficial] = useState(split ? String(file.pay.official_salary) : '');
   const [effective, setEffective] = useState(todayValue());
   const [note, setNote] = useState('');
-  const [error, setError] = useState<string>();
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const value = parseAmount(amount);
+  const officialValue = parseAmount(official);
+  const dirty = amount !== '' || note.trim() !== '';
   const submit = () => {
     if (value === null) {
-      setError(t('form.required'));
+      setErrors({ amount: t('form.required') });
+      return;
+    }
+    if (split && officialValue !== null && officialValue > value) {
+      setErrors({ official: t('salaryDialog.officialOver') });
       return;
     }
     save.mutate(
-      { amount: value, effective, note: note.trim() },
+      {
+        amount: value,
+        effective,
+        note: note.trim(),
+        ...(split ? { official: officialValue ?? null } : {}),
+      },
       {
         onSuccess: () => {
           toast.success(t('salaryDialog.saved'));
           onClose();
         },
-        onError: () => toast.error(t('error')),
+        onError: (error) => {
+          const found = fieldErrors(error);
+          setErrors(found);
+          if (Object.keys(found).length === 0) toast.error(t('error'));
+        },
       },
     );
   };
@@ -162,6 +183,7 @@ export function SalaryDialog({ file, onClose }: DialogProps) {
     <Dialog
       open
       onClose={onClose}
+      guard={dirty}
       title={t('salaryDialog.title')}
       subtitle={
         file.pay.salary !== null
@@ -185,13 +207,29 @@ export function SalaryDialog({ file, onClose }: DialogProps) {
         dir="ltr"
         value={amount}
         onChange={(event) => setAmount(event.target.value)}
-        error={error}
+        error={errors.amount}
       />
+      {split && (
+        <TextField
+          label={t('pay.glance.official')}
+          hint={
+            officialValue !== null
+              ? t('toman', { amount: f.number(officialValue) })
+              : t('pay.glance.officialHint')
+          }
+          inputMode="numeric"
+          dir="ltr"
+          value={official}
+          onChange={(event) => setOfficial(event.target.value)}
+          error={errors.official}
+        />
+      )}
       <DatePicker
         label={t('salaryDialog.effective')}
         hint={t('salaryDialog.effectiveHint')}
         value={effective}
         onChange={(day) => day && setEffective(day)}
+        error={errors.effective}
       />
       <TextAreaField
         label={t('salaryDialog.note')}
@@ -223,6 +261,7 @@ export function ExitDialog({
   const save = useStartExit(person?.id ?? 0);
   const [day, setDay] = useState(todayValue());
   const [reason, setReason] = useState('');
+  const dirty = useDirty({ picked: picked?.value ?? null, day, reason });
   const options = (staff.data?.results ?? [])
     .filter(
       (row) =>
@@ -249,6 +288,7 @@ export function ExitDialog({
     <Dialog
       open
       onClose={onClose}
+      guard={dirty}
       title={t('exitDialog.title')}
       subtitle={file?.name}
       closeLabel={t('close')}
@@ -311,6 +351,7 @@ export function ReturnDialog({ file, onClose }: DialogProps) {
   const save = useReturn(file.id);
   const [day, setDay] = useState(todayValue());
   const [reason, setReason] = useState('');
+  const dirty = useDirty({ day, reason });
   const submit = () =>
     save.mutate(
       { day, reason: reason.trim() },
@@ -326,6 +367,7 @@ export function ReturnDialog({ file, onClose }: DialogProps) {
     <Dialog
       open
       onClose={onClose}
+      guard={dirty}
       title={t('returnDialog.title')}
       subtitle={file.name}
       closeLabel={t('close')}
@@ -403,6 +445,7 @@ export function InfoDialog({ file, onClose }: DialogProps) {
   const [marital, setMarital] = useState<'' | 'single' | 'married'>(info.marital_status ?? '');
   const [position, setPosition] = useState(file.position ? String(file.position.id) : '');
   const [team, setTeam] = useState<string>(file.team ?? '');
+  const dirty = useDirty({ values, birth, marital, position, team });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const submit = () =>
     save.mutate(
@@ -429,6 +472,7 @@ export function InfoDialog({ file, onClose }: DialogProps) {
     <Dialog
       open
       onClose={onClose}
+      guard={dirty}
       title={t('infoDialog.title')}
       subtitle={file.name}
       closeLabel={t('close')}
@@ -528,6 +572,7 @@ export function DocumentDialog({
   ];
   const [type, setType] = useState(initialType ? String(initialType) : keptChoice);
   const [picked, setPicked] = useState<File | null>(null);
+  const dirty = useDirty(picked !== null);
   const [sending, setSending] = useState(false);
   const chosen = type || (types[0]?.value ?? '');
   const submit = async () => {
@@ -554,6 +599,7 @@ export function DocumentDialog({
     <Dialog
       open
       onClose={onClose}
+      guard={dirty}
       title={t('documentDialog.title')}
       subtitle={file.name}
       closeLabel={t('close')}

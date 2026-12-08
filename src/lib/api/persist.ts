@@ -25,9 +25,15 @@ interface Saved {
   state: DehydratedState;
 }
 
-/** Bank SMS samples of a setup popup: never written to the tab's storage, nor put back from it. */
+/**
+ * Never written to the tab's storage, nor put back from it: bank SMS samples of a setup popup, and
+ * everything of HR's and «من» (files with IBANs and national codes, everyone's pay, my slip, the
+ * new-hire form's answers).
+ */
 const isSensitive = (key: readonly unknown[]) =>
-  key[0] === 'finance' && key[1] === 'devices' && key[2] === 'setup';
+  (key[0] === 'finance' && key[1] === 'devices' && key[2] === 'setup') ||
+  key[0] === 'hr' ||
+  (key[0] === 'me' && key[1] === 'onboarding');
 
 const storage = () => {
   try {

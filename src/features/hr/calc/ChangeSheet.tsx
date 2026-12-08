@@ -10,7 +10,9 @@ import { SkeletonRows } from '@/components/ui/Skeleton';
 import { TextAreaField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api/client';
 import { useFormat } from '@/lib/i18n/useFormat';
+import { fieldErrors } from '@/lib/api/fieldErrors';
 import { toast } from '@/lib/toast';
+import { firstName } from '../format';
 import { firstDayOf, payMonth, type RuleStep } from '../pay/api';
 import { usePreviewed } from '../pay/components/add/usePreviewed';
 import { useRuleSummary } from '../pay/ruleSummary';
@@ -37,11 +39,15 @@ export interface ChangeContext {
   positionName?: string | null | undefined;
 }
 
-/** Django refuses a start or end in a final month: 409 `month_closed` (an older Django: 400). */
+/** Django refuses a start or end in a final month: 409 `month_closed` (an older Django: a 400 on
+ *  `starts` or `ends`). Any other 400 is a field's own message (`firstFieldError`). */
 const refusedMonth = (error: unknown) =>
   error instanceof ApiError &&
-  (error.status === 400 ||
-    (error.status === 409 && (error.body as { code?: unknown } | null)?.code === 'month_closed'));
+  ((error.status === 409 && (error.body as { code?: unknown } | null)?.code === 'month_closed') ||
+    (error.status === 400 && ['starts', 'ends'].some((field) => field in fieldErrors(error))));
+
+const firstFieldError = (error: unknown): string | undefined =>
+  Object.values(fieldErrors(error))[0];
 
 /**
  * «تغییر» beside a KPI or rule on a person's «حقوق و محاسبه» (canvas boards StaffRuleEdit and
@@ -70,7 +76,7 @@ export function ChangeSheet({
   const save = useSaveChange();
   const summary = useRuleSummary(kpis);
   const { row } = target;
-  const first = staff.name.split(' ')[0] ?? staff.name;
+  const first = firstName(staff.name);
   const own = row.scope === 'person' && row.staff?.id === staff.id;
   type Who = 'person' | 'group';
   const [who, setWho] = useState<Who>('person');
@@ -166,6 +172,9 @@ export function ChangeSheet({
     id: who === 'person' && !own ? null : row.id,
     body: body(),
   };
+  // What was open first: anything typed since keeps a stray tap or Esc from closing it
+  const [opened] = useState(() => JSON.stringify(change));
+  const dirty = JSON.stringify(change) !== opened;
 
   const valid = kpi
     ? goal !== null && (measured || (share !== null && share > 0))
@@ -182,7 +191,10 @@ export function ChangeSheet({
         toast.success(t('calc.change.saved'));
         onClose();
       },
-      onError: (error) => toast.error(refusedMonth(error) ? t('calc.change.refused') : t('error')),
+      onError: (error) =>
+        toast.error(
+          refusedMonth(error) ? t('calc.change.refused') : (firstFieldError(error) ?? t('error')),
+        ),
     });
 
   const unit = rule?.amount_unit === 'percent' ? t('calc.change.percent') : t('calc.change.toman');
@@ -196,6 +208,7 @@ export function ChangeSheet({
     <Dialog
       open
       onClose={onClose}
+      guard={dirty}
       size="panel"
       closeLabel={t('close')}
       title={t('calc.change.title', { name: row.name })}
@@ -213,7 +226,9 @@ export function ChangeSheet({
           >
             {who === 'person'
               ? t('calc.change.saveFor', { name: first, month: startName })
-              : t('calc.change.saveFrom', { month: startName })}
+              : reach === undefined
+                ? t('calc.change.saveFrom', { month: startName })
+                : t('calc.change.saveFromFor', { month: startName, n: f.number(reach) })}
           </Button>
           <Button variant="outline" onClick={onClose}>
             {t('cancel')}
@@ -495,7 +510,9 @@ function ImpactPreview({
   if (error) {
     body = (
       <p className="m-0 text-small text-danger">
-        {refusedMonth(error) ? t('calc.change.refused') : t('calc.change.previewFailed')}
+        {refusedMonth(error)
+          ? t('calc.change.refused')
+          : (firstFieldError(error) ?? t('calc.change.previewFailed'))}
       </p>
     );
   } else if (!preview) {

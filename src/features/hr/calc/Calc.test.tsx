@@ -83,7 +83,7 @@ describe('«تغییر» on a person’s «حقوق و محاسبه»', () => {
     await user.click(await screen.findByRole('button', { name: 'حقوق و محاسبه' }));
     const penalties = await screen.findByRole('region', { name: 'جریمه‌ها' });
     expect(within(penalties).getByText('جریمه‌ی تاخیر')).toBeInTheDocument();
-    await user.click(within(penalties).getByRole('button', { name: 'تغییر' }));
+    await user.click(within(penalties).getByRole('button', { name: /^تغییر «/ }));
 
     const dialog = await screen.findByRole('dialog');
     const only = within(dialog).getByRole('radio', { name: /^فقط / });
@@ -144,6 +144,41 @@ describe('phase 5: the calculation and the change sheet', () => {
     expect(document.body.textContent).not.toContain('−۰');
   });
 
+  it('counts the coming changes in a tile that leads to them', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('scorize.mock.session', String(AMIR));
+    const next = payMonth(1);
+    const starts = `${String(next.year)}-${String(next.month).padStart(2, '0')}`;
+    server.use(
+      overview((pay) => {
+        pay.changes = [
+          {
+            kind: 'kpi',
+            id: 1,
+            name: 'تماس موفق',
+            starts,
+            before: { target: 80 },
+            after: { target: 100, worst: 0 },
+          },
+          {
+            kind: 'kpi',
+            id: 2,
+            name: 'قرارداد',
+            starts,
+            before: { target: 4 },
+            after: { target: 5, worst: 0 },
+          },
+        ];
+      }),
+    );
+    renderApp('/hr/staff/3');
+    await user.click(await screen.findByRole('button', { name: 'حقوق و محاسبه' }));
+    const tile = await screen.findByRole('link', { name: /^۲ تغییر از / });
+    expect(tile).toHaveAttribute('href', '#calc-changes');
+    expect(tile).toHaveTextContent(/تغییرهای/);
+    expect(document.getElementById('calc-changes')).toHaveTextContent('تماس موفق');
+  });
+
   it('saves a KPI share for that person and sends no weight', async () => {
     const user = userEvent.setup();
     localStorage.setItem('scorize.mock.session', String(AMIR));
@@ -190,7 +225,7 @@ describe('phase 5: the calculation and the change sheet', () => {
     renderApp('/hr/staff/3');
     await user.click(await screen.findByRole('button', { name: 'حقوق و محاسبه' }));
     const score = await screen.findByRole('region', { name: 'امتیاز KPI' });
-    await user.click(within(score).getByRole('button', { name: 'تغییر' }));
+    await user.click(within(score).getByRole('button', { name: /^تغییر «/ }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getAllByText(/۴ نفر/).length).toBeGreaterThan(0);
     const share = within(dialog).getByLabelText(/سهم در امتیاز کل/);
@@ -261,7 +296,7 @@ describe('phase 5: the calculation and the change sheet', () => {
     renderApp('/hr/staff/3');
     await user.click(await screen.findByRole('button', { name: 'حقوق و محاسبه' }));
     const penalties = await screen.findByRole('region', { name: 'جریمه‌ها' });
-    await user.click(within(penalties).getByRole('button', { name: 'تغییر' }));
+    await user.click(within(penalties).getByRole('button', { name: /^تغییر «/ }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getAllByText(/۱۸ نفر/).length).toBeGreaterThan(0);
     const save = within(dialog).getByRole('button', { name: /^ذخیره برای/ });

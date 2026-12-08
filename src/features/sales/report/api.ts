@@ -194,8 +194,6 @@ export interface SalesReport {
     /** Tomans. */
     total_amount: number;
     collected: number;
-    /** Signed contracts with no activation date: counted in the funnel, in no day. */
-    undated?: number;
     days: { day: string; won: number; cancelled: number }[];
   };
   products: { total: number; days: { day: string; amount: number }[] };

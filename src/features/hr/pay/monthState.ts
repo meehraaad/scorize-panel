@@ -38,7 +38,11 @@ export const slipDeductions = (
   slip: Pick<Slip, 'deductions_total' | 'insurance' | 'tax' | 'deduction' | 'after_tax'>,
 ) => slip.deductions_total ?? slip.insurance + slip.tax + slip.deduction + slip.after_tax;
 
-/** Works a month's pay out as a draft once, when it has begun and has none yet. */
+/**
+ * Works a month's pay out as a draft once, when it has none yet: this month or last only (looking at
+ * an older month never starts its pay), for pay's key. A failed start is tried again on the next
+ * visit to that month.
+ */
 export function useDraftPay(
   month: PayMonth,
   shift: number,
@@ -50,10 +54,16 @@ export function useDraftPay(
   const asked = useRef(new Set<string>());
   const key = `${String(month.year)}-${String(month.month)}`;
   const needed =
-    enabled && shift <= 0 && !!results && !!payroll && payroll.id === null && !results.final;
+    enabled &&
+    shift <= 0 &&
+    shift >= -1 &&
+    !!results &&
+    !!payroll &&
+    payroll.id === null &&
+    !results.final;
   useEffect(() => {
     if (!needed || asked.current.has(key)) return;
     asked.current.add(key);
-    start.mutate(month);
+    start.mutate(month, { onError: () => asked.current.delete(key) });
   }, [needed, key, month, start]);
 }
