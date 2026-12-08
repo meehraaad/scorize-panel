@@ -167,7 +167,7 @@ export function PayCalculation({
           <ol className="m-0 flex list-none flex-wrap items-stretch gap-2 p-0">
             <Term href="#calc-1" label={t('calc.fixed')} value={money(totals.base)} />
             <Op>+</Op>
-            <Term href="#calc-3" label={t('calc.rewards')} value={money(totals.plus)} />
+            <Term href="#calc-3" label={t('calc.rewardsTile')} value={money(totals.plus)} />
             <Op>−</Op>
             <Term href="#calc-4" label={t('calc.penalties')} value={money(totals.minus)} />
             <Op>−</Op>

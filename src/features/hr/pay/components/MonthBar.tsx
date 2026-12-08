@@ -21,7 +21,7 @@ export function MonthBar({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <IconButton
-        icon="chevronEnd"
+        icon="chevronStart"
         aria-label={t('pay.previous')}
         onClick={() => onShift(shift - 1)}
       />
@@ -29,7 +29,7 @@ export function MonthBar({
         {f.monthYear(firstDayOf(month))}
       </h2>
       <IconButton
-        icon="chevronStart"
+        icon="chevronEnd"
         aria-label={t('pay.next')}
         disabled={shift >= 1}
         onClick={() => onShift(shift + 1)}

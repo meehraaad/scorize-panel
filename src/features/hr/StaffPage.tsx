@@ -3,7 +3,6 @@ import { Fragment, Suspense, lazy, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/components/ui/Avatar';
-import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -211,21 +210,31 @@ export default function StaffPage() {
         subtitle={t('staff.subtitle', { n: f.number(data.results.length) })}
         actions={
           canManage || canPay ? (
-            <>
-              {canManage && (
-                <Button variant={canPay ? 'outline' : 'primary'} onClick={() => setAdding(true)}>
-                  <Icon name="userPlus" size={18} />
-                  {t('staff.new')}
-                </Button>
-              )}
-              {/* «افزودن»: a KPI, a reward or a penalty, a one-off line or a salary change */}
+            // One bubble, two halves: «افزودن» (a KPI, a reward or a penalty, a one-off line or a
+            // salary change) and «کارمند جدید»; each half shows only with its own key
+            <div className="inline-flex h-11 items-stretch overflow-hidden rounded-full bg-primary text-[15px] font-semibold text-on-primary">
               {canPay && (
-                <Button onClick={() => setComposing(true)}>
+                <button
+                  type="button"
+                  onClick={() => setComposing(true)}
+                  className="inline-flex items-center gap-2 px-5 transition-colors hover:bg-primary-hover"
+                >
                   <Icon name="plus" size={18} />
                   {t('pay.add.open')}
-                </Button>
+                </button>
               )}
-            </>
+              {canPay && canManage && <span aria-hidden className="my-2.5 w-px bg-on-primary/30" />}
+              {canManage && (
+                <button
+                  type="button"
+                  onClick={() => setAdding(true)}
+                  className="inline-flex items-center gap-2 px-5 transition-colors hover:bg-primary-hover"
+                >
+                  <Icon name="userPlus" size={18} />
+                  {t('staff.new')}
+                </button>
+              )}
+            </div>
           ) : undefined
         }
       />

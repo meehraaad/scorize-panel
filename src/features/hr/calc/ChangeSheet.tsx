@@ -61,7 +61,7 @@ export function ChangeSheet({
 }: {
   target: ChangeTarget;
   staff: { id: number; name: string };
-  kpis: readonly { id: number; name: string }[];
+  kpis: readonly { id: number; name: string; unit?: string }[];
   context: ChangeContext;
   onClose: () => void;
 }) {
@@ -186,6 +186,9 @@ export function ChangeSheet({
     });
 
   const unit = rule?.amount_unit === 'percent' ? t('calc.change.percent') : t('calc.change.toman');
+  // A penalty on a number reads in its own unit («روزهای بدون جریمه در ماه»); without one, the generic labels
+  const kpiUnit =
+    rule?.effect === 'penalty' ? kpis.find((row) => row.id === rule.kpi)?.unit : undefined;
   const startName = f.monthYear(firstDayOf(monthOfKey(starts)));
   const mid = goal !== null && zero !== null ? Math.round(((goal + zero) / 2) * 100) / 100 : null;
 
@@ -295,13 +298,19 @@ export function ChangeSheet({
           {rule && !calculator && rule.method === 'per_unit' && (
             <div className="grid gap-3 sm:grid-cols-2">
               <AmountField
-                label={t('calc.change.above')}
+                label={
+                  kpiUnit ? t('calc.change.abovePenalty', { kpiUnit }) : t('calc.change.above')
+                }
                 value={above}
                 onChange={setAbove}
                 decimals={2}
               />
               <AmountField
-                label={t('calc.change.each', { unit })}
+                label={
+                  kpiUnit
+                    ? t('calc.change.eachPenalty', { kpiUnit, unit })
+                    : t('calc.change.each', { unit })
+                }
                 value={amount}
                 onChange={setAmount}
               />

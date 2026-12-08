@@ -528,7 +528,7 @@ function useFileAlerts(file: StaffFile, canDevice: boolean): Alert[] {
           n: f.number(left),
         },
       ),
-      action: { label: t('person.addContract'), to: 'contract' },
+      action: { label: t('summary.alert.renew'), to: 'contract' },
     });
   if (file.pay.salary === null)
     alerts.push({
@@ -546,19 +546,20 @@ function useFileAlerts(file: StaffFile, canDevice: boolean): Alert[] {
       text: t('staff.noDevice'),
       ...(canDevice && { action: { label: t('summary.alert.addDevice'), to: 'device' as const } }),
     });
-  const missing = [
-    file.info.national_code,
-    file.info.birth_date,
-    file.info.phone_number,
-    file.info.address,
-  ].filter((value) => !value).length;
+  const empty = (['national_code', 'birth_date', 'phone_number', 'address'] as const).filter(
+    (key) => !file.info[key],
+  );
+  const missing = empty.length;
   if (missing > 0)
     alerts.push({
       key: 'info',
       tone: 'info',
       icon: 'pen',
-      text: t('summary.alert.missingInfo', { count: missing, n: f.number(missing) }),
-      action: { label: t('person.edit'), to: 'info' },
+      text: t('summary.alert.missingInfo', {
+        count: missing,
+        fields: empty.map((key) => t(`summary.alert.field.${key}`)).join(t('summary.and')),
+      }),
+      action: { label: t('summary.alert.complete'), to: 'info' },
     });
   if (file.documents.length === 0)
     alerts.push({

@@ -22,7 +22,7 @@ export function EditRule({
   target: EditRef;
   staff: { id: number; name: string };
   month: PayMonth;
-  kpis: readonly { id: number; name: string }[];
+  kpis: readonly { id: number; name: string; unit?: string }[];
   positionName?: string | null | undefined;
   onClose: () => void;
 }) {
