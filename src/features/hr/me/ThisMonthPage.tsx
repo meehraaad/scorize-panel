@@ -13,7 +13,7 @@ import { useFormat } from '@/lib/i18n/useFormat';
 import { PHONE_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
 import { TaskItems } from '../components/PersonOverview';
 import { Facts } from '../components/Facts';
-import { dayOf, monthsBetween } from '../format';
+import { dayOf, firstName, monthsBetween } from '../format';
 import { firstDayOf } from '../pay/api';
 import { myOverviewQuery, mySummaryQuery, type OverviewWork } from '../profileApi';
 import type { MySummary } from './api';
@@ -85,8 +85,7 @@ function Hero({
   const { t } = useTranslation('hr');
   const f = useFormat();
   const user = useUser();
-  const first =
-    user.first_name || (user.staff?.full_name ?? '').split(' ')[0] || user.last_name || '';
+  const first = user.first_name || firstName(user.staff?.full_name ?? '') || user.last_name || '';
   const month = f.monthYear(firstDayOf(summary));
   const toman = (amount: number) => t('toman', { amount: f.number(Math.abs(amount)) });
   const lift = summary.raise;

@@ -4,16 +4,18 @@ import { IconButton } from '@/components/ui/IconButton';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { firstDayOf, type PayMonth } from '../api';
 
-/** The month a pay page shows, with the previous and next ones (no later than next month). */
+/** The month a pay page shows, with the previous and next ones (no later than `latest` months on). */
 export function MonthBar({
   month,
   shift,
   onShift,
+  latest = 1,
   children,
 }: {
   month: PayMonth;
   shift: number;
   onShift: (shift: number) => void;
+  latest?: number;
   children?: ReactNode;
 }) {
   const { t } = useTranslation('hr');
@@ -31,7 +33,7 @@ export function MonthBar({
       <IconButton
         icon="chevronEnd"
         aria-label={t('pay.next')}
-        disabled={shift >= 1}
+        disabled={shift >= latest}
         onClick={() => onShift(shift + 1)}
       />
       {children && <div className="ms-auto flex flex-wrap items-center gap-2">{children}</div>}

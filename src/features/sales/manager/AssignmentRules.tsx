@@ -1,8 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { SelectField } from '@/components/ui/Choices';
 import { SectionCard } from '@/components/ui/SectionCard';
+import { renamedSource, salesSourcesQuery } from '@/lib/leads/api';
 import { toast } from '@/lib/toast';
 import type { AssignRouting, RoutingKind, RoutingRule, SellerLoad } from '../api';
 import { useAssignRule } from '../api/managerMutations';
@@ -19,6 +21,7 @@ export function AssignmentRules({
   const [match, setMatch] = useState('');
   const [seller, setSeller] = useState('');
   const mutation = useAssignRule();
+  const names = useQuery(salesSourcesQuery).data;
   const eligible = sellers.filter((item) => item.auto);
   const selected = routing.rules.find((rule) => rule.kind === kind && rule.match === match);
   const optionsFor = (ruleKind: RoutingKind) =>
@@ -26,7 +29,8 @@ export function AssignmentRules({
       ...option,
       label:
         ruleKind === 'lead'
-          ? t(`source.${option.value}`, { defaultValue: option.label })
+          ? (renamedSource(names, option.value) ??
+            t(`source.${option.value}`, { defaultValue: option.label }))
           : option.label,
     }));
   const save = (rule: Omit<RoutingRule, 'seller'> & { seller: number | null }) => {

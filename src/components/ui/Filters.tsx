@@ -8,6 +8,7 @@ export function FilterTabs<T extends string>({
   value,
   onChange,
   look = 'tabs',
+  compact = false,
 }: {
   label: string;
   /** `count` already formatted for the locale. */
@@ -16,6 +17,8 @@ export function FilterTabs<T extends string>({
   onChange: (value: T) => void;
   /** `segmented`: one grey track, the chosen tab raised in it (a page's own places). */
   look?: 'tabs' | 'pills' | 'segmented';
+  /** Smaller tabs for a narrow column. */
+  compact?: boolean;
 }) {
   if (look === 'segmented')
     return (
@@ -61,7 +64,7 @@ export function FilterTabs<T extends string>({
           className={
             look === 'pills'
               ? buttonClass(value === option.value ? 'dark' : 'outline')
-              : tabClass(value === option.value)
+              : tabClass(value === option.value, compact)
           }
         >
           {option.label}

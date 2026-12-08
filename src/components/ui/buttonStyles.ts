@@ -52,8 +52,9 @@ export function iconButtonClass(variant: ButtonVariant = 'outline') {
   return `inline-flex size-11 flex-none items-center justify-center rounded-full transition-colors disabled:opacity-50 ${VARIANTS[variant]}`;
 }
 
-/** A pill tab (filters, form tabs): raised when active. Also used by links (NavLink). */
-export const tabClass = (active: boolean) =>
-  `inline-flex h-11 flex-none items-center gap-2 rounded-full px-4 text-[15px] font-medium whitespace-nowrap ${
-    active ? 'bg-surface text-text shadow-panel' : 'text-text-2 hover:text-text'
-  }`;
+/** A pill tab (filters, form tabs): raised when active. Also used by links (NavLink). `compact`:
+ *  for a narrow column (a side pane), still a 40px target. */
+export const tabClass = (active: boolean, compact = false) =>
+  `inline-flex flex-none items-center gap-2 rounded-full font-medium whitespace-nowrap ${
+    compact ? 'h-10 px-3 text-[14px]' : 'h-11 px-4 text-[15px]'
+  } ${active ? 'bg-surface text-text shadow-panel' : 'text-text-2 hover:text-text'}`;

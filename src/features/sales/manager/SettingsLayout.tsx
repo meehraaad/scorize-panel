@@ -11,11 +11,12 @@ import { settingsPath } from '../paths';
 import { PHONE_SECTIONS } from './phoneSections';
 
 const GROUPS: readonly {
-  id: 'tags' | 'pathways' | 'stages' | 'consultations' | 'phone';
+  id: 'tags' | 'sources' | 'pathways' | 'stages' | 'consultations' | 'phone';
   icon: IconName;
   on: boolean;
 }[] = [
   { id: 'tags', icon: 'tag', on: ON_SERVER.customerTags },
+  { id: 'sources', icon: 'megaphone', on: ON_SERVER.leadSourceSettings },
   { id: 'pathways', icon: 'route', on: ON_SERVER.pathwaysManagement },
   { id: 'stages', icon: 'columns', on: true },
   { id: 'consultations', icon: 'calendar', on: true },

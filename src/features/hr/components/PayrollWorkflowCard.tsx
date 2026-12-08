@@ -90,7 +90,7 @@ export function PayrollWorkflowCard({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1">
             <IconButton
-              icon="chevronEnd"
+              icon="chevronStart"
               tone="inherit"
               aria-label={t('pay.previous')}
               onClick={() => onShift(shift - 1)}
@@ -99,7 +99,7 @@ export function PayrollWorkflowCard({
               {f.monthYear(firstDayOf(month))}
             </h2>
             <IconButton
-              icon="chevronStart"
+              icon="chevronEnd"
               tone="inherit"
               aria-label={t('pay.next')}
               disabled={shift >= 1}
@@ -110,14 +110,17 @@ export function PayrollWorkflowCard({
             {t(`pay.month.state.${STATES[step]}`)}
           </Chip>
         </div>
-        <dl className="m-0 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <dl className="m-0 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           {stats.map((stat) => (
             <div
               key={stat.key}
-              className="flex flex-col gap-1 rounded-2xl bg-hero-raised px-4 py-3"
+              className="flex min-w-0 flex-col gap-1 rounded-2xl bg-hero-raised px-3 py-3 sm:px-4"
             >
-              <dt className="text-[13px] text-on-hero-2">{stat.label}</dt>
-              <dd className="m-0 text-[22px] font-extrabold tabular-nums">{stat.value}</dd>
+              <dt className="truncate text-[13px] text-on-hero-2">{stat.label}</dt>
+              {/* A ten-digit toman total fits a phone's half-width tile */}
+              <dd className="m-0 text-[17px] font-extrabold break-words tabular-nums sm:text-[22px]">
+                {stat.value}
+              </dd>
             </div>
           ))}
         </dl>
@@ -198,7 +201,8 @@ function NextAction({
   const show = useShowMonth();
   const reopen = useReopenMonth();
   const final = useFinalPayroll();
-  const [confirming, setConfirming] = useState(false);
+  // Which step waits for a second click: showing the slips, taking them back, or paying
+  const [confirming, setConfirming] = useState<'show' | 'hide' | 'pay' | null>(null);
   const hint = 'text-[14px] leading-6 text-on-hero-2';
 
   if (step === 0)
@@ -209,17 +213,31 @@ function NextAction({
             ? t('pay.month.checkBlocked', { n: f.number(missing) })
             : t('pay.month.checkHint')}
         </p>
-        <Button
-          disabled={missing > 0 || show.isPending || payroll.slips.length === 0}
-          onClick={() =>
-            show.mutate(month, {
-              onSuccess: () => toast.success(t('pay.month.shown')),
-              onError: () => toast.error(t('error')),
-            })
-          }
-        >
-          {t('pay.month.show')}
-        </Button>
+        {confirming === 'show' ? (
+          <InlineConfirm
+            message={t('pay.month.showConfirm', { n: f.number(payroll.slips.length) })}
+            confirmLabel={t('pay.month.show')}
+            cancelLabel={t('me.cancel')}
+            pending={show.isPending}
+            onCancel={() => setConfirming(null)}
+            onConfirm={() =>
+              show.mutate(month, {
+                onSuccess: () => {
+                  setConfirming(null);
+                  toast.success(t('pay.month.shown'));
+                },
+                onError: () => toast.error(t('error')),
+              })
+            }
+          />
+        ) : (
+          <Button
+            disabled={missing > 0 || show.isPending || payroll.slips.length === 0}
+            onClick={() => setConfirming('show')}
+          >
+            {t('pay.month.show')}
+          </Button>
+        )}
       </div>
     );
 
@@ -241,35 +259,50 @@ function NextAction({
               .join(' · ')}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="onLuxe"
-              disabled={reopen.isPending}
-              onClick={() =>
-                reopen.mutate(month, {
-                  onSuccess: () => toast.success(t('pay.review.reopened')),
-                  onError: () => toast.error(t('error')),
-                })
-              }
-            >
-              {t('pay.month.hide')}
-            </Button>
-            {!confirming && (
-              <Button
-                disabled={openDisputes > 0 || payroll.id === null}
-                onClick={() => setConfirming(true)}
-              >
-                {t('pay.month.pay')}
-              </Button>
+            {confirming === null && (
+              <>
+                <Button
+                  variant="onLuxe"
+                  disabled={reopen.isPending}
+                  onClick={() => setConfirming('hide')}
+                >
+                  {t('pay.month.hide')}
+                </Button>
+                <Button
+                  disabled={openDisputes > 0 || payroll.id === null}
+                  onClick={() => setConfirming('pay')}
+                >
+                  {t('pay.month.pay')}
+                </Button>
+              </>
             )}
           </div>
         </div>
-        {confirming && payroll.id !== null && (
+        {confirming === 'hide' && (
+          <InlineConfirm
+            message={t('pay.month.hideConfirm')}
+            confirmLabel={t('pay.month.hide')}
+            cancelLabel={t('me.cancel')}
+            pending={reopen.isPending}
+            onCancel={() => setConfirming(null)}
+            onConfirm={() =>
+              reopen.mutate(month, {
+                onSuccess: () => {
+                  setConfirming(null);
+                  toast.success(t('pay.review.reopened'));
+                },
+                onError: () => toast.error(t('error')),
+              })
+            }
+          />
+        )}
+        {confirming === 'pay' && payroll.id !== null && (
           <InlineConfirm
             message={t('pay.month.payConfirm', { amount: f.number(payroll.totals.net) })}
             confirmLabel={t('pay.month.payYes')}
             cancelLabel={t('me.cancel')}
             pending={final.isPending}
-            onCancel={() => setConfirming(false)}
+            onCancel={() => setConfirming(null)}
             onConfirm={() =>
               payroll.id !== null &&
               final.mutate(payroll.id, {

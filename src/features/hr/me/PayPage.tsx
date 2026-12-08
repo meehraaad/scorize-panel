@@ -49,20 +49,36 @@ export default function PayPage() {
   const [params, setParams] = useSearchParams();
   const shift = shiftOf(params);
   const [opened, setOpened] = useState<{ data: MyMonth; shift: number } | null>(null);
+  const toShift = (next: number) => {
+    const month = payMonth(next);
+    setParams(next === 0 ? {} : { year: String(month.year), month: String(month.month) }, {
+      replace: true,
+    });
+  };
   // The month last asked for, so the password kept below doesn't read it a second time
   const asked = useRef<number | null>(null);
+  // Each read's number: only the latest one's answer is shown (quick clicks answer out of order)
+  const reads = useRef(0);
   const open = (password: string, next: number) => {
     asked.current = next;
+    const read = ++reads.current;
     // A promise, not mutate's callbacks: those are dropped when the page remounts mid-read
     unlock.mutateAsync({ password, ...payMonth(next) }).then(
       (data) => {
+        if (read !== reads.current) return;
         kept.setPassword(password);
         setOpened({ data, shift: next });
       },
       (error: unknown) => {
+        if (read !== reads.current) return;
         if (!opened && error instanceof ApiError && error.status === 400) kept.setPassword(null);
         if (opened || !(error instanceof ApiError && [400, 409, 429].includes(error.status)))
           toast.error(t('error'));
+        if (opened) {
+          // Back to the month on screen, so its arrows work again (and the same one can be retried)
+          asked.current = opened.shift;
+          toShift(opened.shift);
+        }
       },
     );
   };
@@ -73,16 +89,11 @@ export default function PayPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the month or password changes
   }, [shift, kept.password]);
-  const toShift = (next: number) => {
-    const month = payMonth(next);
-    setParams(next === 0 ? {} : { year: String(month.year), month: String(month.month) }, {
-      replace: true,
-    });
-  };
 
   return (
     <div className="flex flex-col gap-4 lg:gap-5">
-      <h1 className="sr-only">{t('me.tab.pay')}</h1>
+      {/* The password gate has its own heading */}
+      {opened && kept.password && <h1 className="sr-only">{t('me.tab.pay')}</h1>}
       {!opened || !kept.password ? (
         kept.password && unlock.isPending ? (
           <Card className="p-5">
@@ -132,7 +143,7 @@ function Opened({
   const f = useFormat();
   return (
     <div className="flex flex-col gap-5">
-      <MonthBar month={data} shift={shift} onShift={onShift}>
+      <MonthBar month={data} shift={shift} onShift={onShift} latest={0}>
         {data.final ? (
           <Chip tone="good" dot>
             {t('me.final')}
@@ -151,7 +162,7 @@ function Opened({
         <Card className="p-5">
           <SkeletonRows rows={4} />
         </Card>
-      ) : !data.worked || data.kpis.length === 0 ? (
+      ) : !data.worked && data.kpis.length === 0 ? (
         <EmptyState variant="card" title={t('me.none')}>
           {t('me.noneHint')}
         </EmptyState>

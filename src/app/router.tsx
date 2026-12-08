@@ -19,6 +19,7 @@ import {
 import { draftsQuery, healthQuery, optionsQuery } from '@/features/assessments/api';
 import { myOnboardingQuery } from '@/features/hr/onboarding/me';
 import { ONBOARDING_PATH } from '@/features/hr/paths';
+import { workInput } from '@/features/hr/me/workInput';
 import { myInfoQuery, myOverviewQuery, mySummaryQuery } from '@/features/hr/profileApi';
 import { ON_SERVER } from '@/lib/applicant/onServer';
 import { ApiError, api } from '@/lib/api/client';
@@ -270,7 +271,8 @@ const pageRoutes: RouteObject[] = [
                 path: 'work',
                 ...lazyPage(() => import('@/features/hr/me/WorkPage'), ['hr'], {
                   skeleton: 'dashboard',
-                  // Its data depends on the period in the address: the page asks for it.
+                  // The period in the address, read as the page reads it: data and code load together
+                  data: ({ request }) => [workInput(new URL(request.url).searchParams).query],
                   guard: staffOnlyInMe,
                 }),
               },

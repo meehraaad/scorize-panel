@@ -56,8 +56,9 @@ export const useNewContract = (id: number) =>
   );
 
 export const useNewSalary = (id: number) =>
-  useFileMutation((body: { amount: number; effective: string; note?: string }) =>
-    api<StaffFile>(staffPath(id, 'salary/'), { method: 'POST', body }),
+  useFileMutation(
+    (body: { amount: number; effective: string; note?: string; official?: number | null }) =>
+      api<StaffFile>(staffPath(id, 'salary/'), { method: 'POST', body }),
   );
 
 export const useStartExit = (id: number) =>
