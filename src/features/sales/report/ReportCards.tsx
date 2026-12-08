@@ -451,6 +451,7 @@ function ContractsCard({ report, comparison }: { report: SalesReport; comparison
           </span>
         )}
       </span>
+      <p className="text-caption text-text-2">{t('report.contracts.scope')}</p>
       {!!contracts.undated && (
         <p className="text-caption text-text-2">
           {t('report.contracts.undated', { n: format.number(contracts.undated) })}
