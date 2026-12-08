@@ -3,7 +3,7 @@ import { Delta, type GoodWhen } from '@/components/charts/Delta';
 import { ReportTable } from '@/components/ui/ReportTable';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { useFormat } from '@/lib/i18n/useFormat';
-import { changeOf, type TeamReportData, type TeamReportNumbers } from '../api';
+import { changeOf, type TeamReportData, type TeamReportNumbers } from '../api/teamReport';
 import { MonthsChart } from '../components/ReportMain';
 import { useDuration } from '../components/useDuration';
 

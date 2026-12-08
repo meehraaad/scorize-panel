@@ -9,7 +9,7 @@ import { PageColumns } from '@/components/ui/PageColumns';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
-import type { TeamReportData, TeamReportKind, TeamReportPerson } from '../api';
+import type { TeamReportData, TeamReportKind, TeamReportPerson } from '../api/teamReport';
 import { useSetCapacity } from '../api/teamReportMutations';
 import { CountryTable, MissedDeadlines } from '../components/ReportMain';
 import { IdleCases } from '../components/ReportSide';

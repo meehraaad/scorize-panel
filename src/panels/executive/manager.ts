@@ -18,15 +18,13 @@ import {
   scopesQuery,
   serviceKindsQuery,
   servicesReportQuery,
-  teamReportFilterOf,
-  teamReportQuery,
 } from '@/features/supervisor/api';
 import { managerPath } from '@/features/supervisor/paths';
 import { queryClient } from '@/lib/api/queryClient';
 import { ON_SERVER } from '@/lib/applicant/onServer';
 import { hasPermission } from '@/lib/auth/roles';
 import { sessionQuery } from '@/lib/auth/session';
-import { keepOnSearchChange, lazyPage } from '@/lib/router/lazyPage';
+import { keepOnSearchChange, lazyPage, prefetchQueries } from '@/lib/router/lazyPage';
 import type { NavItem } from '../types';
 
 const EXECUTIVE_HOME = '/executive';
@@ -103,11 +101,17 @@ export const managerRoute: RouteObject = {
           path: 'report',
           shouldRevalidate: keepOnSearchChange,
           ...lazyPage(() => import('@/features/supervisor/manager/TeamReportPage'), [], {
-            data: ({ request }) => [
-              teamReportQuery(teamReportFilterOf(new URL(request.url).searchParams)),
-            ],
             skeleton: 'list',
           }),
+          // Its query comes with its own small chunk, so the panel's first load doesn't carry it.
+          loader: async ({ request }) => {
+            const { teamReportFilterOf, teamReportQuery } =
+              await import('@/features/supervisor/api/teamReport');
+            prefetchQueries([
+              teamReportQuery(teamReportFilterOf(new URL(request.url).searchParams)),
+            ]);
+            return null;
+          },
         },
         // Every case with its supervisors (`?supervisor=`: one person's, from the team page).
         {

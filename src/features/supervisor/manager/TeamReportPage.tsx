@@ -14,7 +14,7 @@ import {
   teamReportFilterOf,
   teamReportQuery,
   type TeamReportData,
-} from '../api';
+} from '../api/teamReport';
 import { useDuration } from '../components/useDuration';
 import { TeamReportCompare } from './TeamReportCompare';
 import { TeamReportOverview } from './TeamReportOverview';

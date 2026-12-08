@@ -37,8 +37,8 @@ import type {
   BotSettingsChange,
   BotStopReason,
   UniAssistAccount,
-  TeamReportData,
 } from '@/features/supervisor/api';
+import type { TeamReportData } from '@/features/supervisor/api/teamReport';
 import type { Degree } from '@/lib/applicant/approval';
 import { APPLICATION_RESULTS, type ApplicationResult } from '@/lib/applications';
 import { dueAtOf, type NewTask } from '@/lib/tasks/api';

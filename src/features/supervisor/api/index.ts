@@ -18,6 +18,5 @@ export * from './handoffs';
 export * from './services';
 export * from './scopes';
 export * from './manager';
-export * from './teamReport';
 export * from './serviceKinds';
 export * from './contracts';
