@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router';
 import { Icon } from '@/components/ui/Icon';
 import { logout } from '@/lib/auth/logout';
-import { panelHref, type PanelDefinition } from '@/panels/types';
+import { navActive, panelHref, type PanelDefinition } from '@/panels/types';
 import { NavBadge } from './NavBadge';
 import { usePinToScreenBottom } from './usePinToScreenBottom';
 
@@ -34,7 +34,10 @@ export function BottomTabs({ panel }: Props) {
   const tabs = (tabbed.length > 0 ? tabbed : panel.navigation).slice(0, MAX_TABS);
   const rest = panel.navigation.filter((item) => !tabs.includes(item));
   const moreActive =
-    rest.some((item) => pathname === panelHref(panel, item.to)) ||
+    rest.some((item) => {
+      const href = panelHref(panel, item.to);
+      return pathname === href || (item.to !== '' && pathname.startsWith(`${href}/`));
+    }) ||
     pathname === '/account' ||
     pathname === '/settings';
 
@@ -55,13 +58,13 @@ export function BottomTabs({ panel }: Props) {
             to={panelHref(panel, item.to)}
             end={item.to === ''}
             className={({ isActive }) =>
-              `${tabClass} ${isActive ? 'text-primary-text' : 'text-text-2'}`
+              `${tabClass} ${navActive(panel, item, pathname, isActive) ? 'text-primary-text' : 'text-text-2'}`
             }
           >
             {({ isActive }) => (
               <>
                 <span
-                  className={`relative flex h-8 w-14 items-center justify-center rounded-full ${isActive ? 'bg-tint' : ''}`}
+                  className={`relative flex h-8 w-14 items-center justify-center rounded-full ${navActive(panel, item, pathname, isActive) ? 'bg-tint' : ''}`}
                 >
                   <Icon name={item.icon} />
                   {item.useBadge && <NavBadge use={item.useBadge} corner />}

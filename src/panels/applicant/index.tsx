@@ -50,48 +50,40 @@ export const applicantPanel: PanelDefinition = {
   // Without a contract the tickets tab is hidden; other sections show a locked preview (canvas V7).
   useHiddenNav,
   data: () => [accessQuery],
+  // Four sections (2026-12-08): «مسیر» (the home: the next step, sessions, the pathway finder),
+  // «پرونده» (documents and writing, applications and results, contract and payments, one switch
+  // on top: CaseLayout), «آکادمی», and on phones «بیشتر» (tickets, account, settings).
   navigation: [
     {
       id: 'home',
       to: '',
       label: 'panels.applicant.nav.home',
       tab: 'panels.applicant.tabs.home',
-      icon: 'home',
+      icon: 'route',
+      also: ['pathways', 'consultations', 'background', 'turkey'],
     },
-    // Documents before applications: an application waits for them, and they are the applicant's work.
     {
-      id: 'documents',
+      id: 'case',
       to: 'documents',
-      label: 'panels.applicant.nav.documents',
-      tab: 'panels.applicant.tabs.documents',
-      icon: 'document',
+      label: 'panels.applicant.nav.case',
+      tab: 'panels.applicant.tabs.case',
+      icon: 'folder',
+      also: ['applications', 'contract', 'payments'],
     },
     {
-      id: 'applications',
-      to: 'applications',
-      label: 'panels.applicant.nav.applications',
-      tab: 'panels.applicant.tabs.applications',
+      id: 'services',
+      to: 'services',
+      label: 'panels.applicant.nav.services',
+      tab: 'panels.applicant.tabs.services',
       icon: 'graduation',
     },
+    // No short label: on phones it is in «بیشتر».
     {
       id: 'tickets',
       to: 'tickets',
       label: 'panels.applicant.nav.tickets',
-      tab: 'panels.applicant.tabs.tickets',
       icon: 'chat',
     },
-    { id: 'contract', to: 'contract', label: 'panels.applicant.nav.contract', icon: 'card' },
-    { id: 'services', to: 'services', label: 'panels.applicant.nav.services', icon: 'play' },
-    ...(ON_SERVER.pathwayFinder
-      ? [
-          {
-            id: 'pathways',
-            to: 'pathways',
-            label: 'panels.applicant.nav.pathways',
-            icon: 'pin',
-          } as const,
-        ]
-      : []),
   ],
   routes: [
     {
@@ -138,51 +130,80 @@ export const applicantPanel: PanelDefinition = {
             },
           ),
         },
+        // «پرونده»'s three parts share one switch on top (CaseLayout); the writing forms, invoices
+        // and the open payments list keep their own pages.
         {
-          path: 'applications',
-          ...lazyPage(
-            () => import('@/features/applications/ApplicationsPage'),
-            ['applications', 'home', 'documents'],
+          ...lazyPage(() => import('@/features/case/CaseLayout')),
+          children: [
             {
-              // With a case: its applications and research interests. Without one, the page that
-              // sells the service.
-              data: () => {
-                const state = queryClient.getQueryData(accessQuery.queryKey)?.state ?? 'guest';
-                const guest = state === 'guest';
-                return [
-                  applicationsQuery,
-                  // The case's research interests. Opened first (access not known yet), it loads
-                  // them too, as the documents tab does: a guest gets a 404 and nothing is shown.
-                  documentsQuery,
-                  guest && guestInterestsQuery,
-                ];
-              },
-              skeleton: 'list',
+              path: 'applications',
+              ...lazyPage(
+                () => import('@/features/applications/ApplicationsPage'),
+                ['applications', 'home', 'documents'],
+                {
+                  // With a case: its applications and research interests. Without one, the page that
+                  // sells the service.
+                  data: () => {
+                    const state = queryClient.getQueryData(accessQuery.queryKey)?.state ?? 'guest';
+                    const guest = state === 'guest';
+                    return [
+                      applicationsQuery,
+                      // The case's research interests. Opened first (access not known yet), it loads
+                      // them too, as the documents tab does: a guest gets a 404 and nothing is shown.
+                      documentsQuery,
+                      guest && guestInterestsQuery,
+                    ];
+                  },
+                  skeleton: 'list',
+                },
+              ),
             },
-          ),
-        },
-        {
-          path: 'documents',
-          ...lazyPage(
-            () => import('@/features/documents/DocumentsPage'),
-            ON_SERVER.turkey ? ['documents', 'turkey'] : ['documents'],
             {
-              // Without a contract the tab is the new user's: the documents (that start Turkey, once
-              // Django serves it) and the writing offered next to them. Opened first (access not
-              // known yet), it loads them too, as the home does.
-              data: () => {
-                const state = queryClient.getQueryData(accessQuery.queryKey)?.state ?? 'guest';
-                const guest = ON_SERVER.writingOffers && state === 'guest';
-                return [
-                  documentsQuery,
-                  guest && reviewDocumentsQuery,
-                  guest && writingOffersQuery,
-                  guest && ON_SERVER.turkey && turkeyQuery,
-                ];
-              },
-              skeleton: 'dashboard',
+              path: 'documents',
+              ...lazyPage(
+                () => import('@/features/documents/DocumentsPage'),
+                ON_SERVER.turkey ? ['documents', 'turkey'] : ['documents'],
+                {
+                  // Without a contract the tab is the new user's: the documents (that start Turkey, once
+                  // Django serves it) and the writing offered next to them. Opened first (access not
+                  // known yet), it loads them too, as the home does.
+                  data: () => {
+                    const state = queryClient.getQueryData(accessQuery.queryKey)?.state ?? 'guest';
+                    const guest = ON_SERVER.writingOffers && state === 'guest';
+                    return [
+                      documentsQuery,
+                      guest && reviewDocumentsQuery,
+                      guest && writingOffersQuery,
+                      guest && ON_SERVER.turkey && turkeyQuery,
+                    ];
+                  },
+                  skeleton: 'dashboard',
+                },
+              ),
             },
-          ),
+            // Design: canvas V6 sections 7 (contract) and 11 (payment details).
+            {
+              path: 'contract',
+              ...lazyPage(
+                () => import('@/features/contract/ContractPage'),
+                ['contract', 'applications'],
+                {
+                  // Without a contract the tab sells the next step: the two contracts and the research
+                  // interests they can save already. A case with a contract doesn't read them.
+                  data: () => {
+                    const state = queryClient.getQueryData(accessQuery.queryKey)?.state ?? 'guest';
+                    const guest = state === 'guest';
+                    return [
+                      contractQuery,
+                      guest && ON_SERVER.guestInterests && guestInterestsQuery,
+                      guest && ON_SERVER.offerAgreement && offerAgreementQuery,
+                    ];
+                  },
+                  skeleton: 'detail',
+                },
+              ),
+            },
+          ],
         },
         // Writing information forms. Design: canvas V6 sections 4 (SOP) and 5 (CV).
         {
@@ -248,28 +269,6 @@ export const applicantPanel: PanelDefinition = {
             return null;
           },
           ...lazyPage(() => import('./TicketsPage'), ['tickets'], { skeleton: 'chat' }),
-        },
-        // Design: canvas V6 sections 7 (contract) and 11 (payment details).
-        {
-          path: 'contract',
-          ...lazyPage(
-            () => import('@/features/contract/ContractPage'),
-            ['contract', 'applications'],
-            {
-              // Without a contract the tab sells the next step: the two contracts and the research
-              // interests they can save already. A case with a contract doesn't read them.
-              data: () => {
-                const state = queryClient.getQueryData(accessQuery.queryKey)?.state ?? 'guest';
-                const guest = state === 'guest';
-                return [
-                  contractQuery,
-                  guest && ON_SERVER.guestInterests && guestInterestsQuery,
-                  guest && ON_SERVER.offerAgreement && offerAgreementQuery,
-                ];
-              },
-              skeleton: 'detail',
-            },
-          ),
         },
         {
           // An invoice from buying to what comes next: an instalment, a services purchase, a booked

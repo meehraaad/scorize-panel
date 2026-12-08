@@ -18,6 +18,11 @@ export interface NavItem {
   tab?: ParseKeys;
   icon: IconName;
   /**
+   * Other pages (relative to the panel root, with their sub-pages) that keep this item lit: the
+   * applicant's «پرونده» is its documents, applications and contract.
+   */
+  also?: readonly string[];
+  /**
    * Shown only to users with this Django permission, or one of these (superusers have all), e.g.
    * the management area. The section's routes check it too.
    */
@@ -77,4 +82,18 @@ export const useNoHiddenNav = () => NONE_HIDDEN;
 /** Router path of a panel page, e.g. panelHref(executive, 'customers') → '/executive/customers'. */
 export function panelHref(panel: Pick<PanelDefinition, 'path'>, to = '') {
   return `/${[panel.path, to].filter(Boolean).join('/')}`;
+}
+
+/** Whether a nav item is the current section: its own page (NavLink's answer) or one of `also`. */
+export function navActive(
+  panel: Pick<PanelDefinition, 'path'>,
+  item: Pick<NavItem, 'also'>,
+  pathname: string,
+  isActive: boolean,
+) {
+  if (isActive) return true;
+  return (item.also ?? []).some((to) => {
+    const href = panelHref(panel, to);
+    return pathname === href || pathname.startsWith(`${href}/`);
+  });
 }
