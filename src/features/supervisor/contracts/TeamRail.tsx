@@ -4,10 +4,7 @@ import { Icon } from '@/components/ui/Icon';
 import { ProgressBar } from '@/components/ui/Progress';
 import { useFormat } from '@/lib/i18n/useFormat';
 import type { ContractPerson, ContractService } from '../api';
-import { fitOf, leads, loadPct, loadShare, loadText, loadTone, scopeText } from './load';
-
-const teamOf = (t: ReturnType<typeof useTranslation<'supervisor'>>['t'], team: string | null) =>
-  t(`contracts.team.${team ?? 'other'}`, { defaultValue: t('contracts.team.other') });
+import { fitOf, leads, loadPct, loadShare, loadText, loadTone, scopeText, teamLabel } from './load';
 
 /** One person's load: name, team · domains, «۱۴ از ۲۴» and the bar. */
 function PersonLoad({ person }: { person: ContractPerson }) {
@@ -29,7 +26,7 @@ function PersonLoad({ person }: { person: ContractPerson }) {
             )}
           </span>
           <span className="truncate text-label text-text-2">
-            {teamOf(t, person.team)} · {scopeText(t, f.list, person)}
+            {teamLabel(t, person.team)} · {scopeText(t, f.list, person)}
           </span>
         </span>
         <span className="text-label whitespace-nowrap text-text-2 tabular-nums">

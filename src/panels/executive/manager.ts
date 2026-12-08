@@ -63,6 +63,12 @@ function casesMoved({ request }: { request: Request }) {
   return replace(`${managerPath()}${keep ? `?supervisor=${supervisor ?? ''}` : ''}`);
 }
 
+/** The old «انتقال پرونده‌ها» address: «تیم», with its person's move open. Replaced, as above. */
+function moveMoved({ request }: { request: Request }) {
+  const person = new URL(request.url).searchParams.get('person') ?? '';
+  return replace(`${managerPath('team')}${/^[1-9]\d*$/.test(person) ? `?person=${person}` : ''}`);
+}
+
 /** The mail page, for `mail_server.manage_mailboxes` once Django serves it. */
 async function mailManagersOnly() {
   const user = await session();
@@ -137,22 +143,17 @@ export const managerRoute: RouteObject = {
                 skeleton: 'list',
               }),
             },
-        // Each supervisor's and visa expert's load.
+        // Each person's load against their capacity, and moving their work («انتقال کار», `?person=`).
         {
           path: 'team',
+          shouldRevalidate: keepOnSearchChange,
           ...lazyPage(() => import('@/features/supervisor/manager/TeamPage'), [], {
             data: () => [managerTeamQuery],
             skeleton: 'list',
           }),
         },
-        // Moving one person's cases to another.
-        {
-          path: 'move',
-          ...lazyPage(() => import('@/features/supervisor/manager/MovePage'), [], {
-            data: () => [managerTeamQuery],
-            skeleton: 'form',
-          }),
-        },
+        // The old «انتقال پرونده‌ها» page is «تیم» now; its person opens the move there.
+        { path: 'move', loader: moveMoved },
         // How the services are answered, per team and owner (SVC6).
         {
           path: 'services',

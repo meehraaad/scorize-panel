@@ -10,10 +10,13 @@ import { managerPath, type ManagerSection } from '../paths';
 
 /**
  * The board's five first (قراردادها · تیم · سرپرست‌ها و دامنه‌ها · وضعیت خدمت‌ها · تنظیم خدمت‌ها),
- * then the report and moving cases. «پرونده‌های تیم» is «قراردادها» `?supervisor=` now; its tab
- * stays only while that page is off.
+ * then the report. «پرونده‌های تیم» is «قراردادها» `?supervisor=` now (its tab stays only while
+ * that page is off), and «انتقال پرونده‌ها» is «انتقال کار» on «تیم».
  */
-const SECTIONS: readonly { id: ManagerSection; services?: true; oldCases?: true }[] = [
+/** `move` is only an old address now (it opens «تیم»). */
+type Tab = Exclude<ManagerSection, 'move'>;
+
+const SECTIONS: readonly { id: Tab; services?: true; oldCases?: true }[] = [
   { id: 'new' },
   { id: 'cases', oldCases: true },
   { id: 'team' },
@@ -21,7 +24,6 @@ const SECTIONS: readonly { id: ManagerSection; services?: true; oldCases?: true 
   { id: 'services', services: true },
   { id: 'kinds', services: true },
   { id: 'report' },
-  { id: 'move' },
 ];
 
 /**
@@ -35,7 +37,7 @@ export default function ManagerLayout() {
   const user = useUser();
   const assigns = hasPermission(user, ASSIGN_PERMISSION);
   const mail = ON_SERVER.mailServers && hasPermission(user, MAILBOXES_PERMISSION);
-  const sections: ManagerSection[] = [
+  const sections: Tab[] = [
     ...(assigns
       ? SECTIONS.filter(
           (section) =>

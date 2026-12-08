@@ -2,7 +2,6 @@ import { http, HttpResponse } from 'msw';
 import type {
   ContractPerson,
   ContractRow,
-  ContractScope,
   ContractService,
   ContractsPage,
   OwnerChange,
@@ -11,7 +10,13 @@ import type {
 } from '@/features/supervisor/api';
 import { pendingHandoffs } from './handoff';
 import { forbidden } from './session';
-import { recordOwner, SERVICE_STAFF, startedCases } from './supervisor';
+import {
+  recordOwner,
+  SERVICE_STAFF,
+  STAFF_CAPACITY,
+  STAFF_SCOPES,
+  startedCases,
+} from './supervisor';
 
 /**
  * Fake contracts page (lang `api/supervisor/v1/contracts.py`) and the bulk owner change
@@ -25,12 +30,6 @@ const TEAM: Record<string, string> = { admission: 'executive', visa: 'visa' };
 const KIND_NAMES: Record<string, string> = { admission: 'پذیرش', visa: 'ویزا' };
 const COUNTRY_IDS: Record<string, number> = { آلمان: 1, ایتالیا: 2, کانادا: 3 };
 const DAY = 86_400_000;
-/** Each person's capacity and domains (lang: `SupportStaff.service_capacity`, `SupervisorScope`). */
-const CAPACITY: Record<number, number | null> = { 7: 20, 11: 24, 21: 22 };
-const SCOPES: Record<number, ContractScope[]> = {
-  7: [{ kind: 'admission', kind_name: 'پذیرش', country: 'کانادا', leads: false }],
-  21: [{ kind: 'visa', kind_name: 'ویزا', country: null, leads: true }],
-};
 
 const mayOwn = (team: string | null, person: { team: string | null }) =>
   person.team === 'executive' || (team !== null && person.team === team);
@@ -127,9 +126,9 @@ function people(all: ContractRow[]): ContractPerson[] {
       0,
     ),
     cases: person.services,
-    capacity: CAPACITY[person.id] ?? null,
+    capacity: STAFF_CAPACITY[person.id] ?? null,
     countries: person.countries,
-    scopes: SCOPES[person.id] ?? [],
+    scopes: STAFF_SCOPES[person.id] ?? [],
   }));
 }
 

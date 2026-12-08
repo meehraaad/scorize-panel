@@ -186,7 +186,6 @@ const PAGES: PageCase[] = [
     '/executive/manager/report',
     '/executive/manager/report?view=compare',
     '/executive/manager/team',
-    '/executive/manager/move',
     '/executive/manager/scopes',
     '/executive/manager/kinds',
     '/executive/manager/services',

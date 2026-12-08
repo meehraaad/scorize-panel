@@ -16,10 +16,25 @@ export const loadShare = (person: Pick<ContractPerson, 'services' | 'capacity'>,
 export const loadPct = (person: Pick<ContractPerson, 'services' | 'capacity'>, extra = 0) =>
   Math.min(100, Math.round((loadShare(person, extra) ?? 0) * 100));
 
-export function loadTone(share: number | null): 'primary' | 'caution' | 'danger' {
-  if (share === null) return 'primary';
-  return share >= BUSY_SHARE ? 'danger' : share >= CAUTION_SHARE ? 'caution' : 'primary';
+/** The bar's colour; «تیم» (Team.dc.html) draws it green, amber at 65 % and red at 85 %. */
+interface ToneSteps {
+  caution?: number;
+  busy?: number;
+  /** Below `caution`. */
+  calm?: 'primary' | 'good';
 }
+
+export function loadTone(
+  share: number | null,
+  { caution = CAUTION_SHARE, busy = BUSY_SHARE, calm = 'primary' }: ToneSteps = {},
+): 'primary' | 'good' | 'caution' | 'danger' {
+  if (share === null) return calm;
+  return share >= busy ? 'danger' : share >= caution ? 'caution' : calm;
+}
+
+/** A team's name («ویزا», «سرچ»), or «بدون تیم». */
+export const teamLabel = (t: TFunction<'supervisor'>, team: string | null) =>
+  t(`contracts.team.${team ?? 'other'}`, { defaultValue: t('contracts.team.other') });
 
 export const isBusy = (person: ContractPerson) => (loadShare(person) ?? 0) >= BUSY_SHARE;
 

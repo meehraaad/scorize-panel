@@ -14,6 +14,7 @@ import { useSetCapacity } from '../api/teamReportMutations';
 import { CountryTable, MissedDeadlines } from '../components/ReportMain';
 import { IdleCases } from '../components/ReportSide';
 import { useDuration } from '../components/useDuration';
+import { teamLabel } from '../contracts/load';
 import { contractsLanePath, teamCasesPath } from '../paths';
 
 /** A stage held longer than this (median days) is a bottleneck. */
@@ -262,7 +263,7 @@ function PersonCard({ person }: { person: TeamReportPerson }) {
             {person.name}
           </Link>
           <span className="truncate text-xs text-text-2">
-            {[t(`manager.team.kind.${person.team}`), scope].filter(Boolean).join(' · ')}
+            {[teamLabel(t, person.team), scope].filter(Boolean).join(' · ')}
           </span>
         </span>
         <span

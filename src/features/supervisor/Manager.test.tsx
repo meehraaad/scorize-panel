@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
-import '@/test/server';
+import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 
 const MARYAM = 2; // supervisor with can_assign_supervisor (src/mocks/handlers.ts)
@@ -13,6 +14,8 @@ const loginAs = (id: number) => {
   localStorage.setItem('scorize.mock.session', String(id));
 };
 const sections = () => screen.getByRole('navigation', { name: 'بخش‌های مدیریت اجرایی' });
+const card = (name: string) =>
+  screen.getByRole('heading', { name, level: 2 }).closest('li') as HTMLElement;
 
 describe('supervisor manager section', () => {
   beforeEach(async () => {
@@ -20,7 +23,7 @@ describe('supervisor manager section', () => {
     await i18n.changeLanguage('fa');
   });
 
-  it("shows the team's load and opens one person's cases", async () => {
+  it("shows each person's load, busiest first, and opens their cases", async () => {
     const user = userEvent.setup();
     loginAs(MARYAM);
     const router = renderApp('/executive/manager/team');
@@ -29,16 +32,35 @@ describe('supervisor manager section', () => {
       'aria-current',
       'page',
     );
+    const names = () =>
+      screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+    // Load ÷ capacity: مریم 18 of 12, علی 12 of 24, نگار 6 of 22; امید has no capacity.
+    expect(names()).toEqual(['مریم کاظمی', 'علی نوری', 'نگار صادقی', 'امید جعفری']);
+    const maryam = card('مریم کاظمی');
+    expect(within(maryam).getByText('شلوغ')).toBeVisible();
+    expect(within(maryam).getByText('۱۸ خدمت از ظرفیت ۱۲')).toBeVisible();
+    expect(within(card('امید جعفری')).getByText('۴ خدمت · ظرفیت —')).toBeVisible();
+    expect(within(card('علی نوری')).queryByText('شلوغ')).not.toBeInTheDocument();
+
+    // The tiles and the team chips filter, in the address.
     const summary = screen.getByRole('region', { name: 'خلاصه‌ی تیم' });
-    expect(within(summary).getByText('پرونده‌های بدون سرپرست')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'دیدن پرونده‌های بدون سرپرست' })).toBeInTheDocument();
+    await user.click(within(summary).getByRole('button', { name: /شلوغ‌ها/ }));
+    expect(router.state.location.search).toBe('?show=busy');
+    await waitFor(() => expect(names()).toEqual(['مریم کاظمی']));
+    await user.click(within(summary).getByRole('button', { name: /شلوغ‌ها/ }));
+    await user.click(screen.getByRole('button', { name: 'ویزا' }));
+    expect(router.state.location.search).toBe('?team=visa');
+    await waitFor(() => expect(names()).toEqual(['نگار صادقی']));
+    expect(screen.getByText('شلوغ‌ترها اول · ۱ نفر')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'همه' }));
 
     // «پرونده‌های تیم» is «قراردادها» with the person's filter now.
-    await user.click(screen.getByRole('link', { name: 'علی نوری' }));
+    await user.click(
+      within(card('علی نوری')).getByRole('link', { name: 'پرونده‌هایش در قراردادها' }),
+    );
     expect(await screen.findByRole('heading', { name: 'قراردادها', level: 1 })).toBeVisible();
     expect(router.state.location.pathname).toBe('/executive/manager');
     expect(router.state.location.search).toBe('?supervisor=11');
-    expect(screen.getByRole('combobox', { name: 'سرپرست' })).toHaveValue('11');
   });
 
   it("puts the tabs in the board's order, without «پرونده‌های تیم»", async () => {
@@ -56,7 +78,6 @@ describe('supervisor manager section', () => {
       'وضعیت خدمت‌ها',
       'تنظیم خدمت‌ها',
       'گزارش',
-      'انتقال پرونده‌ها',
       'ایمیل‌ها',
     ]);
   });
@@ -75,38 +96,67 @@ describe('supervisor manager section', () => {
     expect(plain.state.location.search).toBe('');
   });
 
-  it("moves all of one person's open cases from the team page", async () => {
+  it("moves chosen cases to someone of the person's team or the executive team", async () => {
     const user = userEvent.setup();
     loginAs(MARYAM);
-    renderApp('/executive/manager/team');
-    const ali = (await screen.findByRole('link', { name: 'علی نوری' })).closest(
-      'li',
-    ) as HTMLElement;
-    await user.click(within(ali).getByRole('button', { name: 'انتقال پرونده‌ها' }));
-    const dialog = await screen.findByRole('dialog', { name: 'انتقال پرونده‌های علی نوری' });
-    await user.click(within(dialog).getByRole('button', { name: 'انتقال پرونده‌ها' }));
-    expect(within(dialog).getByText('انتخاب کنید پرونده‌ها به چه کسی سپرده شوند.')).toBeVisible();
-    await user.selectOptions(within(dialog).getByLabelText('سپردن به'), '7');
-    await user.click(within(dialog).getByRole('button', { name: 'انتقال پرونده‌ها' }));
+    const router = renderApp('/executive/manager/team');
+    await screen.findByRole('heading', { name: 'تیم', level: 1 });
+    await user.click(within(card('مریم کاظمی')).getByRole('button', { name: 'انتقال کار' }));
+    expect(router.state.location.search).toBe('?person=7');
+    const dialog = await screen.findByRole('dialog', { name: 'کار مریم کاظمی' });
+    expect(within(dialog).getByRole('radio', { name: /^چند پرونده/ })).toBeChecked();
+    expect(within(dialog).getByText('پرونده‌هایی را که منتقل می‌شوند انتخاب کنید.')).toBeVisible();
+    // An executive person's work goes only to the executive team: not to نگار (visa) or امید (search).
+    const to = within(dialog).getByRole('combobox', { name: 'به چه کسی' });
     expect(
-      await toasts().findByText(/^.+ پرونده و ۰ خدمت به مریم کاظمی سپرده شد\.$/),
-    ).toBeVisible();
+      within(to)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['انتخاب کنید…', expect.stringMatching(/^علی نوری · ۱۲ ← ۱۲ از ۲۴$/)]);
+    const boxes = await within(dialog).findAllByRole('checkbox');
+    await user.click(boxes[0] as HTMLElement);
+    expect(within(dialog).getByText(/^۱ پرونده و .+ خدمتی که مریم کاظمی/)).toBeVisible();
+    await user.selectOptions(to, '11');
+    await user.click(within(dialog).getByRole('button', { name: 'انتقال ۱ پرونده به علی نوری' }));
+    expect(await toasts().findByText(/^۱ پرونده و .+ خدمت به علی نوری سپرده شد\./)).toBeVisible();
+    await waitFor(() => expect(router.state.location.search).toBe(''));
   });
 
-  it('opens a move from the move page', async () => {
+  it('keeps the dialog and its choices when the move is refused', async () => {
     const user = userEvent.setup();
-    loginAs(MARYAM);
-    renderApp('/executive/manager/move');
-    await screen.findByRole('heading', { name: 'انتقال پرونده‌ها', level: 1 });
-    await user.selectOptions(screen.getByLabelText('پرونده‌های چه کسی؟'), '11');
-    expect(screen.getByRole('link', { name: 'انتخاب چند پرونده' })).toHaveAttribute(
-      'href',
-      '/executive/manager?supervisor=11',
+    server.use(
+      http.post('/api/supervisor/v1/manager/move/', () =>
+        HttpResponse.json({ detail: 'No.', code: 'cannot_own' }, { status: 409 }),
+      ),
     );
-    await user.click(screen.getByRole('button', { name: /^انتقال همه‌ی .+ پرونده‌ی فعال$/ }));
+    loginAs(MARYAM);
+    renderApp('/executive/manager/team?person=7');
+    const dialog = await screen.findByRole('dialog', { name: 'کار مریم کاظمی' });
+    await user.click(within(dialog).getByRole('radio', { name: /^همه‌ی .+ پرونده‌ی فعال/ }));
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'به چه کسی' }), '11');
+    await user.click(
+      within(dialog).getByRole('button', { name: /^انتقال .+ پرونده به علی نوری$/ }),
+    );
     expect(
-      await screen.findByRole('dialog', { name: 'انتقال پرونده‌های علی نوری' }),
-    ).toBeInTheDocument();
+      await within(dialog).findByText(/^علی نوری نمی‌تواند مسئول بعضی از این خدمت‌ها باشد/),
+    ).toBeVisible();
+    expect(within(dialog).getByRole('combobox', { name: 'به چه کسی' })).toHaveValue('11');
+  });
+
+  it("the old «انتقال پرونده‌ها» address opens «تیم», with its person's move", async () => {
+    loginAs(MARYAM);
+    const router = renderApp('/executive/manager/move?person=11');
+    expect(await screen.findByRole('dialog', { name: 'کار علی نوری' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/executive/manager/team');
+    expect(router.state.location.search).toBe('?person=11');
+    expect(router.state.historyAction).toBe('REPLACE');
+
+    const old = renderApp('/supervisor/manager/move');
+    await waitFor(() => expect(old.state.location.pathname).toBe('/executive/manager/team'));
+
+    const unknown = renderApp('/executive/manager/team?person=999');
+    await screen.findAllByRole('heading', { name: 'تیم', level: 1 });
+    await waitFor(() => expect(unknown.state.location.search).toBe(''));
   });
 
   it('is only for those who assign supervisors', async () => {

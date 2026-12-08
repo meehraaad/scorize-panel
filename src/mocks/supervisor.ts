@@ -14,6 +14,8 @@ import type {
   ServiceKindsData,
   StageBody,
   TeamData,
+  ContractScope,
+  PersonCasesData,
   CaseService,
   CaseStage,
   CaseWriting,
@@ -787,7 +789,15 @@ export const SERVICE_STAFF: ServiceCandidate[] = [
   { id: 7, name: 'مریم کاظمی', services: 18, team: 'executive', countries: ['کانادا', 'آلمان'] },
   { id: 11, name: 'علی نوری', services: 12, team: 'executive', countries: ['ایتالیا'] },
   { id: 21, name: 'نگار صادقی', services: 6, team: 'visa', countries: ['کانادا', 'آلمان'] },
+  { id: 31, name: 'امید جعفری', services: 4, team: 'search', countries: [] },
 ];
+/** Each person's capacity and domains (lang: `SupportStaff.service_capacity`, `SupervisorScope`). */
+export const STAFF_CAPACITY: Record<number, number | null> = { 7: 20, 11: 24, 21: 22 };
+export const STAFF_SCOPES: Record<number, ContractScope[]> = {
+  7: [{ kind: 'admission', kind_name: 'پذیرش', country: 'کانادا', leads: false }],
+  21: [{ kind: 'visa', kind_name: 'ویزا', country: null, leads: true }],
+  31: [{ kind: 'search', kind_name: 'سرچ', country: null, leads: false }],
+};
 const SERVICE_KINDS = { admission: 'پذیرش', visa: 'ویزا' } as const;
 
 /** One admission service per country; the first case also bought the visa (its owner not chosen yet). */
@@ -1083,8 +1093,12 @@ function teamData(cases: MockCase[]): TeamData {
     return {
       id: person.id,
       name: person.name,
-      team: person.team === 'visa' ? ('visa' as const) : ('executive' as const),
+      team: person.team ?? 'executive',
       countries: person.countries,
+      capacity: capacities.has(person.id)
+        ? (capacities.get(person.id) ?? null)
+        : (STAFF_CAPACITY[person.id] ?? null),
+      scopes: STAFF_SCOPES[person.id] ?? [],
       cases: theirs.length,
       waiting: waiting.length,
       waiting_since: waiting.length ? ago(2 * DAY) : null,
@@ -1103,6 +1117,15 @@ function teamData(cases: MockCase[]): TeamData {
     },
   };
 }
+
+const PERSON_CASES_PAGE = 20;
+
+/** A person's open cases: those they supervise, not closed. */
+const openCasesOf = (all: MockCase[], person: number) =>
+  all.filter(
+    (item) =>
+      item.data.stage !== 'closed' && supervisorsOf(item.data.id).some((one) => one.id === person),
+  );
 
 /** Capacity the manager set per person in the mock (PATCH manager/team/<id>/capacity/). */
 const capacities = new Map<number, number | null>([[7, 12]]);
@@ -1620,28 +1643,84 @@ export const supervisorHandlers = [
     return HttpResponse.json(kindsData());
   }),
 
+  // One person's open cases, to choose which to move (Django: manager.py PersonCasesView).
+  http.get(`${API}/manager/team/:id/cases/`, ({ params, request }) => {
+    const all = casesOrError();
+    if (all instanceof Response) return all;
+    const person = Number(params.id);
+    const url = new URL(request.url);
+    const search = url.searchParams.get('search')?.trim() ?? '';
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const theirs = openCasesOf([...all.values()], person)
+      .filter((item) => !search || item.data.name.includes(search))
+      .sort(
+        (a, b) =>
+          Number(b.unread > 0) - Number(a.unread > 0) || a.data.name.localeCompare(b.data.name),
+      );
+    const rows = theirs.map((item) => ({
+      id: item.data.id,
+      name: item.data.name,
+      file_number: item.data.id,
+      services: item.services
+        .filter((service) => service.owner?.id === person)
+        .map((service) => ({ kind_name: service.name, country: service.country })),
+      waiting_since: item.unread > 0 ? ago(2 * DAY) : null,
+      filled:
+        supervisorsOf(item.data.id).length === 1
+          ? item.services.filter((one) => !one.owner).length
+          : 0,
+    }));
+    const data: PersonCasesData = {
+      count: rows.length,
+      page_size: PERSON_CASES_PAGE,
+      summary: {
+        cases: rows.length,
+        services: rows.reduce((sum, row) => sum + row.services.length, 0),
+        waiting: rows.filter((row) => row.waiting_since).length,
+        filled: rows.reduce((sum, row) => sum + row.filled, 0),
+      },
+      results: rows.slice((page - 1) * PERSON_CASES_PAGE, page * PERSON_CASES_PAGE),
+    };
+    return HttpResponse.json(data);
+  }),
+
+  // Django: their own team or the executive team, and only services the target may own.
   http.post(`${API}/manager/move/`, async ({ request }) => {
     const all = casesOrError();
     if (all instanceof Response) return all;
     const body = (await request.json()) as { person: number; to: number; cases?: number[] };
+    const source = SERVICE_STAFF.find((person) => person.id === body.person);
     const target = SERVICE_STAFF.find((person) => person.id === body.to);
-    if (!target || body.to === body.person)
-      return HttpResponse.json({ to: ['Choose someone else.'] }, { status: 400 });
-    const theirs = [...all.values()].filter(
-      (item) =>
-        supervisorsOf(item.data.id).some((one) => one.id === body.person) &&
-        (body.cases ? body.cases.includes(item.data.id) : item.data.stage !== 'closed'),
+    if (
+      !target ||
+      body.to === body.person ||
+      (target.team !== 'executive' && target.team !== source?.team)
+    )
+      return HttpResponse.json(
+        { to: ['Choose an active person of their team or the executive team.'] },
+        { status: 400 },
+      );
+    const theirs = openCasesOf([...all.values()], body.person).filter(
+      (item) => !body.cases || body.cases.includes(item.data.id),
     );
+    if (!theirs.length)
+      return HttpResponse.json(
+        { detail: 'None of these cases is theirs any more.', code: 'nothing_to_move' },
+        { status: 409 },
+      );
     let services = 0;
+    let filled = 0;
     for (const item of theirs) {
+      const alone = supervisorsOf(item.data.id).length === 1;
       movedTo.set(item.data.id, { id: target.id, name: target.name });
       item.services = item.services.map((service) => {
-        if (service.owner?.id !== body.person) return service;
-        services += 1;
+        if (service.owner?.id === body.person) services += 1;
+        else if (!(alone && !service.owner)) return service;
+        else filled += 1;
         return { ...service, owner: { id: target.id, name: target.name } };
       });
     }
-    return HttpResponse.json({ cases: theirs.length, services });
+    return HttpResponse.json({ cases: theirs.length, services, filled });
   }),
 
   http.get(`${API}/cases/:id/`, ({ params }) => {

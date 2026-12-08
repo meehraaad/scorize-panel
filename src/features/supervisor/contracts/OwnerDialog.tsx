@@ -15,7 +15,7 @@ import {
   type ContractService,
   type OwnerChange,
 } from '../api';
-import { loadPct, loadShare, loadText, loadTone } from './load';
+import { loadPct, loadShare, loadText, loadTone, teamLabel } from './load';
 import { useOwnersSaving } from './saving';
 import { kindTone } from './tones';
 
@@ -248,11 +248,7 @@ export function OwnerDialog({
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-bold">{person.name}</span>
-                      <span className="text-label text-text-2">
-                        {t(`contracts.team.${person.team ?? 'other'}`, {
-                          defaultValue: t('contracts.team.other'),
-                        })}
-                      </span>
+                      <span className="text-label text-text-2">{teamLabel(t, person.team)}</span>
                       {person.id === top && (
                         <Chip tone="primary" small>
                           {t('contracts.start.suggestedChip')}
