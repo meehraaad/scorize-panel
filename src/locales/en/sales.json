@@ -327,7 +327,10 @@
       "save": "Add and open",
       "phoneInvalid": "That mobile number isn't valid (09…).",
       "phoneExists": "This number is already registered.",
-      "nameRequired": "Enter a first name."
+      "nameRequired": "Enter a first name.",
+      "optional": "Optional",
+      "phoneHint": "Required: the customer signs in to their panel with this number and a code sent by SMS.",
+      "nameInvalid": "This name was not accepted; make it shorter."
     },
     "tag": "Tag",
     "allTags": "All tags",
