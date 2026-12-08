@@ -1,4 +1,4 @@
-import { buttonClass, segmentedClass, segmentedTrackClass, tabClass } from './buttonStyles';
+import { buttonClass, tabClass } from './buttonStyles';
 import { Icon } from './Icon';
 
 /** A row of pill buttons to filter a list, each with its count. Scrolls sideways on phones. */
@@ -15,20 +15,45 @@ export function FilterTabs<T extends string>({
   options: readonly { value: T; label: string; count?: string }[];
   value: T;
   onChange: (value: T) => void;
-  /** `segmented`: the parts on one track (two views of one page). */
+  /** `segmented`: one grey track, the chosen tab raised in it (a page's own places). */
   look?: 'tabs' | 'pills' | 'segmented';
   /** Smaller tabs for a narrow column. */
   compact?: boolean;
 }) {
+  if (look === 'segmented')
+    return (
+      <div className="-mx-4 flex [scrollbar-width:none] overflow-x-auto px-4 lg:mx-0 lg:justify-center lg:px-0">
+        <div
+          role="group"
+          aria-label={label}
+          className="flex flex-none gap-1 rounded-[14px] bg-track p-1"
+        >
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={value === option.value}
+              onClick={() => onChange(option.value)}
+              className={`inline-flex min-h-11 flex-none items-center gap-2 rounded-[10px] px-4 text-sm font-semibold whitespace-nowrap ${
+                value === option.value
+                  ? 'bg-surface text-text shadow-panel'
+                  : 'text-text-2 hover:text-text'
+              }`}
+            >
+              {option.label}
+              {option.count !== undefined && (
+                <span className="text-[13px] font-normal text-text-2">{option.count}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
   return (
     <div
       role="group"
       aria-label={label}
-      className={
-        look === 'segmented'
-          ? segmentedTrackClass
-          : 'relative -mx-4 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4 py-0.5 lg:mx-0 lg:px-0.5'
-      }
+      className="relative -mx-4 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4 py-0.5 lg:mx-0 lg:px-0.5"
     >
       {options.map((option) => (
         <button
@@ -39,9 +64,7 @@ export function FilterTabs<T extends string>({
           className={
             look === 'pills'
               ? buttonClass(value === option.value ? 'dark' : 'outline')
-              : look === 'segmented'
-                ? segmentedClass(value === option.value)
-                : tabClass(value === option.value, compact)
+              : tabClass(value === option.value, compact)
           }
         >
           {option.label}

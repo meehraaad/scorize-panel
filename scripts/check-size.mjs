@@ -167,7 +167,11 @@ import { gzipSync } from 'node:zlib';
 // «سرپرست‌ها و دامنه‌ها» with the board's map): the pages stay lazy; the sales manager's permission
 // moved to lib for the contract builder link, and the new utility classes. 214.854 / 27.420 locally
 // (214.679 / 27.333 before), plus CI's Node 24 margin (2026-12-08).
-const BUDGET_KB = { js: 215.1, css: 27.5 };
+// CSS 27.6: the staff profile and «من» brought to the canvas (gradient avatar, segmented tabs, score
+// ring, the KPI card grid); CI measured 27.5 (2026-12-08).
+// JS 215.3 / CSS 27.8: both of the above together, with the executive manager's segmented tabs and
+// token undo: 215.188 / 27.713 locally, plus CI's Node 24 margin (2026-12-09).
+const BUDGET_KB = { js: 215.3, css: 27.8 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

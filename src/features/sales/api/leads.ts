@@ -100,6 +100,8 @@ export interface LeadQuery {
   consultation?: ConsultationFilter;
   /** A ConsultationType id the customer bought. */
   consultationType?: number | null;
+  /** Leads whose note's first line is this («ارزیابی رایگان»), one of `leadDetailsQuery`'s. */
+  detail?: string;
 }
 
 export interface LeadsData {
@@ -119,6 +121,8 @@ export interface LeadsData {
     no_follow_up?: boolean;
     /** The «تماس نگرفته» filter and its count; absent on an older server. */
     uncalled?: boolean;
+    /** The sub-source filter (`detail`, `leads/details/`); absent on an older server. */
+    details?: boolean;
   };
   stats: {
     new_waiting: number;
@@ -161,6 +165,7 @@ function fetchLeads(query: LeadQuery, signal?: AbortSignal) {
     params.set('consultation', query.consultation);
   if (query.consultationType !== undefined && query.consultationType !== null)
     params.set('consultation_type', String(query.consultationType));
+  if (query.detail) params.set('detail', query.detail);
   return api<LeadsData>(`${SALES_API}/leads/?${params.toString()}`, { signal });
 }
 
@@ -226,6 +231,30 @@ export const leadsQuery = (query: LeadQuery) =>
     queryKey: [...SALES_KEY, 'leads', query],
     queryFn: ({ signal }) => fetchLeads(query, signal),
     placeholderData: keepPreviousData,
+  });
+
+/** One detail a source's leads share (their note's first line) and how many leads have it. */
+export interface LeadDetail {
+  text: string;
+  count: number;
+}
+
+/**
+ * The sub-sources of a source: the details two or more of its leads share, most first (a manager's
+ * `seller` filter applied), for the list's `detail` filter.
+ */
+export const leadDetailsQuery = (source: LeadQuery['source'], seller?: number | 'none' | null) =>
+  queryOptions({
+    queryKey: [...SALES_KEY, 'lead-details', source, seller ?? null],
+    queryFn: ({ signal }) => {
+      const params = new URLSearchParams();
+      if (source !== 'all') params.set('source', source);
+      if (seller !== undefined && seller !== null) params.set('seller', String(seller));
+      return api<{ results: LeadDetail[] }>(`${SALES_API}/leads/details/?${params.toString()}`, {
+        signal,
+      });
+    },
+    staleTime: 60_000,
   });
 
 export type BulkChange =
