@@ -13,6 +13,7 @@ import type {
   ServiceKind,
   ServiceKindsData,
   StageBody,
+  KindStarter,
   TeamData,
   ContractScope,
   PersonCasesData,
@@ -821,15 +822,20 @@ function servicesOf(seed: CaseSeed): CaseService[] {
 }
 
 const SCOPE_PEOPLE = [
-  { id: 7, name: 'مریم کاظمی', countries: ['کانادا', 'آلمان'] },
-  { id: 11, name: 'علی نوری', countries: ['ایتالیا'] },
-  { id: 21, name: 'نگار صادقی', countries: [] },
+  { id: 7, name: 'مریم کاظمی', team: 'executive', countries: ['کانادا', 'آلمان'] },
+  { id: 11, name: 'علی نوری', team: 'executive', countries: ['ایتالیا'] },
+  { id: 21, name: 'نگار صادقی', team: 'visa', countries: [] },
 ];
 const SCOPE_COUNTRIES = [
   { id: 1, name: 'آلمان' },
   { id: 2, name: 'ایتالیا' },
   { id: 3, name: 'کانادا' },
 ];
+const SCOPE_KIND_NAMES: Record<string, string> = {
+  admission: 'پذیرش',
+  visa: 'ویزا',
+  search: 'سرچ',
+};
 let mockScopes: Scope[] = [];
 
 /** Django's `domains()`: open services per kind and country, and how many nobody owns. */
@@ -1024,6 +1030,59 @@ const KIND_TEAMS = [
   { key: 'writing', name: 'تیم نگارش' },
 ];
 
+/** The kinds of contract each built-in kind is sold in (Django: `TemplateService`). */
+const KIND_TEMPLATES: Record<string, ServiceKind['templates']> = {
+  admission: [
+    { id: null, name: 'قرارداد استاندارد', mode: 'fixed' },
+    { id: 7, name: 'پکیج آلمان', mode: 'fixed' },
+  ],
+  visa: [
+    { id: null, name: 'قرارداد استاندارد', mode: 'optional' },
+    { id: 8, name: 'قرارداد ویزا', mode: 'fixed' },
+  ],
+  search: [{ id: null, name: 'قرارداد استاندارد', mode: 'optional' }],
+};
+
+/** A new kind's first stages (Django: `service_types.STARTERS`). */
+const KIND_STARTERS: Record<KindStarter, [string, boolean][]> = {
+  empty: [],
+  visa: [
+    ['مدارک', false],
+    ['گرفتن نوبت سفارت', false],
+    ['جلسه‌ی سفارت', false],
+    ['در انتظار نتیجه', false],
+    ['صادر شد', true],
+  ],
+  simple: [
+    ['شروع', false],
+    ['در حال انجام', false],
+    ['تمام شد', true],
+  ],
+};
+
+/** Django's `save_stages`: the whole list in order, or the 409 code that refuses it (nothing changes). */
+function saveKindStages(kind: ServiceKind, stages: StageBody[]): string | null {
+  if (!kind.has_stages) return 'no_stages';
+  const kept = new Set(stages.map((row) => row.id));
+  const gone = kind.stages.filter((stage) => !kept.has(stage.id));
+  if (gone.some((stage) => stage.services > 0)) return 'stage_in_use';
+  if (gone.some((stage) => !stage.removable)) return 'built_in_stage';
+  kind.stages = stages.map((row, index) => {
+    const old = kind.stages.find((stage) => stage.id === row.id);
+    const country = KIND_COUNTRIES.find((one) => one.id === row.country) ?? null;
+    return {
+      id: old?.id ?? newId(),
+      key: old?.key ?? `stage-${String(index)}`,
+      name: row.name,
+      final: row.final,
+      country,
+      services: old?.services ?? 0,
+      removable: old?.removable ?? true,
+    };
+  });
+  return null;
+}
+
 /** The built-in kinds as Django makes them (`sync.CONTRACT_KINDS`, `stages.KIND_STAGES`). */
 function kindsList(): ServiceKind[] {
   const stage = (id: number, key: string, name: string, final = false, keyed = false) => ({
@@ -1054,6 +1113,8 @@ function kindsList(): ServiceKind[] {
     tool: key === 'search' ? null : (key as ServiceKind['tool']),
     services: 4,
     has_stages: true,
+    follows_case: key === 'admission',
+    templates: KIND_TEMPLATES[key] ?? [],
     stages,
     ...extra,
   });
@@ -1596,10 +1657,10 @@ export const supervisorHandlers = [
     return all instanceof Response ? all : HttpResponse.json(kindsData());
   }),
   http.post(`${API}/manager/service-types/`, async ({ request }) => {
-    const body = (await request.json()) as Pick<
+    const { starter = 'empty', ...body } = (await request.json()) as Pick<
       ServiceKind,
       'name' | 'team' | 'needs_country' | 'is_active'
-    >;
+    > & { starter?: KindStarter };
     const kinds = kindsList();
     kinds.push({
       ...body,
@@ -1610,36 +1671,48 @@ export const supervisorHandlers = [
       tool: null,
       services: 0,
       has_stages: true,
-      stages: [],
+      follows_case: false,
+      templates: [],
+      stages: KIND_STARTERS[starter].map(([name, final], index) => ({
+        id: newId(),
+        key: `stage-${String(index + 1)}`,
+        name,
+        final,
+        country: null,
+        services: 0,
+        removable: true,
+      })),
     });
     return HttpResponse.json(kindsData(), { status: 201 });
   }),
   http.patch(`${API}/manager/service-types/:id/`, async ({ params, request }) => {
     const kind = kindsList().find((one) => one.id === Number(params['id']));
     if (!kind) return new HttpResponse(null, { status: 404 });
-    Object.assign(kind, await request.json());
+    const { stages, ...fields } = (await request.json()) as Partial<ServiceKind> & {
+      stages?: StageBody[];
+    };
+    if (
+      fields.needs_country !== undefined &&
+      fields.needs_country !== kind.needs_country &&
+      (kind.built_in || kind.services > 0)
+    )
+      return HttpResponse.json({ code: 'needs_country' }, { status: 409 });
+    // One transaction: a refused stage list leaves the fields unchanged too.
+    const before = kind.stages;
+    const refused = stages ? saveKindStages(kind, stages) : null;
+    if (refused) {
+      kind.stages = before;
+      return HttpResponse.json({ code: refused }, { status: 409 });
+    }
+    Object.assign(kind, fields);
     return HttpResponse.json(kindsData());
   }),
   http.put(`${API}/manager/service-types/:id/stages/`, async ({ params, request }) => {
     const kind = kindsList().find((one) => one.id === Number(params['id']));
     if (!kind) return new HttpResponse(null, { status: 404 });
     const { stages } = (await request.json()) as { stages: StageBody[] };
-    const kept = new Set(stages.map((row) => row.id));
-    if (kind.stages.some((stage) => !kept.has(stage.id) && !stage.removable))
-      return HttpResponse.json({ detail: 'This stage stays.' }, { status: 409 });
-    kind.stages = stages.map((row, index) => {
-      const old = kind.stages.find((stage) => stage.id === row.id);
-      const country = KIND_COUNTRIES.find((one) => one.id === row.country) ?? null;
-      return {
-        id: old?.id ?? newId(),
-        key: old?.key ?? `stage-${String(index)}`,
-        name: row.name,
-        final: row.final,
-        country,
-        services: old?.services ?? 0,
-        removable: old?.removable ?? true,
-      };
-    });
+    const refused = saveKindStages(kind, stages);
+    if (refused) return HttpResponse.json({ code: refused }, { status: 409 });
     return HttpResponse.json(kindsData());
   }),
 
@@ -1851,8 +1924,9 @@ export const supervisorHandlers = [
       people: SCOPE_PEOPLE,
       scopes: mockScopes,
       kinds: [
-        { key: 'admission', name: 'پذیرش' },
-        { key: 'visa', name: 'ویزا' },
+        { key: 'admission', name: 'پذیرش', needs_country: true },
+        { key: 'visa', name: 'ویزا', needs_country: true },
+        { key: 'search', name: 'سرچ', needs_country: false },
       ],
       countries: SCOPE_COUNTRIES,
       differences: { count: results.length, results },
@@ -1880,12 +1954,30 @@ export const supervisorHandlers = [
     const scope = {
       id: newId(),
       staff: body.staff,
-      kind: body.kind ? { key: body.kind, name: body.kind === 'visa' ? 'ویزا' : 'پذیرش' } : null,
+      kind: body.kind ? { key: body.kind, name: SCOPE_KIND_NAMES[body.kind] ?? body.kind } : null,
       country: SCOPE_COUNTRIES.find((country) => country.id === body.country) ?? null,
       leads: body.leads ?? false,
     };
     mockScopes.push(scope);
     return HttpResponse.json(scope, { status: 201 });
+  }),
+
+  // Django's `access.scopes_from_countries`: an every-kind scope for each of a person's countries.
+  http.post(`${API}/scopes/from-countries/`, () => {
+    if (storage.get() !== SUPERVISOR) return forbidden();
+    let made = 0;
+    for (const person of SCOPE_PEOPLE)
+      for (const name of person.countries) {
+        const country = SCOPE_COUNTRIES.find((entry) => entry.name === name);
+        if (!country) continue;
+        const has = mockScopes.some(
+          (scope) => scope.staff === person.id && !scope.kind && scope.country?.id === country.id,
+        );
+        if (has) continue;
+        mockScopes.push({ id: newId(), staff: person.id, kind: null, country, leads: false });
+        made += 1;
+      }
+    return HttpResponse.json({ made });
   }),
 
   // A domain lead («سرپرست دامنه») chooses the owners of its services.

@@ -163,7 +163,11 @@ import { gzipSync } from 'node:zlib';
 // JS 214.9: the sales manager's «منبع‌های لید» settings route, its query and the assign page's
 // sources query, +0.7 KB; the editor, its hooks and the leads page's move-to-source action load
 // with their pages (2026-12-08).
-const BUDGET_KB = { js: 214.9, css: 27.4 };
+// JS 215.1 / CSS 27.5: the executive manager's phase 5 («تنظیم خدمت‌ها» as a list and editor,
+// «سرپرست‌ها و دامنه‌ها» with the board's map): the pages stay lazy; the sales manager's permission
+// moved to lib for the contract builder link, and the new utility classes. 214.854 / 27.420 locally
+// (214.679 / 27.333 before), plus CI's Node 24 margin (2026-12-08).
+const BUDGET_KB = { js: 215.1, css: 27.5 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/lib/i18n';
+import { toLatinDigits } from '@/lib/text';
 import { renderApp } from '@/test/renderApp';
 import '@/test/server';
 import { toasts } from '@/test/toasts';
@@ -130,7 +131,7 @@ describe('client services (SVC2)', () => {
     expect(within(list).queryByText(/ویزا/)).toBeNull();
   });
 
-  it('shows each domain on the map and adds a person to one', async () => {
+  it('shows each domain on the map, rolls the totals up and adds a person to one', async () => {
     const user = userEvent.setup();
     renderApp('/executive/manager/scopes');
     const map = await screen.findByRole('region', { name: 'نقشه‌ی دامنه‌ها' });
@@ -138,55 +139,91 @@ describe('client services (SVC2)', () => {
     const visa = within(map).getByRole('button', {
       name: /^ویزا · کانادا: ۱ خدمت باز، ۱ بی‌مسئول، ۰ نفر$/,
     });
+    // The «همه‌ی …» row and column add up the cells under them.
+    const canada = within(map).getByRole('button', { name: /^همه‌ی خدمت‌ها · کانادا: / });
+    const everything = within(map).getByRole('button', {
+      name: /^همه‌ی خدمت‌ها در همه‌ی کشورها: /,
+    });
+    const openOf = (cell: HTMLElement) =>
+      Number(
+        toLatinDigits(/: (\S+) خدمت باز/.exec(cell.getAttribute('aria-label') ?? '')?.[1] ?? ''),
+      );
+    expect(openOf(canada)).toBeGreaterThanOrEqual(1);
+    expect(openOf(everything)).toBeGreaterThanOrEqual(openOf(canada));
+    // Search is one per case: it has no cell in a country.
+    expect(within(map).queryByRole('button', { name: /^سرچ · کانادا/ })).toBeNull();
+    expect(within(map).getByRole('button', { name: /^سرچ · همه‌ی کشورها: / })).toBeInTheDocument();
+
     await user.click(visa);
     expect(visa).toHaveAttribute('aria-pressed', 'true');
-    const domain = within(map).getByRole('region', { name: 'ویزا · کانادا' });
-    expect(within(domain).getByText('هنوز کسی دقیقاً در این دامنه نیست.')).toBeInTheDocument();
+    const domain = screen.getByRole('region', { name: 'ویزا · کانادا' });
+    expect(within(domain).getByText('هنوز کسی در این دامنه نیست.')).toBeInTheDocument();
+    expect(
+      within(domain).getByText(/کار ۱ خدمت بی‌مسئول به مدیر اجرایی می‌رسد/),
+    ).toBeInTheDocument();
     await user.selectOptions(
       within(domain).getByRole('combobox', { name: 'افزودن به این دامنه' }),
-      'نگار صادقی',
+      '21',
     );
     await user.click(within(domain).getByRole('button', { name: 'افزودن' }));
-    expect(
-      await toasts().findByText('محدوده‌ی ویزا · کانادا به نگار صادقی داده شد.'),
-    ).toBeInTheDocument();
+    expect(await toasts().findByText('نگار صادقی به ویزا · کانادا اضافه شد.')).toBeInTheDocument();
     expect(await within(domain).findByText('نگار صادقی')).toBeInTheDocument();
     expect(
       within(map).getByRole('button', { name: /^ویزا · کانادا: .*، ۱ نفر$/ }),
     ).toBeInTheDocument();
   });
 
-  it('gives a supervisor a scope until nothing differs from today (SVC5)', async () => {
+  it('opens the differences, adds a wider domain until none are left, and leads it (SVC5)', async () => {
     const user = userEvent.setup();
     renderApp('/executive/manager/scopes');
-    const differences = await screen.findByRole('region', { name: 'اختلاف با قاعده‌ی امروز' });
-    expect(within(differences).getByText('۱ اختلاف')).toBeInTheDocument();
-    expect(within(differences).getByRole('link', { name: 'رضا احمدی' })).toBeInTheDocument();
+    const status = await screen.findByRole('region', { name: 'دسترسی با دامنه‌ها هنوز خاموش است' });
+    const toggle = within(status).getByRole('button', { name: '۱ اختلاف با قاعده‌ی امروز' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(within(status).queryByRole('link', { name: 'رضا احمدی' })).toBeNull();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(within(status).getByRole('link', { name: 'رضا احمدی' })).toBeInTheDocument();
+    expect(within(status).getByText('امروز می‌بیند، با دامنه‌ها نه')).toBeInTheDocument();
 
-    const form = screen.getByRole('region', { name: 'محدوده‌ی تازه' });
-    await user.selectOptions(within(form).getByRole('combobox', { name: 'سرپرست' }), 'علی نوری');
-    await user.selectOptions(within(form).getByRole('combobox', { name: 'کشور' }), 'ایتالیا');
-    await user.click(within(form).getByRole('button', { name: 'افزودن محدوده' }));
+    // Every service in Italy, from the «همه‌ی خدمت‌ها» column.
+    const map = screen.getByRole('region', { name: 'نقشه‌ی دامنه‌ها' });
+    await user.click(within(map).getByRole('button', { name: /^همه‌ی خدمت‌ها · ایتالیا: / }));
+    const domain = screen.getByRole('region', { name: 'همه‌ی خدمت‌ها · ایتالیا' });
+    await user.selectOptions(
+      within(domain).getByRole('combobox', { name: 'افزودن به این دامنه' }),
+      '11',
+    );
+    await user.click(within(domain).getByRole('button', { name: 'افزودن' }));
     expect(
-      await toasts().findByText('محدوده‌ی همه‌ی خدمت‌ها · ایتالیا به علی نوری داده شد.'),
+      await toasts().findByText('علی نوری به همه‌ی خدمت‌ها · ایتالیا اضافه شد.'),
     ).toBeInTheDocument();
-    expect(await within(differences).findByText('بدون اختلاف')).toBeInTheDocument();
+    expect(await within(status).findByText('بدون اختلاف با قاعده‌ی امروز')).toBeInTheDocument();
 
-    const people = screen.getByRole('region', { name: 'سرپرست‌ها' });
     // A domain lead («سرپرست دامنه») also chooses the owners of its services.
-    const lead = within(people).getByRole('checkbox', { name: 'سرپرست دامنه' });
-    expect(lead).not.toBeChecked();
+    const lead = within(domain).getByRole('checkbox', { name: 'سرپرست دامنه' });
     await user.click(lead);
     expect(
       await toasts().findByText('علی نوری سرپرست همه‌ی خدمت‌ها · ایتالیا شد.'),
     ).toBeInTheDocument();
     await waitFor(() => expect(lead).toBeChecked());
-    const remove = 'حذف محدوده‌ی همه‌ی خدمت‌ها · ایتالیا از علی نوری';
-    await user.click(within(people).getByRole('button', { name: remove }));
+
+    // Each person's domains are chips that open the domain; a lead's has a star.
+    const people = screen.getByRole('region', { name: 'هر نفر و دامنه‌هایش' });
+    const ali = within(people)
+      .getAllByRole('listitem')
+      .find((row) => row.textContent.includes('علی نوری'));
+    if (!ali) throw new Error('علی نوری is not listed');
+    await user.click(within(map).getByRole('button', { name: /^ویزا · کانادا: / }));
+    expect(screen.queryByRole('region', { name: 'همه‌ی خدمت‌ها · ایتالیا' })).toBeNull();
+    await user.click(within(ali).getByRole('button', { name: '★ همه‌ی خدمت‌ها · ایتالیا' }));
+    const again = screen.getByRole('region', { name: 'همه‌ی خدمت‌ها · ایتالیا' });
+
+    const remove = 'برداشتن علی نوری از همه‌ی خدمت‌ها · ایتالیا';
+    await user.click(within(again).getByRole('button', { name: remove }));
     // It asks once before removing.
-    expect(within(people).queryByText('هنوز محدوده‌ای تعریف نشده.')).toBeNull();
-    await user.click(within(people).getByRole('button', { name: `${remove}: بله، حذف` }));
-    expect(await within(people).findByText('هنوز محدوده‌ای تعریف نشده.')).toBeInTheDocument();
+    await user.click(within(again).getByRole('button', { name: `${remove}: بله، حذف` }));
+    expect(await within(again).findByText('هنوز کسی در این دامنه نیست.')).toBeInTheDocument();
+    expect(await within(ali).findByText('دامنه‌ای ندارد')).toBeInTheDocument();
   });
 
   it('shows how each team and owner answers, by period (SVC6)', async () => {

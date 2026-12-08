@@ -35,7 +35,10 @@ describe('supervisor manager section', () => {
     const names = () =>
       screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
     // Load ÷ capacity: مریم 18 of 12, علی 12 of 24, نگار 6 of 22; امید has no capacity.
-    expect(names()).toEqual(['مریم کاظمی', 'علی نوری', 'نگار صادقی', 'امید جعفری']);
+    // The people load after the page's heading.
+    await waitFor(() =>
+      expect(names()).toEqual(['مریم کاظمی', 'علی نوری', 'نگار صادقی', 'امید جعفری']),
+    );
     const maryam = card('مریم کاظمی');
     expect(within(maryam).getByText('شلوغ')).toBeVisible();
     expect(within(maryam).getByText('۱۸ خدمت از ظرفیت ۱۲')).toBeVisible();
@@ -53,6 +56,7 @@ describe('supervisor manager section', () => {
     await waitFor(() => expect(names()).toEqual(['نگار صادقی']));
     expect(screen.getByText('شلوغ‌ترها اول · ۱ نفر')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'همه' }));
+    await waitFor(() => expect(names()).toHaveLength(4));
 
     // «پرونده‌های تیم» is «قراردادها» with the person's filter now.
     await user.click(

@@ -175,6 +175,8 @@ export const managerRoute: RouteObject = {
         // The services: name, team, country rule, stages; new simple ones.
         {
           path: 'kinds',
+          // `?kind=` picks the service in the list without fetching again.
+          shouldRevalidate: keepOnSearchChange,
           ...lazyPage(() => import('@/features/supervisor/manager/KindsPage'), [], {
             guard: managerServicesOn,
             data: () => [serviceKindsQuery],
