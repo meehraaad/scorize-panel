@@ -216,6 +216,11 @@ function consultationMatches(customer: number, mode: string | null, typeId: numb
   return typeId === null || type.id === typeId;
 }
 
+/** A row's detail: what its cause says after the source, first line only. */
+function detailOf(cause: string) {
+  return cause.split(' · ').slice(1).join(' · ').split('\n')[0]?.trim() ?? '';
+}
+
 function columnsOf(): NonNullable<CustomerData['columns']> {
   const data = stateOrError();
   return failed(data)
@@ -248,6 +253,8 @@ export const salesStaffHandlers = [
     const uncalled = query.get('uncalled') === '1';
     const waiting = (row: { stage: string; last_contact: unknown }) =>
       row.stage === 'new' && row.last_contact === null;
+    // `?detail=`: the part of the row's cause after its source («ارزیابی رایگان»).
+    const detail = query.get('detail');
     // Each row's customer tags (S49); `?tag=` keeps the customers with it (on this page).
     return answer<LeadsData>(() =>
       fetchLeads(leads).then((data) => {
@@ -264,7 +271,8 @@ export const salesStaffHandlers = [
           .filter((row) => leads.tag === null || row.tags.includes(leads.tag))
           .filter((row) => consultationMatches(row.customer, consultation, consultationType))
           .filter((row) => !noFollowUp || idle(row))
-          .filter((row) => !uncalled || waiting(row));
+          .filter((row) => !uncalled || waiting(row))
+          .filter((row) => !detail || detailOf(row.cause) === detail);
         return {
           ...data,
           supports: {
@@ -273,6 +281,7 @@ export const salesStaffHandlers = [
             consultations: true,
             no_follow_up: true,
             uncalled: true,
+            details: true,
           },
           stats: {
             ...data.stats,
@@ -281,10 +290,39 @@ export const salesStaffHandlers = [
           },
           sellers: manager ? MANAGER_TEAM : [],
           consultation_types: CONSULTATION_TYPES,
-          ...(leads.tag === null && !consulted && !noFollowUp && !uncalled
+          ...(leads.tag === null && !consulted && !noFollowUp && !uncalled && !detail
             ? {}
             : { count: results.length }),
           results,
+        };
+      }),
+    );
+  }),
+  // The details two or more of a source's leads share, most first (Django: their note's first line).
+  http.get(`${BASE}/leads/details/`, ({ request }) => {
+    const source = (new URL(request.url).searchParams.get('source') ??
+      'all') as LeadQuery['source'];
+    const all: LeadQuery = {
+      stage: 'all',
+      source,
+      band: 'all',
+      overdue: false,
+      tag: null,
+      search: '',
+      page: 1,
+    };
+    return answer(() =>
+      fetchLeads(all).then((data) => {
+        const counts = new Map<string, number>();
+        for (const row of data.results) {
+          const text = detailOf(row.cause);
+          if (text) counts.set(text, (counts.get(text) ?? 0) + 1);
+        }
+        return {
+          results: [...counts]
+            .filter(([, count]) => count >= 2)
+            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+            .map(([text, count]) => ({ text, count })),
         };
       }),
     );

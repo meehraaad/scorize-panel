@@ -20,6 +20,7 @@ import { FIRST_CALL_TARGET_MINUTES, SCORE_BANDS, SOURCES, type LeadSource } from
 import { pagesOf } from '@/lib/api/page';
 import {
   LEAD_FILTERS,
+  leadDetailsQuery,
   leadFilterOf,
   leadsQuery,
   tagsQuery,
@@ -61,6 +62,8 @@ export default function LeadsPage() {
   // With the source on bought consultations: in person or not, and the type.
   const [mode, setMode] = useState<ModeFilter>('all');
   const [consultationType, setConsultationType] = useState<number | null>(null);
+  // Under the source: what its leads were for («ارزیابی رایگان» of «فرم سایت یا وبینار»).
+  const [detail, setDetail] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
@@ -78,6 +81,7 @@ export default function LeadsPage() {
     ...(uncalled ? { uncalled } : {}),
     ...(mode === 'all' ? {} : { consultation: mode }),
     ...(consultationType === null ? {} : { consultationType }),
+    ...(detail === null ? {} : { detail }),
   };
   const { data, isPending, isPlaceholderData } = useQuery(leadsQuery(query));
   const tagsOn = data?.supports.tags === true;
@@ -97,6 +101,11 @@ export default function LeadsPage() {
         ]
       : undefined;
   const { data: tags } = useQuery({ ...tagsQuery, enabled: tagsOn });
+  // Asked for only once a source is picked, on a server that has them.
+  const { data: details } = useQuery({
+    ...leadDetailsQuery(source, seller),
+    enabled: source !== 'all' && data?.supports.details === true,
+  });
 
   // Any filter change starts again at page 1 with nothing selected.
   const refilter =
@@ -144,6 +153,7 @@ export default function LeadsPage() {
   const consulted = source === 'consultation' && data?.supports.consultations === true;
   const chooseSource = refilter((value: LeadQuery['source']) => {
     setSource(value);
+    setDetail(null);
     if (value !== 'consultation') {
       setMode('all');
       setConsultationType(null);
@@ -222,6 +232,21 @@ export default function LeadsPage() {
                 : SOURCES.map((value) => ({ value, label: t(`source.${value}`) }))),
             ]}
           />
+          {source !== 'all' && details && details.results.length > 0 && (
+            <SelectField
+              inline
+              label={t('leads.detail')}
+              value={detail ?? ''}
+              onChange={refilter((value: string) => setDetail(value || null))}
+              options={[
+                { value: '', label: t('leads.allDetails') },
+                ...details.results.map((item) => ({
+                  value: item.text,
+                  label: t('leads.detailOption', { name: item.text, n: f.number(item.count) }),
+                })),
+              ]}
+            />
+          )}
           {data?.supports.band !== false && (
             <SelectField
               inline
@@ -254,9 +279,11 @@ export default function LeadsPage() {
               inline
               label={t('owner.filter')}
               value={seller === null ? 'all' : String(seller)}
-              onChange={refilter((value: string) =>
-                setSeller(value === 'all' ? null : value === 'none' ? 'none' : Number(value)),
-              )}
+              onChange={refilter((value: string) => {
+                setSeller(value === 'all' ? null : value === 'none' ? 'none' : Number(value));
+                // Another seller's leads have their own sub-sources.
+                setDetail(null);
+              })}
               options={[
                 { value: 'all', label: t('owner.all') },
                 { value: 'none', label: t('owner.unassigned') },
