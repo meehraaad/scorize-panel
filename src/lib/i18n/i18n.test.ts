@@ -6,11 +6,11 @@ describe('i18n', () => {
     await i18n.changeLanguage('en');
     expect(document.documentElement.dir).toBe('ltr');
     expect(document.documentElement.lang).toBe('en');
-    expect(i18n.t('panels.applicant.nav.home')).toBe('My case');
+    expect(i18n.t('panels.applicant.nav.home')).toBe('Path');
 
     await i18n.changeLanguage('fa');
     expect(document.documentElement.dir).toBe('rtl');
-    expect(i18n.t('panels.applicant.nav.home')).toBe('پرونده‌ی من');
+    expect(i18n.t('panels.applicant.nav.home')).toBe('مسیر');
   });
 
   it('tells Django which language to use', async () => {
