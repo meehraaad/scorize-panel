@@ -294,6 +294,59 @@ describe('HR pay and KPIs', () => {
     expect(screen.getByRole('region', { name: 'کارهای من' })).toBeInTheDocument();
   });
 
+  it('shows my details with the IBAN masked, takes a missing document and a correction request', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/me/info');
+    const details = await screen.findByRole('region', { name: 'کار' });
+    expect(within(details).getByText('IR•• •••• •••• ۴۸۲۱')).toBeInTheDocument();
+    expect(within(details).getByText('زهرا کریمی · مادر')).toBeInTheDocument();
+    const contacts = screen.getByRole('region', { name: 'راه‌های تماس داخلی' });
+    expect(within(contacts).getByText('maryam@in.scorize.com')).toBeInTheDocument();
+    // A missing kept document, uploaded by me
+    const documents = screen.getByRole('region', { name: 'مدارک من' });
+    const input = documents.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error('no file input');
+    await user.click(within(documents).getByRole('button', { name: 'بارگذاری مدرک تحصیلی' }));
+    await user.upload(input, new File(['%PDF-1.4'], 'degree.pdf', { type: 'application/pdf' }));
+    expect(
+      await within(documents).findByRole('link', { name: 'دیدن مدرک تحصیلی' }),
+    ).toBeInTheDocument();
+    // The rest goes to HR as one request
+    await user.click(
+      within(details).getByRole('button', { name: 'درخواست اصلاح به منابع انسانی' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'درخواست اصلاح به منابع انسانی' });
+    await user.type(
+      within(dialog).getByLabelText('چه چیزی باید اصلاح شود؟'),
+      'تاریخ تولدم اشتباه است',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'فرستادن' }));
+    expect(await toasts().findByText('درخواست به منابع انسانی رسید')).toBeInTheDocument();
+    expect(
+      await within(details).findByText('درخواست اصلاحتان پیش منابع انسانی است.'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows my notifications by day, their unread count on the tab, and the look and sign-out', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/me/settings');
+    const tabs = await screen.findByRole('navigation', { name: 'بخش‌های من' });
+    expect(
+      await within(tabs).findByRole('link', { name: /اعلان‌ها و تنظیمات\s*۱/ }),
+    ).toBeInTheDocument();
+    const list = await screen.findByRole('region', { name: 'قبل‌تر' });
+    expect(within(list).getByText('خوش آمدید')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'تیره' }));
+    expect(screen.getByRole('radio', { name: 'تیره' })).toBeChecked();
+    expect(screen.getByRole('link', { name: 'ورود و رمز عبور' })).toHaveAttribute(
+      'href',
+      '/account#account-login',
+    );
+    expect(screen.getByRole('button', { name: 'خروج از حساب' })).toBeInTheDocument();
+  });
+
   it('sends a non-staff account from «من» to the account page', async () => {
     loginAs(1);
     const router = renderApp('/me/pay');

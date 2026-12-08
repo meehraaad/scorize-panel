@@ -209,3 +209,29 @@ export const mySummaryQuery = queryOptions({
   queryKey: [...HR_KEY, 'me-summary'],
   queryFn: ({ signal }) => api<MySummary>(`${HR_API}/me/summary/`, { signal }),
 });
+
+/**
+ * «اطلاعات من» (`GET me/info/`, lang `api/hr/v1/myinfo.py`): what only my file keeps about me.
+ * The IBAN comes as its last four digits only; the emergency phone and national code never come.
+ */
+export interface MyInfo {
+  name: string;
+  birth_date: string | null;
+  internal_email: string;
+  /** From the approved new-hire form; null when there is none. */
+  personal: {
+    iban_end: string;
+    bank_name: string;
+    emergency_name: string;
+    emergency_relation: string;
+  } | null;
+  /** The documents every file keeps, in or missing; `url` opens mine (served to me and HR only). */
+  documents: { name: string; uploaded: boolean; url: string | null; at: string | null }[];
+  /** My request to HR to correct my file is still open. */
+  correction_open: boolean;
+}
+
+export const myInfoQuery = queryOptions({
+  queryKey: [...HR_KEY, 'me-info'],
+  queryFn: ({ signal }) => api<MyInfo>(`${HR_API}/me/info/`, { signal }),
+});

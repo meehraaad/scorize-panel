@@ -19,7 +19,7 @@ import {
 import { draftsQuery, healthQuery, optionsQuery } from '@/features/assessments/api';
 import { myOnboardingQuery } from '@/features/hr/onboarding/me';
 import { ONBOARDING_PATH } from '@/features/hr/paths';
-import { myOverviewQuery, mySummaryQuery } from '@/features/hr/profileApi';
+import { myInfoQuery, myOverviewQuery, mySummaryQuery } from '@/features/hr/profileApi';
 import { ON_SERVER } from '@/lib/applicant/onServer';
 import { ApiError, api } from '@/lib/api/client';
 import type { SessionUser } from '@/lib/auth/session';
@@ -257,7 +257,7 @@ const pageRoutes: RouteObject[] = [
               {
                 index: true,
                 // No password: the score, goals and estimate; the slip's amount is on «حقوق و محاسبه».
-                ...lazyPage(() => import('@/features/hr/me/ThisMonthPage'), ['hr'], {
+                ...lazyPage(() => import('@/features/hr/me/ThisMonthPage'), ['hr', 'account'], {
                   data: () => [
                     mySummaryQuery,
                     myOverviewQuery({ period: 'week', includeTasks: true }),
@@ -285,7 +285,7 @@ const pageRoutes: RouteObject[] = [
               {
                 path: 'info',
                 ...lazyPage(() => import('@/features/hr/me/InfoPage'), ['hr'], {
-                  data: () => [myOverviewQuery()],
+                  data: () => [myOverviewQuery(), myInfoQuery],
                   skeleton: 'form',
                   guard: staffOnlyInMe,
                 }),

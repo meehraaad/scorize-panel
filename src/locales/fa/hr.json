@@ -1196,7 +1196,7 @@
     "days_other": "{{n}} روز",
     "lateAbsentNote": "{{late}} تأخیر · {{absent}} غیبت",
     "settingsTitle": "اعلان‌ها و تنظیمات",
-    "moreSettings": "تنظیمات بیشتر (پوسته و زبان)",
+    "moreSettings": "تنظیمات بیشتر",
     "dispute": {
       "title": "عددی درست نیست؟",
       "rule": "هر ماه {{n}} روز بعد از نمایش، می‌توانید به یک عدد اعتراض کنید.",
@@ -1214,7 +1214,10 @@
       "perUnitMoney": "هر {{unit}} بیشتر تا هدف حدود {{points}} امتیاز و {{amount}} پاداش اضافه می‌کند.",
       "oneMore": "واحد"
     },
-    "rewardsCuts": "پاداش و کسر"
+    "rewardsCuts": "پاداش و کسر",
+    "workCard": "اطلاعات کاری",
+    "allInfo": "همه‌ی اطلاعات",
+    "contractUntil": "{{kind}} · تا {{day}}"
   },
   "onboarding": {
     "title": "فرم اطلاعات فردی",
@@ -2084,5 +2087,38 @@
     "months": "{{from}} تا {{to}}",
     "fromMonth": "از {{from}}",
     "replaces": "به جای قاعده‌ی گروه"
+  },
+  "meInfo": {
+    "contract": "قرارداد شما",
+    "kindLeft_one": "{{kind}} · {{n}} روز مانده",
+    "kindLeft_other": "{{kind}} · {{n}} روز مانده",
+    "contractFile": "فایل قرارداد",
+    "through": "چقدر از قرارداد گذشته",
+    "work": "کار",
+    "personal": "شخصی",
+    "wrong": "چیزی درست نیست؟",
+    "askCorrection": "درخواست اصلاح به منابع انسانی",
+    "correctionOpen": "درخواست اصلاحتان پیش منابع انسانی است.",
+    "addToCorrection": "افزودن به درخواست",
+    "correctionHint": "بنویسید چه چیزی در پرونده‌تان اشتباه است و درستش چیست. منابع انسانی آن را در کارهایش می‌بیند.",
+    "whatToFix": "چه چیزی باید اصلاح شود؟",
+    "whatToFixPlaceholder": "مثلاً تاریخ تولدم ۲۱ بهمن ۱۳۷۱ است.",
+    "send": "فرستادن",
+    "correctionSent": "درخواست به منابع انسانی رسید",
+    "contacts": "راه‌های تماس داخلی",
+    "documents": "مدارک من",
+    "missing": "بارگذاری نشده",
+    "uploaded": "مدرک به پرونده‌تان اضافه شد",
+    "uploadOne": "بارگذاری {{name}}",
+    "open": "دیدن {{name}}",
+    "see": "دیدن",
+    "sending": "در حال ارسال…"
+  },
+  "meSettings": {
+    "today": "امروز",
+    "earlier": "قبل‌تر",
+    "look": "ظاهر",
+    "account": "حساب",
+    "login": "ورود و رمز عبور"
   }
 }

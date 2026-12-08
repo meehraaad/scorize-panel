@@ -1,15 +1,19 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { Avatar } from '@/components/ui/Avatar';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ProgressBar } from '@/components/ui/Progress';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { useUser } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
+import { PHONE_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
 import { TaskItems } from '../components/PersonOverview';
+import { Facts } from '../components/Facts';
+import { dayOf, monthsBetween } from '../format';
 import { firstDayOf } from '../pay/api';
-import { myOverviewQuery, mySummaryQuery } from '../profileApi';
+import { myOverviewQuery, mySummaryQuery, type OverviewWork } from '../profileApi';
 import type { MySummary } from './api';
 import { MeTabs } from './MeTabs';
 
@@ -25,9 +29,12 @@ export default function ThisMonthPage() {
     myOverviewQuery({ period: 'week', includeTasks: true }),
   );
   const open = (overview.task_items ?? []).filter((item) => !item.done).slice(0, 5);
+  // Phones (artboard «من · موبایل»): the score in a ring and «اطلاعات کاری» under the tasks.
+  const phone = useMediaQuery(PHONE_QUERY);
   return (
     <div className="flex flex-col gap-4 lg:gap-5">
       <Hero
+        phone={phone}
         summary={summary}
         tasks={overview.tasks}
         hours={overview.attendance?.worked_hours ?? null}
@@ -55,6 +62,7 @@ export default function ThisMonthPage() {
               <TaskItems items={open} />
             )}
           </SectionCard>
+          {phone && <WorkCard work={overview.work} />}
         </div>
       </div>
     </div>
@@ -62,10 +70,12 @@ export default function ThisMonthPage() {
 }
 
 function Hero({
+  phone,
   summary,
   tasks,
   hours,
 }: {
+  phone: boolean;
   summary: MySummary;
   tasks: { open: number; overdue: number };
   hours: number | null;
@@ -83,36 +93,43 @@ function Hero({
       aria-labelledby="me-hello"
       className="flex flex-col gap-5 rounded-card-sm bg-surface p-5 shadow-panel lg:rounded-card lg:px-8 lg:py-7"
     >
-      <div className="flex flex-col gap-1">
-        <h1 id="me-hello" className="m-0 text-title font-extrabold">
-          {t('me.hello', { name: first })}
-        </h1>
-        <p className="m-0 text-small text-text-2">
-          {t('me.daysLeft', { month, count: summary.days_left, n: f.number(summary.days_left) })}
-        </p>
-      </div>
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:gap-10">
+      <div className="flex items-center gap-3.5">
+        {phone && <Avatar name={first || '?'} size="xl" tone="primary" />}
         <div className="flex flex-col gap-1">
-          <p className="m-0 flex items-baseline gap-2">
-            <span className="text-[56px] leading-none font-extrabold text-primary-text tabular-nums">
-              {summary.score === null ? '—' : f.number(Math.round(summary.score))}
-            </span>
-            <span className="text-small text-text-2">{t('me.ofHundred')}</span>
+          <h1 id="me-hello" className="m-0 text-title font-extrabold">
+            {t('me.hello', { name: first })}
+          </h1>
+          <p className="m-0 text-small text-text-2">
+            {t('me.daysLeft', { month, count: summary.days_left, n: f.number(summary.days_left) })}
           </p>
+        </div>
+      </div>
+      <div className="flex flex-col gap-5 max-sm:items-center max-sm:text-center lg:flex-row lg:items-center lg:gap-10">
+        {phone && <ScoreRing score={summary.score} />}
+        <div className="flex flex-col gap-1 max-sm:items-center">
+          {!phone && (
+            <p className="m-0 flex items-baseline gap-2">
+              <span className="text-[56px] leading-none font-extrabold text-primary-text tabular-nums">
+                {summary.score === null ? '—' : f.number(Math.round(summary.score))}
+              </span>
+              <span className="text-small text-text-2">{t('me.ofHundred')}</span>
+            </p>
+          )}
           <p className="m-0 text-caption text-text-2">
             {summary.score === null ? t('me.noScore') : t('me.soFar')}
             {summary.measured_at && ` · ${f.dateShort(summary.measured_at)}`}
           </p>
           {summary.estimate !== null && summary.estimate !== 0 && (
-            <p className="m-0 mt-2 text-[15px]">
+            <p className="m-0 mt-2 text-[15px] max-sm:text-[19px] max-sm:leading-relaxed max-sm:font-bold">
               {t(summary.estimate > 0 ? 'me.ifReward' : 'me.ifPenalty', {
                 amount: toman(summary.estimate),
               })}
             </p>
           )}
         </div>
-        <dl className="m-0 grid flex-1 grid-cols-3 gap-x-6 gap-y-4">
+        <dl className="m-0 grid w-full flex-1 grid-cols-3 gap-2 sm:gap-x-6 sm:gap-y-4">
           <Stat
+            phone={phone}
             label={t('me.goals')}
             value={t('me.goalsOf', {
               n: f.number(summary.goals.reached),
@@ -120,17 +137,22 @@ function Hero({
             })}
           />
           <Stat
+            phone={phone}
             label={t('me.openTasks')}
             value={f.number(tasks.open)}
             note={tasks.overdue > 0 ? t('me.behind', { n: f.number(tasks.overdue) }) : undefined}
           />
           {hours !== null && (
-            <Stat label={t('me.weekHours')} value={t('profile.hours', { n: f.number(hours) })} />
+            <Stat
+              phone={phone}
+              label={t('me.weekHours')}
+              value={t('profile.hours', { n: f.number(hours) })}
+            />
           )}
         </dl>
       </div>
       {lift && (
-        <p className="m-0 rounded-2xl bg-tint px-4 py-3 text-[14px] font-medium">
+        <p className="m-0 rounded-2xl bg-tint px-4 py-3 text-[14px] font-medium max-sm:text-center">
           {t(lift.direction === 'lower' ? 'me.raiseLower' : 'me.raiseHigher', {
             n: f.number(lift.needed),
             unit: lift.unit,
@@ -143,15 +165,129 @@ function Hero({
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: string; note?: string | undefined }) {
+function Stat({
+  phone,
+  label,
+  value,
+  note,
+}: {
+  phone: boolean;
+  label: string;
+  value: string;
+  note?: string | undefined;
+}) {
   return (
-    <div className="flex flex-col gap-1">
-      <dt className="text-caption text-text-2">{label}</dt>
-      <dd className="m-0 text-[22px] leading-tight font-extrabold tabular-nums">
+    <div className="flex flex-col gap-1 max-sm:flex-col-reverse max-sm:items-center max-sm:gap-0.5 max-sm:rounded-xl max-sm:bg-canvas max-sm:px-1.5 max-sm:py-2.5">
+      <dt className="text-caption text-text-2 max-sm:text-[11px]">
+        {label}
+        {phone && note && <span className="font-semibold text-urgent">{` · ${note}`}</span>}
+      </dt>
+      <dd className="m-0 text-[22px] leading-tight font-extrabold tabular-nums max-sm:text-[17px]">
         {value}
-        {note && <span className="ms-2 text-caption font-semibold text-urgent">{note}</span>}
+        {!phone && note && (
+          <span className="ms-2 text-caption font-semibold text-urgent">{note}</span>
+        )}
       </dd>
     </div>
+  );
+}
+
+/** On phones (artboard «من · موبایل»): the score in a ring, out of 100. */
+function ScoreRing({ score }: { score: number | null }) {
+  const { t } = useTranslation('hr');
+  const f = useFormat();
+  const round = score === null ? null : Math.round(score);
+  const length = 2 * Math.PI * 52;
+  const filled = round === null ? 0 : (Math.min(Math.max(round, 0), 100) / 100) * length;
+  return (
+    <div className="relative size-[150px]">
+      <svg
+        viewBox="0 0 120 120"
+        className="size-full"
+        role="img"
+        aria-label={round === null ? t('me.noScore') : t('me.scoreOf', { n: f.number(round) })}
+      >
+        <circle cx="60" cy="60" r="52" fill="none" strokeWidth="10" className="stroke-tint" />
+        {round !== null && round > 0 && (
+          <circle
+            cx="60"
+            cy="60"
+            r="52"
+            fill="none"
+            strokeWidth="10"
+            strokeLinecap="round"
+            strokeDasharray={`${String(filled)} ${String(length)}`}
+            transform="rotate(-90 60 60)"
+            className="stroke-primary"
+          />
+        )}
+      </svg>
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 flex flex-col items-center justify-center"
+      >
+        <span className="text-[46px] leading-none font-extrabold tabular-nums">
+          {round === null ? '—' : f.number(round)}
+        </span>
+        <span className="mt-1 text-caption text-text-2">{t('me.ofHundred')}</span>
+      </div>
+    </div>
+  );
+}
+
+/** On phones: «اطلاعات کاری» (contract, manager, extension, tenure) and the way to «اطلاعات من». */
+function WorkCard({ work }: { work: OverviewWork }) {
+  const { t } = useTranslation('hr');
+  const f = useFormat();
+  const current = work.contract;
+  const contract = current
+    ? current.end
+      ? t('me.contractUntil', {
+          kind: t(`contract.${current.kind}`),
+          day: f.dayMonth(dayOf(current.end)),
+        })
+      : t(`contract.${current.kind}`)
+    : t('summary.noContract');
+  const months = work.entry_date ? monthsBetween(work.entry_date, null) : null;
+  const tenure =
+    months === null
+      ? ''
+      : months < 1
+        ? t('summary.newHere')
+        : [
+            months >= 12 &&
+              t('summary.years', {
+                count: Math.floor(months / 12),
+                n: f.number(Math.floor(months / 12)),
+              }),
+            months % 12 > 0 &&
+              t('summary.months', { count: months % 12, n: f.number(months % 12) }),
+          ]
+            .filter(Boolean)
+            .join(t('summary.and'));
+  return (
+    <SectionCard
+      id="me-work-card"
+      title={t('me.workCard')}
+      end={
+        <Link to="/me/info" className="text-sm font-semibold text-primary-text">
+          {t('me.allInfo')}
+        </Link>
+      }
+    >
+      <Facts
+        label={t('me.workCard')}
+        rows={[
+          [t('summary.contract'), contract],
+          [t('summary.manager'), work.manager?.name ?? ''],
+          [
+            t('info.office_extension'),
+            work.office_extension ? <bdi dir="ltr">{f.digits(work.office_extension)}</bdi> : '',
+          ],
+          [t('summary.tenure'), tenure],
+        ]}
+      />
+    </SectionCard>
   );
 }
 

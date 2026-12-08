@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { toCalendar } from '@/lib/calendar';
 import type { DisputeStatus, Kpi, PayMonth, ResultDetail, SlipLine } from '../pay/api';
+import { myInfoQuery, type MyInfo } from '../profileApi';
 
 /**
  * «من»: a staff member's own KPIs and pay, open to anyone with an active staff file. Django:
@@ -108,6 +109,16 @@ export function useObject() {
       api<MyMonth>('/hr/v1/me/disputes/', { method: 'POST', body }),
     // HR's «نتیجه‌ها» lists objections (the same person may be HR).
     onSuccess: () => client.invalidateQueries({ queryKey: ['hr', 'pay'] }),
+  });
+}
+
+/** «درخواست اصلاح به منابع انسانی»: one HR task per person that collects each ask. */
+export function useCorrection() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (text: string) =>
+      api<MyInfo>('/hr/v1/me/correction/', { method: 'POST', body: { text } }),
+    onSuccess: (info) => client.setQueryData(myInfoQuery.queryKey, info),
   });
 }
 

@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import type { ChangePreview } from '@/features/hr/calc/changeApi';
 import type { CalcExtras, CalcMonthRow } from '@/features/hr/calc/model';
 import type { MyMonth } from '@/features/hr/me/api';
+import type { MyInfo } from '@/features/hr/profileApi';
 import type {
   Dispute,
   Kpi,
@@ -1152,6 +1153,37 @@ export const hrPayHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
+  // «اطلاعات من» (lang `api/hr/v1/myinfo.py`): the IBAN's last four only.
+  http.get(`${API}/me/info/`, () => {
+    if (!staffAllowed()) return forbidden();
+    return HttpResponse.json(myInfo);
+  }),
+  http.post(`${API}/me/documents/`, async ({ request }) => {
+    if (!staffAllowed()) return forbidden();
+    const body = await request.formData();
+    const kept = body.get('kept');
+    const slot = myInfo.documents.find((row) => row.name === kept);
+    if (!slot || !(body.get('file') instanceof File))
+      return HttpResponse.json({ kept: ['نامعتبر'] }, { status: 400 });
+    if (slot.uploaded)
+      return HttpResponse.json(
+        { detail: 'This document is already in your file.', code: 'uploaded' },
+        { status: 409 },
+      );
+    Object.assign(slot, {
+      uploaded: true,
+      url: '/media/support-staff/mock.pdf',
+      at: new Date().toISOString(),
+    });
+    return HttpResponse.json(myInfo, { status: 201 });
+  }),
+  http.post(`${API}/me/correction/`, async ({ request }) => {
+    if (!staffAllowed()) return forbidden();
+    const body = (await request.json()) as { text?: string };
+    if (!body.text?.trim()) return HttpResponse.json({ text: ['خالی است'] }, { status: 400 });
+    myInfo.correction_open = true;
+    return HttpResponse.json(myInfo, { status: 201 });
+  }),
   http.get(`${API}/me/summary/`, () => {
     if (!staffAllowed()) return forbidden();
     return HttpResponse.json(mySummary());
@@ -1865,6 +1897,26 @@ const MY_TASKS = [
   { id: 902, text: 'ارسال پیش‌فاکتور آلمان', due: new Date().toISOString(), done: false },
   { id: 903, text: 'جلسه‌ی تیم', due: new Date().toISOString(), done: true },
 ];
+
+/** «اطلاعات من» (lang `me/info/`): kept across requests so an upload or a request shows. */
+const myInfo: MyInfo = {
+  name: 'مریم کریمی',
+  birth_date: '1993-02-10',
+  internal_email: 'maryam@in.scorize.com',
+  personal: {
+    iban_end: '4821',
+    bank_name: 'سامان',
+    emergency_name: 'زهرا کریمی',
+    emergency_relation: 'مادر',
+  },
+  documents: [
+    { name: 'قرارداد امضاشده', uploaded: true, url: '/media/support-staff/contract.pdf', at: null },
+    { name: 'کارت ملی', uploaded: true, url: '/media/support-staff/card.pdf', at: null },
+    { name: 'مدرک تحصیلی', uploaded: false, url: null, at: null },
+    { name: 'گواهی سوء پیشینه', uploaded: false, url: null, at: null },
+  ],
+  correction_open: false,
+};
 
 /** «این ماه» without a password (lang `me/summary/`). */
 function mySummary() {

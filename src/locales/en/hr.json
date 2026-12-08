@@ -1196,7 +1196,7 @@
     "days_other": "{{n}} days",
     "lateAbsentNote": "{{late}} late · {{absent}} absent",
     "settingsTitle": "Notifications and settings",
-    "moreSettings": "More settings (theme and language)",
+    "moreSettings": "More settings",
     "dispute": {
       "title": "A number isn't right?",
       "rule": "Each month, for {{n}} days after it is shown, you can object to a number.",
@@ -1214,7 +1214,10 @@
       "perUnitMoney": "Each more {{unit}} up to the target adds about {{points}} points and {{amount}} in reward.",
       "oneMore": "unit"
     },
-    "rewardsCuts": "Rewards and deductions"
+    "rewardsCuts": "Rewards and deductions",
+    "workCard": "Work details",
+    "allInfo": "All my details",
+    "contractUntil": "{{kind}} · until {{day}}"
   },
   "onboarding": {
     "title": "Personal details form",
@@ -2084,5 +2087,38 @@
     "months": "{{from}} to {{to}}",
     "fromMonth": "From {{from}}",
     "replaces": "In place of the group’s"
+  },
+  "meInfo": {
+    "contract": "Your contract",
+    "kindLeft_one": "{{kind}} · {{n}} day left",
+    "kindLeft_other": "{{kind}} · {{n}} days left",
+    "contractFile": "Contract file",
+    "through": "How far through the contract",
+    "work": "Work",
+    "personal": "Personal",
+    "wrong": "Something wrong?",
+    "askCorrection": "Ask HR to correct it",
+    "correctionOpen": "Your correction request is with HR.",
+    "addToCorrection": "Add to the request",
+    "correctionHint": "Write what is wrong in your file and what it should say. HR sees it in their tasks.",
+    "whatToFix": "What should be corrected?",
+    "whatToFixPlaceholder": "For example, my birth date is 10 February 1993.",
+    "send": "Send",
+    "correctionSent": "HR has your request",
+    "contacts": "Internal contacts",
+    "documents": "My documents",
+    "missing": "Not uploaded",
+    "uploaded": "The document is in your file",
+    "uploadOne": "Upload {{name}}",
+    "open": "Open {{name}}",
+    "see": "Open",
+    "sending": "Sending…"
+  },
+  "meSettings": {
+    "today": "Today",
+    "earlier": "Earlier",
+    "look": "Appearance",
+    "account": "Account",
+    "login": "Login and password"
   }
 }

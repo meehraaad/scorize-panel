@@ -487,7 +487,9 @@
     "month": "This month",
     "work": "Work and attendance",
     "info": "My details",
-    "settings": "Notifications and settings"
+    "settings": "Notifications and settings",
+    "payShort": "Payslips",
+    "settingsShort": "Notifications"
   },
   "passwordGate": {
     "card": "Enter your password",
