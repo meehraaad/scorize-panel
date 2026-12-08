@@ -30,8 +30,8 @@ function useRefresh({ key }: SourcesEndpoint) {
 export function useAddSource(endpoint: SourcesEndpoint) {
   const refresh = useRefresh(endpoint);
   return useMutation({
-    mutationFn: (name: string) =>
-      api<LeadSourceRow>(`${endpoint.base}/`, { method: 'POST', body: { name } }),
+    mutationFn: (body: { name: string; parent?: string }) =>
+      api<LeadSourceRow>(`${endpoint.base}/`, { method: 'POST', body }),
     onSuccess: refresh,
   });
 }
@@ -39,8 +39,16 @@ export function useAddSource(endpoint: SourcesEndpoint) {
 export function useEditSource(endpoint: SourcesEndpoint) {
   const refresh = useRefresh(endpoint);
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: number; name?: string; active?: boolean }) =>
-      api<LeadSourceRow>(`${endpoint.base}/${String(id)}/`, { method: 'PATCH', body }),
+    mutationFn: ({
+      id,
+      ...body
+    }: {
+      id: number;
+      name?: string;
+      active?: boolean;
+      /** Its category's code; `''` puts it at the top. */
+      parent?: string;
+    }) => api<LeadSourceRow>(`${endpoint.base}/${String(id)}/`, { method: 'PATCH', body }),
     onSuccess: refresh,
   });
 }
@@ -62,5 +70,18 @@ export function useRenameSystemSource(endpoint: SourcesEndpoint) {
     mutationFn: ({ code, name }: { code: string; name: string }) =>
       api<LeadSourceRow>(`${endpoint.base}/system/${code}/`, { method: 'PATCH', body: { name } }),
     onSuccess: refresh,
+  });
+}
+
+/**
+ * A sales manager puts leads under another source (`c<id>`, an active team source), or back under
+ * the system source their cause names (`''`). Only the source changes: stage and seller stay.
+ */
+export function useMoveLeadsSource() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { ids: number[]; source: string }) =>
+      api<{ moved: number }>('/sales/v1/manager/leads/source/', { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['sales'] }),
   });
 }

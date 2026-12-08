@@ -25,6 +25,21 @@ export interface LeadSourceRow {
   leads?: number;
   /** A system source's default name, when Django sends it; null for a team source. */
   default?: string | null;
+  /** A sub-source's category: a system source's code or a top-level team source's `c<id>`. */
+  parent?: string | null;
+}
+
+/**
+ * The sources in list order with their sub-sources right under them (`depth` 1): each system
+ * source, then each team source at the top. A sub-source whose category is gone stays at the top.
+ */
+export function sourceTree<T extends LeadSourceRow>(rows: readonly T[]) {
+  const codes = new Set(rows.map((row) => row.code));
+  const top = rows.filter((row) => !row.parent || !codes.has(row.parent));
+  return top.flatMap((row) => [
+    { row, depth: 0 },
+    ...rows.filter((child) => child.parent === row.code).map((child) => ({ row: child, depth: 1 })),
+  ]);
 }
 
 /**

@@ -105,7 +105,7 @@
     "reset": "Default name restored.",
     "error": "Couldn't save. Try again.",
     "own": "Team sources",
-    "ownHint": "Made by the marketing team or the sales manager; picked when uploading a CSV.",
+    "ownHint": "Made by the marketing team or the sales manager; picked when uploading a CSV. A source can sit under a category, a system source or a team source; a category's filter shows its sub-sources' leads too.",
     "empty": "No sources yet.",
     "system": "System sources",
     "systemHint": "The site makes these leads itself. They can be renamed, but not deleted, and keep the same leads.",
@@ -121,6 +121,12 @@
     "archivedDone": "Leads use this source, so it was archived.",
     "active": "Active",
     "activeHint": "Can be picked when uploading a CSV.",
-    "archivedHint": "Stays on earlier leads, but can't be picked any more."
+    "archivedHint": "Stays on earlier leads, but can't be picked any more.",
+    "category": "Category",
+    "categoryOf": "Category of source {{name}}",
+    "noCategory": "No category",
+    "under": "Under {{name}}",
+    "isCategory": "Category",
+    "subSources": "Sub-sources: {{names}}"
   }
 }

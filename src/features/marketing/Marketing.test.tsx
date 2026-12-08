@@ -52,13 +52,13 @@ describe('marketing panel', () => {
     await user.type(within(added).getByRole('textbox', { name: 'نام منبع' }), 'تلگرام');
     await user.click(within(added).getByRole('button', { name: 'افزودن' }));
     const own = screen.getByRole('region', { name: 'منبع‌های تیم' });
-    expect(await within(own).findByText('تلگرام')).toBeInTheDocument();
+    expect(await within(own).findByText('تلگرام', { selector: 'span' })).toBeInTheDocument();
     expect(await toasts().findByText('منبع اضافه شد.')).toBeInTheDocument();
 
     // Unused: deleted. Used: archived instead. Each asks once first.
     await user.click(within(own).getByRole('button', { name: 'حذف منبع تلگرام' }));
     await user.click(within(own).getByRole('button', { name: 'حذف منبع تلگرام: بله، حذف' }));
-    await waitFor(() => expect(within(own).queryByText('تلگرام')).toBeNull());
+    await waitFor(() => expect(within(own).queryByText('تلگرام', { selector: 'span' })).toBeNull());
     await user.click(within(own).getByRole('button', { name: 'بایگانی منبع اینستاگرام' }));
     await user.click(
       within(own).getByRole('button', { name: 'بایگانی منبع اینستاگرام: بله، بایگانی' }),

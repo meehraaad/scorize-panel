@@ -311,7 +311,11 @@
       "removeTag": "Remove a tag",
       "tag": "Tag",
       "addTagDone": "Tag added to the selected customers.",
-      "removeTagDone": "Tag removed from the selected customers."
+      "removeTagDone": "Tag removed from the selected customers.",
+      "source": "Change source",
+      "sourceTo": "New source",
+      "ownSource": "Their own system source",
+      "sourceDone": "Source changed for {{n}} leads."
     },
     "pager": "Showing {{shown}} of {{total}} leads",
     "empty": "No leads match these filters.",
@@ -342,7 +346,8 @@
       "addNew": "Add as a new lead",
       "noName": "No name",
       "other": "{{seller}}'s customer"
-    }
+    },
+    "subSource": "— {{name}}"
   },
   "board": {
     "title": "Sales board",

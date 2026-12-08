@@ -35,6 +35,8 @@ interface Stored {
   name: string;
   active: boolean;
   leads: number;
+  /** Its category's code, '' at the top. */
+  parent?: string;
 }
 
 const fresh = () => ({
@@ -47,8 +49,12 @@ const fresh = () => ({
 });
 let state = fresh();
 
+/** The last move of leads to a source, for the tests to read. */
+export let lastMove: { ids: number[]; source: string } | null = null;
+
 export function resetLeadSourceMocks() {
   state = fresh();
+  lastMove = null;
 }
 
 /** Same as Django's `tag_key`, enough for the tests: spaces, ي/ك, half-space. */
@@ -68,6 +74,7 @@ const custom = (source: Stored, counts: boolean): LeadSourceRow => ({
   name: source.name,
   system: false,
   active: source.active,
+  parent: source.parent || null,
   default: null,
   ...(counts && { leads: source.leads }),
 });
@@ -79,6 +86,7 @@ const rows = (counts: boolean): LeadSourceRow[] => [
     name: state.renamed[code] ?? SYSTEM_NAMES[code] ?? code,
     system: true,
     active: true,
+    parent: null,
     default: SYSTEM_NAMES[code] ?? code,
     ...(counts && { leads: 0 }),
   })),
@@ -102,14 +110,28 @@ const taken = (name: string, except?: number, exceptCode?: string) =>
   ) || state.sources.some((source) => source.id !== except && keyOf(source.name) === keyOf(name));
 const nameError = () => HttpResponse.json({ name: ['منبعی با همین نام هست.'] }, { status: 400 });
 
+/** Django's `check_parent`: a system source, or a team source at the top; one level only. */
+const categoryOk = (parent: string, self?: Stored) => {
+  if (!parent) return true;
+  const code = self && `c${String(self.id)}`;
+  if (code && state.sources.some((item) => item.parent === code)) return false;
+  if (parent in SYSTEM_NAMES) return true;
+  return state.sources.some(
+    (item) => `c${String(item.id)}` === parent && !item.parent && item !== self,
+  );
+};
+const parentError = () =>
+  HttpResponse.json({ parent: ['یک دسته از فهرست انتخاب کنید.'] }, { status: 400 });
+
 /** The views that keep sources, served to marketing and to the sales manager alike. */
 const keepingHandlers = (base: string, allowed: () => boolean) => [
   http.get(`${base}/`, () => (allowed() ? HttpResponse.json(rows(true)) : forbidden())),
   http.post(`${base}/`, async ({ request }) => {
     if (!allowed()) return forbidden();
-    const { name = '' } = (await request.json()) as { name?: string };
+    const { name = '', parent = '' } = (await request.json()) as { name?: string; parent?: string };
     if (!name.trim() || taken(name)) return nameError();
-    const source = { id: state.next++, name: name.trim(), active: true, leads: 0 };
+    if (!categoryOk(parent)) return parentError();
+    const source = { id: state.next++, name: name.trim(), active: true, leads: 0, parent };
     state.sources.push(source);
     return HttpResponse.json(custom(source, true), { status: 201 });
   }),
@@ -117,7 +139,11 @@ const keepingHandlers = (base: string, allowed: () => boolean) => [
     if (!allowed()) return forbidden();
     const source = state.sources.find((item) => item.id === Number(params.id));
     if (!source) return notFound();
-    const body = (await request.json()) as { name?: string; active?: boolean };
+    const body = (await request.json()) as { name?: string; active?: boolean; parent?: string };
+    if (body.parent !== undefined) {
+      if (!categoryOk(body.parent, source)) return parentError();
+      source.parent = body.parent;
+    }
     if (body.name !== undefined) {
       if (!body.name.trim() || taken(body.name, source.id)) return nameError();
       source.name = body.name.trim();
@@ -159,6 +185,15 @@ export const leadSourceHandlers = [
   ),
   ...keepingHandlers(`${MARKETING}/sources`, marketer),
   ...keepingHandlers(`${SALES}/manager/sources`, salesManager),
+  // A manager puts leads under another source (Django `ManagerMoveSourceView`).
+  http.post(`${SALES}/manager/leads/source/`, async ({ request }) => {
+    if (!salesManager()) return forbidden();
+    const { ids = [], source = '' } = (await request.json()) as { ids?: number[]; source?: string };
+    if (source && !state.sources.some((item) => item.active && `c${String(item.id)}` === source))
+      return HttpResponse.json({ source: ['یک منبع از فهرست انتخاب کنید.'] }, { status: 400 });
+    lastMove = { ids, source };
+    return HttpResponse.json({ moved: ids.length });
+  }),
   http.post(`${MARKETING}/leads/import/preview/`, async ({ request }) => {
     if (!marketer()) return forbidden();
     const file = (await request.formData()).get('file');

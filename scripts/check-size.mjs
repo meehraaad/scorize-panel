@@ -157,9 +157,10 @@ import { gzipSync } from 'node:zlib';
 // one «افزودن» bubble, month arrows). CI measured 213.7 (2026-12-08).
 // JS 214.0: the executive manager's «گزارش» tab and route; the page and its query load in their own
 // chunks (the route's loader imports the query). 213.6 locally, CI (Node 24) measured ~0.3 more (2026-12-08).
-// JS 214.4: the sales manager's «منبع‌های لید» settings route, its query and the assign page's
-// sources query, +0.6 KB on test's 213.6; the editor and its hooks load with the page (2026-12-08).
-const BUDGET_KB = { js: 214.4, css: 27.4 };
+// JS 214.6: the sales manager's «منبع‌های لید» settings route, its query and the assign page's
+// sources query, +0.7 KB on test's 213.6 locally, with CI's Node 24 margin; the editor, its hooks and
+// the leads page's move-to-source action load with their pages (2026-12-08).
+const BUDGET_KB = { js: 214.6, css: 27.4 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

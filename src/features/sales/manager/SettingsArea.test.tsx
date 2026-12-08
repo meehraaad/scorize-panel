@@ -122,7 +122,32 @@ describe('the settings area (round 3)', () => {
     await user.type(within(added).getByRole('textbox', { name: 'نام منبع' }), 'وبینار پاییز');
     await user.click(within(added).getByRole('button', { name: 'افزودن' }));
     const own = screen.getByRole('region', { name: 'منبع‌های تیم' });
-    expect(await within(own).findByText('وبینار پاییز')).toBeInTheDocument();
+    expect(await within(own).findByText('وبینار پاییز', { selector: 'span' })).toBeInTheDocument();
+  });
+
+  it('puts a source under a category, and the filter lists it there', async () => {
+    const user = userEvent.setup();
+    loginAs(REZA);
+    renderApp('/sales/manager/settings/sources');
+    const added = await screen.findByRole('region', { name: 'منبع تازه' });
+    await user.type(within(added).getByRole('textbox', { name: 'نام منبع' }), 'ارزیابی رایگان');
+    await user.selectOptions(within(added).getByRole('combobox', { name: 'دسته' }), 'campaign');
+    await user.click(within(added).getByRole('button', { name: 'افزودن' }));
+    const own = screen.getByRole('region', { name: 'منبع‌های تیم' });
+    expect(await within(own).findByText('زیرِ کمپین و وبینار')).toBeInTheDocument();
+    const system = screen.getByRole('region', { name: 'منبع‌های سیستمی' });
+    expect(await within(system).findByText('زیرمجموعه‌ها: ارزیابی رایگان')).toBeInTheDocument();
+
+    // Under a team source, then back to the top.
+    const category = within(own).getByRole('combobox', { name: 'دستهٔ منبع ارزیابی رایگان' });
+    await user.selectOptions(category, 'c1');
+    expect(await within(own).findByText('زیرِ اینستاگرام')).toBeInTheDocument();
+    expect(within(own).getByText('دسته')).toBeInTheDocument();
+    await user.selectOptions(
+      within(own).getByRole('combobox', { name: 'دستهٔ منبع ارزیابی رایگان' }),
+      '',
+    );
+    await waitFor(() => expect(within(own).queryByText('زیرِ اینستاگرام')).toBeNull());
   });
 
   it('reaches the bookings from the consultation types and back', async () => {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
+import { SelectField } from '@/components/ui/Choices';
 import { Chip } from '@/components/ui/Chip';
 import { ConfirmIconButton } from '@/components/ui/ConfirmIconButton';
 import { SectionCard } from '@/components/ui/SectionCard';
@@ -8,7 +9,7 @@ import { Switch } from '@/components/ui/Switch';
 import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api/client';
 import { useFormat } from '@/lib/i18n/useFormat';
-import { renamedSource, type LeadSourceRow, type SystemSource } from '@/lib/leads/api';
+import { renamedSource, sourceTree, type LeadSourceRow, type SystemSource } from '@/lib/leads/api';
 import {
   useAddSource,
   useDeleteSource,
@@ -26,10 +27,36 @@ const nameErrorOf = (error: unknown) =>
 
 const tidy = (name: string) => name.trim().split(/\s+/).join(' ');
 
+/** The name a source shows: a system source's own (renamed, else the panel's). */
+function useSourceName() {
+  const { t } = useTranslation('leads');
+  return (source: LeadSourceRow) =>
+    source.system
+      ? (renamedSource([source], source.code) ??
+        t(`source.${source.code as SystemSource}`, { defaultValue: source.name }))
+      : source.name;
+}
+
+/**
+ * What a team source can sit under: «no category», a system source, or a team source at the top
+ * (never itself). One level only, so a source with sub-sources gets no choice.
+ */
+function useCategories(sources: readonly LeadSourceRow[]) {
+  const { t } = useTranslation('leads');
+  const nameOf = useSourceName();
+  return (self?: LeadSourceRow) => [
+    { value: '', label: t('editor.noCategory') },
+    ...sources
+      .filter((source) => !source.parent && source.active && source.code !== self?.code)
+      .map((source) => ({ value: source.code, label: nameOf(source) })),
+  ];
+}
+
 /**
  * Keeping lead sources, for the marketing team's «لیدها» and the sales manager's settings: a new
- * source, the team's own (rename, archive, delete) and the system's (rename only; a renamed one
- * can go back to its default name). Needs the `leads` namespace.
+ * source, the team's own (rename, put under a category, archive, delete) and the system's (rename
+ * only; a renamed one can go back to its default name). A category is a system source or a team
+ * source at the top; its sub-sources sit one level under it. Needs the `leads` namespace.
  */
 export function LeadSourcesEditor({
   endpoint,
@@ -39,11 +66,14 @@ export function LeadSourcesEditor({
   sources: readonly LeadSourceRow[];
 }) {
   const { t } = useTranslation('leads');
-  const own = sources.filter((source) => !source.system);
+  const nameOf = useSourceName();
+  // Team sources in tree order: a team category's sub-sources right under it.
+  const own = sourceTree(sources).filter(({ row }) => !row.system);
   const system = sources.filter((source) => source.system);
+  const childrenOf = (code: string) => sources.filter((source) => source.parent === code);
   return (
     <>
-      <NewSource endpoint={endpoint} />
+      <NewSource endpoint={endpoint} sources={sources} />
       <SectionCard
         id="own-sources"
         variant="panel"
@@ -54,8 +84,16 @@ export function LeadSourcesEditor({
           <p className="m-0 text-body leading-7 text-text-2">{t('editor.empty')}</p>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
-            {own.map((source) => (
-              <SourceRow key={source.code} source={source} endpoint={endpoint} />
+            {own.map(({ row, depth }) => (
+              <SourceRow
+                key={row.code}
+                source={row}
+                sources={sources}
+                nested={depth > 0}
+                parentName={nameOf(sources.find((item) => item.code === row.parent) ?? row)}
+                hasChildren={childrenOf(row.code).length > 0}
+                endpoint={endpoint}
+              />
             ))}
           </ul>
         )}
@@ -68,7 +106,12 @@ export function LeadSourcesEditor({
       >
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {system.map((source) => (
-            <SystemRow key={source.code} source={source} endpoint={endpoint} />
+            <SystemRow
+              key={source.code}
+              source={source}
+              subSources={childrenOf(source.code)}
+              endpoint={endpoint}
+            />
           ))}
         </ul>
       </SectionCard>
@@ -76,16 +119,25 @@ export function LeadSourcesEditor({
   );
 }
 
-function NewSource({ endpoint }: { endpoint: SourcesEndpoint }) {
+function NewSource({
+  endpoint,
+  sources,
+}: {
+  endpoint: SourcesEndpoint;
+  sources: readonly LeadSourceRow[];
+}) {
   const { t } = useTranslation('leads');
   const add = useAddSource(endpoint);
+  const categories = useCategories(sources)();
   const [name, setName] = useState('');
+  const [parent, setParent] = useState('');
   const [error, setError] = useState<string | null>(null);
   const submit = () => {
     if (!name.trim()) return;
-    add.mutate(tidy(name), {
+    add.mutate(parent ? { name: tidy(name), parent } : { name: tidy(name) }, {
       onSuccess: () => {
         setName('');
+        setParent('');
         setError(null);
         toast.success(t('editor.added'));
       },
@@ -113,6 +165,13 @@ function NewSource({ endpoint }: { endpoint: SourcesEndpoint }) {
             setError(null);
           }}
           error={error ?? undefined}
+        />
+        <SelectField
+          label={t('editor.category')}
+          hideLabel
+          value={parent}
+          onChange={setParent}
+          options={categories}
         />
         <Button type="submit" disabled={!name.trim() || add.isPending}>
           {t('editor.add')}
@@ -168,7 +227,15 @@ function NameField({
   );
 }
 
-function SystemRow({ source, endpoint }: { source: LeadSourceRow; endpoint: SourcesEndpoint }) {
+function SystemRow({
+  source,
+  subSources,
+  endpoint,
+}: {
+  source: LeadSourceRow;
+  subSources: readonly LeadSourceRow[];
+  endpoint: SourcesEndpoint;
+}) {
   const { t } = useTranslation('leads');
   const f = useFormat();
   const rename = useRenameSystemSource(endpoint);
@@ -224,12 +291,33 @@ function SystemRow({ source, endpoint }: { source: LeadSourceRow; endpoint: Sour
       {renamed && (
         <p className="m-0 text-caption text-text-2">{t('editor.defaultWas', { name: standard })}</p>
       )}
+      {subSources.length > 0 && (
+        <p className="m-0 text-caption text-text-2">
+          {t('editor.subSources', { names: subSources.map((item) => item.name).join('، ') })}
+        </p>
+      )}
     </li>
   );
 }
 
-function SourceRow({ source, endpoint }: { source: LeadSourceRow; endpoint: SourcesEndpoint }) {
+function SourceRow({
+  source,
+  sources,
+  nested,
+  parentName,
+  hasChildren,
+  endpoint,
+}: {
+  source: LeadSourceRow;
+  sources: readonly LeadSourceRow[];
+  /** Under a team category, drawn indented below it. */
+  nested: boolean;
+  parentName: string;
+  hasChildren: boolean;
+  endpoint: SourcesEndpoint;
+}) {
   const { t } = useTranslation('leads');
+  const categories = useCategories(sources)(source);
   const f = useFormat();
   const edit = useEditSource(endpoint);
   const remove = useDeleteSource(endpoint);
@@ -237,7 +325,7 @@ function SourceRow({ source, endpoint }: { source: LeadSourceRow; endpoint: Sour
   const id = source.id ?? 0;
   const used = (source.leads ?? 0) > 0;
 
-  const change = (body: { name?: string; active?: boolean }) =>
+  const change = (body: { name?: string; active?: boolean; parent?: string }) =>
     edit.mutate(
       { id, ...body },
       {
@@ -254,10 +342,22 @@ function SourceRow({ source, endpoint }: { source: LeadSourceRow; endpoint: Sour
     );
 
   return (
-    <li className="flex flex-col gap-3 rounded-2xl p-4 shadow-[inset_0_0_0_1px_var(--line-2)]">
+    <li
+      className={`flex flex-col gap-3 rounded-2xl p-4 shadow-[inset_0_0_0_1px_var(--line-2)] ${nested ? 'ms-6' : ''}`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2">
           <span className="text-lead font-semibold">{source.name}</span>
+          {source.parent && (
+            <Chip tone="neutral" small>
+              {t('editor.under', { name: parentName })}
+            </Chip>
+          )}
+          {hasChildren && (
+            <Chip tone="neutral" small>
+              {t('editor.isCategory')}
+            </Chip>
+          )}
           {!source.active && (
             <Chip tone="neutral" small>
               {t('editor.archived')}
@@ -276,6 +376,16 @@ function SourceRow({ source, endpoint }: { source: LeadSourceRow; endpoint: Sour
           error={error}
           onEdit={() => setError(null)}
         />
+        {!hasChildren && (
+          <SelectField
+            label={t('editor.categoryOf', { name: source.name })}
+            hideLabel
+            value={source.parent ?? ''}
+            disabled={edit.isPending}
+            onChange={(parent) => change({ parent })}
+            options={categories}
+          />
+        )}
         <ConfirmIconButton
           aria-label={t(used ? 'editor.archive' : 'editor.delete', { name: source.name })}
           action={used ? 'archive' : 'delete'}
