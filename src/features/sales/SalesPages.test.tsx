@@ -164,6 +164,51 @@ describe('sales panel, seller pages', () => {
     expect(screen.queryByRole('combobox', { name: 'نوع مشاوره' })).not.toBeInTheDocument();
   });
 
+  it('leads: a source narrows by its sub-source («ارزیابی رایگان»)', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get('/api/sales/v1/leads/details/', ({ request }) =>
+        HttpResponse.json({
+          results:
+            new URL(request.url).searchParams.get('source') === 'campaign'
+              ? [
+                  { text: 'ارزیابی رایگان', count: 3 },
+                  { text: 'وبینار کانادا', count: 2 },
+                ]
+              : [],
+        }),
+      ),
+    );
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.includes('/api/sales/v1/leads/?')) asked.push(request.url);
+    });
+    const user = userEvent.setup();
+    renderApp('/sales/leads');
+    const source = await screen.findByRole('combobox', { name: 'منبع' });
+    expect(screen.queryByRole('combobox', { name: 'زیرمنبع' })).not.toBeInTheDocument();
+
+    await user.selectOptions(source, 'campaign');
+    const detail = await screen.findByRole('combobox', { name: 'زیرمنبع' });
+    expect(
+      within(detail)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['همه‌ی زیرمنبع‌ها', 'ارزیابی رایگان (۳)', 'وبینار کانادا (۲)']);
+    await user.selectOptions(detail, 'ارزیابی رایگان');
+    await waitFor(() =>
+      expect(
+        asked.some((url) => new URL(url).searchParams.get('detail') === 'ارزیابی رایگان'),
+      ).toBe(true),
+    );
+
+    // Another source starts without one.
+    await user.selectOptions(source, 'call_request');
+    await waitFor(() =>
+      expect(screen.queryByRole('combobox', { name: 'زیرمنبع' })).not.toBeInTheDocument(),
+    );
+    server.events.removeAllListeners('request:start');
+  });
+
   it("leads: the customer's number opens the call log", async () => {
     const user = userEvent.setup();
     renderApp('/sales/leads');
