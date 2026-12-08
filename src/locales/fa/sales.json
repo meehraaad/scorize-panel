@@ -266,6 +266,9 @@
     "searchPlaceholder": "نام، شماره یا ایمیل",
     "source": "منبع",
     "allSources": "همه‌ی منابع",
+    "detail": "زیرمنبع",
+    "allDetails": "همه‌ی زیرمنبع‌ها",
+    "detailOption": "{{name}} ({{n}})",
     "band": "امتیاز",
     "allBands": "همه",
     "bandOption": {

@@ -266,6 +266,9 @@
     "searchPlaceholder": "Name, phone or email",
     "source": "Source",
     "allSources": "All sources",
+    "detail": "Sub-source",
+    "allDetails": "All sub-sources",
+    "detailOption": "{{name}} ({{n}})",
     "band": "Score",
     "allBands": "All",
     "bandOption": {
