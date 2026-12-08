@@ -165,7 +165,9 @@ import { gzipSync } from 'node:zlib';
 // with their pages (2026-12-08).
 // CSS 27.6: the staff profile and «من» brought to the canvas (gradient avatar, segmented tabs, score
 // ring, the KPI card grid); CI measured 27.5 (2026-12-08).
-const BUDGET_KB = { js: 214.9, css: 27.6 };
+// JS 215.0: the leads page's sub-source filter («ارزیابی رایگان», #281) merged with the sources
+// settings route; CI (Node 24) measured just over 214.9 on main (2026-12-08).
+const BUDGET_KB = { js: 215.0, css: 27.6 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
