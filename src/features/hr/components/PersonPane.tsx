@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Avatar } from '@/components/ui/Avatar';
@@ -8,6 +8,7 @@ import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterTabs } from '@/components/ui/Filters';
 import { IconButton } from '@/components/ui/IconButton';
+import { QuerySection } from '@/components/ui/QuerySection';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { fileQuery, isStaffFile, type StaffRow } from '../api';
@@ -46,6 +47,7 @@ export function PersonPane({
   results,
   kpis,
   paid,
+  monthLoad,
   inSheet = false,
 }: {
   row: StaffRow;
@@ -60,11 +62,24 @@ export function PersonPane({
   results: KpiResults | undefined;
   kpis: Map<number, Kpi>;
   paid: boolean;
+  /** The month's results and payroll while they load or after they failed. */
+  monthLoad?: { pending: boolean; error: unknown; retry: () => void };
   /** On a phone the pane is a bottom sheet, which has its own title and close button. */
   inSheet?: boolean;
 }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
+  // Beside the list (not a sheet, which manages its own focus): focus moves into the pane when a
+  // row opens it, Esc closes it, and focus goes back to the row it came from
+  const paneRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (inSheet) return;
+    const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    paneRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (from?.isConnected) from.focus({ preventScroll: true });
+    };
+  }, [inSheet, row.id]);
   const tabs: PaneTab[] = canPay ? ['glance', 'month', 'info'] : ['info'];
   const shown = tabs.includes(tab) ? tab : 'info';
   const monthName = f.month(firstDayOf(month));
@@ -76,7 +91,22 @@ export function PersonPane({
     .join(' · ');
 
   return (
-    <section aria-label={row.name} className="flex flex-col overflow-hidden">
+    <section
+      ref={inSheet ? undefined : paneRef}
+      tabIndex={inSheet ? undefined : -1}
+      aria-label={row.name}
+      onKeyDown={
+        inSheet
+          ? undefined
+          : (event) => {
+              if (event.key === 'Escape' && !event.defaultPrevented) {
+                event.stopPropagation();
+                onClose();
+              }
+            }
+      }
+      className="flex flex-col overflow-hidden outline-none"
+    >
       <div
         className={`flex flex-col gap-4 bg-hero text-on-hero ${inSheet ? 'rounded-2xl p-4' : 'p-5'}`}
       >
@@ -113,6 +143,7 @@ export function PersonPane({
       <div className={`flex flex-col gap-5 ${inSheet ? 'pt-5' : 'p-5'}`}>
         {tabs.length > 1 && (
           <FilterTabs
+            compact={!inSheet}
             label={t('pay.sheet.tabs')}
             value={shown}
             onChange={onTab}
@@ -130,14 +161,20 @@ export function PersonPane({
             <PersonGlance staff={row.id} month={month} />
           </Suspense>
         ) : shown === 'month' ? (
-          <div className="flex flex-col gap-5">
-            {disputes.length > 0 && <Disputes disputes={disputes} readOnly={paid} />}
-            {slip && results ? (
-              <MonthTab slip={slip} row={result} goals={goals} results={results} paid={paid} />
-            ) : (
-              <EmptyState variant="padded">{t('pane.noSlip', { month: monthName })}</EmptyState>
-            )}
-          </div>
+          <QuerySection
+            pending={monthLoad?.pending ?? false}
+            error={monthLoad?.error ?? null}
+            retry={monthLoad?.retry ?? (() => undefined)}
+          >
+            <div className="flex flex-col gap-5">
+              {disputes.length > 0 && <Disputes disputes={disputes} readOnly={paid} />}
+              {slip && results ? (
+                <MonthTab slip={slip} row={result} goals={goals} results={results} paid={paid} />
+              ) : (
+                <EmptyState variant="padded">{t('pane.noSlip', { month: monthName })}</EmptyState>
+              )}
+            </div>
+          </QuerySection>
         ) : (
           <InfoTab row={row} canManage={canManage} />
         )}
@@ -205,7 +242,11 @@ function InfoTab({ row, canManage }: { row: StaffRow; canManage: boolean }) {
       {canManage && (
         <section aria-label={t('pane.history')} className="flex flex-col gap-1">
           <h3 className="m-0 text-[13px] font-semibold text-text-2">{t('pane.history')}</h3>
-          {file.isPending ? (
+          {file.isError ? (
+            <QuerySection pending={false} error={file.error} retry={() => void file.refetch()}>
+              {null}
+            </QuerySection>
+          ) : file.isPending ? (
             <SkeletonRows rows={2} />
           ) : changes.length === 0 ? (
             <p className="m-0 text-[14px] text-text-2">{t('pane.noHistory')}</p>

@@ -37,6 +37,37 @@ export { fieldErrors } from '@/lib/api/fieldErrors';
 export const isPhoneName = (name: string) => /^09\d{9}$/.test(toLatinDigits(name.trim()));
 
 /** The hire still has their form to fill (sent, or back for a fix): the file waits for it. */
+/** Words before a name that are not the name («دکتر سارا احمدی» is Sara). */
+const TITLES = new Set([
+  'دکتر',
+  'دكتر',
+  'مهندس',
+  'آقای',
+  'آقا',
+  'خانم',
+  'سرکار',
+  'جناب',
+  'استاد',
+  'dr',
+  'dr.',
+  'mr',
+  'mr.',
+  'mrs',
+  'mrs.',
+  'ms',
+  'ms.',
+  'eng.',
+]);
+
+/** The name a page calls someone by: the first word that isn't a title; a file still named by its
+ *  phone number keeps it whole. */
+export function firstName(name: string): string {
+  const clean = name.trim();
+  if (!clean || isPhoneName(clean)) return clean;
+  const words = clean.split(/\s+/);
+  return words.find((word) => !TITLES.has(word.toLowerCase())) ?? clean;
+}
+
 export const waitsForForm = (name: string, form: { status: string } | null | undefined) =>
   isPhoneName(name) || form?.status === 'draft' || form?.status === 'returned';
 

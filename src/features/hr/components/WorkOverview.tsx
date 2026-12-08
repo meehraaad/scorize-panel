@@ -164,7 +164,7 @@ export function PeriodBar({
         {period === 'month' && (
           <div className="flex items-center gap-1">
             <IconButton
-              icon="chevronEnd"
+              icon="chevronStart"
               aria-label={t('pay.previous')}
               onClick={() => onShift(shift - 1)}
             />
@@ -172,7 +172,7 @@ export function PeriodBar({
               {f.monthYear(firstDayOf(month))}
             </span>
             <IconButton
-              icon="chevronStart"
+              icon="chevronEnd"
               aria-label={t('pay.next')}
               disabled={shift >= 0}
               onClick={() => onShift(shift + 1)}

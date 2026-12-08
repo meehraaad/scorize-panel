@@ -1,9 +1,19 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { Fragment, Suspense, lazy, useState, type ReactNode } from 'react';
+import {
+  Fragment,
+  Suspense,
+  lazy,
+  startTransition,
+  useDeferredValue,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/components/ui/Avatar';
 import { Card } from '@/components/ui/Card';
+import { QuerySection } from '@/components/ui/QuerySection';
 import { Chip } from '@/components/ui/Chip';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterTabs, SearchField } from '@/components/ui/Filters';
@@ -21,6 +31,7 @@ import { useUser } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { matchesSearch } from '@/lib/text';
 import { DESKTOP_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
+import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import { HR_PERMISSION, PAY_PERMISSION, staffQuery, type StaffRow } from './api';
 import { AttentionList, type Attention } from './components/AttentionList';
 import { OrgChart } from './components/OrgChart';
@@ -79,6 +90,14 @@ export default function StaffPage() {
   const { view, cols, month, shift, filter, team } = params;
   // What is typed shows at once; the address follows (a navigation, which may lag a keystroke)
   const [search, setSearch] = useState(params.search);
+  // The address follows once typing pauses; the list filters on a deferred copy, so typing stays
+  // smooth on a long list
+  const settledSearch = useDebouncedValue(search);
+  const listSearch = useDeferredValue(search);
+  useEffect(() => {
+    if (settledSearch !== params.search) params.set({ q: settledSearch || null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the typed text settles
+  }, [settledSearch]);
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const [adding, setAdding] = useState(false);
   const [composing, setComposing] = useState(false);
@@ -130,7 +149,7 @@ export default function StaffPage() {
       (filter === 'all' || (filter === 'attention' ? needsAttention(row) : row.state === filter)) &&
       (!team || row.team === team) &&
       matchesSearch(
-        search,
+        listSearch,
         row.name,
         row.position?.name ?? '',
         row.personnel_code,
@@ -194,6 +213,14 @@ export default function StaffPage() {
       results={results.data}
       kpis={kpisMap}
       paid={payFinal}
+      monthLoad={{
+        pending: results.isPending || payroll.isPending,
+        error: results.error ?? payroll.error,
+        retry: () => {
+          void results.refetch();
+          void payroll.refetch();
+        },
+      }}
       inSheet={!desktop}
     />
   );
@@ -267,6 +294,18 @@ export default function StaffPage() {
         </Card>
       ) : (
         <>
+          {cols === 'pay' && canPay && (results.isError || payroll.isError) && (
+            <QuerySection
+              pending={false}
+              error={results.error ?? payroll.error}
+              retry={() => {
+                void results.refetch();
+                void payroll.refetch();
+              }}
+            >
+              {null}
+            </QuerySection>
+          )}
           {cols === 'pay' && results.data && payroll.data && (
             <PayrollWorkflowCard
               key={`${String(month.year)}-${String(month.month)}`}
@@ -284,8 +323,8 @@ export default function StaffPage() {
               period={period}
               month={pulseMonth}
               shift={pulseShift}
-              onPeriod={setPeriod}
-              onShift={setPulseShift}
+              onPeriod={(value) => startTransition(() => setPeriod(value))}
+              onShift={(value) => startTransition(() => setPulseShift(value))}
             />
           )}
 
@@ -319,10 +358,7 @@ export default function StaffPage() {
                     label={t('staff.search')}
                     placeholder={t('staff.searchHint')}
                     value={search}
-                    onChange={(value) => {
-                      setSearch(value);
-                      params.set({ q: value || null });
-                    }}
+                    onChange={setSearch}
                   />
                 </div>
                 <FilterTabs
@@ -511,7 +547,7 @@ function PulseCard({
           {period === 'month' && (
             <div className="flex items-center gap-1">
               <IconButton
-                icon="chevronEnd"
+                icon="chevronStart"
                 aria-label={t('pay.previous')}
                 onClick={() => onShift(shift - 1)}
               />
@@ -519,7 +555,7 @@ function PulseCard({
                 {f.monthYear(firstDayOf(month))}
               </span>
               <IconButton
-                icon="chevronStart"
+                icon="chevronEnd"
                 aria-label={t('pay.next')}
                 disabled={shift >= 0}
                 onClick={() => onShift(shift + 1)}

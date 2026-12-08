@@ -62,6 +62,20 @@ describe('query cache kept across a reload of the tab', () => {
     });
   });
 
+  it('never saves HR files, pay or «من» answers', async () => {
+    const marker = 'IR820540102680020817909002';
+    const first = await reload();
+    first.restoreCacheFor(7);
+    first.queryClient.setQueryData(['applicant', 'overview'], { stage: 'applying' });
+    first.queryClient.setQueryData(['hr', 'file', 5], { personal: { iban: marker } });
+    first.queryClient.setQueryData(['hr', 'pay', 'payroll', 1405, 8], { total: marker });
+    first.queryClient.setQueryData(['me', 'onboarding'], { answers: { iban: marker } });
+    vi.advanceTimersByTime(1500);
+    const saved = sessionStorage.getItem('scorize.cache') ?? '';
+    expect(saved).toContain('applying');
+    expect(saved).not.toContain(marker);
+  });
+
   it('never shows one account’s answers to another', async () => {
     const first = await reload();
     first.restoreCacheFor(7);
