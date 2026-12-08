@@ -1059,7 +1059,8 @@
       "choose": "Choose a person",
       "option": "{{name}} · {{team}} · {{n}} services",
       "moveAll": "Move all {{n}} services",
-      "hint": "For leave or someone leaving: hand all their services to others at once."
+      "hint": "For leave or someone leaving: hand all their services to others at once.",
+      "theirs": "{{name}}’s services"
     },
     "team": {
       "sales": "Sales",
@@ -1085,53 +1086,98 @@
       "unowned": "{{n}} services without owner",
       "supervisors": "Supervisor: {{names}}",
       "seller": "Seller: {{name}}",
-      "approved": "Approved {{when}}",
       "allToOne": "All to one person",
       "selectAll": "Select all services of {{name}}",
       "select": "Select {{service}} of {{name}}",
       "wholeCase": "Whole case",
       "quick": "To {{name}}",
-      "someoneElse": "Someone else"
+      "someoneElse": "Someone else",
+      "newBadge": "New · {{state}}",
+      "approvedDays": "{{n}} days since approval",
+      "waiting": "Unowned · {{n}} days"
     },
     "start": {
       "planned": "Services of this contract",
       "ownerOf": "Owner of {{service}}",
-      "ownerOption": "{{name}} · {{n}} services {{suggested}}",
+      "ownerOption": "{{name}} · {{load}} {{suggested}}",
       "suggested": "(suggested)",
       "suggestedChip": "Suggested",
-      "supervisorOption": "{{name}} · {{n}} cases · {{countries}} {{suggested}}",
+      "supervisorOption": "Supervisor: {{name}} · {{load}} {{suggested}}",
       "button": "Start the case and hand over {{n}} services",
-      "ready": "The contract is signed and the prepayment is in; the case is ready to start.",
       "cancel": "Cancel contract",
-      "done": "{{name}}'s case started with {{supervisor}} as supervisor and {{n}} services handed over."
+      "done": "{{name}}'s case started with {{supervisor}} as supervisor and {{n}} services handed over.",
+      "note": {
+        "supervisor": "Services without an owner go to the suggested person.",
+        "signing": "It can’t start until the signed contract is in; you can set the owners now.",
+        "payment": "It can’t start until the prepayment is confirmed; you can set the owners now."
+      }
     },
     "bulk": {
       "label": "Bulk actions",
       "chosen": "{{n}} services of {{cases}} customers chosen",
       "assign": "Hand over to…",
-      "clear": "Clear selection"
+      "clear": "Clear selection",
+      "eachSuggested": "Each to its suggested person"
     },
     "owner": {
       "titleOne": "Owner of {{service}}",
       "titleMany": "Hand over {{n}} services",
       "fromCases": "From {{n}} customers",
-      "eachSuggested": "Each to its suggested owner",
-      "eachSuggestedHint": "The least busy person of that service's team who covers its country",
+      "eachSuggested": "Each service to its suggested person",
+      "eachSuggestedHint": "By domain, team and current load. You see it before saving.",
       "orOne": "Or all to one person",
       "canAll": "Can take all {{n}} services",
-      "canSome": "{{n}} of {{of}} services are in their team",
-      "canNone": "None of these services are in their team",
-      "load": "{{now}} → {{after}} services",
-      "reviewTitle": "Review {{n}} changes",
-      "reviewText": "See every change before saving.",
-      "notTheirTeam": "Outside their team; unchanged",
-      "same": "No change",
-      "removePrevious": "Remove the previous owner from the case",
-      "removePreviousHint": "If the previous owner has no other service in that case, take them off the case's owners.",
-      "save": "Save {{n}} changes",
+      "canSome": "{{n}} of {{of}} services; the rest aren’t in their team",
+      "canNone": "None of them is in their team",
+      "reviewText": "Check before saving.",
+      "notTheirTeam": "Not in their team, stays",
+      "same": "Already the owner",
+      "removePrevious": "Take the previous owner off the case’s supervisors if they have no other service in it",
+      "save": "Save and hand over {{n}} services",
       "back": "Back",
       "doneOne": "{{n}} services handed to {{name}}.",
-      "doneMany": "{{n}} services handed to {{people}} people."
+      "doneMany": "{{n}} services handed to {{people}} people.",
+      "after": "After: {{load}}",
+      "reviewOne": "{{n}} services to {{name}}",
+      "reviewMany": "{{n}} services to {{people}} people",
+      "reviewSkipped": "{{n}} services stay as they are. Check before saving.",
+      "notify": "Tell the new owner (notification and Telegram message)",
+      "followNote": "The new owner joins the case’s supervisors and each service’s conversation goes with it. The case’s other services are untouched."
+    },
+    "tiles": {
+      "unowned": "Unowned services",
+      "oldest": "Longest wait",
+      "busy": "Overloaded people",
+      "ready": "Ready to start",
+      "days": "{{n}} days"
+    },
+    "kind": {
+      "label": "Service kind",
+      "all": "All services"
+    },
+    "load": {
+      "of": "{{n}} of {{cap}}",
+      "noCap": "{{n}} services"
+    },
+    "scope": {
+      "none": "No domains",
+      "everyCountry": "every country",
+      "everyKind": "every service",
+      "item": "{{kinds}} · {{country}}"
+    },
+    "rail": {
+      "title": "Team load",
+      "hint": "Each person’s open services against their capacity.",
+      "hintChosen": "Hand what you chose to one person.",
+      "lead": "Domain lead",
+      "notTheirTeam": "Not in their team",
+      "give": "Give to {{name}}",
+      "giveSome": "Give to {{name}} ({{n}} of {{of}})"
+    },
+    "undo": {
+      "button": "Undo",
+      "done": "Change undone.",
+      "changed": "These services changed again since, or the time ran out; it can’t be undone now."
     }
   }
 }

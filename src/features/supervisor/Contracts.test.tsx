@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
-import '@/test/server';
+import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 
 // The contracts page waits for Django (src/lib/applicant/onServer.ts): switch it on.
@@ -35,7 +35,7 @@ describe('contracts page', () => {
 
     // A new contract, ready to start, with its supervisor suggested.
     const fresh = await card('آرمان صادقی');
-    expect(within(fresh).getByText('آماده‌ی شروع')).toBeInTheDocument();
+    expect(within(fresh).getByText('تازه · آماده‌ی شروع')).toBeInTheDocument();
 
     // A started case whose visas nobody owns yet: one tap gives one to the visa expert.
     const sara = await card('سارا محمدی');
@@ -55,11 +55,16 @@ describe('contracts page', () => {
     const dialog = await screen.findByRole('dialog');
     // The visa expert may own only the visas; the executive team may own them all.
     const negar = within(dialog).getByRole('button', { name: /نگار صادقی/ });
-    expect(negar).toHaveTextContent(/از ۴ خدمت در تیم اوست/);
+    expect(negar).toHaveTextContent(/از ۴ خدمت؛ بقیه در تیمش نیست/);
+    // Each person's load after the change, against their capacity.
+    expect(within(dialog).getByRole('button', { name: /علی نوری/ })).toHaveTextContent(
+      /بعد: .+ از ۲۴/,
+    );
     await user.click(within(dialog).getByRole('button', { name: /علی نوری/ }));
 
-    expect(within(dialog).getByText('بازبینی ۴ تغییر')).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'ذخیره‌ی ۴ تغییر' }));
+    expect(within(dialog).getByText('۴ خدمت به علی نوری')).toBeInTheDocument();
+    expect(within(dialog).getByRole('switch', { name: /به مسئول تازه خبر بده/ })).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'ثبت و سپردن ۴ خدمت' }));
     expect(await toasts().findByText('۴ خدمت به علی نوری سپرده شد.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -139,5 +144,93 @@ describe('contracts page', () => {
       '/executive/customers',
     );
     expect(screen.queryByRole('link', { name: 'بازگشت به قراردادها' })).not.toBeInTheDocument();
+  });
+
+  it('shows the tiles and the team load, and hands the chosen services over from the rail', async () => {
+    const user = userEvent.setup();
+    renderApp('/executive/manager?lane=unowned');
+    const tiles = await screen.findByRole('region', { name: 'خلاصه‌ی قراردادها' });
+    for (const name of ['خدمت بی‌مسئول', 'قدیمی‌ترین انتظار', 'کارشناس پربار', 'آماده‌ی شروع'])
+      expect(within(tiles).getByText(name)).toBeInTheDocument();
+
+    const rail = screen.getByRole('complementary', { name: 'بار تیم' });
+    expect(within(rail).getByText('خدمت‌های باز هر نفر از ظرفیتش.')).toBeInTheDocument();
+    expect(within(rail).getByText(/ویزا · همه‌ی کشورها/)).toBeInTheDocument();
+
+    const sara = await card('سارا محمدی');
+    await user.click(
+      within(sara).getByRole('checkbox', { name: 'انتخاب همه‌ی خدمت‌های سارا محمدی' }),
+    );
+    // The visa expert takes only the visas; the executive team takes them all.
+    expect(
+      within(rail).getByRole('button', { name: /^بسپار به نگار صادقی \(۲ از ۴\)$/ }),
+    ).toBeEnabled();
+    await user.click(within(rail).getByRole('button', { name: 'بسپار به علی نوری' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('۴ خدمت به علی نوری')).toBeInTheDocument();
+  });
+
+  it('narrows to one kind of service from its chip, kept in the address', async () => {
+    const user = userEvent.setup();
+    const router = renderApp('/executive/manager?lane=unowned');
+    const kinds = await screen.findByRole('group', { name: 'نوع خدمت' });
+    await user.click(within(kinds).getByRole('button', { name: 'ویزا' }));
+    await waitFor(() =>
+      expect(new URLSearchParams(router.state.location.search).get('kind')).toBe('visa'),
+    );
+    const sara = await card('سارا محمدی');
+    await waitFor(() => expect(within(sara).queryByText('پذیرش')).not.toBeInTheDocument());
+    expect(within(sara).getAllByText('ویزا').length).toBeGreaterThan(0);
+  });
+
+  it('tells the new owner when asked and puts the change back from the toast', async () => {
+    const user = userEvent.setup();
+    const bodies: unknown[] = [];
+    const listen = ({ request }: { request: Request }) => {
+      if (request.method === 'POST' && request.url.includes('/services/owners/'))
+        void request
+          .clone()
+          .json()
+          .then((body) => bodies.push(body));
+    };
+    server.events.on('request:start', listen);
+    renderApp('/executive/manager?lane=unowned');
+    const sara = await card('سارا محمدی');
+    await user.click(within(sara).getByRole('button', { name: 'همه به یک نفر' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /علی نوری/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'ثبت و سپردن ۴ خدمت' }));
+    const done = await toasts().findByText('۴ خدمت به علی نوری سپرده شد.');
+    await waitFor(() => expect(bodies[0]).toMatchObject({ notify: true }));
+
+    await user.click(
+      within(done.closest('[role="status"]') ?? document.body).getByRole('button', {
+        name: 'برگرداندن',
+      }),
+    );
+    expect(await toasts().findByText('تغییر برگشت.')).toBeInTheDocument();
+    await waitFor(() => expect(bodies[1]).toMatchObject({ items: expect.any(Array) }));
+    expect(
+      await within(await card('سارا محمدی')).findByText('۲ خدمت بدون مسئول'),
+    ).toBeInTheDocument();
+    server.events.removeListener('request:start', listen);
+  });
+
+  it('keeps a contract waiting for its signature from starting, and says why', async () => {
+    renderApp('/executive/manager?lane=new');
+    const waiting = await card('کیان مرادی');
+    expect(within(waiting).getByText('تازه · منتظر امضا')).toBeInTheDocument();
+    expect(
+      within(waiting).getByText(
+        'تا قرارداد امضاشده نیاید شروع نمی‌شود؛ مسئول‌ها را از حالا بچینید.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(waiting).getByRole('button', { name: /شروع پرونده/ })).toBeDisabled();
+    // Ready ones first.
+    const cards = screen.getAllByRole('article').map((one) => one.getAttribute('aria-labelledby'));
+    const ready = await card('آرمان صادقی');
+    expect(cards.indexOf(ready.getAttribute('aria-labelledby'))).toBeLessThan(
+      cards.indexOf(waiting.getAttribute('aria-labelledby')),
+    );
   });
 });

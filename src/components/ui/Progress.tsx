@@ -9,9 +9,9 @@ interface ProgressBarProps {
   size?: 'sm' | 'md';
   /**
    * `onHero`: light bar on the dark case card; `gold`: on a luxe card; `good`: money paid, things
-   * done; `warn`: too much.
+   * done; `warn`: too much; `caution` / `danger`: nearly full / full on a light card (a load).
    */
-  tone?: 'primary' | 'good' | 'warn' | 'onHero' | 'gold';
+  tone?: 'primary' | 'good' | 'warn' | 'caution' | 'danger' | 'onHero' | 'gold';
   /** Read by screen readers. Without it the bar is decoration next to a visible "3 of 5". */
   label?: string;
   className?: string;
@@ -37,6 +37,8 @@ export function ProgressBar({
     primary: 'bg-primary',
     good: 'bg-good',
     warn: 'bg-hero-current',
+    caution: 'bg-warn',
+    danger: 'bg-danger',
     onHero: 'bg-on-hero',
     gold: GOLD,
   }[tone];

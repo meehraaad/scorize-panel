@@ -5,24 +5,27 @@ import { Button } from '@/components/ui/Button';
 import { Chip } from '@/components/ui/Chip';
 import { Dialog } from '@/components/ui/Dialog';
 import { Icon } from '@/components/ui/Icon';
+import { ProgressBar } from '@/components/ui/Progress';
 import { Switch } from '@/components/ui/Switch';
-import { ApiError } from '@/lib/api/client';
 import { useFormat } from '@/lib/i18n/useFormat';
-import { toast } from '@/lib/toast';
 import {
   mayOwn,
   serviceTitle,
-  useBulkOwners,
   type ContractPerson,
   type ContractService,
   type OwnerChange,
 } from '../api';
+import { loadPct, loadShare, loadText, loadTone } from './load';
+import { useOwnersSaving } from './saving';
 import { kindTone } from './tones';
 
 type Entry = { service: ContractService; caseName: string; caseId: number };
 
 /** Who each service would go to: one person for all (those they may own), or each suggestion. */
 type Plan = { to: number | null }[];
+
+/** Where the dialog opens: the choice of who, or straight on the review (the rail, the bulk bar). */
+export type OwnerStart = { to: 'suggested' } | { to: 'person'; person: number } | null;
 
 /**
  * Chooses the owner of one service or of many (a whole customer, the chosen ones, one person's on
@@ -33,21 +36,24 @@ export function OwnerDialog({
   ids,
   services,
   people,
+  start = null,
   onClose,
   onDone,
 }: {
   ids: readonly number[];
   services: ReadonlyMap<number, Entry>;
   people: ContractPerson[];
+  start?: OwnerStart;
   onClose: () => void;
   onDone: () => void;
 }) {
   const { t } = useTranslation('supervisor');
   const f = useFormat();
-  const bulk = useBulkOwners();
+  const saving = useOwnersSaving();
   const entries = ids.flatMap((id) => services.get(id) ?? []);
-  const [plan, setPlan] = useState<Plan | null>(null);
   const [removePrevious, setRemovePrevious] = useState(false);
+  // The board: tell the new owner, on unless the manager turns it off.
+  const [notify, setNotify] = useState(true);
   const cases = new Set(entries.map((entry) => entry.caseId));
   const byId = new Map(people.map((person) => [person.id, person]));
 
@@ -83,6 +89,11 @@ export function OwnerDialog({
     entries.map((entry) => ({
       to: entry.service.owner ? entry.service.owner.id : entry.service.suggested,
     }));
+  const [plan, setPlan] = useState<Plan | null>(() => {
+    if (start?.to === 'suggested') return suggestions();
+    const person = start?.to === 'person' ? byId.get(start.person) : undefined;
+    return person ? oneFor(person) : null;
+  });
 
   const changes: OwnerChange[] = plan
     ? entries.flatMap((entry, index) => {
@@ -94,45 +105,47 @@ export function OwnerDialog({
     : [];
   const targets = new Set(changes.map((change) => change.owner));
   const onlyTarget = targets.size === 1 ? byId.get([...targets][0] ?? 0) : undefined;
+  const unchanged = entries.length - changes.length;
 
   const save = () =>
-    bulk.mutate(
-      { items: changes, removePrevious },
-      {
-        onSuccess: (result) => {
-          toast.success(
-            onlyTarget
-              ? t('contracts.owner.doneOne', {
-                  n: f.number(result.changed),
-                  name: onlyTarget.name,
-                })
-              : t('contracts.owner.doneMany', {
-                  n: f.number(result.changed),
-                  people: f.number(targets.size),
-                }),
-          );
-          onDone();
-        },
-        onError: (error) =>
-          toast.error(
-            error instanceof ApiError && error.status === 409
-              ? t('services.dialog.closed')
-              : t('saveError'),
-          ),
-      },
+    saving.save(
+      { items: changes, removePrevious, notify },
+      (result) =>
+        onlyTarget
+          ? t('contracts.owner.doneOne', { n: f.number(result.changed), name: onlyTarget.name })
+          : t('contracts.owner.doneMany', {
+              n: f.number(result.changed),
+              people: f.number(targets.size),
+            }),
+      onDone,
     );
 
   return (
     <Dialog
       open
       onClose={onClose}
-      title={plan ? t('contracts.owner.reviewTitle', { n: f.number(changes.length) }) : title}
-      subtitle={plan ? t('contracts.owner.reviewText') : subtitle}
+      title={
+        plan
+          ? onlyTarget
+            ? t('contracts.owner.reviewOne', { n: f.number(changes.length), name: onlyTarget.name })
+            : t('contracts.owner.reviewMany', {
+                n: f.number(changes.length),
+                people: f.number(targets.size),
+              })
+          : title
+      }
+      subtitle={
+        plan
+          ? unchanged
+            ? t('contracts.owner.reviewSkipped', { n: f.number(unchanged) })
+            : t('contracts.owner.reviewText')
+          : subtitle
+      }
       closeLabel={t('close')}
       footer={
         plan ? (
           <div className="flex flex-wrap gap-2">
-            <Button disabled={changes.length === 0 || bulk.isPending} onClick={save}>
+            <Button disabled={changes.length === 0 || saving.pending} onClick={save}>
               {t('contracts.owner.save', { n: f.number(changes.length) })}
             </Button>
             <Button variant="outline" onClick={() => setPlan(null)}>
@@ -184,15 +197,15 @@ export function OwnerDialog({
               );
             })}
           </ul>
-          <div className="rounded-2xl bg-canvas px-4 py-1">
+          <div className="flex flex-col rounded-2xl bg-canvas px-4 py-1">
+            <Switch label={t('contracts.owner.notify')} checked={notify} onChange={setNotify} />
             <Switch
               label={t('contracts.owner.removePrevious')}
-              description={t('contracts.owner.removePreviousHint')}
               checked={removePrevious}
               onChange={setRemovePrevious}
             />
           </div>
-          <p className="m-0 text-small text-text-2">{t('services.dialog.oldSite')}</p>
+          <p className="m-0 text-small text-text-2">{t('contracts.owner.followNote')}</p>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
@@ -258,11 +271,16 @@ export function OwnerDialog({
                               of: f.number(entries.length),
                             })}
                     </span>
+                    <ProgressBar
+                      size="sm"
+                      value={loadPct(person)}
+                      tone={loadTone(loadShare(person))}
+                      className="mt-1"
+                    />
                   </span>
                   <span className="text-label whitespace-nowrap text-text-2">
-                    {t('contracts.owner.load', {
-                      now: f.number(person.services),
-                      after: f.number(after),
+                    {t('contracts.owner.after', {
+                      load: loadText(t, f.number, person, after - person.services),
                     })}
                   </span>
                 </button>
