@@ -98,6 +98,10 @@ export interface CalcExtras {
   objection_days?: number;
 }
 
+/** The penalty cap's refund: a rule line with no rule that gives back what penalties take over the cap. */
+const isRefund = (line: SlipLine) =>
+  (line.kind ?? 'rule') === 'rule' && line.rule === null && line.amount > 0;
+
 export function workOut(data: MyMonth & CalcExtras): Calc {
   const counted = data.kpis.filter((kpi) => !kpi.trial);
   const weights = counted.reduce((sum, kpi) => sum + kpi.weight, 0) || 1;
@@ -122,7 +126,11 @@ export function workOut(data: MyMonth & CalcExtras): Calc {
   const ruleLines = data.lines.filter((line) => (line.kind ?? 'rule') === 'rule');
   const used = new Set<SlipLine>();
   const fromRule = (rule: PayRule & { month_amount?: number | null }): CalcRule => {
-    const line = ruleLines.find((row) => !used.has(row) && row.label === rule.name);
+    // By the rule's id (two rules may share a name); by name only for an answer without ids
+    const line = ruleLines.find(
+      (row) =>
+        !used.has(row) && (row.rule === undefined ? row.label === rule.name : row.rule === rule.id),
+    );
     if (line) used.add(line);
     return {
       key: `rule-${String(rule.id)}`,
@@ -141,7 +149,8 @@ export function workOut(data: MyMonth & CalcExtras): Calc {
     .map((line, index) => ({
       key: `line-${String(index)}`,
       name: line.label,
-      effect: line.amount < 0 ? 'penalty' : 'reward',
+      // The cap's refund sits with the penalties it lowers
+      effect: line.amount < 0 || isRefund(line) ? 'penalty' : 'reward',
       rule: null,
       amount: line.amount,
       detail: line.detail,
@@ -158,9 +167,12 @@ export function workOut(data: MyMonth & CalcExtras): Calc {
   if (data.slip) {
     const slip = data.slip;
     const paidLines = [...ruleLines, ...handBefore].filter((line) => !line.trial);
-    // `+ 0` turns −0 (no penalty) into 0, which would print as «−۰»
+    // The penalty cap gives back what penalties take over it: a rule line with no rule. It lowers the penalties
+    // (as Django's `deductions_total` does), it isn't a reward. `+ 0` turns −0 into 0, which would print «−۰»
     const minus =
-      -paidLines.filter((line) => line.amount < 0).reduce((s, l) => s + l.amount, 0) + 0;
+      -paidLines
+        .filter((line) => line.amount < 0 || isRefund(line))
+        .reduce((s, l) => s + l.amount, 0) + 0;
     const plus = slip.gross - slip.base + minus;
     totals = {
       base: slip.base,

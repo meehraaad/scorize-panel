@@ -278,6 +278,7 @@ function linesOf(month: PayMonth, person: Person, score: number | null): SlipLin
         amount: rule.effect === 'penalty' ? -amount : amount,
         detail: String(value),
         trial: rule.trial,
+        rule: rule.id,
       });
   }
   const penalties = -lines.reduce(
@@ -292,6 +293,7 @@ function linesOf(month: PayMonth, person: Person, score: number | null): SlipLin
       amount: penalties - limit,
       detail: `${String(cap)}%`,
       trial: false,
+      rule: null,
     });
   }
   return lines;

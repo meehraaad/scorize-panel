@@ -225,6 +225,8 @@ export interface SlipLine {
   amount: number;
   detail: string;
   trial: boolean;
+  /** The rule the line came from (null: by hand, or the penalty cap's refund; absent in older answers). */
+  rule?: number | null;
 }
 
 export interface Slip {
