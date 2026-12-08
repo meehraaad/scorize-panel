@@ -182,6 +182,8 @@ const PAGES: PageCase[] = [
   // The executive panel's management (the retired supervisor panel's manager pages).
   ...[
     '/executive/manager',
+    '/executive/manager/report',
+    '/executive/manager/report?view=compare',
     '/executive/manager/cases',
     '/executive/manager/team',
     '/executive/manager/move',

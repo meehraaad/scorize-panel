@@ -155,7 +155,9 @@ import { gzipSync } from 'node:zlib';
 // whole-width tab track and its strings; the pages stay lazy. 213.2 / 27.2+ locally (2026-12-08).
 // JS 213.8: phase 8 audit fixes (slip lines matched to rules by id, the cap refund with penalties,
 // one «افزودن» bubble, month arrows). CI measured 213.7 (2026-12-08).
-const BUDGET_KB = { js: 213.8, css: 27.4 };
+// JS 214.0: the executive manager's «گزارش» tab and route; the page and its query load in their own
+// chunks (the route's loader imports the query). 213.6 locally, CI (Node 24) measured ~0.3 more (2026-12-08).
+const BUDGET_KB = { js: 214.0, css: 27.4 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
