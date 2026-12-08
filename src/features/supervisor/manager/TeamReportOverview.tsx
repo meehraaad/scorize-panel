@@ -14,7 +14,7 @@ import { useSetCapacity } from '../api/teamReportMutations';
 import { CountryTable, MissedDeadlines } from '../components/ReportMain';
 import { IdleCases } from '../components/ReportSide';
 import { useDuration } from '../components/useDuration';
-import { managerPath, teamCasesPath } from '../paths';
+import { contractsLanePath, teamCasesPath } from '../paths';
 
 /** A stage held longer than this (median days) is a bottleneck. */
 const SLOW_STAGE_DAYS = 14;
@@ -68,7 +68,7 @@ function Alerts({ data }: { data: TeamReportData }) {
             key: 'unowned' as const,
             value: alerts.unowned_services,
             icon: 'userPlus' as const,
-            to: `${managerPath()}?lane=unowned`,
+            to: contractsLanePath('unowned'),
           },
         ]),
     { key: 'waiting', value: alerts.waiting_over_day, icon: 'chat', to: TICKETS },

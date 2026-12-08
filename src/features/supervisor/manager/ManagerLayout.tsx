@@ -8,15 +8,20 @@ import { useUser } from '@/lib/auth/session';
 import { ASSIGN_PERMISSION } from '../api/handoffs';
 import { managerPath, type ManagerSection } from '../paths';
 
-const SECTIONS: readonly { id: ManagerSection; services?: true }[] = [
+/**
+ * The board's five first (قراردادها · تیم · سرپرست‌ها و دامنه‌ها · وضعیت خدمت‌ها · تنظیم خدمت‌ها),
+ * then the report and moving cases. «پرونده‌های تیم» is «قراردادها» `?supervisor=` now; its tab
+ * stays only while that page is off.
+ */
+const SECTIONS: readonly { id: ManagerSection; services?: true; oldCases?: true }[] = [
   { id: 'new' },
-  { id: 'report' },
-  { id: 'cases' },
+  { id: 'cases', oldCases: true },
   { id: 'team' },
-  { id: 'move' },
-  { id: 'services', services: true },
   { id: 'scopes', services: true },
+  { id: 'services', services: true },
   { id: 'kinds', services: true },
+  { id: 'report' },
+  { id: 'move' },
 ];
 
 /**
@@ -32,9 +37,11 @@ export default function ManagerLayout() {
   const mail = ON_SERVER.mailServers && hasPermission(user, MAILBOXES_PERMISSION);
   const sections: ManagerSection[] = [
     ...(assigns
-      ? SECTIONS.filter((section) => !section.services || ON_SERVER.clientServices).map(
-          (section) => section.id,
-        )
+      ? SECTIONS.filter(
+          (section) =>
+            (!section.services || ON_SERVER.clientServices) &&
+            (!section.oldCases || !ON_SERVER.contractsPage),
+        ).map((section) => section.id)
       : []),
     ...(mail ? (['mail'] as const) : []),
   ];

@@ -10,7 +10,7 @@ import { SkeletonRows } from '@/components/ui/Skeleton';
 import { StatGrid, type Stat } from '@/components/ui/StatGrid';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { managerTeamQuery, type TeamPerson } from '../api';
-import { managerPath, teamCasesPath } from '../paths';
+import { contractsLanePath, teamCasesPath } from '../paths';
 import { MoveDialog } from './MoveDialog';
 
 /**
@@ -62,7 +62,10 @@ export default function TeamPage() {
                 </Link>
               )}
               {(data.totals.unowned_services ?? 0) > 0 && (
-                <Link to={managerPath()} className="text-primary-text hover:underline">
+                <Link
+                  to={contractsLanePath('unowned')}
+                  className="text-primary-text hover:underline"
+                >
                   {t('manager.team.openUnowned')}
                 </Link>
               )}

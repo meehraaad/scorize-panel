@@ -1,3 +1,5 @@
+import { ON_SERVER } from '@/lib/applicant/onServer';
+
 /**
  * Router paths of the supervisor panel's pages. The panel lives at /supervisor
  * (src/panels/supervisor); features can't import panels, so the root is repeated here.
@@ -39,6 +41,20 @@ export const casesPath = (stage?: string, bot?: 'on' | 'off') => {
   return `${SUPERVISOR_ROOT}/files${search ? `?${search}` : ''}`;
 };
 
-/** The manager's list of every case, optionally one supervisor's (`none`: nobody's). */
+/**
+ * The manager's cases, optionally one supervisor's (`none`: the started cases with nobody): on
+ * «قراردادها» (`?supervisor=`), which replaced «پرونده‌های تیم»; the old page while it is off.
+ */
 export const teamCasesPath = (supervisor?: number | 'none') =>
-  `${managerPath('cases')}${supervisor === undefined ? '' : `?supervisor=${String(supervisor)}`}`;
+  `${managerPath(ON_SERVER.contractsPage ? 'new' : 'cases')}${supervisor === undefined ? '' : `?supervisor=${String(supervisor)}`}`;
+
+/** «قراردادها» on one lane (`unowned`: the started cases with a service nobody owns). */
+export const contractsLanePath = (lane: 'new' | 'unowned' | 'active') =>
+  `${managerPath()}?lane=${lane}`;
+
+/**
+ * A customer's work desk in the executive panel (`/executive/customers/<user>/desk`); features
+ * can't import panels, so the address is repeated here. `from`: the page to go back to.
+ */
+export const customerDeskPath = (user: number, from?: string) =>
+  `/executive/customers/${String(user)}/desk${from ? `?${new URLSearchParams({ from }).toString()}` : ''}`;

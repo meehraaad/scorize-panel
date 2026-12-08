@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/lib/i18n';
@@ -73,5 +73,71 @@ describe('contracts page', () => {
     );
     await user.click(within(fresh).getByRole('button', { name: /شروع پرونده و سپردن/ }));
     expect(await toasts().findByText(/پرونده‌ی آرمان صادقی با سوپروایزری/)).toBeInTheDocument();
+  });
+
+  it('keeps every filter in the address: reload, typing and the supervisor', async () => {
+    const user = userEvent.setup();
+    const router = renderApp('/executive/manager?search=سارا&page=2&view=people');
+    // A reload keeps what was in the address.
+    const box = await screen.findByRole('searchbox', {
+      name: 'جستجوی نام مشتری یا شماره‌ی پرونده',
+    });
+    expect(box).toHaveValue('سارا');
+
+    await user.clear(box);
+    await user.type(box, 'آرمان');
+    await waitFor(() =>
+      expect(new URLSearchParams(router.state.location.search).get('search')).toBe('آرمان'),
+    );
+    // A new filter starts again from page 1, and the other filters stay.
+    const params = () => new URLSearchParams(router.state.location.search);
+    expect(params().get('page')).toBeNull();
+    expect(params().get('view')).toBe('people');
+
+    await user.clear(box);
+    await waitFor(() => expect(params().get('search')).toBeNull());
+    await user.selectOptions(screen.getByRole('combobox', { name: 'سرپرست' }), '7');
+    expect(params().get('supervisor')).toBe('7');
+    expect(await card('سارا محمدی')).toBeInTheDocument();
+    // «بدون سرپرست»: started cases only, never a new contract.
+    await user.selectOptions(screen.getByRole('combobox', { name: 'سرپرست' }), 'none');
+    expect(params().get('supervisor')).toBe('none');
+    await waitFor(() =>
+      expect(screen.queryByRole('article', { name: 'سارا محمدی' })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('article', { name: 'آرمان صادقی' })).not.toBeInTheDocument();
+  });
+
+  it("moves every one of a person's services, not only this page's", async () => {
+    const user = userEvent.setup();
+    renderApp('/executive/manager?owner=7');
+    const all = await screen.findByRole('button', { name: /^انتقال همه‌ی .+ خدمت$/ });
+    await user.click(all);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const bar = screen.getByRole('region', { name: 'کار گروهی' });
+    expect(bar).toHaveTextContent(/خدمت از .+ مشتری انتخاب شده/);
+  });
+
+  it("opens a customer's desk and comes back to the same filtered list", async () => {
+    const user = userEvent.setup();
+    const router = renderApp('/executive/manager?lane=unowned&supervisor=7');
+    const sara = await card('سارا محمدی');
+    const link = within(sara).getByRole('link', { name: 'سارا محمدی' });
+    expect(link.getAttribute('href')).toMatch(/^\/executive\/customers\/\d+\/desk\?from=/);
+    await user.click(link);
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/\/desk/));
+    const back = await screen.findByRole('link', { name: 'بازگشت به قراردادها' });
+    expect(back).toHaveAttribute('href', '/executive/manager?lane=unowned&supervisor=7');
+    await user.click(back);
+    await waitFor(() => expect(router.state.location.search).toBe('?lane=unowned&supervisor=7'));
+  });
+
+  it('goes back only to the manager section, never to another address', async () => {
+    renderApp('/executive/customers/51240/desk/124000?from=https://example.com/executive/manager');
+    expect(await screen.findByRole('link', { name: 'فهرست مشتری‌ها' })).toHaveAttribute(
+      'href',
+      '/executive/customers',
+    );
+    expect(screen.queryByRole('link', { name: 'بازگشت به قراردادها' })).not.toBeInTheDocument();
   });
 });

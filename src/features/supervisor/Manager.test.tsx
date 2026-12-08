@@ -13,7 +13,6 @@ const loginAs = (id: number) => {
   localStorage.setItem('scorize.mock.session', String(id));
 };
 const sections = () => screen.getByRole('navigation', { name: 'بخش‌های مدیریت اجرایی' });
-const table = () => screen.getByRole('table');
 
 describe('supervisor manager section', () => {
   beforeEach(async () => {
@@ -34,29 +33,46 @@ describe('supervisor manager section', () => {
     expect(within(summary).getByText('پرونده‌های بدون سرپرست')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'دیدن پرونده‌های بدون سرپرست' })).toBeInTheDocument();
 
+    // «پرونده‌های تیم» is «قراردادها» with the person's filter now.
     await user.click(screen.getByRole('link', { name: 'علی نوری' }));
-    expect(await screen.findByRole('heading', { name: 'پرونده‌های تیم', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'قراردادها', level: 1 })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/executive/manager');
     expect(router.state.location.search).toBe('?supervisor=11');
-    expect(screen.getByLabelText('سرپرست')).toHaveValue('11');
-    expect(await within(table()).findByRole('link', { name: 'محمد کریمی' })).toBeInTheDocument();
-    expect(within(table()).queryByRole('link', { name: 'سارا محمدی' })).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'سرپرست' })).toHaveValue('11');
   });
 
-  it('lists every case with its supervisors, and the ones nobody supervises', async () => {
-    const user = userEvent.setup();
+  it("puts the tabs in the board's order, without «پرونده‌های تیم»", async () => {
     loginAs(MARYAM);
-    renderApp('/executive/manager/cases');
-    await screen.findByRole('heading', { name: 'پرونده‌های تیم', level: 1 });
-    expect(within(table()).getByRole('columnheader', { name: 'سرپرست' })).toBeInTheDocument();
-    const sara = within(table()).getByRole('link', { name: 'سارا محمدی' }).closest('tr');
-    expect(sara).toHaveTextContent('مریم کاظمی');
+    renderApp('/executive/manager/team');
+    await screen.findByRole('heading', { name: 'تیم', level: 1 });
+    expect(
+      within(sections())
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual([
+      'قراردادها',
+      'تیم',
+      'سرپرست‌ها و دامنه‌ها',
+      'وضعیت خدمت‌ها',
+      'تنظیم خدمت‌ها',
+      'گزارش',
+      'انتقال پرونده‌ها',
+      'ایمیل‌ها',
+    ]);
+  });
 
-    await user.selectOptions(screen.getByLabelText('سرپرست'), 'none');
-    await waitFor(() =>
-      expect(within(table()).queryByRole('link', { name: 'سارا محمدی' })).not.toBeInTheDocument(),
-    );
-    expect(within(table()).getByText('بدون سرپرست')).toBeInTheDocument();
-    expect(within(table()).getByRole('link', { name: 'علی نوری' })).toBeInTheDocument();
+  it('the old «پرونده‌های تیم» address opens «قراردادها», with its person or none', async () => {
+    loginAs(MARYAM);
+    const router = renderApp('/executive/manager/cases?supervisor=none');
+    expect(await screen.findByRole('heading', { name: 'قراردادها', level: 1 })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/executive/manager');
+    expect(router.state.location.search).toBe('?supervisor=none');
+    expect(router.state.historyAction).toBe('REPLACE');
+    expect(screen.getByRole('combobox', { name: 'سرپرست' })).toHaveValue('none');
+
+    const plain = renderApp('/executive/manager/cases?supervisor=x');
+    await waitFor(() => expect(plain.state.location.pathname).toBe('/executive/manager'));
+    expect(plain.state.location.search).toBe('');
   });
 
   it("moves all of one person's open cases from the team page", async () => {
@@ -77,27 +93,6 @@ describe('supervisor manager section', () => {
     ).toBeVisible();
   });
 
-  it("gives one person's chosen cases to someone else from their list", async () => {
-    const user = userEvent.setup();
-    loginAs(MARYAM);
-    renderApp('/executive/manager/cases?supervisor=7');
-    const sara = await within(await screen.findByRole('table')).findByRole('link', {
-      name: 'سارا محمدی',
-    });
-    expect(screen.queryByRole('button', { name: 'سپردن به دیگری' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('checkbox', { name: 'انتخاب سارا محمدی' }));
-    await user.click(screen.getByRole('button', { name: 'سپردن به دیگری' }));
-    const dialog = await screen.findByRole('dialog', { name: 'انتقال پرونده‌های مریم کاظمی' });
-    expect(within(dialog).getByText(/۱ پرونده‌ی انتخاب‌شده/)).toBeVisible();
-    await user.selectOptions(within(dialog).getByLabelText('سپردن به'), '11');
-    await user.click(within(dialog).getByRole('button', { name: 'انتقال پرونده‌ها' }));
-    // Her admission services there went along.
-    expect(
-      await toasts().findByText(/^۱ پرونده و [۱-۹] خدمت به علی نوری سپرده شد\.$/),
-    ).toBeVisible();
-    await waitFor(() => expect(sara).not.toBeInTheDocument());
-  });
-
   it('opens a move from the move page', async () => {
     const user = userEvent.setup();
     loginAs(MARYAM);
@@ -106,7 +101,7 @@ describe('supervisor manager section', () => {
     await user.selectOptions(screen.getByLabelText('پرونده‌های چه کسی؟'), '11');
     expect(screen.getByRole('link', { name: 'انتخاب چند پرونده' })).toHaveAttribute(
       'href',
-      '/executive/manager/cases?supervisor=11',
+      '/executive/manager?supervisor=11',
     );
     await user.click(screen.getByRole('button', { name: /^انتقال همه‌ی .+ پرونده‌ی فعال$/ }));
     expect(
@@ -124,8 +119,8 @@ describe('supervisor manager section', () => {
   it("moved from the supervisor panel: the old addresses open the executive panel's tab", async () => {
     loginAs(MARYAM);
     const router = renderApp('/supervisor/manager/cases?supervisor=11');
-    expect(await screen.findByRole('heading', { name: 'پرونده‌های تیم', level: 1 })).toBeVisible();
-    expect(router.state.location.pathname).toBe('/executive/manager/cases');
+    expect(await screen.findByRole('heading', { name: 'قراردادها', level: 1 })).toBeVisible();
+    expect(router.state.location.pathname).toBe('/executive/manager');
     expect(router.state.location.search).toBe('?supervisor=11');
     expect(within(sections()).getByRole('link', { name: 'ایمیل‌ها' })).toBeInTheDocument();
   });

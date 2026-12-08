@@ -39,7 +39,7 @@ function suggest(team: string | null, country: string | null) {
 function rows(): ContractRow[] | Response {
   const started = startedCases();
   if (started instanceof Response) return started;
-  const fresh: ContractRow[] = pendingHandoffs().map(({ contract, row }) => {
+  const fresh: ContractRow[] = pendingHandoffs().map(({ contract, customer, row }) => {
     const planned: PlannedService[] = row.features.flatMap((kind) =>
       row.countries.map((country) => ({
         kind,
@@ -51,6 +51,7 @@ function rows(): ContractRow[] | Response {
     );
     return {
       case: contract.case,
+      user: customer,
       name: row.name,
       file_number: null,
       lane: 'new',
@@ -83,13 +84,18 @@ function rows(): ContractRow[] | Response {
       });
     return {
       case: data.id,
+      user: data.user,
       name: data.name,
       file_number: data.file_number,
       lane: open.some((service) => !service.owner) ? 'unowned' : 'active',
       countries: data.contract.countries,
       features: [],
       amount: null,
-      supervisors: data.supervisors.map((name, index) => ({ id: index + 1, name })),
+      // A supervisor on the staff list keeps their id (the «سرپرست» filter); others get a made-up one.
+      supervisors: data.supervisors.map((name, index) => ({
+        id: SERVICE_STAFF.find((person) => person.name === name)?.id ?? 900 + index,
+        name,
+      })),
       handoff: null,
       services: open,
       planned: null,
@@ -121,11 +127,20 @@ export const contractsHandlers = [
     const lane = url.searchParams.get('lane');
     const search = (url.searchParams.get('search') ?? '').trim();
     const owner = Number(url.searchParams.get('owner')) || null;
+    const supervisor = url.searchParams.get('supervisor');
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
-    const searched = all.filter(
+    // As Django: `none` is the started cases with nobody (a new contract has none until it starts).
+    const supervised = (row: ContractRow) =>
+      supervisor === 'none'
+        ? row.lane !== 'new' && row.supervisors.length === 0
+        : !Number(supervisor) || row.supervisors.some((one) => one.id === Number(supervisor));
+    const filtered = all.filter(
       (row) =>
         (!search || row.name.includes(search) || String(row.file_number ?? '') === search) &&
-        (!owner || (row.services ?? []).some((service) => service.owner?.id === owner)),
+        supervised(row),
+    );
+    const searched = filtered.filter(
+      (row) => !owner || (row.services ?? []).some((service) => service.owner?.id === owner),
     );
     const counts = {
       all: searched.length,
@@ -141,6 +156,15 @@ export const contractsHandlers = [
       enabled: true,
       results: listed.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
       people: people(all),
+      // Every service of the person on any page or lane, within the same search and supervisor.
+      owned: owner
+        ? filtered.flatMap((row) =>
+            (row.services ?? [])
+              .filter((service) => service.owner?.id === owner)
+              .map((service) => ({ case: row.case, name: row.name, service })),
+          )
+        : null,
+      owned_truncated: false,
     };
     return HttpResponse.json(body);
   }),

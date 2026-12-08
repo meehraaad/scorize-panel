@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Chip, type ChipTone } from '@/components/ui/Chip';
@@ -20,7 +20,7 @@ import {
   type PlannedService,
 } from '../api';
 import { CancelHandoffDialog } from '../components/CancelHandoffDialog';
-import { casePath } from '../paths';
+import { customerDeskPath } from '../paths';
 import { kindTone } from './tones';
 
 const PAYMENT_TONE: Record<string, ChipTone> = {
@@ -58,6 +58,7 @@ export function ContractCard({
   const unowned = (row.services ?? []).filter((service) => !service.owner).length;
   const titleId = `contract-${String(row.case)}`;
   const isNew = row.lane === 'new';
+  const location = useLocation();
 
   return (
     <article
@@ -80,13 +81,13 @@ export function ContractCard({
         <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id={titleId} className="m-0 text-section font-bold">
-              {isNew ? (
-                row.name
-              ) : (
-                <Link to={casePath(row.case)} className="text-text hover:underline">
-                  {row.name}
-                </Link>
-              )}
+              {/* The customer's desk; its back link returns to this filtered list. */}
+              <Link
+                to={customerDeskPath(row.user, `${location.pathname}${location.search}`)}
+                className="text-text hover:underline"
+              >
+                {row.name}
+              </Link>
             </h2>
             {row.file_number !== null && (
               <span className="text-label text-text-2">

@@ -53,6 +53,8 @@ export interface ContractRow {
   features: string[];
   /** Toman. */
   amount: number | null;
+  /** The customer's user id: their page (`/executive/customers/<user>`). */
+  user: number;
   supervisors: { id: number; name: string }[];
   /** A new contract: its signature and prepayment. */
   handoff: ContractHandoff | null;
@@ -81,12 +83,26 @@ export interface ContractsPage {
   enabled: boolean;
   results: ContractRow[];
   people: ContractPerson[];
+  /** With `owner`: every service of theirs in the filtered cases, on any page (at most 500). */
+  owned: ContractOwned[] | null;
+  owned_truncated: boolean;
 }
+
+/** One of the chosen person's services, from any page. */
+export interface ContractOwned {
+  case: number;
+  name: string;
+  service: ContractService;
+}
+
+/** A supervisor's id, or `none`: started cases without one. */
+export type ContractSupervisor = number | 'none';
 
 export interface ContractsFilter {
   lane: ContractLane | null;
   search: string;
   owner: number | null;
+  supervisor: ContractSupervisor | null;
   page: number;
 }
 
@@ -94,12 +110,20 @@ export interface ContractsFilter {
 export function contractsFilterOf(params: URLSearchParams): ContractsFilter {
   const lane = params.get('lane');
   const owner = Number(params.get('owner'));
+  const supervisor = params.get('supervisor');
+  const supervisorId = Number(supervisor);
   return {
     lane: (CONTRACT_LANES as readonly string[]).includes(lane ?? '')
       ? (lane as ContractLane)
       : null,
     search: params.get('search') ?? '',
     owner: Number.isInteger(owner) && owner > 0 ? owner : null,
+    supervisor:
+      supervisor === 'none'
+        ? 'none'
+        : Number.isInteger(supervisorId) && supervisorId > 0
+          ? supervisorId
+          : null,
     page: Math.max(1, Number(params.get('page')) || 1),
   };
 }
@@ -109,6 +133,7 @@ export const contractsQuery = (filter: ContractsFilter) => {
   if (filter.lane) query.set('lane', filter.lane);
   if (filter.search.trim()) query.set('search', filter.search.trim());
   if (filter.owner) query.set('owner', String(filter.owner));
+  if (filter.supervisor !== null) query.set('supervisor', String(filter.supervisor));
   if (filter.page > 1) query.set('page', String(filter.page));
   const search = query.toString();
   return queryOptions({

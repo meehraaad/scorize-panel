@@ -1,4 +1,4 @@
-import { redirect, type RouteObject } from 'react-router';
+import { redirect, replace, type RouteObject } from 'react-router';
 import {
   botRulesQuery,
   FIRST_MAILBOXES,
@@ -51,6 +51,16 @@ async function assignersOnly() {
   const user = await session();
   if (user && hasPermission(user, ASSIGN_PERMISSION)) return null;
   return redirect(canMail(user) ? managerPath('mail') : EXECUTIVE_HOME);
+}
+
+/**
+ * The old «پرونده‌های تیم» address: «قراردادها» with its person (`?supervisor=<id>|none`), or no
+ * filter. Replaced, so Back doesn't land on it again.
+ */
+function casesMoved({ request }: { request: Request }) {
+  const supervisor = new URL(request.url).searchParams.get('supervisor');
+  const keep = supervisor === 'none' || /^[1-9]\d*$/.test(supervisor ?? '');
+  return replace(`${managerPath()}${keep ? `?supervisor=${supervisor ?? ''}` : ''}`);
 }
 
 /** The mail page, for `mail_server.manage_mailboxes` once Django serves it. */
@@ -113,17 +123,20 @@ export const managerRoute: RouteObject = {
             return null;
           },
         },
-        // Every case with its supervisors (`?supervisor=`: one person's, from the team page).
-        {
-          path: 'cases',
-          ...lazyPage(() => import('@/features/supervisor/manager/TeamCasesPage'), [], {
-            data: ({ request }) => [
-              casesQuery(firstCasesQuery(new URL(request.url).searchParams, true)),
-              managerTeamQuery,
-            ],
-            skeleton: 'list',
-          }),
-        },
+        // «پرونده‌های تیم» is «قراردادها» `?supervisor=` now (the old address keeps its person);
+        // the old page only while «قراردادها» is off.
+        ON_SERVER.contractsPage
+          ? { path: 'cases', loader: casesMoved }
+          : {
+              path: 'cases',
+              ...lazyPage(() => import('@/features/supervisor/manager/TeamCasesPage'), [], {
+                data: ({ request }) => [
+                  casesQuery(firstCasesQuery(new URL(request.url).searchParams, true)),
+                  managerTeamQuery,
+                ],
+                skeleton: 'list',
+              }),
+            },
         // Each supervisor's and visa expert's load.
         {
           path: 'team',

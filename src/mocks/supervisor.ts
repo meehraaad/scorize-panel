@@ -944,6 +944,17 @@ export function mockCase(id: number): CaseData | null {
   return item ? caseData(item) : null;
 }
 
+/** The case of a customer's user id (the executive customer page's address, as Django keys it). */
+export function mockCaseOfUser(user: number): CaseData | null {
+  const records = casesOrError();
+  if (!(records instanceof Map)) return null;
+  for (const item of records.values()) {
+    const data = caseData(item);
+    if (data.user === user) return data;
+  }
+  return null;
+}
+
 const docCount = (item: MockCase) => ({
   uploaded: item.documents.filter((doc) => doc.state === 'approved' || doc.state === 'review')
     .length,

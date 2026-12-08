@@ -18,6 +18,7 @@
   "customers": {
     "attention": "نیاز به شما",
     "list": "فهرست مشتری‌ها",
+    "backToContracts": "بازگشت به قراردادها",
     "export": "خروجی CSV",
     "upload": "آپلود CSV",
     "search": "جستجوی مشتری‌ها",

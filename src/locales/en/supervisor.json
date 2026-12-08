@@ -823,7 +823,7 @@
       "team": "Team",
       "move": "Move cases",
       "services": "Service status",
-      "scopes": "Supervisors",
+      "scopes": "Supervisors and domains",
       "kinds": "Services",
       "mail": "Email",
       "contracts": "Contracts"
@@ -1040,6 +1040,12 @@
       "label": "View",
       "customers": "By customer",
       "people": "By owner"
+    },
+    "supervisor": {
+      "label": "Supervisor",
+      "all": "All supervisors",
+      "none": "No supervisor",
+      "option": "Supervisor: {{name}}"
     },
     "lane": {
       "label": "State",

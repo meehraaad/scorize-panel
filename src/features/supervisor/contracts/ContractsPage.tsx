@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { NavigationType, useNavigationType, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { SelectField } from '@/components/ui/Choices';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -42,34 +42,61 @@ export default function ContractsPage() {
   const { t } = useTranslation('supervisor');
   const f = useFormat();
   const [params, setParams] = useSearchParams();
-  const first = contractsFilterOf(params);
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const filter = contractsFilterOf(params);
+  // The box's own text: the address follows it (deferred), and it follows the address only when
+  // something else changed it (Back, a link), never mid-typing.
+  const [search, setSearch] = useState(filter.search);
+  const written = useRef(filter.search);
+  const typed = useDeferredValue(search);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [picking, setPicking] = useState<readonly number[] | null>(null);
-  const view: View = first.owner ? 'people' : ((params.get('view') as View | null) ?? 'customers');
-  const filter = { ...first, search: useDeferredValue(search), page };
+  const view: View = filter.owner ? 'people' : ((params.get('view') as View | null) ?? 'customers');
   const { data, isPending, isPlaceholderData } = useQuery(contractsQuery(filter));
 
-  const setParam = (key: string, value: string | null) => {
-    setPage(1);
+  /** Every filter lives in the address; a change starts again from page 1 with nothing chosen. */
+  const update = (patch: Record<string, string | null>, keepPage = false) => {
     setSelected(new Set());
     setParams(
       (current) => {
-        if (value === null) current.delete(key);
-        else current.set(key, value);
-        return current;
+        const next = new URLSearchParams(current);
+        if (!keepPage) next.delete('page');
+        for (const [key, value] of Object.entries(patch)) {
+          if (value === null || value === '') next.delete(key);
+          else next.set(key, value);
+        }
+        return next;
       },
-      { replace: true },
+      { replace: true, preventScrollReset: true },
     );
   };
 
-  // Every started service on the page, to name what is chosen and what the owner dialog changes.
+  useEffect(() => {
+    const next = typed.trim();
+    if (next === written.current) return;
+    written.current = next;
+    update({ search: next || null });
+    // Only the typed text writes the address.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typed]);
+  // Our own writes replace the entry and may land after more typing: only Back, Forward or a link
+  // (pop, push) bring a search the box doesn't have.
+  const navigation = useNavigationType();
+  useEffect(() => {
+    if (navigation === NavigationType.Replace || filter.search === written.current) return;
+    written.current = filter.search;
+    setSearch(filter.search);
+  }, [filter.search, navigation]);
+
+  // Every started service on the page (and, with a person, all of theirs on any page), to name
+  // what is chosen and what the owner dialog changes.
   const services = useMemo(() => {
     const map = new Map<number, { service: ContractService; caseName: string; caseId: number }>();
     for (const row of data?.results ?? [])
       for (const service of row.services ?? [])
         map.set(service.id, { service, caseName: row.name, caseId: row.case });
+    for (const item of data?.owned ?? [])
+      if (!map.has(item.service.id))
+        map.set(item.service.id, { service: item.service, caseName: item.name, caseId: item.case });
     return map;
   }, [data]);
   const chosenCases = new Set([...selected].map((id) => services.get(id)?.caseId));
@@ -85,14 +112,11 @@ export default function ContractsPage() {
     });
 
   const counts = data?.counts;
-  const lane: LaneFilter = first.lane ?? 'all';
+  const lane: LaneFilter = filter.lane ?? 'all';
   const pages = data ? Math.max(1, Math.ceil(data.count / data.page_size)) : 1;
-  const person = data?.people.find((one) => one.id === first.owner);
-  const theirs = person
-    ? [...services.values()]
-        .filter((entry) => entry.service.owner?.id === person.id)
-        .map((entry) => entry.service.id)
-    : [];
+  const person = data?.people.find((one) => one.id === filter.owner);
+  const theirs = person ? (data?.owned ?? []).map((item) => item.service.id) : [];
+  const supervisors = (data?.people ?? []).filter((one) => one.team === 'executive');
 
   return (
     <PageStack>
@@ -107,7 +131,7 @@ export default function ContractsPage() {
             <button
               key={key}
               type="button"
-              onClick={() => setParam('lane', key === 'all' ? null : key)}
+              onClick={() => update({ lane: key === 'all' ? null : key })}
               className="flex min-h-tap flex-col items-start gap-1 rounded-2xl bg-hero-raised px-4 py-3 text-start hover:bg-hero-line"
             >
               <span className="text-label text-on-hero-2">{t(`contracts.lane.${key}`)}</span>
@@ -124,10 +148,9 @@ export default function ContractsPage() {
           label={t('contracts.view.label')}
           look="pills"
           value={view}
-          onChange={(value) => {
-            setParam('view', value === 'customers' ? null : value);
-            if (value === 'customers') setParam('owner', null);
-          }}
+          onChange={(value) =>
+            update(value === 'customers' ? { view: null, owner: null } : { view: value })
+          }
           options={[
             { value: 'customers', label: t('contracts.view.customers') },
             { value: 'people', label: t('contracts.view.people') },
@@ -137,12 +160,24 @@ export default function ContractsPage() {
           label={t('contracts.search')}
           placeholder={t('contracts.search')}
           value={search}
-          onChange={(value) => {
-            setSearch(value);
-            setPage(1);
-            setSelected(new Set());
-          }}
+          onChange={setSearch}
         />
+        <div className="w-full sm:w-auto sm:min-w-[200px] sm:flex-[0_1_240px]">
+          <SelectField
+            label={t('contracts.supervisor.label')}
+            hideLabel
+            value={filter.supervisor === null ? '' : String(filter.supervisor)}
+            onChange={(value) => update({ supervisor: value || null })}
+            options={[
+              { value: '', label: t('contracts.supervisor.all') },
+              { value: 'none', label: t('contracts.supervisor.none') },
+              ...supervisors.map((one) => ({
+                value: String(one.id),
+                label: t('contracts.supervisor.option', { name: one.name }),
+              })),
+            ]}
+          />
+        </div>
       </div>
 
       {view === 'people' && data && (
@@ -151,7 +186,7 @@ export default function ContractsPage() {
             <SelectField
               label={t('contracts.people.label')}
               value={person ? String(person.id) : ''}
-              onChange={(value) => setParam('owner', value || null)}
+              onChange={(value) => update({ owner: value || null })}
               options={[
                 { value: '', label: t('contracts.people.choose') },
                 ...data.people.map((one) => ({
@@ -186,7 +221,7 @@ export default function ContractsPage() {
         <FilterTabs<LaneFilter>
           label={t('contracts.lane.label')}
           value={lane}
-          onChange={(value) => setParam('lane', value === 'all' ? null : value)}
+          onChange={(value) => update({ lane: value === 'all' ? null : value })}
           options={(['all', ...CONTRACT_LANES] as const).map((key) => ({
             value: key,
             label: t(`contracts.lane.${key}`),
@@ -219,13 +254,10 @@ export default function ContractsPage() {
 
       {data && pages > 1 && (
         <Pager
-          page={page}
+          page={filter.page}
           pages={pages}
           pending={isPlaceholderData}
-          onPage={(next) => {
-            setPage(next);
-            setSelected(new Set());
-          }}
+          onPage={(next) => update({ page: next > 1 ? String(next) : null }, true)}
         />
       )}
 
