@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router';
-import { tabClass } from './buttonStyles';
+import { segmentedClass, segmentedTrackClass, tabClass } from './buttonStyles';
 import { Icon, type IconName } from './Icon';
 
 export interface Section {
@@ -27,13 +27,7 @@ const LOOKS: Record<SectionNavLook, { list: string; item: (active: boolean) => s
     list: 'relative -mx-4 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4 py-0.5 lg:mx-0 lg:px-0.5',
     item: tabClass,
   },
-  segmented: {
-    list: 'flex max-w-full [scrollbar-width:none] gap-1 self-start overflow-x-auto rounded-[14px] bg-track p-1',
-    item: (active) =>
-      `inline-flex min-h-11 flex-none items-center gap-2 rounded-[10px] px-3 text-sm font-semibold whitespace-nowrap ${
-        active ? 'bg-surface text-text shadow-panel' : 'text-text-2 hover:text-text'
-      }`,
-  },
+  segmented: { list: segmentedTrackClass, item: segmentedClass },
   track: {
     list: 'flex w-full [scrollbar-width:none] gap-0.5 overflow-x-auto rounded-[12px] bg-track p-[3px]',
     item: (active) =>

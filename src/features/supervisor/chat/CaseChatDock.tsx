@@ -25,7 +25,12 @@ import {
   useCaseChats,
   type CaseChat,
 } from '@/lib/supervisor/caseChats';
-import { ticketsQuery, type TicketThread, type TicketConversationConfig } from '@/lib/tickets/api';
+import {
+  serviceLabel,
+  ticketsQuery,
+  type TicketThread,
+  type TicketConversationConfig,
+} from '@/lib/tickets/api';
 import { useMarkSeen } from '@/lib/tickets/mutations';
 import { orderTickets } from '@/lib/tickets/writing';
 import { caseTickets } from '../api';
@@ -129,10 +134,14 @@ function ChatWindow({ chat }: { chat: CaseChat }) {
     threads.find((item) => item.id === chat.thread) ??
     threads.find((item) => item.department === chat.thread) ??
     threads[0];
+  // A service's conversation names who answers it: its owner (lang client_services/tickets.py),
+  // not `team`, which lists the case's supervisors while nobody owns it.
   const subtitle = thread
     ? thread.writing
       ? tt('thread.writing.title', { department: tt(`writing.${thread.writing}`) })
-      : tt('thread.supervisor.title')
+      : thread.service
+        ? (thread.service.owner ?? tt('thread.service.unowned'))
+        : tt('thread.supervisor.title')
     : undefined;
 
   return (
@@ -213,7 +222,11 @@ function ChatThread({
 
   const tabs = threads.map((item) => ({
     key: item.id,
-    label: item.writing ? t(`writing.${item.writing}`) : t(`department.${item.department}`),
+    label: item.writing
+      ? t(`writing.${item.writing}`)
+      : item.service
+        ? serviceLabel(item.service)
+        : t('generalTab'),
     onSelect: () => setCaseChatThread(chatKey(chat), item.id),
     active: item.id === thread.id,
     badge: item.id !== thread.id && item.unread > 0 ? f.number(item.unread) : undefined,

@@ -44,8 +44,15 @@ export function ThreadCard({
       : service
         ? t('thread.service.title', { service: serviceLabel(service) })
         : t('thread.supervisor.title');
-  const subtitle =
-    config.viewer === 'staff'
+  // While nobody owns a service, `team` is the case's supervisors: they answer until an owner is chosen.
+  const unowned = service !== null && !service.owner;
+  const subtitle = unowned
+    ? config.viewer === 'staff'
+      ? thread.team.length > 0
+        ? t('thread.service.staffUnowned', { names })
+        : t('thread.service.unowned')
+      : t('thread.service.noTeam')
+    : config.viewer === 'staff'
       ? t(`thread.${kind}.staffSubtitle`, { names })
       : thread.team.length > 0
         ? t(`thread.${kind}.subtitle`, { names })

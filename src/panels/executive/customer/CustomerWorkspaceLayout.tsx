@@ -1,7 +1,7 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink, Outlet, useMatch, useParams } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useMatch, useParams } from 'react-router';
 import { BackLink } from '@/components/ui/BackLink';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Icon } from '@/components/ui/Icon';
@@ -20,6 +20,14 @@ import { CASE_TABS, canOpenCaseTabs } from './caseTabs';
 import { customerWorkspacePath } from './paths';
 import { TaskCompleteButton } from './TaskCompleteButton';
 import './workspace.css';
+
+/**
+ * The manager's filtered «قراردادها» this page was opened from (`?from=`, then kept in the tabs'
+ * history state), to go back to it. Only an address of that section, never another site.
+ */
+function fromContracts(from: unknown): string | null {
+  return typeof from === 'string' && /^\/executive\/manager(?:[/?]|$)/.test(from) ? from : null;
+}
 
 const PRIMARY_TABS = ['desk', 'tasks'] as const;
 
@@ -59,12 +67,21 @@ function WorkspaceFrame({ workspace }: { workspace: CustomerWorkspace }) {
   const tab = useMatch(customerWorkspacePath(id, ':tab'))?.params.tab;
   const caseTab = CASE_TABS.find((item) => item === tab);
   const showCaseTabs = canOpenCaseTabs(user, workspace);
+  const location = useLocation();
+  const from = fromContracts(
+    new URLSearchParams(location.search).get('from') ??
+      (location.state as { from?: unknown } | null)?.from,
+  );
   useDocumentTitle(name);
 
   return (
     <CaseIdContext value={file?.id ?? null}>
       <PageStack>
-        <BackLink to="/executive/customers">{t('customers.list')}</BackLink>
+        {from ? (
+          <BackLink to={from}>{t('customers.backToContracts')}</BackLink>
+        ) : (
+          <BackLink to="/executive/customers">{t('customers.list')}</BackLink>
+        )}
         <CaseHero
           data={file}
           name={name}
@@ -105,7 +122,13 @@ function WorkspaceFrame({ workspace }: { workspace: CustomerWorkspace }) {
                   : undefined;
             const path = customerWorkspacePath(id, tab);
             return (
-              <NavLink key={tab} end={tab !== 'desk'} to={path} className="customer-workspace-tab">
+              <NavLink
+                key={tab}
+                end={tab !== 'desk'}
+                to={path}
+                state={from ? { from } : undefined}
+                className="customer-workspace-tab"
+              >
                 {t(`workspace.tab.${tab}`)}
                 {!!count && <span className="text-label text-text-2">{f.number(count)}</span>}
               </NavLink>

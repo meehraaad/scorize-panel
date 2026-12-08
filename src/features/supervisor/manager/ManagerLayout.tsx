@@ -8,15 +8,22 @@ import { useUser } from '@/lib/auth/session';
 import { ASSIGN_PERMISSION } from '../api/handoffs';
 import { managerPath, type ManagerSection } from '../paths';
 
-const SECTIONS: readonly { id: ManagerSection; services?: true }[] = [
+/**
+ * The board's five first (قراردادها · تیم · سرپرست‌ها و دامنه‌ها · وضعیت خدمت‌ها · تنظیم خدمت‌ها),
+ * then the report. «پرونده‌های تیم» is «قراردادها» `?supervisor=` now (its tab stays only while
+ * that page is off), and «انتقال پرونده‌ها» is «انتقال کار» on «تیم».
+ */
+/** `move` is only an old address now (it opens «تیم»). */
+type Tab = Exclude<ManagerSection, 'move'>;
+
+const SECTIONS: readonly { id: Tab; services?: true; oldCases?: true }[] = [
   { id: 'new' },
-  { id: 'report' },
-  { id: 'cases' },
+  { id: 'cases', oldCases: true },
   { id: 'team' },
-  { id: 'move' },
-  { id: 'services', services: true },
   { id: 'scopes', services: true },
+  { id: 'services', services: true },
   { id: 'kinds', services: true },
+  { id: 'report' },
 ];
 
 /**
@@ -30,11 +37,13 @@ export default function ManagerLayout() {
   const user = useUser();
   const assigns = hasPermission(user, ASSIGN_PERMISSION);
   const mail = ON_SERVER.mailServers && hasPermission(user, MAILBOXES_PERMISSION);
-  const sections: ManagerSection[] = [
+  const sections: Tab[] = [
     ...(assigns
-      ? SECTIONS.filter((section) => !section.services || ON_SERVER.clientServices).map(
-          (section) => section.id,
-        )
+      ? SECTIONS.filter(
+          (section) =>
+            (!section.services || ON_SERVER.clientServices) &&
+            (!section.oldCases || !ON_SERVER.contractsPage),
+        ).map((section) => section.id)
       : []),
     ...(mail ? (['mail'] as const) : []),
   ];
@@ -42,6 +51,7 @@ export default function ManagerLayout() {
     <PageStack>
       <SectionNav
         label={t('manager.nav')}
+        look="segmented"
         sections={sections.map((id) => ({
           id,
           to: managerPath(id),

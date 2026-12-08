@@ -1,4 +1,4 @@
-import { redirect, type RouteObject } from 'react-router';
+import { redirect, replace, type RouteObject } from 'react-router';
 import {
   botRulesQuery,
   FIRST_MAILBOXES,
@@ -17,6 +17,7 @@ import {
   managerTeamQuery,
   scopesQuery,
   serviceKindsQuery,
+  servicesReportPeriodOf,
   servicesReportQuery,
 } from '@/features/supervisor/api';
 import { managerPath } from '@/features/supervisor/paths';
@@ -51,6 +52,22 @@ async function assignersOnly() {
   const user = await session();
   if (user && hasPermission(user, ASSIGN_PERMISSION)) return null;
   return redirect(canMail(user) ? managerPath('mail') : EXECUTIVE_HOME);
+}
+
+/**
+ * The old «پرونده‌های تیم» address: «قراردادها» with its person (`?supervisor=<id>|none`), or no
+ * filter. Replaced, so Back doesn't land on it again.
+ */
+function casesMoved({ request }: { request: Request }) {
+  const supervisor = new URL(request.url).searchParams.get('supervisor');
+  const keep = supervisor === 'none' || /^[1-9]\d*$/.test(supervisor ?? '');
+  return replace(`${managerPath()}${keep ? `?supervisor=${supervisor ?? ''}` : ''}`);
+}
+
+/** The old «انتقال پرونده‌ها» address: «تیم», with its person's move open. Replaced, as above. */
+function moveMoved({ request }: { request: Request }) {
+  const person = new URL(request.url).searchParams.get('person') ?? '';
+  return replace(`${managerPath('team')}${/^[1-9]\d*$/.test(person) ? `?person=${person}` : ''}`);
 }
 
 /** The mail page, for `mail_server.manage_mailboxes` once Django serves it. */
@@ -113,39 +130,41 @@ export const managerRoute: RouteObject = {
             return null;
           },
         },
-        // Every case with its supervisors (`?supervisor=`: one person's, from the team page).
-        {
-          path: 'cases',
-          ...lazyPage(() => import('@/features/supervisor/manager/TeamCasesPage'), [], {
-            data: ({ request }) => [
-              casesQuery(firstCasesQuery(new URL(request.url).searchParams, true)),
-              managerTeamQuery,
-            ],
-            skeleton: 'list',
-          }),
-        },
-        // Each supervisor's and visa expert's load.
+        // «پرونده‌های تیم» is «قراردادها» `?supervisor=` now (the old address keeps its person);
+        // the old page only while «قراردادها» is off.
+        ON_SERVER.contractsPage
+          ? { path: 'cases', loader: casesMoved }
+          : {
+              path: 'cases',
+              ...lazyPage(() => import('@/features/supervisor/manager/TeamCasesPage'), [], {
+                data: ({ request }) => [
+                  casesQuery(firstCasesQuery(new URL(request.url).searchParams, true)),
+                  managerTeamQuery,
+                ],
+                skeleton: 'list',
+              }),
+            },
+        // Each person's load against their capacity, and moving their work («انتقال کار», `?person=`).
         {
           path: 'team',
+          shouldRevalidate: keepOnSearchChange,
           ...lazyPage(() => import('@/features/supervisor/manager/TeamPage'), [], {
             data: () => [managerTeamQuery],
             skeleton: 'list',
           }),
         },
-        // Moving one person's cases to another.
-        {
-          path: 'move',
-          ...lazyPage(() => import('@/features/supervisor/manager/MovePage'), [], {
-            data: () => [managerTeamQuery],
-            skeleton: 'form',
-          }),
-        },
-        // How the services are answered, per team and owner (SVC6).
+        // The old «انتقال پرونده‌ها» page is «تیم» now; its person opens the move there.
+        { path: 'move', loader: moveMoved },
+        // How the services are answered, per team and owner (ServiceStatus.dc.html).
         {
           path: 'services',
+          // `?period=` and `?team=`: the page's own query follows them.
+          shouldRevalidate: keepOnSearchChange,
           ...lazyPage(() => import('@/features/supervisor/ServicesReportPage'), [], {
             guard: managerServicesOn,
-            data: () => [servicesReportQuery('month')],
+            data: ({ request }) => [
+              servicesReportQuery(servicesReportPeriodOf(new URL(request.url).searchParams)),
+            ],
             skeleton: 'list',
           }),
         },
@@ -161,6 +180,8 @@ export const managerRoute: RouteObject = {
         // The services: name, team, country rule, stages; new simple ones.
         {
           path: 'kinds',
+          // `?kind=` picks the service in the list without fetching again.
+          shouldRevalidate: keepOnSearchChange,
           ...lazyPage(() => import('@/features/supervisor/manager/KindsPage'), [], {
             guard: managerServicesOn,
             data: () => [serviceKindsQuery],

@@ -163,12 +163,19 @@ import { gzipSync } from 'node:zlib';
 // JS 214.9: the sales manager's «منبع‌های لید» settings route, its query and the assign page's
 // sources query, +0.7 KB; the editor, its hooks and the leads page's move-to-source action load
 // with their pages (2026-12-08).
+// JS 215.1 / CSS 27.5: the executive manager's phase 5 («تنظیم خدمت‌ها» as a list and editor,
+// «سرپرست‌ها و دامنه‌ها» with the board's map): the pages stay lazy; the sales manager's permission
+// moved to lib for the contract builder link, and the new utility classes. 214.854 / 27.420 locally
+// (214.679 / 27.333 before), plus CI's Node 24 margin (2026-12-08).
 // CSS 27.6: the staff profile and «من» brought to the canvas (gradient avatar, segmented tabs, score
 // ring, the KPI card grid); CI measured 27.5 (2026-12-08).
 // JS 215.3 / CSS 28.1: «مسیر مهاجرت»'s finder banner (#286): its three tones' tinted shadows
 // (--banner-shadow*, both themes) and utility classes are in the shared stylesheet, 27.5 → 28.0; the
 // route's last-result query adds to the first load's module map, CI measured 215.1 (2026-12-08).
-const BUDGET_KB = { js: 215.3, css: 28.1 };
+// JS 215.9 / CSS 28.3: the finder banner together with the executive manager (phase 5 above, the
+// segmented tabs and token undo): 215.201 / 28.210 locally, CI (Node 24) measured 215.8 / 28.2
+// (2026-12-09).
+const BUDGET_KB = { js: 215.9, css: 28.3 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

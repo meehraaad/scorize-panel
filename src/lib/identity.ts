@@ -24,6 +24,18 @@ export function normalizeNationalCode(input: string): string | null {
   return digits[9] === check ? code : null;
 }
 
+/** Names a contract blank may give a national code (lang `api/sales/v1/variables.py`), spaced or not. */
+const NATIONAL_ID_NAMES = new Set(['کدملی', 'شمارهملی']);
+
+/** «کد ملی», «كد ملي», «کد‌ملی», «شماره ملی»: a blank that holds a national code, so its digits are ASCII. */
+export const isNationalIdName = (name: string) =>
+  NATIONAL_ID_NAMES.has(
+    name
+      .replace(/[يى]/g, 'ی')
+      .replace(/ك/g, 'ک')
+      .replace(/[\s\u200c]/g, ''),
+  );
+
 /**
  * An Iranian IBAN (شبا) typed with or without `IR`, spaces or Persian digits: `IR` + 24 digits when
  * its check (ISO 13616, mod 97) is right, else null.

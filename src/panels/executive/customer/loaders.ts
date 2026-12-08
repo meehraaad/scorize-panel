@@ -55,7 +55,7 @@ function serviceQueries(workspace: CustomerWorkspace, value: string | undefined)
   return queries;
 }
 
-export const loadWorkspacePage: WorkspaceLoader = async (page, { params }) => {
+export const loadWorkspacePage: WorkspaceLoader = async (page, { params, request }) => {
   const id = idParam(params.id);
   if (id === null) return null;
   const user = await queryClient.query({ ...sessionQuery, staleTime: 'static' });
@@ -78,8 +78,11 @@ export const loadWorkspacePage: WorkspaceLoader = async (page, { params }) => {
     const services = workspace.services.filter(({ id }) => workspace.service_tabs.includes(id));
     const owned = services.find(({ owner }) => owner?.id === user.staff?.id);
     const service = owned?.id ?? (workspace.writing.length > 0 ? 'writing' : services[0]?.id);
+    // The query goes along (`?from=`: the filtered «قراردادها» the desk was opened from).
     if (service !== undefined)
-      return redirect(customerWorkspacePath(id, `desk/${String(service)}`));
+      return redirect(
+        `${customerWorkspacePath(id, `desk/${String(service)}`)}${new URL(request.url).search}`,
+      );
     if (file) prefetchQueries([applicationsQuery(file.id)]);
   } else if (page === 'applications') {
     // Every application of the case, the bot, the professors' emails and the application logins.

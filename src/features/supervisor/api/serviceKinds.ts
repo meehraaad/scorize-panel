@@ -33,8 +33,22 @@ export interface ServiceKind {
   services: number;
   /** Writing is a writing order: no stages. */
   has_stages: boolean;
+  /** Its stage is read from the case (admission): names change, services aren't moved by hand. */
+  follows_case: boolean;
+  /** The kinds of contract it is sold in; `id` null is the standard contract. */
+  templates: KindTemplate[];
   stages: KindStage[];
 }
+
+export interface KindTemplate {
+  id: number | null;
+  name: string;
+  /** `fixed`: always in that contract; `optional`: the seller turns it on per customer. */
+  mode: 'fixed' | 'optional';
+}
+
+/** A new kind's first stages: none, like visa, or three simple ones. */
+export type KindStarter = 'empty' | 'visa' | 'simple';
 
 export interface ServiceKindsData {
   kinds: ServiceKind[];
@@ -81,14 +95,12 @@ function useKindsChange<T>(request: (body: T) => Promise<ServiceKindsData>) {
 }
 
 export const useCreateKind = () =>
-  useKindsChange((body: KindBody) => api<ServiceKindsData>(KINDS_API, { method: 'POST', body }));
-
-export const useUpdateKind = () =>
-  useKindsChange(({ id, ...body }: Partial<KindBody> & { id: number }) =>
-    api<ServiceKindsData>(`${KINDS_API}${String(id)}/`, { method: 'PATCH', body }),
+  useKindsChange((body: KindBody & { starter?: KindStarter }) =>
+    api<ServiceKindsData>(KINDS_API, { method: 'POST', body }),
   );
 
-export const useSaveStages = () =>
-  useKindsChange(({ id, stages }: { id: number; stages: StageBody[] }) =>
-    api<ServiceKindsData>(`${KINDS_API}${String(id)}/stages/`, { method: 'PUT', body: { stages } }),
+/** The kind's fields and, with `stages`, its whole stage list, in one transaction (a 409 changes nothing). */
+export const useUpdateKind = () =>
+  useKindsChange(({ id, ...body }: Partial<KindBody> & { id: number; stages?: StageBody[] }) =>
+    api<ServiceKindsData>(`${KINDS_API}${String(id)}/`, { method: 'PATCH', body }),
   );

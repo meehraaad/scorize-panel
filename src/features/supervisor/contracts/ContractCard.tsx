@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Chip, type ChipTone } from '@/components/ui/Chip';
@@ -12,7 +12,6 @@ import { toast } from '@/lib/toast';
 import {
   mayOwn,
   serviceTitle,
-  useBulkOwners,
   useStartCase,
   type ContractPerson,
   type ContractRow,
@@ -20,7 +19,9 @@ import {
   type PlannedService,
 } from '../api';
 import { CancelHandoffDialog } from '../components/CancelHandoffDialog';
-import { casePath } from '../paths';
+import { customerDeskPath } from '../paths';
+import { daysSince, loadText } from './load';
+import { useOwnersSaving } from './saving';
 import { kindTone } from './tones';
 
 const PAYMENT_TONE: Record<string, ChipTone> = {
@@ -58,6 +59,7 @@ export function ContractCard({
   const unowned = (row.services ?? []).filter((service) => !service.owner).length;
   const titleId = `contract-${String(row.case)}`;
   const isNew = row.lane === 'new';
+  const location = useLocation();
 
   return (
     <article
@@ -80,13 +82,13 @@ export function ContractCard({
         <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id={titleId} className="m-0 text-section font-bold">
-              {isNew ? (
-                row.name
-              ) : (
-                <Link to={casePath(row.case)} className="text-text hover:underline">
-                  {row.name}
-                </Link>
-              )}
+              {/* The customer's desk; its back link returns to this filtered list. */}
+              <Link
+                to={customerDeskPath(row.user, `${location.pathname}${location.search}`)}
+                className="text-text hover:underline"
+              >
+                {row.name}
+              </Link>
             </h2>
             {row.file_number !== null && (
               <span className="text-label text-text-2">
@@ -95,7 +97,12 @@ export function ContractCard({
             )}
             {isNew && row.handoff && (
               <Chip tone={row.handoff.state === 'supervisor' ? 'good' : 'warn'} small>
-                {t(`contracts.card.state.${row.handoff.state}`)}
+                {t('contracts.card.newBadge', {
+                  state:
+                    row.handoff.state === 'payment' && row.handoff.prepayment
+                      ? t(`handoffs.payment.${row.handoff.prepayment.status}`)
+                      : t(`contracts.card.state.${row.handoff.state}`),
+                })}
               </Chip>
             )}
             {unowned > 0 && (
@@ -124,8 +131,10 @@ export function ContractCard({
                 <span>{t('handoffs.toman', { amount: f.number(row.amount) })}</span>
               )}
               {row.handoff.approved_at && (
-                <span>
-                  {t('contracts.card.approved', { when: f.timeAgo(row.handoff.approved_at) })}
+                <span title={f.timeAgo(row.handoff.approved_at)}>
+                  {t('contracts.card.approvedDays', {
+                    n: f.number(daysSince(row.handoff.approved_at)),
+                  })}
                 </span>
               )}
             </span>
@@ -184,24 +193,16 @@ function ServiceRow({
   onPick: () => void;
 }) {
   const { t } = useTranslation('supervisor');
-  const bulk = useBulkOwners();
+  const f = useFormat();
+  const saving = useOwnersSaving();
   const title = serviceTitle(service);
   const suggested = people.find((person) => person.id === service.suggested);
 
+  // One tap: the board doesn't ask whether to tell them; the review does.
   const quick = () => {
     if (!suggested) return;
-    bulk.mutate(
-      { items: [{ service: service.id, owner: suggested.id }], removePrevious: false },
-      {
-        onSuccess: () =>
-          toast.success(t('services.dialog.done', { service: title, name: suggested.name })),
-        onError: (error) =>
-          toast.error(
-            error instanceof ApiError && error.status === 409
-              ? t('services.dialog.closed')
-              : t('saveError'),
-          ),
-      },
+    saving.save({ items: [{ service: service.id, owner: suggested.id }] }, () =>
+      t('services.dialog.done', { service: title, name: suggested.name }),
     );
   };
 
@@ -244,10 +245,17 @@ function ServiceRow({
           </button>
         ) : (
           <>
+            {service.waiting_since && (
+              <span className="text-label font-semibold text-warn">
+                {t('contracts.card.waiting', {
+                  n: f.number(daysSince(service.waiting_since)),
+                })}
+              </span>
+            )}
             {suggested && (
               <Button
                 variant="outline"
-                disabled={bulk.isPending}
+                disabled={saving.pending}
                 onClick={quick}
                 className="text-primary-text shadow-[inset_0_0_0_1px_var(--primary)]"
               >
@@ -370,7 +378,7 @@ function NewContract({ row, people }: { row: ContractRow; people: ContractPerson
                       value: String(person.id),
                       label: t('contracts.start.ownerOption', {
                         name: person.name,
-                        n: f.number(person.services),
+                        load: loadText(t, f.number, person),
                         suggested:
                           person.id === service.suggested ? t('contracts.start.suggested') : '',
                       }),
@@ -391,10 +399,7 @@ function NewContract({ row, people }: { row: ContractRow; people: ContractPerson
               value: String(person.id),
               label: t('contracts.start.supervisorOption', {
                 name: person.name,
-                n: f.number(person.cases),
-                countries: person.countries.length
-                  ? f.list(person.countries)
-                  : t('handoffs.anyCountry'),
+                load: loadText(t, f.number, person),
                 suggested: person.id === handoff.suggested ? t('contracts.start.suggested') : '',
               }),
             }))}
@@ -406,9 +411,7 @@ function NewContract({ row, people }: { row: ContractRow; people: ContractPerson
             : t('handoffs.assign')}
         </Button>
         <span className="min-w-[200px] flex-1 text-label text-text-2">
-          {handoff.state === 'supervisor'
-            ? t('contracts.start.ready')
-            : t(`handoffs.waiting.${handoff.state}`)}
+          {t(`contracts.start.note.${handoff.state}`)}
         </span>
         <Button
           variant="danger"

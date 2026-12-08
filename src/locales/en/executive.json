@@ -18,6 +18,7 @@
   "customers": {
     "attention": "Needs your attention",
     "list": "Customer list",
+    "backToContracts": "Back to contracts",
     "export": "Export CSV",
     "upload": "Upload CSV",
     "search": "Search customers",

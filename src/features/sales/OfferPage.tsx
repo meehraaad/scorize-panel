@@ -17,6 +17,8 @@ import { TagList } from '@/components/ui/Tags';
 import { TextField } from '@/components/ui/TextField';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { useDisplayName } from '@/lib/i18n/useDisplayName';
+import { isNationalIdName } from '@/lib/identity';
+import { toLatinDigits } from '@/lib/text';
 import {
   customerQuery,
   offerQuery,
@@ -110,13 +112,22 @@ const startingOffer = (customer: CustomerData, options: OfferOptions): Offer => 
   manager_note: '',
 });
 
+/** A blank's value as Django keeps it: a national code in ASCII digits (a string: its leading zero stays). */
+const blankValue = (name: string, value: string) =>
+  isNationalIdName(name) ? toLatinDigits(value) : value;
+
 /** The kind of contract's blanks at their defaults (S69). */
 const defaultValues = (options: OfferOptions) =>
-  Object.fromEntries(options.variables.map((row) => [row.name, row.default]));
+  Object.fromEntries(options.variables.map((row) => [row.name, blankValue(row.name, row.default)]));
 
 /** A value for each of this kind's blanks: the draft's, or the default (Django's `clean_values`). */
 const valuesFor = (values: Record<string, string> | undefined, options: OfferOptions) =>
-  Object.fromEntries(options.variables.map((row) => [row.name, values?.[row.name] ?? row.default]));
+  Object.fromEntries(
+    options.variables.map((row) => [
+      row.name,
+      blankValue(row.name, values?.[row.name] ?? row.default),
+    ]),
+  );
 
 /**
  * The draft moved to another kind of contract (S68): its services that this kind offers, none of
@@ -646,10 +657,13 @@ function OfferForm({
                             key={row.name}
                             label={row.name}
                             value={offer.variables[row.name] ?? ''}
+                            {...(isNationalIdName(row.name)
+                              ? { inputMode: 'numeric' as const, dir: 'ltr' }
+                              : {})}
                             onChange={(event) =>
                               set('variables', {
                                 ...offer.variables,
-                                [row.name]: event.target.value,
+                                [row.name]: blankValue(row.name, event.target.value),
                               })
                             }
                           />

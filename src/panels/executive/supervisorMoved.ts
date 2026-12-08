@@ -1,4 +1,4 @@
-import { redirect, type LoaderFunctionArgs } from 'react-router';
+import { replace, type LoaderFunctionArgs } from 'react-router';
 import { caseQuery } from '@/features/supervisor/api';
 import { managerPath } from '@/features/supervisor/paths';
 import { queryClient } from '@/lib/api/queryClient';
@@ -67,5 +67,6 @@ export async function movedTarget(url: URL): Promise<string> {
 }
 
 export async function supervisorMoved({ request }: LoaderFunctionArgs) {
-  return redirect(await movedTarget(new URL(request.url)));
+  // Replaced: Back goes past the old address, not into it again.
+  return replace(await movedTarget(new URL(request.url)));
 }

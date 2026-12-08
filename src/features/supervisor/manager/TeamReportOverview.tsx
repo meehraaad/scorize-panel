@@ -14,7 +14,8 @@ import { useSetCapacity } from '../api/teamReportMutations';
 import { CountryTable, MissedDeadlines } from '../components/ReportMain';
 import { IdleCases } from '../components/ReportSide';
 import { useDuration } from '../components/useDuration';
-import { managerPath, teamCasesPath } from '../paths';
+import { teamLabel } from '../contracts/load';
+import { contractsLanePath, teamCasesPath, teamPersonPath } from '../paths';
 
 /** A stage held longer than this (median days) is a bottleneck. */
 const SLOW_STAGE_DAYS = 14;
@@ -68,7 +69,7 @@ function Alerts({ data }: { data: TeamReportData }) {
             key: 'unowned' as const,
             value: alerts.unowned_services,
             icon: 'userPlus' as const,
-            to: `${managerPath()}?lane=unowned`,
+            to: contractsLanePath('unowned'),
           },
         ]),
     { key: 'waiting', value: alerts.waiting_over_day, icon: 'chat', to: TICKETS },
@@ -256,13 +257,13 @@ function PersonCard({ person }: { person: TeamReportPerson }) {
       <span className="flex items-center gap-2">
         <span className="flex min-w-0 flex-1 flex-col">
           <Link
-            to={teamCasesPath(person.id)}
+            to={teamPersonPath(person.id)}
             className="truncate text-[15px] font-semibold text-text hover:underline"
           >
             {person.name}
           </Link>
           <span className="truncate text-xs text-text-2">
-            {[t(`manager.team.kind.${person.team}`), scope].filter(Boolean).join(' · ')}
+            {[teamLabel(t, person.team), scope].filter(Boolean).join(' · ')}
           </span>
         </span>
         <span
