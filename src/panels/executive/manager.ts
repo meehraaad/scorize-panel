@@ -18,6 +18,8 @@ import {
   scopesQuery,
   serviceKindsQuery,
   servicesReportQuery,
+  teamReportFilterOf,
+  teamReportQuery,
 } from '@/features/supervisor/api';
 import { managerPath } from '@/features/supervisor/paths';
 import { queryClient } from '@/lib/api/queryClient';
@@ -96,6 +98,17 @@ export const managerRoute: RouteObject = {
                 skeleton: 'list',
               }),
             },
+        // The whole team's report: today's overview, or one period against another (`?view=compare`).
+        {
+          path: 'report',
+          shouldRevalidate: keepOnSearchChange,
+          ...lazyPage(() => import('@/features/supervisor/manager/TeamReportPage'), [], {
+            data: ({ request }) => [
+              teamReportQuery(teamReportFilterOf(new URL(request.url).searchParams)),
+            ],
+            skeleton: 'list',
+          }),
+        },
         // Every case with its supervisors (`?supervisor=`: one person's, from the team page).
         {
           path: 'cases',

@@ -37,6 +37,7 @@ import type {
   BotSettingsChange,
   BotStopReason,
   UniAssistAccount,
+  TeamReportData,
 } from '@/features/supervisor/api';
 import type { Degree } from '@/lib/applicant/approval';
 import { APPLICATION_RESULTS, type ApplicationResult } from '@/lib/applications';
@@ -1090,6 +1091,91 @@ function teamData(cases: MockCase[]): TeamData {
   };
 }
 
+/** Capacity the manager set per person in the mock (PATCH manager/team/<id>/capacity/). */
+const capacities = new Map<number, number | null>([[7, 12]]);
+
+/** The manager's team report (GET manager/report/, Django: team_report.py), from the team page. */
+function teamReportData(cases: MockCase[], url: URL): TeamReportData {
+  const team = teamData(cases);
+  const against = url.searchParams.get('against') === 'year' ? 'year' : 'previous';
+  const day = (offset: number) => new Date(Date.now() - offset * DAY).toISOString().slice(0, 10);
+  return {
+    period: { start: day(20), end: day(0) },
+    compared: { start: day(50), end: day(21), against },
+    numbers: {
+      submitted: 18,
+      results: 9,
+      accepted: 6,
+      granted: 3,
+      refused: 1,
+      same_day: 82,
+      median_minutes: 95,
+      answered: 140,
+      on_time: 88,
+    },
+    against: {
+      submitted: 14,
+      results: 7,
+      accepted: 4,
+      granted: 3,
+      refused: 2,
+      same_day: 76,
+      median_minutes: 130,
+      answered: 121,
+      on_time: 91,
+    },
+    goals: { same_day: 90, on_time: 90 },
+    alerts: {
+      unowned_services: team.totals.unowned_services,
+      waiting_over_day: team.totals.waiting,
+      documents_waiting: 4,
+      documents_oldest_at: ago(3 * DAY),
+      idle: 1,
+      missed: 1,
+      no_supervisor: team.totals.no_supervisor,
+      visas_waiting: 2,
+    },
+    months: Array.from({ length: 6 }, (_, index) => ({
+      month: day((5 - index) * 30).slice(0, 7) + '-01',
+      submitted: 10 + index * 2,
+      accepted: 3 + index,
+      visas: 1 + (index % 3),
+    })),
+    stages: [
+      {
+        key: 'admission',
+        name: 'پذیرش',
+        open: 9,
+        stages: [
+          { name: 'جمع کردن مدارک', open: 4, median_days: 18 },
+          { name: 'ثبت درخواست', open: 3, median_days: 6 },
+          { name: null, open: 2, median_days: null },
+        ],
+      },
+    ],
+    people: team.people.map((person, index) => ({
+      ...person,
+      capacity: capacities.get(person.id) ?? null,
+      scopes: [{ kind: 'admission', country: 'DE', leads: index === 0 }],
+      now: { accepted: 2 + index, median_minutes: 60 + index * 30, answered: 30, on_time: 90 },
+      against: { accepted: 1 + index, median_minutes: 90, answered: 25, on_time: 85 },
+    })),
+    countries: [{ country: 'DE', submitted: 12, accepted: 4, rejected: 2, waiting: 6 }],
+    idle: [
+      { id: 1, user: 101, name: 'سارا محمدی', stage: 'applying', days: 17, supervisors: ['مریم'] },
+    ],
+    missed: [
+      {
+        application: 1,
+        applicant: { id: 1, user: 101, name: 'سارا محمدی' },
+        university: 'TU Berlin',
+        deadline: day(4),
+        reason: null,
+      },
+    ],
+  };
+}
+
 function boardStatus(app: CaseApplication, item: MockCase): BoardItem['status'] {
   if (app.result && APPLIED.has(app.result)) return 'submitted';
   if (app.approval === 'pending') return 'waiting_approval';
@@ -1453,6 +1539,19 @@ export const supervisorHandlers = [
   http.get(`${API}/manager/team/`, () => {
     const all = casesOrError();
     return all instanceof Response ? all : HttpResponse.json(teamData([...all.values()]));
+  }),
+
+  http.get(`${API}/manager/report/`, ({ request }) => {
+    const all = casesOrError();
+    return all instanceof Response
+      ? all
+      : HttpResponse.json(teamReportData([...all.values()], new URL(request.url)));
+  }),
+
+  http.patch(`${API}/manager/team/:id/capacity/`, async ({ params, request }) => {
+    const body = (await request.json()) as { capacity: number | null };
+    capacities.set(Number(params.id), body.capacity);
+    return HttpResponse.json({ capacity: body.capacity });
   }),
 
   // The manager's service settings (Django: api/supervisor/v1/service_types.py).

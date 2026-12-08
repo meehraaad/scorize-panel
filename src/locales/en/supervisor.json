@@ -818,6 +818,7 @@
     "nav": "Executive management sections",
     "section": {
       "new": "New cases",
+      "report": "Report",
       "cases": "Team cases",
       "team": "Team",
       "move": "Move cases",
@@ -931,6 +932,101 @@
         "saved": "Stages of \"{{name}}\" saved.",
         "conflict": "A stage you removed still has open services, or the system uses it.",
         "note": "A stage with open services, or one the system moves services to, can be renamed but not removed."
+      }
+    },
+    "report": {
+      "title": "Team report",
+      "subtitle": "{{start}} – {{end}}, against {{from}} – {{to}}",
+      "view": {
+        "label": "View",
+        "overview": "Overview",
+        "compare": "Compare"
+      },
+      "against": {
+        "label": "Against",
+        "previous": "previous period",
+        "year": "same time last year"
+      },
+      "change": "{{n}} against the {{period}}",
+      "hero": {
+        "label": "This period's main numbers",
+        "accepted": "Admissions",
+        "submitted": "Applications sent",
+        "granted": "Visas granted",
+        "sameDay": "Same-day replies",
+        "onTime": "Tasks on time",
+        "submittedNote": "Applications sent this period",
+        "visasNote": "{{refused}} refused · {{waiting}} waiting",
+        "sameDayNote": "Goal {{goal}}% · median reply {{median}}"
+      },
+      "alerts": {
+        "title": "What is waiting for you",
+        "label": "Alerts",
+        "unowned": "Services without an owner",
+        "waiting": "Messages unanswered over a day",
+        "documents": "Documents to review",
+        "idle": "Idle cases",
+        "missed": "Missed deadlines",
+        "noSupervisor": "Cases without a supervisor"
+      },
+      "stages": {
+        "title": "Stage bottlenecks",
+        "bottleneck": "Longest wait: {{kind}} at “{{stage}}”, {{n}} days",
+        "subtitle": "Stages taking over {{n}} days are red",
+        "none": "No open services yet",
+        "open": "{{n}} open",
+        "noStage": "No stage",
+        "stage": "{{name}}: {{n}} services"
+      },
+      "people": {
+        "title": "People",
+        "everything": "Whole team",
+        "health": {
+          "full": "Full",
+          "behind": "Behind",
+          "good": "Good"
+        },
+        "loadNoCapacity": "{{n}} open services · no capacity set",
+        "load": "{{n}} of {{capacity}} services",
+        "reply": "Median reply",
+        "accepted": "Admissions"
+      },
+      "capacity": {
+        "edit": "Change {{name}}'s capacity",
+        "button": "Capacity",
+        "title": "{{name}}'s capacity",
+        "subtitle": "How many open services can they carry at once?",
+        "close": "Close",
+        "save": "Save",
+        "clear": "Remove capacity",
+        "saved": "Capacity saved",
+        "failed": "Capacity wasn't saved",
+        "field": "Capacity",
+        "unit": "services",
+        "less": "Fewer",
+        "more": "More"
+      },
+      "countriesSubtitle": "The whole team's cases by country",
+      "compare": {
+        "numbers": "The two periods' numbers",
+        "people": "Each person in both periods",
+        "pair": "{{before}} → {{now}}",
+        "column": {
+          "name": "Name",
+          "onTime": "Tasks on time"
+        },
+        "metric": {
+          "accepted": "Admissions",
+          "submitted": "Applications",
+          "results": "University answers",
+          "granted": "Visas granted",
+          "refused": "Visas refused",
+          "same_day": "Same-day replies",
+          "median_minutes": "Median reply",
+          "answered": "Messages answered",
+          "on_time": "Tasks on time"
+        },
+        "range": "{{start}} – {{end}}"
       }
     }
   },
