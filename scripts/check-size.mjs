@@ -165,7 +165,10 @@ import { gzipSync } from 'node:zlib';
 // with their pages (2026-12-08).
 // CSS 27.6: the staff profile and «من» brought to the canvas (gradient avatar, segmented tabs, score
 // ring, the KPI card grid); CI measured 27.5 (2026-12-08).
-const BUDGET_KB = { js: 214.9, css: 27.6 };
+// JS 215.3 / CSS 28.1: «مسیر مهاجرت»'s finder banner (#286): its three tones' tinted shadows
+// (--banner-shadow*, both themes) and utility classes are in the shared stylesheet, 27.5 → 28.0; the
+// route's last-result query adds to the first load's module map, CI measured 215.1 (2026-12-08).
+const BUDGET_KB = { js: 215.3, css: 28.1 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
