@@ -157,7 +157,10 @@ import { gzipSync } from 'node:zlib';
 // one «افزودن» bubble, month arrows). CI measured 213.7 (2026-12-08).
 // JS 214.0: the executive manager's «گزارش» tab and route; the page and its query load in their own
 // chunks (the route's loader imports the query). 213.6 locally, CI (Node 24) measured ~0.3 more (2026-12-08).
-const BUDGET_KB = { js: 214.0, css: 27.4 };
+// JS 214.2: HR audit round 2 merged with the «گزارش» tab: persist skips every ['hr', …] key, the «من»
+// unlock checks its age on every use, the shared MonthBar's limits. 213.5 locally, CI (Node 24) measured
+// 214.1 (2026-12-08).
+const BUDGET_KB = { js: 214.2, css: 27.4 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
