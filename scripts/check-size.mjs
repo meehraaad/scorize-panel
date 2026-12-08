@@ -163,7 +163,9 @@ import { gzipSync } from 'node:zlib';
 // JS 214.9: the sales manager's «منبع‌های لید» settings route, its query and the assign page's
 // sources query, +0.7 KB; the editor, its hooks and the leads page's move-to-source action load
 // with their pages (2026-12-08).
-const BUDGET_KB = { js: 214.9, css: 27.4 };
+// CSS 27.6: the staff profile and «من» brought to the canvas (gradient avatar, segmented tabs, score
+// ring, the KPI card grid); CI measured 27.5 (2026-12-08).
+const BUDGET_KB = { js: 214.9, css: 27.6 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

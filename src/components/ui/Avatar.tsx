@@ -7,11 +7,16 @@ const SIZES = {
   md: 'size-10 text-base',
   /** A page's own person (a staff file's hero). */
   xl: 'size-16 text-[26px] lg:size-[76px] lg:text-[30px]',
+  /** A profile's own header (a staff file, «من»): the biggest. */
+  '2xl': 'size-20 text-[32px] lg:size-24 lg:text-[38px]',
 } as const;
 const TONES = {
   tint: 'bg-tint text-primary-text',
   hero: 'bg-hero text-on-hero',
   primary: 'bg-primary text-on-primary',
+  /** A profile's header: a plum gradient with a soft glow. */
+  brand:
+    'bg-linear-to-br from-primary to-primary-hover text-on-primary shadow-[0_10px_28px_-8px_var(--primary)]',
   /** On a dark hero: a light veil and a thin rim. */
   onHero: 'bg-hero-raised text-on-hero shadow-[inset_0_0_0_1px_var(--hero-line)]',
 } as const;

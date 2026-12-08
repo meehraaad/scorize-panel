@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Avatar } from '@/components/ui/Avatar';
+import { Chip } from '@/components/ui/Chip';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { ProgressBar } from '@/components/ui/Progress';
 import { ON_SERVER } from '@/lib/applicant/onServer';
 import { useFormat } from '@/lib/i18n/useFormat';
 import type { Face } from '@/lib/face/api';
-import type { ContractKind, StaffFile, StaffState } from '../api';
+import type { ContractKind, StaffFile } from '../api';
 import type { OverviewWork, StaffOverview } from '../profileApi';
 import {
+  STATE_TONE,
   dayOf,
   daysToBirthday,
   daysUntil,
@@ -20,15 +22,6 @@ import {
 /** A contract ending this soon (or a birthday this close) is worth a look on the file. */
 const SOON_DAYS = 30;
 const BIRTHDAY_DAYS = 7;
-
-/** The state's dot beside the name. */
-const STATE_DOT: Record<StaffState, string> = {
-  active: 'bg-good',
-  trial: 'bg-info',
-  joining: 'bg-primary',
-  leaving: 'bg-warn',
-  inactive: 'bg-text-3',
-};
 
 /** A contact under the name: a small white pill. */
 const PILL =
@@ -47,9 +40,40 @@ interface HeroStat {
   key: string;
   label: string;
   value: ReactNode;
+  /** A short word after a number, smaller («باز», «روز مانده», «میلیون تومان»). */
+  unit?: string | undefined;
+  /** A share 0–1 drawn as a small ring before the value (the month's score). */
+  ring?: number | null;
   note?: ReactNode;
-  /** Needs work: shown in gold. */
+  /** Needs work: the note in gold. */
   warn?: boolean;
+  /** Better than before: the note in green. */
+  good?: boolean;
+}
+
+const RING = 2 * Math.PI * 19;
+
+/** The month's score as a small plum ring beside its number (canvas «پرونده‌ی همکار»). */
+function ScoreRing({ share }: { share: number }) {
+  const arc = Math.min(Math.max(share, 0), 1) * RING;
+  return (
+    <svg aria-hidden="true" width="46" height="46" viewBox="0 0 46 46" className="flex-none">
+      <circle cx="23" cy="23" r="19" fill="none" stroke="var(--track)" strokeWidth="6" />
+      {arc > 0 && (
+        <circle
+          cx="23"
+          cy="23"
+          r="19"
+          fill="none"
+          stroke="var(--primary)"
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray={`${String(arc)} ${String(RING)}`}
+          transform="rotate(-90 23 23)"
+        />
+      )}
+    </svg>
+  );
 }
 
 /** The facts both heroes share: how long here, and the contract with the days it has left. */
@@ -135,19 +159,19 @@ function PersonHero({
 }) {
   const { t } = useTranslation('hr');
   return (
-    <section aria-label={label} className="flex flex-col gap-5 lg:gap-6">
-      <div className="flex flex-wrap items-center gap-4 lg:gap-5">
-        <Avatar name={name} face={face} size="xl" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <Name className="m-0 text-title leading-tight font-bold [overflow-wrap:anywhere] lg:text-[30px]">
+    <section aria-label={label} className="flex flex-col gap-6 lg:gap-7">
+      <div className="flex flex-wrap items-center gap-4 lg:gap-6">
+        <Avatar name={name} face={face} size="2xl" tone="brand" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <Name className="m-0 text-title leading-tight font-extrabold tracking-tight [overflow-wrap:anywhere] lg:text-[34px]">
             {name}
           </Name>
-          <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-text-2">
-            {position && <span>{position}</span>}
-            {status && <span className="flex items-center gap-1.5">{status}</span>}
-          </p>
+          {position && <p className="m-0 text-body text-text-2">{position}</p>}
+          {status && <div className="flex flex-wrap items-center gap-2 pt-1">{status}</div>}
         </div>
-        {actions && <div className="flex w-full flex-wrap gap-2 sm:w-auto">{actions}</div>}
+        {actions && (
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{actions}</div>
+        )}
       </div>
 
       {quick}
@@ -180,20 +204,30 @@ function PersonHero({
         {stats.map((stat, index) => (
           <div
             key={stat.key}
-            className={`flex flex-col gap-1 px-5 py-4 lg:px-6 lg:py-5 ${
+            className={`flex flex-col gap-1 px-5 py-5 lg:px-7 lg:py-6 ${
               index % 2 === 1 ? 'border-s border-hair' : ''
             } ${index >= 2 ? 'border-t border-hair lg:border-t-0' : ''} ${
               index === 2 ? 'lg:border-s' : ''
             }`}
           >
             <dt className="text-label text-text-2">{stat.label}</dt>
-            <dd className="m-0 flex flex-col gap-0.5">
-              <span
-                className={`text-section leading-7 font-bold lg:text-[22px] ${stat.warn ? 'text-warn' : ''}`}
-              >
-                {stat.value}
+            <dd className="m-0 flex flex-col gap-1.5 pt-1">
+              <span className="flex items-center gap-3">
+                {stat.ring !== undefined && stat.ring !== null && <ScoreRing share={stat.ring} />}
+                <span className="flex items-baseline gap-1.5">
+                  <span className="text-[24px] leading-tight font-extrabold tracking-tight lg:text-[30px]">
+                    {stat.value}
+                  </span>
+                  {stat.unit && <span className="text-small text-text-2">{stat.unit}</span>}
+                </span>
               </span>
-              {stat.note && <span className="text-label text-text-2">{stat.note}</span>}
+              {stat.note && (
+                <span
+                  className={`text-label ${stat.warn ? 'font-medium text-warn' : stat.good ? 'font-medium text-good' : 'text-text-2'}`}
+                >
+                  {stat.note}
+                </span>
+              )}
             </dd>
           </div>
         ))}
@@ -204,7 +238,7 @@ function PersonHero({
 
 /** A quick action under the name: an icon over its word, a link or a button; dimmed without one. */
 const QUICK =
-  'flex min-h-14 flex-col items-center justify-center gap-1 rounded-card-sm bg-surface px-2 py-2 text-label font-medium shadow-panel';
+  'flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-card-sm bg-surface px-2 py-2.5 text-label font-semibold shadow-panel';
 
 /** «تماس», «ایمیل», «پیام» (an SMS) and «کار جدید» (a task for them) on a staff file. */
 function QuickActions({
@@ -226,8 +260,12 @@ function QuickActions({
     <nav aria-label={t('hero.quick')} className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">
       {items.map((item) =>
         item.href ? (
-          <a key={item.key} href={item.href} className={`${QUICK} hover:bg-canvas sm:min-w-24`}>
-            <Icon name={item.icon} size={18} className="text-primary-text" />
+          <a
+            key={item.key}
+            href={item.href}
+            className={`${QUICK} text-primary-text hover:bg-tint sm:min-w-32`}
+          >
+            <Icon name={item.icon} size={20} />
             {item.label}
           </a>
         ) : (
@@ -235,15 +273,19 @@ function QuickActions({
             key={item.key}
             aria-disabled="true"
             title={t('hero.missing')}
-            className={`${QUICK} text-text-3 shadow-none sm:min-w-24`}
+            className={`${QUICK} bg-transparent text-text-3 shadow-[inset_0_0_0_1px_var(--hair)] sm:min-w-32`}
           >
-            <Icon name={item.icon} size={18} />
+            <Icon name={item.icon} size={20} />
             {item.label}
           </span>
         ),
       )}
-      <button type="button" onClick={onTask} className={`${QUICK} hover:bg-canvas sm:min-w-24`}>
-        <Icon name="plus" size={18} className="text-primary-text" />
+      <button
+        type="button"
+        onClick={onTask}
+        className={`${QUICK} text-primary-text hover:bg-tint sm:min-w-32`}
+      >
+        <Icon name="plus" size={20} />
         {t('hero.task')}
       </button>
     </nav>
@@ -295,6 +337,9 @@ export function FileHero({
             {pay.score === null ? '—' : f.number(Math.round(pay.score))}
           </button>
         ),
+        ring: pay.score === null ? null : pay.score / 100,
+        good: delta !== null && delta > 0,
+        warn: delta !== null && delta < 0,
         note:
           delta !== null
             ? t('hero.delta', {
@@ -311,7 +356,8 @@ export function FileHero({
       ? {
           key: 'contract',
           label: t('summary.contract'),
-          value: t('hero.daysLeft', { count: left, n: f.number(left) }),
+          value: f.number(left),
+          unit: t('hero.daysUnit'),
           note: t('hero.contractUntil', {
             kind: t(`contract.${file.contract.kind}`),
             day: f.date(dayOf(file.contract.end)),
@@ -319,6 +365,9 @@ export function FileHero({
           warn: file.is_active && left <= SOON_DAYS,
         }
       : common.contract(file.contract, file.is_active);
+  const salary = file.pay.salary;
+  // «۲۵ میلیون» reads at a glance; a salary under a million keeps its digits.
+  const millions = salary !== null && salary >= 1_000_000;
   const sub = [
     file.position?.name,
     file.team && t(`team.${file.team}`),
@@ -334,25 +383,18 @@ export function FileHero({
       position={sub || null}
       status={
         <>
-          <span aria-hidden="true" className={`size-2 rounded-full ${STATE_DOT[file.state]}`} />
-          {t(`state.${file.state}`)}
+          <Chip tone={STATE_TONE[file.state]} small dot>
+            {t(`state.${file.state}`)}
+          </Chip>
           {attendance && file.is_active && (
-            <>
-              <span aria-hidden="true" className="text-text-3">
-                ·
-              </span>
-              <span className={attendance.present_today > 0 ? 'text-good' : 'text-text-3'}>
-                {t(attendance.present_today > 0 ? 'hero.atWork' : 'hero.notAtWork')}
-              </span>
-            </>
+            <Chip tone={attendance.present_today > 0 ? 'good' : 'neutral'} small dot>
+              {t(attendance.present_today > 0 ? 'hero.atWork' : 'hero.notAtWork')}
+            </Chip>
           )}
           {waitsForForm(file.name, file.onboarding) && (
-            <>
-              <span aria-hidden="true" className="text-text-3">
-                ·
-              </span>
-              <span className="text-text-3">{t('onboarding.pending')}</span>
-            </>
+            <Chip tone="neutral" small>
+              {t('onboarding.pending')}
+            </Chip>
           )}
         </>
       }
@@ -366,7 +408,8 @@ export function FileHero({
         {
           key: 'tasks',
           label: t('hero.tasks'),
-          value: t('hero.open', { n: f.number(tasks.open) }),
+          value: f.number(tasks.open),
+          unit: t('hero.openUnit'),
           note:
             tasks.overdue > 0
               ? t('profile.glance.overdue', { count: tasks.overdue, n: f.number(tasks.overdue) })
@@ -378,9 +421,10 @@ export function FileHero({
           key: 'salary',
           label: t('summary.salary'),
           value:
-            file.pay.salary === null
+            salary === null
               ? t('summary.none')
-              : t('toman', { amount: f.number(file.pay.salary) }),
+              : f.number(millions ? Math.round(salary / 100_000) / 10 : salary),
+          unit: salary === null ? undefined : t(millions ? 'hero.million' : 'hero.tomanUnit'),
           note: [
             t(file.pay.has_insurance ? 'summary.insured' : 'summary.notInsured'),
             score && typeof tenure.value === 'string' && tenure.value,
@@ -463,11 +507,12 @@ interface Alert {
   action?: { label: string; to: Action };
 }
 
+/** A solid square in the alert's colour, its icon in white (canvas «نیاز به توجه»). */
 const TONE: Record<Alert['tone'], string> = {
-  danger: 'bg-danger-tint text-danger',
-  warn: 'bg-warn-tint text-warn',
-  info: 'bg-info-tint text-info',
-  good: 'bg-good-tint text-good',
+  danger: 'bg-danger text-on-primary',
+  warn: 'bg-warn text-on-primary',
+  info: 'bg-info text-on-primary',
+  good: 'bg-good text-on-primary',
 };
 
 /** What on the file needs HR now, most urgent first; empty when nothing does. */
@@ -608,27 +653,24 @@ export function FileAlerts({
       </p>
     ) : null;
   return (
-    <section
-      aria-label={t('summary.attention')}
-      className="overflow-hidden rounded-card-sm bg-surface shadow-panel lg:rounded-card"
-    >
-      <h2 className="m-0 flex items-center gap-2 px-5 pt-4 pb-1 text-[15px] font-bold lg:px-7">
+    <section aria-label={t('summary.attention')} className="flex flex-col gap-2.5">
+      <h2 className="m-0 flex items-center gap-2 px-1 text-label font-semibold text-text-2">
         {t('summary.attention')}
-        <span className="rounded-full bg-canvas px-2 text-[13px] font-semibold text-text-2">
+        <span className="rounded-full bg-track px-2 text-[12px] font-semibold">
           {f.number(alerts.length)}
         </span>
       </h2>
-      <ul className="m-0 grid list-none p-0 pb-2 lg:grid-cols-2">
+      <ul className="m-0 flex list-none flex-col overflow-hidden rounded-card-sm bg-surface p-0 shadow-panel lg:rounded-card">
         {alerts.map((alert) => (
           <li
             key={alert.key}
-            className="flex min-h-14 items-center gap-3 border-t border-hair px-5 py-2.5 lg:px-7 lg:even:border-s"
+            className="flex min-h-15 items-center gap-3.5 border-t border-hair px-5 py-3 first:border-t-0 lg:px-6"
           >
             <span
               aria-hidden="true"
-              className={`flex size-9 flex-none items-center justify-center rounded-xl ${TONE[alert.tone]}`}
+              className={`flex size-8 flex-none items-center justify-center rounded-[9px] ${TONE[alert.tone]}`}
             >
-              <Icon name={alert.icon} size={17} />
+              <Icon name={alert.icon} size={16} />
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-1.5">
               <span className="text-[15px] leading-6">{alert.text}</span>
@@ -639,12 +681,13 @@ export function FileAlerts({
             {alert.action && (
               <button
                 type="button"
-                className="min-h-11 flex-none rounded-full px-3 text-[14px] font-semibold text-primary-text hover:bg-tint"
+                className="flex min-h-11 flex-none items-center gap-1 rounded-full ps-3 pe-2 text-[14px] font-semibold text-primary-text hover:bg-tint"
                 onClick={() => {
                   if (alert.action) onAction(alert.action.to);
                 }}
               >
                 {alert.action.label}
+                <Icon name="chevronEnd" size={16} className="text-text-3" />
               </button>
             )}
           </li>

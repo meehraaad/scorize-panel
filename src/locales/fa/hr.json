@@ -2001,7 +2001,11 @@
     "noneLate": "هیچ‌کدام عقب نیفتاده",
     "daysLeft_one": "{{n}} روز مانده",
     "daysLeft_other": "{{n}} روز مانده",
-    "contractUntil": "{{kind}}، تا {{day}}"
+    "contractUntil": "{{kind}}، تا {{day}}",
+    "openUnit": "باز",
+    "daysUnit": "روز مانده",
+    "million": "میلیون تومان",
+    "tomanUnit": "تومان"
   },
   "overview": {
     "period": {
@@ -2020,7 +2024,7 @@
       "off": "تعطیل",
       "future": "هنوز نرسیده"
     },
-    "legend": "سبز: سر وقت · زرد: با تأخیر · قرمز: غیبت · خاکستری: تعطیل",
+    "legend": "بنفش: سر وقت · زرد: با تأخیر · قرمز: غیبت · خاکستری: تعطیل",
     "kpis": "شاخص‌های {{month}}",
     "allKpis": "همه",
     "of": "{{value}} از {{target}}",

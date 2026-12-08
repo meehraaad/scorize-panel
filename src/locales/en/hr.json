@@ -2001,7 +2001,11 @@
     "noneLate": "None overdue",
     "daysLeft_one": "{{n}} day left",
     "daysLeft_other": "{{n}} days left",
-    "contractUntil": "{{kind}}, until {{day}}"
+    "contractUntil": "{{kind}}, until {{day}}",
+    "openUnit": "open",
+    "daysUnit": "days left",
+    "million": "million toman",
+    "tomanUnit": "toman"
   },
   "overview": {
     "period": {
@@ -2020,7 +2024,7 @@
       "off": "Day off",
       "future": "Still to come"
     },
-    "legend": "Green: on time · gold: late · red: absent · grey: day off",
+    "legend": "Plum: on time · gold: late · red: absent · grey: day off",
     "kpis": "{{month}} KPIs",
     "allKpis": "All",
     "of": "{{value}} of {{target}}",

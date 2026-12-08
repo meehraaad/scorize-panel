@@ -58,6 +58,8 @@ export function MeTabs() {
   return phone ? (
     <SectionNav label={t('me.nav')} sections={short} look="track" />
   ) : (
-    <SectionNav label={t('me.nav')} sections={wide} />
+    <div className="flex justify-center">
+      <SectionNav label={t('me.nav')} sections={wide} look="segmented" />
+    </div>
   );
 }
