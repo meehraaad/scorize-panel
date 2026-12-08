@@ -226,18 +226,47 @@ describe('client services (SVC2)', () => {
     expect(await within(ali).findByText('دامنه‌ای ندارد')).toBeInTheDocument();
   });
 
-  it('shows how each team and owner answers, by period (SVC6)', async () => {
+  it('shows how each team and owner answers, by period, and filters by team', async () => {
     const user = userEvent.setup();
-    renderApp('/executive/manager/services');
-    const teams = await screen.findByRole('region', { name: 'تیم‌ها' });
-    expect(within(teams).getByText('تیم ویزا')).toBeInTheDocument();
-    const owners = screen.getByRole('region', { name: 'مسئول‌ها' });
-    const rows = within(owners).getAllByRole('listitem');
-    expect(rows[0]).toHaveTextContent('نگار صادقی');
-    expect(rows[0]).toHaveTextContent('۲ ساعت');
-    expect(within(owners).getByText('بی‌مسئول')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: '۷ روز' }));
-    expect(await within(owners).findByText('۳')).toBeInTheDocument(); // 14 answers a month, 3 a week
+    const router = renderApp('/executive/manager/services');
+    const summary = await screen.findByRole('region', { name: 'خلاصه' });
+    expect(summary).toHaveTextContent('۴۳');
+    expect(summary).toHaveTextContent('۳ بی‌مسئول');
+    expect(summary).toHaveTextContent('۸۲ پیام پاسخ گرفت');
+
+    const owners = screen.getByRole('region', { name: 'هر مسئول' });
+    const [first, ...rest] = within(owners).getAllByRole('row').slice(1);
+    if (!first) throw new Error('no owners');
+    // Most waiting first; the unowned row is marked and links to choosing an owner.
+    expect(first).toHaveTextContent('نگار صادقی');
+    expect(first).toHaveTextContent('۱٫۶ ساعت');
+    const nobody = within(owners).getByRole('rowheader', { name: /هنوز به کسی سپرده نشده/ });
+    expect(rest.length).toBe(4);
+    expect(
+      within(nobody.closest('tr') as HTMLElement).getByRole('link', { name: 'انتخاب مسئول' }),
+    ).toHaveAttribute('href', '/executive/manager?lane=unowned');
+    expect(within(first).getByRole('link', { name: 'بارش در تیم' })).toHaveAttribute(
+      'href',
+      '/executive/manager/team?focus=21',
+    );
+
+    // A team card narrows the owners to that team, in the address.
+    const teams = screen.getByRole('region', { name: 'تیم‌ها' });
+    await user.click(within(teams).getByRole('button', { name: /اجرا/ }));
+    expect(router.state.location.search).toBe('?team=executive');
+    const executive = await screen.findByRole('region', { name: 'هر مسئول · اجرا' });
+    expect(
+      within(executive)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => row.textContent),
+    ).toEqual([expect.stringContaining('علی نوری'), expect.stringContaining('مریم کاظمی')]);
+
+    // The period is in the address too: 14 answers a month are 3 a week.
+    await user.click(screen.getByRole('button', { name: 'هفته' }));
+    expect(router.state.location.search).toContain('period=week');
+    const narrowed = screen.getByRole('region', { name: 'هر مسئول · اجرا' });
+    await waitFor(() => expect(within(narrowed).getAllByRole('row')[2]).toHaveTextContent('۹'));
   });
 
   it('shows the admission stage, read from the case, without a stage button (SVC6)', async () => {

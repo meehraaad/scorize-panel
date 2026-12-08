@@ -50,7 +50,8 @@ function byLoad(a: TeamPerson, b: TeamPerson) {
 /**
  * «تیم» (Team.dc.html, `can_assign_supervisor`): each person's load against their capacity, their
  * cases, waiting customers and tasks, the busiest first. The tiles and team chips filter the list
- * (`?show=`, `?team=`); «انتقال کار» moves their work (`?person=` opens it).
+ * (`?show=`, `?team=`); «انتقال کار» moves their work (`?person=` opens it). `?focus=` brings one
+ * person's card into view and rings it («بارش در تیم» on «وضعیت خدمت‌ها» and the report).
  */
 export default function TeamPage() {
   const { t } = useTranslation('supervisor');
@@ -61,6 +62,7 @@ export default function TeamPage() {
   const team = params.get('team');
   const personId = Number(params.get('person'));
   const moving = data?.people.find((one) => one.id === personId) ?? null;
+  const focusId = Number(params.get('focus')) || null;
 
   const update = (patch: Record<string, string | null>) =>
     setParams(
@@ -80,6 +82,15 @@ export default function TeamPage() {
     if (data && params.has('person') && !moving) update({ person: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, moving]);
+
+  // Once the list is there, the focused person's card scrolls into view.
+  useEffect(() => {
+    if (!data || !focusId) return;
+    document
+      .getElementById(`person-${String(focusId)}`)
+      ?.closest('li')
+      ?.scrollIntoView({ block: 'center' });
+  }, [data, focusId]);
 
   if (!data)
     return (
@@ -186,6 +197,7 @@ export default function TeamPage() {
               key={person.id}
               person={person}
               current={moving?.id === person.id}
+              focused={focusId === person.id}
               onMove={() => update({ person: String(person.id) })}
             />
           ))}
@@ -206,10 +218,12 @@ export default function TeamPage() {
 function PersonCard({
   person,
   current,
+  focused,
   onMove,
 }: {
   person: TeamPerson;
   current: boolean;
+  focused: boolean;
   onMove: () => void;
 }) {
   const { t } = useTranslation('supervisor');
@@ -231,7 +245,9 @@ function PersonCard({
     <li
       aria-labelledby={`person-${person.id}`}
       className={`flex flex-col gap-3 rounded-card-sm bg-surface p-4 shadow-panel lg:p-5 ${
-        current ? 'shadow-[inset_0_0_0_1.5px_var(--primary)]' : ''
+        current || focused
+          ? 'outline-[1.5px] -outline-offset-[1.5px] outline-primary outline-solid'
+          : ''
       }`}
     >
       <div className="flex flex-wrap items-center gap-3">

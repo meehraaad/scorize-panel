@@ -17,6 +17,7 @@ import {
   managerTeamQuery,
   scopesQuery,
   serviceKindsQuery,
+  servicesReportPeriodOf,
   servicesReportQuery,
 } from '@/features/supervisor/api';
 import { managerPath } from '@/features/supervisor/paths';
@@ -154,12 +155,16 @@ export const managerRoute: RouteObject = {
         },
         // The old «انتقال پرونده‌ها» page is «تیم» now; its person opens the move there.
         { path: 'move', loader: moveMoved },
-        // How the services are answered, per team and owner (SVC6).
+        // How the services are answered, per team and owner (ServiceStatus.dc.html).
         {
           path: 'services',
+          // `?period=` and `?team=`: the page's own query follows them.
+          shouldRevalidate: keepOnSearchChange,
           ...lazyPage(() => import('@/features/supervisor/ServicesReportPage'), [], {
             guard: managerServicesOn,
-            data: () => [servicesReportQuery('month')],
+            data: ({ request }) => [
+              servicesReportQuery(servicesReportPeriodOf(new URL(request.url).searchParams)),
+            ],
             skeleton: 'list',
           }),
         },

@@ -1995,67 +1995,63 @@ export const supervisorHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // SVC6: how the services are answered, per team and owner.
+  // «وضعیت خدمت‌ها»: how the services are answered, per owner, per team and for everyone.
   http.get(`${API}/services/report/`, ({ request }) => {
     if (storage.get() !== SUPERVISOR) return forbidden();
     const period = new URL(request.url).searchParams.get('period') ?? 'month';
     const days = { week: 7, month: 30, quarter: 90 }[period];
     if (!days) return HttpResponse.json({ period: ['invalid'] }, { status: 400 });
     const scale = days / 30;
-    return HttpResponse.json({
-      days,
-      owners: [
-        {
-          id: 21,
-          name: 'نگار صادقی',
-          team: 'visa',
-          services: 6,
-          waiting: 2,
-          answered: Math.round(14 * scale),
-          median_minutes: 95,
-          slow: 1,
-        },
-        {
-          id: 7,
-          name: 'مریم کاظمی',
-          team: 'executive',
-          services: 18,
-          waiting: 0,
-          answered: Math.round(40 * scale),
-          median_minutes: 40,
-          slow: 0,
-        },
-        {
-          id: null,
-          name: null,
-          team: null,
-          services: 1,
-          waiting: 1,
-          answered: 0,
-          median_minutes: null,
-          slow: 0,
-        },
-      ],
-      teams: [
-        { team: null, services: 1, waiting: 1, answered: 0, median_minutes: null, slow: 0 },
-        {
-          team: 'executive',
-          services: 18,
-          waiting: 0,
-          answered: Math.round(40 * scale),
-          median_minutes: 40,
-          slow: 0,
-        },
-        {
-          team: 'visa',
-          services: 6,
-          waiting: 2,
-          answered: Math.round(14 * scale),
-          median_minutes: 95,
-          slow: 1,
-        },
-      ],
-    });
+    // [id, name, team, services, waiting (today's), answered a month, median minutes, slow a month]
+    const people: [
+      number | null,
+      string | null,
+      string | null,
+      number,
+      number,
+      number,
+      number | null,
+      number,
+    ][] = [
+      [21, 'نگار صادقی', 'visa', 6, 2, 14, 95, 1],
+      [7, 'مریم کاظمی', 'executive', 18, 0, 40, 40, 0],
+      [9, 'علی نوری', 'executive', 11, 1, 20, 420, 4],
+      [31, 'امید جعفری', 'search', 5, 0, 8, 200, 1],
+      [null, null, null, 3, 1, 0, null, 0],
+    ];
+    const owners = people
+      .map(([id, name, team, services, waiting, answered, median, slow]) => ({
+        id,
+        name,
+        team,
+        services,
+        waiting,
+        answered: Math.round(answered * scale),
+        median_minutes: median,
+        slow: Math.round(slow * scale),
+      }))
+      .sort((a, b) => b.waiting - a.waiting);
+    type Row = (typeof owners)[number];
+    const sum = (rows: Row[]) => {
+      const answered = rows.reduce((n, row) => n + row.answered, 0);
+      const timed = rows.filter((row) => row.median_minutes !== null && row.answered);
+      return {
+        services: rows.reduce((n, row) => n + row.services, 0),
+        waiting: rows.reduce((n, row) => n + row.waiting, 0),
+        answered,
+        // The mock weighs the medians; Django takes the median of every answer.
+        median_minutes: answered
+          ? Math.round(
+              timed.reduce((n, row) => n + (row.median_minutes ?? 0) * row.answered, 0) / answered,
+            )
+          : null,
+        slow: rows.reduce((n, row) => n + row.slow, 0),
+      };
+    };
+    const teams = [...new Set(owners.map((row) => row.team))]
+      .map((team) => ({ team, ...sum(owners.filter((row) => row.team === team)) }))
+      .sort((a, b) => (a.team ?? '').localeCompare(b.team ?? ''));
+    return HttpResponse.json({ days, total: sum(owners), owners, teams });
   }),
 
   http.get(`${API}/services/mine/`, () => {

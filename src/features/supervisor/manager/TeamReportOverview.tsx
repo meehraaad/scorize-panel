@@ -15,7 +15,7 @@ import { CountryTable, MissedDeadlines } from '../components/ReportMain';
 import { IdleCases } from '../components/ReportSide';
 import { useDuration } from '../components/useDuration';
 import { teamLabel } from '../contracts/load';
-import { contractsLanePath, teamCasesPath } from '../paths';
+import { contractsLanePath, teamCasesPath, teamPersonPath } from '../paths';
 
 /** A stage held longer than this (median days) is a bottleneck. */
 const SLOW_STAGE_DAYS = 14;
@@ -257,7 +257,7 @@ function PersonCard({ person }: { person: TeamReportPerson }) {
       <span className="flex items-center gap-2">
         <span className="flex min-w-0 flex-1 flex-col">
           <Link
-            to={teamCasesPath(person.id)}
+            to={teamPersonPath(person.id)}
             className="truncate text-[15px] font-semibold text-text hover:underline"
           >
             {person.name}

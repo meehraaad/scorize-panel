@@ -197,10 +197,14 @@ export const FOLLOWS_CASE: readonly string[] = ['admission'];
 export const SERVICE_REPORT_PERIODS = ['week', 'month', 'quarter'] as const;
 export type ServiceReportPeriod = (typeof SERVICE_REPORT_PERIODS)[number];
 
+/** `?period=` of «وضعیت خدمت‌ها»; a month when it's missing or unknown. */
+export const servicesReportPeriodOf = (params: URLSearchParams): ServiceReportPeriod =>
+  SERVICE_REPORT_PERIODS.find((one) => one === params.get('period')) ?? 'month';
+
 export interface ResponseNumbers {
   /** Open and paused services. */
   services: number;
-  /** Conversations whose last message is the customer's. */
+  /** Conversations whose last message (not an automatic reply) is the customer's, however old. */
   waiting: number;
   /** Customer messages answered in the period. */
   answered: number;
@@ -218,6 +222,8 @@ export interface OwnerNumbers extends ResponseNumbers {
 
 export interface ServicesReport {
   days: number;
+  /** Every service in the report together (the median of every answer). */
+  total: ResponseNumbers;
   /** Most waiting first. */
   owners: OwnerNumbers[];
   teams: (ResponseNumbers & { team: string | null })[];

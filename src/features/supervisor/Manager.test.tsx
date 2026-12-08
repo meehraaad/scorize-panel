@@ -147,6 +147,32 @@ describe('supervisor manager section', () => {
     expect(within(dialog).getByRole('combobox', { name: 'به چه کسی' })).toHaveValue('11');
   });
 
+  it('«بارش در تیم» (?focus=) rings that person without opening their move', async () => {
+    loginAs(MARYAM);
+    renderApp('/executive/manager/team?focus=11');
+    await waitFor(() => expect(card('علی نوری').className).toContain('outline-primary'));
+    expect(card('مریم کاظمی').className).not.toContain('outline-primary');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('the report links its alerts to «قراردادها» and its people to «تیم»', async () => {
+    loginAs(MARYAM);
+    renderApp('/executive/manager/report');
+    const alerts = await screen.findByRole('region', { name: 'هشدارها' });
+    expect(within(alerts).getByRole('link', { name: /پرونده بی‌سرپرست/ })).toHaveAttribute(
+      'href',
+      '/executive/manager?supervisor=none',
+    );
+    expect(within(alerts).getByRole('link', { name: /خدمت بی‌مسئول/ })).toHaveAttribute(
+      'href',
+      '/executive/manager?lane=unowned',
+    );
+    expect(await screen.findByRole('link', { name: 'علی نوری' })).toHaveAttribute(
+      'href',
+      '/executive/manager/team?focus=11',
+    );
+  });
+
   it("the old «انتقال پرونده‌ها» address opens «تیم», with its person's move", async () => {
     loginAs(MARYAM);
     const router = renderApp('/executive/manager/move?person=11');

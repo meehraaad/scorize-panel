@@ -48,6 +48,9 @@ export const casesPath = (stage?: string, bot?: 'on' | 'off') => {
 export const teamCasesPath = (supervisor?: number | 'none') =>
   `${managerPath(ON_SERVER.contractsPage ? 'new' : 'cases')}${supervisor === undefined ? '' : `?supervisor=${String(supervisor)}`}`;
 
+/** «تیم» with one person's card in view (`?focus=`); `?person=` would open their move. */
+export const teamPersonPath = (person: number) => `${managerPath('team')}?focus=${String(person)}`;
+
 /** «قراردادها» on one lane (`unowned`: the started cases with a service nobody owns). */
 export const contractsLanePath = (lane: 'new' | 'unowned' | 'active') =>
   `${managerPath()}?lane=${lane}`;
