@@ -153,7 +153,9 @@ import { gzipSync } from 'node:zlib';
 // the password-free summary's query; the pages stay lazy. 212.9 locally (2026-12-08).
 // JS 213.4 / CSS 27.4: «من» phase 7, the unread count on its tab row (the bell's query), the phone's
 // whole-width tab track and its strings; the pages stay lazy. 213.2 / 27.2+ locally (2026-12-08).
-const BUDGET_KB = { js: 213.4, css: 27.4 };
+// JS 213.8: phase 8 audit fixes (slip lines matched to rules by id, the cap refund with penalties,
+// one «افزودن» bubble, month arrows). CI measured 213.7 (2026-12-08).
+const BUDGET_KB = { js: 213.8, css: 27.4 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
