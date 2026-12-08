@@ -181,7 +181,7 @@ describe('applications page', () => {
     loginAs(MARYAM);
     renderApp('/applications');
     expect(
-      await screen.findByRole('region', { name: 'راه مهاجرتت را پیدا کن' }),
+      await screen.findByRole('region', { name: 'کدام کشور، با کدام راه؟' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'شانس پذیرش شما در هر کشور' })).toBeNull();
   });

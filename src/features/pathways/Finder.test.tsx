@@ -166,16 +166,13 @@ describe('pathway finder', () => {
     expect(whatIfs.at(-1)).not.toHaveProperty('contact');
   });
 
-  it('opens from the home in a popup, and closes', async () => {
+  it('opens from the banner on the home, and closes back to it', async () => {
     loginAs(MARYAM);
     const user = userEvent.setup();
     renderApp('/');
-    await user.click(await screen.findByRole('button', { name: 'شروع کن' }));
+    const banner = await screen.findByRole('region', { name: 'کدام کشور، با کدام راه؟' });
+    await user.click(within(banner).getByRole('button', { name: 'شروع کن' }));
     const quiz = await screen.findByRole('dialog', { name: 'مسیریاب مهاجرت' });
-    expect(
-      await within(quiz).findByRole('heading', { name: 'راه رفتنت را پیدا کن.' }),
-    ).toBeInTheDocument();
-    await user.click(within(quiz).getByRole('button', { name: 'شروع کن' }));
     expect(
       await within(quiz).findByRole('heading', { name: 'برای چه می‌خواهی بروی؟' }),
     ).toBeInTheDocument();
@@ -183,6 +180,7 @@ describe('pathway finder', () => {
     await user.click(within(quiz).getByRole('button', { name: 'بستن' }));
     await user.click(await screen.findByRole('button', { name: 'بیرون برو' }));
     expect(screen.queryByRole('dialog', { name: 'مسیریاب مهاجرت' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'کدام کشور، با کدام راه؟' })).toBeInTheDocument();
   });
 
   it('opens alone, without the panel menus', async () => {

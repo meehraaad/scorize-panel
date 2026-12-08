@@ -31,7 +31,9 @@ import { StartPaths } from './StartPaths';
  * - long after a session: a short card about it, then the ways to start
  * With more than one session, every session follows the first block (the consultations page's
  * place: "مشاوره در صفحه اصلی پنل" canvas).
- * Their own seller closes every moment but the first. The finder opens over the home.
+ * The finder's banner (start, carry on, the last result) follows the first block on every moment
+ * and leads the first visit. Their own seller closes every moment but the first. The finder opens
+ * over the home.
  * Design: "Scorize New User Dashboard v2" canvas (Main, FirstVisit, UpcomingConsult).
  */
 export function NewUserHome({ access }: { access: ApplicantAccess }) {
@@ -67,31 +69,31 @@ export function NewUserHome({ access }: { access: ApplicantAccess }) {
         backgroundComplete={background.complete}
         access={access}
       />,
+      quiz,
       past.length > 0 ? history : <SessionTopics key="topics" />,
       paths,
-      quiz,
       ...people,
     ];
   else if (held)
     blocks = [
       <AfterSessionCard key="after" session={held} access={access} />,
+      quiz,
       history,
       paths,
-      quiz,
       ...people,
     ];
   else if (past[0])
     blocks = [
       <PastSessionCard key="past" session={past[0]} access={access} />,
+      quiz,
       history,
       paths,
-      quiz,
       ...people,
     ];
   else if (firstVisit)
     blocks = [quiz, <TalkCard key="call" access={access} offers={offers} />, paths];
   // Nothing booked yet: the consultation card leads.
-  else blocks = [<TalkCard key="call" access={access} offers={offers} />, paths, quiz, ...people];
+  else blocks = [<TalkCard key="call" access={access} offers={offers} />, quiz, paths, ...people];
 
   return (
     <PageStack spacing="wide">
