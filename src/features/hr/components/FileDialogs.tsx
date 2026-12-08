@@ -503,20 +503,38 @@ export function InfoDialog({ file, onClose }: DialogProps) {
 const ACCEPT = ['.pdf', '.jpg', '.jpeg', '.png'] as const;
 
 /** A document for the file (a document type and a pdf, jpg or png), under the upload toast. */
-export function DocumentDialog({ file, onClose }: DialogProps) {
+export function DocumentDialog({
+  file,
+  onClose,
+  initialType,
+  kept,
+}: DialogProps & {
+  /** Opened from a document's slot: that type (another can be picked). */
+  initialType?: number | null | undefined;
+  /** Opened from a slot whose type doesn't exist yet: its name, sent as `kept` (Django makes it). */
+  kept?: string | undefined;
+}) {
   const { t } = useTranslation('hr');
   const f = useFormat();
   const client = useQueryClient();
   const options = useQuery(optionsQuery);
-  const types = options.data?.document_types ?? [];
-  const [type, setType] = useState('');
+  const keptChoice = kept && !initialType ? `kept:${kept}` : '';
+  const types = [
+    ...(keptChoice ? [{ value: keptChoice, label: kept ?? '' }] : []),
+    ...(options.data?.document_types ?? []).map((item) => ({
+      value: String(item.id),
+      label: item.name,
+    })),
+  ];
+  const [type, setType] = useState(initialType ? String(initialType) : keptChoice);
   const [picked, setPicked] = useState<File | null>(null);
   const [sending, setSending] = useState(false);
-  const chosen = type || (types[0] ? String(types[0].id) : '');
+  const chosen = type || (types[0]?.value ?? '');
   const submit = async () => {
     if (!picked || !chosen) return;
     const body = new FormData();
-    body.append('type', chosen);
+    if (chosen.startsWith('kept:')) body.append('kept', chosen.slice('kept:'.length));
+    else body.append('type', chosen);
     body.append('file', picked);
     setSending(true);
     try {
@@ -552,7 +570,7 @@ export function DocumentDialog({ file, onClose }: DialogProps) {
         label={t('documentDialog.type')}
         value={chosen}
         onChange={setType}
-        options={types.map((item) => ({ value: String(item.id), label: item.name }))}
+        options={types}
       />
       {picked ? (
         <PickedFile

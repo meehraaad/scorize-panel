@@ -63,6 +63,15 @@ versions V6/V7 for the applicant panel.
   نویسنده‌ها» `WritersPage`, «شرکا و سهم‌ها» `PartnersPage`, the paste dialog `components/PasteDialog`,
   holdings and net worth (`AssetsPage` `?view=all|accounts|stores`, `components/Holdings`), and «بستن ماه»
   `CloseMonthPage` (`/finance/close/<YYYY-MM>`, `splitProfit` mirrors lang `closing.split`).
+- **HR and «من»** (`src/features/hr/`; lang `docs/hr/panel-completion/PLAN.md`): one staff list at
+  `/hr/staff`, its views and filters in the address (`?view=chart|teams|moves|rules`, `cols=pay`, `q`, `team`,
+  `state`, `month`, `open`); the old `/hr/pay/*` and `settings/plans|pay` redirect there. A person's file is
+  `/hr/staff/:id?tab=overview|kpi|pay|file|history`. Every pay figure is Django's: HR's and «من»'s month
+  is one `calc/PayCalculation` over `calc/model.ts` (slip lines match their rule by id), and a money write
+  (`pay/components/add/`, `calc/ChangeSheet`) saves only the body Django previewed. «من» is routes
+  (`/me`, `/me/work`, `/me/pay`, `/me/info`, `/me/settings`) for any active staff member, others go to
+  `/account`; the slip's password is held 15 minutes in memory (`me/unlockContext.ts`), and the IBAN is
+  only ever its last four.
 - **A seller's sale** (`features/sales/components/SellDialog`, `SaleHandoff`; lang docs/sales-invoice-flow):
   every number is the server's quote (`quoteQuery`, keyed by basket, agreed total and credit); the sale never
   pays or opens the bank, its handoff shows the one invoice link; the customer picks online or transfer on

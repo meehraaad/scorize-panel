@@ -78,3 +78,11 @@ export function daysToBirthday(birth: string) {
   if (next < today) next = new Date(now.getFullYear() + 1, (month ?? 1) - 1, date ?? 1);
   return Math.round((next.getTime() - today.getTime()) / 86_400_000);
 }
+
+/** An IBAN as the file shows it (owner decision 2): the country and its last four digits only. */
+export function maskIban(iban: string) {
+  const plain = iban.replace(/\s+/g, '').toUpperCase();
+  if (!plain) return '';
+  const last = plain.slice(-4);
+  return `${plain.startsWith('IR') ? 'IR' : ''}•• •••• •••• ${last}`;
+}

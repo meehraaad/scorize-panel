@@ -1,5 +1,5 @@
 import type { MyMonth } from '../me/api';
-import type { PayRule, SlipLine } from '../pay/api';
+import type { Kpi, PayMonth, PayRule, SlipLine } from '../pay/api';
 
 /**
  * One month's pay worked out step by step («حقوق و محاسبه»), from the same month Django sends to
@@ -61,13 +61,46 @@ export interface Calc {
 
 const AFTER_TAX = new Set(['advance', 'deduction', 'loan']);
 
+/** One of the «ماه‌ها» list: the score, and the net where the slip may be shown to this viewer. */
+export interface CalcMonthRow extends PayMonth {
+  score: number | null;
+  net: number | null;
+  final: boolean;
+}
+
+/** A KPI or rule of the month with a later version («… از آذر عوض شده»). */
+export interface CalcChange {
+  kind: 'kpi' | 'rule';
+  id: number;
+  name: string;
+  /** `YYYY-MM`. */
+  starts: string;
+  before: Kpi & PayRule;
+  after: Kpi & PayRule;
+}
+
 /** The extra fields a newer Django adds to the month (optional until it ships). */
 export interface CalcExtras {
   rules?: (PayRule & { month_amount: number | null })[];
   /** The KPI bonus: this share of the base pay, times the month's score. */
   kpi_bonus_percent?: number | null;
   insurance_percent?: number | null;
+  /** When the month was made final (lang `PayrollMonth.finalized_at`). */
+  final_at?: string | null;
+  /** The day the fixed pay in force was set from; null: the file's salary. */
+  salary_since?: string | null;
+  /** This month and the five before, newest first. */
+  months?: CalcMonthRow[];
+  changes?: CalcChange[];
+  /** `YYYY-MM`: the month a one-off for this month goes in (this one, or the first after it not final). */
+  next_open?: string;
+  tax_brackets?: { upto: number | null; rate: number }[];
+  objection_days?: number;
 }
+
+/** The penalty cap's refund: a rule line with no rule that gives back what penalties take over the cap. */
+const isRefund = (line: SlipLine) =>
+  (line.kind ?? 'rule') === 'rule' && line.rule === null && line.amount > 0;
 
 export function workOut(data: MyMonth & CalcExtras): Calc {
   const counted = data.kpis.filter((kpi) => !kpi.trial);
@@ -93,7 +126,11 @@ export function workOut(data: MyMonth & CalcExtras): Calc {
   const ruleLines = data.lines.filter((line) => (line.kind ?? 'rule') === 'rule');
   const used = new Set<SlipLine>();
   const fromRule = (rule: PayRule & { month_amount?: number | null }): CalcRule => {
-    const line = ruleLines.find((row) => !used.has(row) && row.label === rule.name);
+    // By the rule's id (two rules may share a name); by name only for an answer without ids
+    const line = ruleLines.find(
+      (row) =>
+        !used.has(row) && (row.rule === undefined ? row.label === rule.name : row.rule === rule.id),
+    );
     if (line) used.add(line);
     return {
       key: `rule-${String(rule.id)}`,
@@ -112,7 +149,8 @@ export function workOut(data: MyMonth & CalcExtras): Calc {
     .map((line, index) => ({
       key: `line-${String(index)}`,
       name: line.label,
-      effect: line.amount < 0 ? 'penalty' : 'reward',
+      // The cap's refund sits with the penalties it lowers
+      effect: line.amount < 0 || isRefund(line) ? 'penalty' : 'reward',
       rule: null,
       amount: line.amount,
       detail: line.detail,
@@ -129,7 +167,12 @@ export function workOut(data: MyMonth & CalcExtras): Calc {
   if (data.slip) {
     const slip = data.slip;
     const paidLines = [...ruleLines, ...handBefore].filter((line) => !line.trial);
-    const minus = -paidLines.filter((line) => line.amount < 0).reduce((s, l) => s + l.amount, 0);
+    // The penalty cap gives back what penalties take over it: a rule line with no rule. It lowers the penalties
+    // (as Django's `deductions_total` does), it isn't a reward. `+ 0` turns −0 into 0, which would print «−۰»
+    const minus =
+      -paidLines
+        .filter((line) => line.amount < 0 || isRefund(line))
+        .reduce((s, l) => s + l.amount, 0) + 0;
     const plus = slip.gross - slip.base + minus;
     totals = {
       base: slip.base,
@@ -155,3 +198,11 @@ export function workOut(data: MyMonth & CalcExtras): Calc {
     totals,
   };
 }
+
+/** A `YYYY-MM` month (Django's `starts`, `ends`, `next_open`) and back. */
+export const monthKey = ({ year, month }: PayMonth) =>
+  `${String(year)}-${String(month).padStart(2, '0')}`;
+export const monthOfKey = (key: string): PayMonth => {
+  const [year = '0', month = '1'] = key.split('-');
+  return { year: Number(year), month: Number(month) };
+};

@@ -103,7 +103,7 @@ export default function PersonSheet({
 }
 
 /** «این ماه»: the score with the reason for each goal, the slip, and lines added by hand. */
-function MonthTab({
+export function MonthTab({
   slip,
   row,
   goals,

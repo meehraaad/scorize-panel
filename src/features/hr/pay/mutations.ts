@@ -24,6 +24,8 @@ import {
   type BulkSalaryResult,
   type BulkLineInput,
   type BulkLineResult,
+  type ComposeInput,
+  type ComposeResult,
 } from './api';
 
 /**
@@ -180,6 +182,15 @@ export const useBulkSalary = () =>
 export const useBulkLines = () =>
   usePayMutation((body: Omit<BulkLineInput, 'dry_run'>) =>
     api<BulkLineResult>(`${HR_API}/payslip-lines/bulk/`, {
+      method: 'POST',
+      body: { ...body, dry_run: false },
+    }),
+  );
+
+/** A KPI, reward or penalty for one or more groups (the «افزودن» form); plans and slips follow. */
+export const useCompose = () =>
+  useHrWrite((body: Omit<ComposeInput, 'dry_run'>) =>
+    api<ComposeResult>(`${HR_API}/kpi-plans/add/`, {
       method: 'POST',
       body: { ...body, dry_run: false },
     }),

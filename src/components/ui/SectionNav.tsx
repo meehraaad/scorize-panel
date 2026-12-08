@@ -17,9 +17,10 @@ export interface Section {
 
 /**
  * How the row looks: `pills` (an area's main tabs), `segmented` (a second level: parts on one
- * track) or `underline` (a third level under those two: plain labels on a hairline).
+ * track), `track` (a phone's whole-width segmented row, its parts sharing the width) or `underline`
+ * (a third level under those two: plain labels on a hairline).
  */
-export type SectionNavLook = 'pills' | 'segmented' | 'underline';
+export type SectionNavLook = 'pills' | 'segmented' | 'track' | 'underline';
 
 const LOOKS: Record<SectionNavLook, { list: string; item: (active: boolean) => string }> = {
   pills: {
@@ -31,6 +32,13 @@ const LOOKS: Record<SectionNavLook, { list: string; item: (active: boolean) => s
     item: (active) =>
       `inline-flex min-h-11 flex-none items-center gap-2 rounded-[10px] px-3 text-sm font-semibold whitespace-nowrap ${
         active ? 'bg-surface text-text shadow-panel' : 'text-text-2 hover:text-text'
+      }`,
+  },
+  track: {
+    list: 'flex w-full [scrollbar-width:none] gap-0.5 overflow-x-auto rounded-[12px] bg-track p-[3px]',
+    item: (active) =>
+      `inline-flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-[9px] px-3 text-[13px] whitespace-nowrap ${
+        active ? 'bg-surface font-semibold text-text shadow-panel' : 'text-text-2 hover:text-text'
       }`,
   },
   underline: {

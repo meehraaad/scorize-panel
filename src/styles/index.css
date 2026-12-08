@@ -512,3 +512,27 @@ dialog::backdrop {
 body:has(dialog[open]) {
   overflow: hidden;
 }
+
+/*
+ * «فیش PDF» (lang PLAN phase 5): while `<html data-print="slip">` is set, printing shows only the slip
+ * (`[data-print-slip]`), saved as a PDF from the browser's print dialog. Visibility, not display:
+ * the slip sits deep in the page, and hidden ancestors would take it with them.
+ */
+@media print {
+  html[data-print='slip'] body * {
+    visibility: hidden;
+  }
+
+  html[data-print='slip'] [data-print-slip],
+  html[data-print='slip'] [data-print-slip] * {
+    visibility: visible;
+  }
+
+  /* Fixed: an absolute box would sit in the nearest positioned ancestor, not the page. A slip is one page. */
+  html[data-print='slip'] [data-print-slip] {
+    position: fixed;
+    inset: 0;
+    padding: 1.5rem;
+    background: white;
+  }
+}

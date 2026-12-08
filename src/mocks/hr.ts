@@ -201,6 +201,66 @@ function initial(): MockStaff[] {
       start: inDays(-75),
       end: inDays(15),
       birth_date: `1995-${String(birthday.getMonth() + 1).padStart(2, '0')}-${String(birthday.getDate()).padStart(2, '0')}`,
+      documents: [
+        {
+          id: 9001,
+          type: { id: 4, name: 'قرارداد امضاشده' },
+          url: '/media/hr/c.pdf',
+          at: inDays(-74),
+        },
+        { id: 9002, type: { id: 1, name: 'کارت ملی' }, url: '/media/hr/id.pdf', at: inDays(-72) },
+      ],
+      personal: {
+        gender: 'female',
+        preferred_name: 'مریم',
+        first_name_en: 'Maryam',
+        last_name_en: 'Karimi',
+        id_issue_place: 'تهران',
+        education: 'bachelor',
+        field_of_study: 'مدیریت',
+        university: 'دانشگاه تهران',
+        military_status: null,
+        iban: 'IR120170000000123456784821',
+        bank_name: 'ملت',
+        emergency_name: 'زهرا کریمی',
+        emergency_relation: 'مادر',
+        emergency_phone: '09123004455',
+      },
+      history: [
+        {
+          at: inDays(-5),
+          kind: 'dispute',
+          by: 'سارا',
+          name: 'قرارداد',
+          month: { year: 1405, month: 8 },
+          status: 'accepted',
+          value: 5,
+          new_value: 6,
+        },
+        {
+          at: inDays(-7),
+          kind: 'salary',
+          by: 'سارا',
+          amount: 25_000_000,
+          note: 'افزایش بعد از ماه دوم',
+        },
+        {
+          at: inDays(-20),
+          kind: 'rule',
+          by: null,
+          name: 'پاداش ویژه‌ی آزمایشی',
+          effect: 'reward',
+          starts: { year: 1405, month: 9 },
+          ends: null,
+          replaces: false,
+          changed: false,
+          reason: 'تا آخر دوره‌ی آزمایشی',
+        },
+        { at: inDays(-72), kind: 'document', by: null, name: 'کارت ملی' },
+        { at: inDays(-73), kind: 'form', by: 'سارا' },
+        { at: inDays(-75), kind: 'contract', by: 'سارا', contract: 'trial', end: inDays(15) },
+        { at: inDays(-75), kind: 'joined', by: null },
+      ],
     }),
     bahar,
   ];
@@ -361,23 +421,47 @@ function rowOf(row: MockStaff): StaffRow {
     move = brief;
   }
   const form = openFormOf(row.id);
+  // The salary in force and the first change set for a later day (HR and pay's key only).
+  const today = dayValue(new Date());
+  const next = row.pay.changes
+    .filter((change) => change.effective > today)
+    .sort((a, b) => a.effective.localeCompare(b.effective))[0];
   return {
     ...rest,
     contract: contracts[0] ?? null,
     move,
     state: stateOf(row),
     onboarding: form ? brief(form) : null,
+    pay: {
+      total: row.pay.salary ?? 0,
+      official: row.pay.official_salary,
+      next: next
+        ? { amount: next.amount, official: next.official, effective: next.effective }
+        : null,
+    },
   };
 }
+
+/** The documents every file keeps (lang `STAFF_DOCUMENTS`), each with whether it is in. */
+const KEPT_DOCUMENTS = ['قرارداد امضاشده', 'کارت ملی', 'مدرک تحصیلی', 'گواهی سوء پیشینه'];
 
 const fileOf = (row: MockStaff): StaffFile => {
   const latest = latestForm(row.id);
   return {
     ...row,
     ...rowOf(row),
+    pay: row.pay,
     moves: row.moves.map(counted),
     onboarding: latest ? brief(latest) : null,
     personal: row.personal ?? null,
+    expected_documents: KEPT_DOCUMENTS.map((name) => {
+      const type = OPTIONS.document_types.find((kind) => kind.name === name)?.id ?? null;
+      return {
+        name,
+        type,
+        uploaded: type !== null && row.documents.some((document) => document.type.id === type),
+      };
+    }),
   };
 };
 
@@ -700,6 +784,8 @@ const OPTIONS: HrOptions = {
     { id: 1, name: 'کارت ملی' },
     { id: 2, name: 'مدرک تحصیلی' },
     { id: 3, name: 'شناسنامه' },
+    { id: 4, name: 'قرارداد امضاشده' },
+    { id: 5, name: 'گواهی سوء پیشینه' },
   ],
 };
 
@@ -920,6 +1006,7 @@ export const hrHandlers = [
       round_to: number;
       effective: string;
       note?: string;
+      expect?: Record<string, number | null>;
       dry_run?: boolean;
     };
     const people = staff
@@ -941,12 +1028,28 @@ export const hrHandlers = [
               ? { total: next, official: null }
               : { total: total + next - now, official: next }
             : { total: base + next, official };
+      // A change already set after that day replaces this one from its own day
+      const later = row.pay.changes
+        .filter((change) => change.effective > body.effective && change.effective > inDays(0))
+        .sort((a, b) => a.effective.localeCompare(b.effective))[0];
       return {
         staff: { id: row.id, name: row.name },
         before: { total: row.pay.salary, official },
         after,
+        later: later
+          ? { amount: later.amount, official: later.official, effective: later.effective }
+          : null,
       };
     });
+    if (
+      !body.dry_run &&
+      body.expect &&
+      rows.some((row) => body.expect?.[String(row.staff.id)] !== row.before.total)
+    )
+      return HttpResponse.json(
+        { detail: "Someone's salary changed since the preview.", code: 'changed' },
+        { status: 409 },
+      );
     if (!body.dry_run)
       people.forEach((row, index) => {
         const after = rows[index]?.after;
@@ -968,17 +1071,38 @@ export const hrHandlers = [
     return HttpResponse.json(
       {
         rows,
+        effective: body.effective,
         difference: rows.reduce((sum, row) => sum + row.after.total - (row.before.total ?? 0), 0),
         saved: !body.dry_run,
       },
       { status: body.dry_run ? 200 : 201 },
     );
   }),
-  http.post(`${API}/staff/:id/documents/`, ({ params }) => {
+  http.post(`${API}/staff/:id/documents/`, async ({ params, request }) => {
     if (!allowed()) return forbidden();
     const row = find(params.id);
     if (!row) return notFound();
-    row.documents.push({ id: newId(), type: { id: 1, name: 'کارت ملی' }, url: '/media/hr/id.pdf' });
+    const form = await request.formData().catch(() => null);
+    const kept = form?.get('kept');
+    if (typeof kept === 'string' && !OPTIONS.document_types.some((kind) => kind.name === kept))
+      OPTIONS.document_types.push({ id: newId(), name: kept });
+    const type =
+      OPTIONS.document_types.find((kind) =>
+        typeof kept === 'string' ? kind.name === kept : String(kind.id) === form?.get('type'),
+      ) ?? OPTIONS.document_types[0];
+    const at = new Date().toISOString();
+    row.documents.unshift({
+      id: newId(),
+      type: type ?? { id: 1, name: 'کارت ملی' },
+      url: '/media/hr/id.pdf',
+      at,
+    });
+    row.history.unshift({
+      at: at.slice(0, 10),
+      kind: 'document',
+      by: null,
+      name: type?.name ?? '',
+    });
     return HttpResponse.json(fileOf(row), { status: 201 });
   }),
   http.post(`${API}/staff/:id/exit/`, async ({ params, request }) => {

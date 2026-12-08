@@ -8,8 +8,8 @@ import type { OnboardingBrief, PersonalInfo } from './onboarding/api';
 /**
  * The HR panel: staff files, work contracts and salary history, joining and leaving checklists,
  * HR's calendar and day. Django: `api/hr/v1/` (lang `human_resource/`), key
- * `apply.can_manage_support_staff`. The staff list never carries salaries or national codes; a
- * file does.
+ * `apply.can_manage_support_staff`. The staff list never carries national codes; a file does. Its
+ * rows carry the salary (`pay`) for HR and pay's key only.
  */
 export const HR_PERMISSION = 'can_manage_support_staff';
 /** human_resource.manage_pay: «حقوق و پاداش» (KPIs, rules, the month's pay), apart from the rest of HR. */
@@ -106,6 +106,17 @@ export interface StaffRow {
    * it (`ON_SERVER.hrOnboarding`).
    */
   onboarding?: OnboardingBrief | null;
+  /**
+   * The salary in force (`official`: its part on the contract and insurance list, null: all of it)
+   * and the first change set for a later day. Sent to HR and pay's key only.
+   */
+  pay?: StaffPay;
+}
+
+export interface StaffPay {
+  total: number;
+  official: number | null;
+  next: { amount: number; official: number | null; effective: string } | null;
 }
 
 export interface StaffInfo {
@@ -139,18 +150,61 @@ export interface SalaryChange {
   at: string;
 }
 
+/** A month of the Persian calendar, as history rows name it. */
+export interface HistoryMonth {
+  year: number;
+  month: number;
+}
+
+/**
+ * One thing that happened to the file (lang `history_of`), newest first. `form`: the new-hire form
+ * approved; `document`: one uploaded (`name` its type); `dispute`: an objection to a KPI value
+ * (`name` the KPI, when answered else when sent); `rule`: the person's own KPI (`effect` `kpi`) or
+ * reward/penalty rule, each version once. Older Djangos send only the first six kinds.
+ */
 export interface HistoryRow {
   at: string;
-  kind: 'joined' | 'contract' | 'salary' | 'entry' | 'exit' | 'left';
+  kind:
+    | 'joined'
+    | 'contract'
+    | 'salary'
+    | 'entry'
+    | 'exit'
+    | 'left'
+    | 'form'
+    | 'document'
+    | 'dispute'
+    | 'rule';
   by: string | null;
   contract?: ContractKind;
   end?: string | null;
   amount?: number;
-  status?: MoveStatus;
+  note?: string;
+  status?: MoveStatus | 'open' | 'accepted' | 'rejected';
   reason?: string;
+  /** An entry or exit checklist's steps. */
+  total?: number;
+  /** A document's type, a disputed KPI's or a rule's name. */
+  name?: string;
+  /** A dispute's month. */
+  month?: HistoryMonth;
+  value?: number | null;
+  new_value?: number | null;
+  effect?: 'reward' | 'penalty' | 'kpi';
+  starts?: HistoryMonth | null;
+  ends?: HistoryMonth | null;
+  replaces?: boolean;
+  changed?: boolean;
 }
 
-export interface StaffFile extends StaffRow {
+/** One of the documents HR keeps on every file: its type (null until one of that name exists). */
+export interface ExpectedDocument {
+  name: string;
+  type: number | null;
+  uploaded: boolean;
+}
+
+export interface StaffFile extends Omit<StaffRow, 'pay'> {
   info: StaffInfo;
   pay: {
     /** Tomans a month. */
@@ -162,7 +216,10 @@ export interface StaffFile extends StaffRow {
     changes: SalaryChange[];
   };
   contracts: Contract[];
-  documents: { id: number; type: Named; url: string | null }[];
+  /** `at`: when it was uploaded (null: before documents kept a time). */
+  documents: { id: number; type: Named; url: string | null; at?: string | null }[];
+  /** The documents every file should have, each with whether it is in (absent from older Djangos). */
+  expected_documents?: ExpectedDocument[];
   /** The terminal numbers that are theirs. */
   devices: number[];
   moves: (Move & { steps: MoveStep[] })[];
