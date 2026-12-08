@@ -19,7 +19,8 @@ import { Switch } from '@/components/ui/Switch';
 import { TextField } from '@/components/ui/TextField';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
-import { hrPath } from '../paths';
+import { hrPath, rulesPath } from '../paths';
+import { PageStack } from '@/components/ui/PageColumns';
 import {
   catalogQuery,
   firstDayOf,
@@ -68,10 +69,10 @@ export default function PlanPage() {
   const plan = data.plans.find((row) => row.key === key) ?? personPlan(key, params.get('name'));
   if (!plan)
     return (
-      <>
-        <BackLink to={hrPath('settings/plans')}>{t('pay.plans.back')}</BackLink>
+      <PageStack>
+        <BackLink to={rulesPath()}>{t('pay.plans.back')}</BackLink>
         <EmptyState variant="card">{t('pay.plans.notFound')}</EmptyState>
-      </>
+      </PageStack>
     );
   return (
     <PlanEditor key={plan.key} plan={plan} plans={data.plans} metrics={catalog.data.metrics} />
@@ -113,8 +114,8 @@ function PlanEditor({ plan, plans, metrics }: { plan: Plan; plans: Plan[]; metri
   );
   const title = plan.name || scopeName(plan);
   return (
-    <>
-      <BackLink to={hrPath('settings/plans')}>{t('pay.plans.back')}</BackLink>
+    <PageStack>
+      <BackLink to={rulesPath(plan.key)}>{t('pay.plans.back')}</BackLink>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h2 className="m-0 text-[22px] font-extrabold">
@@ -135,7 +136,7 @@ function PlanEditor({ plan, plans, metrics }: { plan: Plan; plans: Plan[]; metri
       ) : (
         <Editor plan={plan} draft={draft} metrics={metrics} onChange={setDraft} />
       )}
-    </>
+    </PageStack>
   );
 }
 

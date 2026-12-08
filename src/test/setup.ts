@@ -5,6 +5,7 @@ import { afterEach } from 'vitest';
 import '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { clearContactDrafts } from '@/lib/sales/contactDrafts';
+import { forgetMeUnlock } from '@/features/hr/me/unlockContext';
 import { clearJobs } from '@/lib/jobs/jobs';
 import './xhr';
 
@@ -17,6 +18,7 @@ afterEach(() => {
   cleanup();
   clearContactDrafts();
   clearJobs();
+  forgetMeUnlock();
   toast.clear();
 });
 

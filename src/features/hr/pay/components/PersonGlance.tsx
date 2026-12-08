@@ -1,21 +1,25 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { AmountField } from '@/components/ui/AmountField';
 import { Button } from '@/components/ui/Button';
+import { ChoiceGroup } from '@/components/ui/Choices';
 import { Chip } from '@/components/ui/Chip';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { TextField } from '@/components/ui/TextField';
+import { toValue } from '@/lib/calendar';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
+import type { EditRef } from '../../calc/EditRule';
 import { todayValue } from '../../format';
 import { planPath } from '../../paths';
 import {
   catalogQuery,
+  firstDayOf,
+  payMonth,
   personPayQuery,
-  planKeyOf,
   type PayMonth,
   type PersonPay,
   type Scoped,
@@ -25,20 +29,28 @@ import { useScopeName } from '../scope';
 
 type Rule = PersonPay['rules'][number];
 type Goal = PersonPay['kpis'][number];
+type OnEdit = (target: EditRef) => void;
+
+const EditRule = lazy(() =>
+  import('../../calc/EditRule').then((module) => ({ default: module.EditRule })),
+);
 
 /**
  * One person's pay at a glance (the staff list's side panel, «همه‌چیز در یک نگاه»): the fixed salary
  * in its two parts (official, on the contract and insurance list, and the rest on top), every KPI with
  * its target and share of the score, every reward and fine in one sentence with what it gave in the
  * month, each labelled with where it comes from (everyone, the position, the team or only this
- * person). A line from a group opens that group's rules; «فقط برای …» adds an exception for this
- * person alone. Past months never change: a rule edited after a month was paid starts a new row.
+ * person). «تغییر» opens the change panel, which asks whether it is for this person alone or the
+ * whole group; «فقط برای …» adds an exception for this person alone. Past months never change: a
+ * rule edited after a month was paid starts a new row.
  */
 export default function PersonGlance({ staff, month }: { staff: number; month: PayMonth }) {
   const { t } = useTranslation('hr');
   const query = useQuery(personPayQuery(staff, month));
+  const [editing, setEditing] = useState<EditRef | null>(null);
   if (!query.data) return <SkeletonRows rows={6} />;
   const data = query.data;
+  const onEdit: OnEdit = setEditing;
   const first = data.staff.name.split(' ')[0] ?? data.staff.name;
   const rewards = data.rules.filter((rule) => rule.effect === 'reward');
   const penalties = data.rules.filter((rule) => rule.effect === 'penalty');
@@ -57,7 +69,7 @@ export default function PersonGlance({ staff, month }: { staff: number; month: P
         {data.kpis.length === 0 ? (
           <p className="m-0 text-[14px] text-text-2">{t('pay.glance.noGoals')}</p>
         ) : (
-          data.kpis.map((goal) => <GoalRow key={goal.id} goal={goal} />)
+          data.kpis.map((goal) => <GoalRow key={goal.id} goal={goal} onEdit={onEdit} />)
         )}
       </Section>
       <Section title={t('pay.glance.rewards')}>
@@ -65,14 +77,18 @@ export default function PersonGlance({ staff, month }: { staff: number; month: P
         {rewards.length === 0 && !data.kpi_bonus ? (
           <p className="m-0 text-[14px] text-text-2">{t('pay.glance.noRewards')}</p>
         ) : (
-          rewards.map((rule) => <RuleRow key={rule.id} rule={rule} goals={data.kpis} />)
+          rewards.map((rule) => (
+            <RuleRow key={rule.id} rule={rule} goals={data.kpis} onEdit={onEdit} />
+          ))
         )}
       </Section>
       <Section title={t('pay.glance.penalties')}>
         {penalties.length === 0 ? (
           <p className="m-0 text-[14px] text-text-2">{t('pay.glance.noPenalties')}</p>
         ) : (
-          penalties.map((rule) => <RuleRow key={rule.id} rule={rule} goals={data.kpis} />)
+          penalties.map((rule) => (
+            <RuleRow key={rule.id} rule={rule} goals={data.kpis} onEdit={onEdit} />
+          ))
         )}
         {data.penalty_cap_percent !== null && penalties.length > 0 && (
           <p className="m-0 text-[13px] text-text-2">
@@ -89,6 +105,17 @@ export default function PersonGlance({ staff, month }: { staff: number; month: P
       >
         {t('pay.glance.onlyFor', { name: first })}
       </Link>
+      {editing && (
+        <Suspense fallback={null}>
+          <EditRule
+            target={editing}
+            staff={data.staff}
+            month={month}
+            kpis={data.kpis}
+            onClose={() => setEditing(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -126,21 +153,18 @@ function Source({ item }: { item: Scoped }) {
   );
 }
 
-function ChangeLink({ item, name }: { item: Scoped; name: string }) {
+/** «تغییر»: the change panel (for this person alone or the whole group, asked there). */
+function ChangeButton({ target, name, onEdit }: { target: EditRef; name: string; onEdit: OnEdit }) {
   const { t } = useTranslation('hr');
-  const key = planKeyOf(item);
-  const to =
-    item.scope === 'person' && item.staff
-      ? `${planPath(key)}?name=${encodeURIComponent(item.staff.name)}`
-      : planPath(key);
   return (
-    <Link
-      to={to}
+    <button
+      type="button"
       aria-label={t('pay.glance.change', { name })}
-      className="min-h-11 content-center px-1 text-[14px] font-semibold text-primary-text"
+      className="min-h-11 rounded-lg px-2 text-[14px] font-semibold text-primary-text hover:bg-tint"
+      onClick={() => onEdit(target)}
     >
       {t('pay.glance.changeShort')}
-    </Link>
+    </button>
   );
 }
 
@@ -204,7 +228,14 @@ function SalaryForm({ data, onDone }: { data: PersonPay; onDone: () => void }) {
   const { total, official } = data.salary;
   const [officialPart, setOfficial] = useState<number | null>(official ?? total);
   const [extra, setExtra] = useState<number | null>(total - (official ?? total));
-  const [effective, setEffective] = useState(todayValue());
+  // From: the first of next month (a raise usually starts there), this month's first, or a day.
+  const presets = {
+    next: toValue(firstDayOf(payMonth(1)), false),
+    this: toValue(firstDayOf(payMonth(0)), false),
+  };
+  const [when, setWhen] = useState<'next' | 'this' | 'other'>('next');
+  const [other, setOther] = useState(todayValue());
+  const effective = when === 'other' ? other : presets[when];
   const [note, setNote] = useState('');
   const sum = (officialPart ?? 0) + (extra ?? 0);
   const difference = sum - total;
@@ -247,12 +278,31 @@ function SalaryForm({ data, onDone }: { data: PersonPay; onDone: () => void }) {
           </span>
         )}
       </p>
-      <DatePicker
-        label={t('salaryDialog.effective')}
-        hint={t('salaryDialog.effectiveHint')}
-        value={effective}
-        onChange={(day) => day && setEffective(day)}
+      <ChoiceGroup
+        legend={t('salaryDialog.effective')}
+        look="pills"
+        options={[
+          {
+            value: 'next',
+            label: t('pay.glance.from.next', { month: f.month(firstDayOf(payMonth(1))) }),
+          },
+          {
+            value: 'this',
+            label: t('pay.glance.from.this', { month: f.month(firstDayOf(payMonth(0))) }),
+          },
+          { value: 'other', label: t('pay.glance.from.other') },
+        ]}
+        value={when}
+        onChange={setWhen}
       />
+      {when === 'other' && (
+        <DatePicker
+          label={t('pay.glance.from.day')}
+          hint={t('salaryDialog.effectiveHint')}
+          value={other}
+          onChange={(day) => day && setOther(day)}
+        />
+      )}
       <TextField
         label={t('salaryDialog.note')}
         value={note}
@@ -271,7 +321,7 @@ function SalaryForm({ data, onDone }: { data: PersonPay; onDone: () => void }) {
   );
 }
 
-function GoalRow({ goal }: { goal: Goal }) {
+function GoalRow({ goal, onEdit }: { goal: Goal; onEdit: OnEdit }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
   const options = { target: f.number(goal.target), unit: goal.unit };
@@ -299,7 +349,7 @@ function GoalRow({ goal }: { goal: Goal }) {
         </span>
       </span>
       <Source item={goal} />
-      <ChangeLink item={goal} name={goal.name} />
+      <ChangeButton target={{ kind: 'kpi', kpi: goal }} name={goal.name} onEdit={onEdit} />
     </div>
   );
 }
@@ -342,7 +392,7 @@ function Amount({ value }: { value: number | null }) {
   );
 }
 
-function RuleRow({ rule, goals }: { rule: Rule; goals: Goal[] }) {
+function RuleRow({ rule, goals, onEdit }: { rule: Rule; goals: Goal[]; onEdit: OnEdit }) {
   const text = useRuleText()(rule, goals);
   const { t } = useTranslation('hr');
   return (
@@ -366,7 +416,7 @@ function RuleRow({ rule, goals }: { rule: Rule; goals: Goal[] }) {
       </span>
       <Amount value={rule.month_amount} />
       <Source item={rule} />
-      <ChangeLink item={rule} name={rule.name} />
+      <ChangeButton target={{ kind: 'rule', rule }} name={rule.name} onEdit={onEdit} />
     </div>
   );
 }

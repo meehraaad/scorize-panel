@@ -88,7 +88,14 @@ export function MonthsChart({ months }: { months: ReportsData['months'] }) {
 }
 
 /** Results by country this academic year, with the admission rate of the results that came in. */
-export function CountryTable({ countries }: { countries: ReportsData['countries'] }) {
+export function CountryTable({
+  countries,
+  subtitle,
+}: {
+  countries: ReportsData['countries'];
+  /** In place of «your cases» (the manager's team report covers every case). */
+  subtitle?: string;
+}) {
   const { t } = useTranslation('supervisor');
   const f = useFormat();
   const head =
@@ -99,7 +106,7 @@ export function CountryTable({ countries }: { countries: ReportsData['countries'
     <SectionCard
       id="report-countries"
       title={t('reports.countries.title')}
-      subtitle={t('reports.countries.subtitle')}
+      subtitle={subtitle ?? t('reports.countries.subtitle')}
     >
       {countries.length === 0 ? (
         <EmptyState variant="padded">{t('reports.countries.empty')}</EmptyState>

@@ -145,7 +145,19 @@ import { gzipSync } from 'node:zlib';
 // JS 212.5: the finance header's live-rate bubble (its query and a lazy wrapper; the pill, the list
 // and the refresh load on demand), about 0.2 KB, on test's 211.9 in CI. With the PWA build 211.9
 // locally (Node 26), CI on Node 24 measured 212.3 (2026-12-07).
-const BUDGET_KB = { js: 212.5, css: 27.0 };
+// JS 212.8 / CSS 27.2: HR's staff profile tabs (phase 4: the overview's day strip and two-column
+// layouts, the KPI tab, the file's document slots and the grouped history). Their code stays in the
+// person page's chunk; the first load gains about 0.1 KB JS (212.4 → 212.5 locally) and the new
+// utility classes put CSS just over 27.0. Margin for CI's Node 24 (2026-12-08).
+// JS 213.0: «من»'s tabs as routes (this month, work, pay, details, notifications), its guard and
+// the password-free summary's query; the pages stay lazy. 212.9 locally (2026-12-08).
+// JS 213.4 / CSS 27.4: «من» phase 7, the unread count on its tab row (the bell's query), the phone's
+// whole-width tab track and its strings; the pages stay lazy. 213.2 / 27.2+ locally (2026-12-08).
+// JS 213.8: phase 8 audit fixes (slip lines matched to rules by id, the cap refund with penalties,
+// one «افزودن» bubble, month arrows). CI measured 213.7 (2026-12-08).
+// JS 214.0: the executive manager's «گزارش» tab and route; the page and its query load in their own
+// chunks (the route's loader imports the query). 213.6 locally, CI (Node 24) measured ~0.3 more (2026-12-08).
+const BUDGET_KB = { js: 214.0, css: 27.4 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

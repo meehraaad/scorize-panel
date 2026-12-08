@@ -10,6 +10,7 @@ import { managerPath, type ManagerSection } from '../paths';
 
 const SECTIONS: readonly { id: ManagerSection; services?: true }[] = [
   { id: 'new' },
+  { id: 'report' },
   { id: 'cases' },
   { id: 'team' },
   { id: 'move' },
@@ -20,7 +21,7 @@ const SECTIONS: readonly { id: ManagerSection; services?: true }[] = [
 
 /**
  * The executive panel's management section: the supervisor manager's pages
- * (`can_assign_supervisor`: new cases and their owners, every case with its supervisors, the team's
+ * (`can_assign_supervisor`: new cases and their owners, the whole team's report, every case with its supervisors, the team's
  * load, moving cases, how the services are answered, the supervisors' scopes) and the mail servers
  * (`manage_mailboxes`). Each key opens only its own tabs.
  */
