@@ -1,4 +1,4 @@
-import { useMutation, useSuspenseQuery } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { createPortal } from 'react-dom';
@@ -13,6 +13,7 @@ import { buttonClass } from '@/components/ui/buttonStyles';
 import {
   checkPathways,
   finderOptionsQuery,
+  lastCheckQuery,
   markFinderStarted,
   type Answers,
   type CountryAnswers,
@@ -21,6 +22,7 @@ import {
   type FinderIncome,
   type FinderOptions,
   type FinderPathway,
+  type PathwayLastCheck,
   type PathwayResult,
 } from '@/lib/applicant/pathways';
 import { useFormat } from '@/lib/i18n/useFormat';
@@ -166,6 +168,19 @@ function save(saved: Omit<Saved, 'at'> | null) {
   }
 }
 
+/** How far the answers kept on this device got: null when none are kept or nothing is left to ask. */
+export function savedProgress(pathways: readonly FinderPathway[], never: readonly string[] = []) {
+  const kept = loadSaved();
+  if (!kept) return null;
+  const answered = answeredOf(kept.parts, never);
+  if (!nextAsk(pathways, kept.goal, answered)) return null;
+  const total = 2 + kept.parts.length + asksLeft(pathways, kept.goal, answered);
+  return {
+    percent: Math.round(((kept.parts.length + 1) / total) * 100),
+    ready: answeredPathways(pathways, kept.goal, answered),
+  };
+}
+
 /**
  * The pathway finder (any account), one calm question per screen, the same wherever it is shown
  * (`host`). The person says what they want, then answers: first the fewest questions that answer
@@ -173,8 +188,23 @@ function save(saved: Omit<Saved, 'at'> | null) {
  * over the screen), and the person can look at it or keep going for more countries. We say which
  * routes fit; they never pick one.
  */
-export function PathwayQuiz({ host, onClose }: { host: QuizHost; onClose?: () => void }) {
+export function PathwayQuiz({
+  host,
+  onClose,
+  begin = false,
+  shown,
+}: {
+  host: QuizHost;
+  onClose?: () => void;
+  /** Opened from a start button (the finder's banner): the questions come first, no start screen. */
+  begin?: boolean;
+  /** The last finished check, shown again (the banner's «see the result»). */
+  shown?: PathwayLastCheck | undefined;
+}) {
   const { t } = useTranslation('pathways');
+  const queryClient = useQueryClient();
+  // Opened from somewhere (the banner): leaving the questions goes back there, not to a start screen.
+  const entered = (begin || Boolean(shown)) && Boolean(onClose);
   const { data: options } = useSuspenseQuery(finderOptionsQuery);
   // An older server sends no field groups: it can't take the field and occupation step, so it is never asked.
   const hasGroups = Boolean(options.field_groups?.length);
@@ -182,19 +212,22 @@ export function PathwayQuiz({ host, onClose }: { host: QuizHost; onClose?: () =>
   // Answers kept from an earlier visit: carry on at the next question.
   const [saved] = useState(() => {
     const kept = loadSaved();
-    return kept && nextAsk(options.pathways, kept.goal, answeredOf(kept.parts, never))
+    // A result shown again keeps its answers even when nothing is left to ask (for «what if»).
+    return kept && (shown || nextAsk(options.pathways, kept.goal, answeredOf(kept.parts, never)))
       ? kept
       : null;
   });
-  const [stage, setStage] = useState<Stage>(saved ? 'ask' : 'intro');
-  const [goal, setGoal] = useState<Goal | null>(saved?.goal ?? null);
+  const [stage, setStage] = useState<Stage>(shown ? 'results' : saved || begin ? 'ask' : 'intro');
+  const [goal, setGoal] = useState<Goal | null>(
+    saved?.goal ?? (shown ? (shown.goal ?? 'any') : null),
+  );
   // Answers by question id, in the order given (Back takes the last one off).
   const [parts, setParts] = useState<Part[]>(saved?.parts ?? []);
   const [memory, setMemory] = useState<Record<string, string>>(saved?.memory ?? {});
   useEffect(() => {
     save(goal ? { goal, parts, memory } : null);
   }, [goal, parts, memory]);
-  const [results, setResults] = useState<PathwayResult[]>([]);
+  const [results, setResults] = useState<PathwayResult[]>(shown?.results ?? []);
   // The routes answered so far, in the order they were found (shown newest first as they arrive).
   const [foundIds, setFoundIds] = useState<number[]>([]);
   // The route opened from them (the route screen).
@@ -225,8 +258,10 @@ export function PathwayQuiz({ host, onClose }: { host: QuizHost; onClose?: () =>
         given.budget,
         given.income,
         given.occupation,
-        { gpa: given.gpa, goal },
+        { gpa: given.gpa, goal, final: true },
       ),
+    // The finder's banner shows the newest finished result.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: lastCheckQuery.queryKey }),
   });
   // Found routes' verdicts, fetched in the background while the questions go on.
   const peek = useMutation({
@@ -284,20 +319,26 @@ export function PathwayQuiz({ host, onClose }: { host: QuizHost; onClose?: () =>
     setOpenId(null);
     setConsulted(false);
     setResults([]);
-    setStage('intro');
+    setStage(entered ? 'ask' : 'intro');
+  };
+  const toStart = () => {
+    if (entered) onClose?.();
+    else setStage('intro');
   };
   /** Back one step: the last answer, the goal, or (past the questions) to the questions. */
   const back = () => {
-    if (stage === 'first' || stage === 'results') setStage('ask');
+    if (stage === 'results' && entered && goal && !nextAsk(pathways, goal, answered)) onClose?.();
+    else if (stage === 'first' || stage === 'results') setStage('ask');
     else if (parts.length) setParts(parts.slice(0, -1));
-    else if (goal) setGoal(null);
-    else setStage('intro');
+    else if (goal && !(shown && !saved)) setGoal(null);
+    else toStart();
   };
   // Inside the panel, the questions take the whole screen (no menus around them); closing goes back to the start.
   const fullScreen = host === 'panel' && stage !== 'intro';
   const frame = {
     host: fullScreen ? ('page' as const) : host,
-    onClose: fullScreen ? restart : onClose,
+    onClose: fullScreen ? (entered ? onClose : restart) : onClose,
+    onLeave: fullScreen && entered ? onClose : undefined,
     onRestart: stage === 'intro' ? undefined : restart,
     onBack: back,
     fullScreen,
@@ -330,9 +371,14 @@ export function PathwayQuiz({ host, onClose }: { host: QuizHost; onClose?: () =>
     return (
       <Frame {...frame} screen="results" progress={100}>
         <Results
-          results={results.filter((r) =>
-            answeredPathways(pathways, goal, answered).some((p) => p.id === r.pathway.id),
-          )}
+          results={
+            // A result shown again from another device has no answers here: it is shown whole.
+            parts.length
+              ? results.filter((r) =>
+                  answeredPathways(pathways, goal, answered).some((p) => p.id === r.pathway.id),
+                )
+              : results
+          }
           canAskMore={nextAsk(pathways, goal, answered) !== null}
           onMore={() => setStage('ask')}
           onEdit={restart}
@@ -409,7 +455,7 @@ export function PathwayQuiz({ host, onClose }: { host: QuizHost; onClose?: () =>
               if (!nextAsk(pathways, value, answered)) evaluate(answers, 'results');
             }}
             actions={(next) => (
-              <Actions onBack={() => setStage('intro')} hint={t('keys_hint')}>
+              <Actions onBack={toStart} hint={t('keys_hint')}>
                 {next}
               </Actions>
             )}
@@ -562,6 +608,7 @@ function frameLook(host: QuizHost, full: boolean) {
 function Frame({
   host,
   onClose,
+  onLeave,
   onRestart,
   onBack,
   screen,
@@ -576,6 +623,8 @@ function Frame({
   /** Over the whole page, its menus hidden. */
   fullScreen?: boolean;
   onClose?: (() => void) | undefined;
+  /** Over the whole page, opened from the panel's banner: leaving goes back to it. */
+  onLeave?: (() => void) | undefined;
   onRestart?: (() => void) | undefined;
   onBack: () => void;
   /** Which screen is shown: a new one starts at the top. */
@@ -609,7 +658,15 @@ function Frame({
     if (top < 0) window.scrollBy({ top });
   }, [screen]);
   // Leaving keeps the answers: back to the panel, out of a popup, or to the site from the plain page.
-  const leave = fullScreen ? (
+  const leave = onLeave ? (
+    <button
+      type="button"
+      className={buttonClass('quiet', 'w-full text-text-2', 'md')}
+      onClick={onLeave}
+    >
+      {t('exit.leave')}
+    </button>
+  ) : fullScreen ? (
     <Link to="/" className={buttonClass('quiet', 'w-full text-text-2', 'md')}>
       {t('exit.leave')}
     </Link>

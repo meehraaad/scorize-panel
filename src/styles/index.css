@@ -117,6 +117,9 @@
   --shadow-float: var(--float-shadow);
   --shadow-dock: var(--dock-shadow);
   --shadow-luxe: var(--luxe-shadow);
+  --shadow-banner: var(--banner-shadow);
+  --shadow-banner-soft: var(--banner-shadow-soft);
+  --shadow-banner-ink: var(--banner-shadow-ink);
 
   --container-page: var(--page-width);
 

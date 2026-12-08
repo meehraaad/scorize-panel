@@ -278,9 +278,10 @@ export const checkPathways = (
   occupation?: string | null,
   /**
    * `gpa`: out of 20, asked for study routes with an admission chance (left out when not asked);
-   * `goal`: what they picked first, for the sales funnel.
+   * `goal`: what they picked first, for the sales funnel; `final`: the answers are complete (the
+   * results screen, not a peek at a route found mid-way), so `last/` shows them.
    */
-  extra: { gpa?: number | null; goal?: PathwayGoal | null } = {},
+  extra: { gpa?: number | null; goal?: PathwayGoal | null; final?: boolean } = {},
 ) =>
   api<PathwayCheck>(`${PATHWAYS_API}/check/`, {
     method: 'POST',
@@ -293,8 +294,21 @@ export const checkPathways = (
       ...(occupation === undefined ? {} : { occupation }),
       ...(typeof extra.gpa === 'number' ? { gpa: extra.gpa } : {}),
       ...(extra.goal ? { goal: extra.goal } : {}),
+      ...(extra.final ? { final: true } : {}),
     },
   });
+
+/** The newest finished check, as the person was told it then (`final` on `check/`). */
+export interface PathwayLastCheck extends PathwayCheck {
+  goal: PathwayGoal | null;
+}
+
+/** For the finder's banner: how many routes fit and the best one; `check` is null until one is finished. */
+export const lastCheckQuery = queryOptions({
+  queryKey: ['applicant', 'pathways', 'last'],
+  queryFn: () => api<{ check: PathwayLastCheck | null }>(`${PATHWAYS_API}/last/`),
+  select: (data) => data.check,
+});
 
 /** The body `check/` and `what-if/` take, without the contact. */
 export interface FinderGiven {

@@ -6,6 +6,7 @@ import {
   lastPathwayCheck,
   setFinderPrefill,
   whatIfs,
+  withFinishedFinder,
   withAdmissions,
   withRankedCanada,
 } from '@/mocks/pathways';
@@ -26,6 +27,40 @@ describe('pathway finder', () => {
   beforeEach(async () => {
     localStorage.clear();
     await i18n.changeLanguage('fa');
+  });
+
+  it('carries on from the banner where the answers on this device stopped', async () => {
+    localStorage.setItem(
+      'scorize.finder',
+      JSON.stringify({
+        goal: 'work',
+        parts: [{ id: 'education', set: { education: 'bachelor' } }],
+        memory: {},
+        at: Date.now(),
+      }),
+    );
+    loginAs(SARA);
+    const user = userEvent.setup();
+    renderApp('/pathways');
+    expect(
+      await screen.findByRole('heading', { name: 'نیمه‌ی راه را آمده‌ای' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'ادامه بده' }));
+    expect(await screen.findByRole('dialog', { name: 'مسیریاب مهاجرت' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'انگلیسی‌ات چطور است؟' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the last finished result on the banner and opens it again', async () => {
+    withFinishedFinder({ education: 'master', english_ielts: 7.5, age: 30 });
+    loginAs(SARA);
+    const user = userEvent.setup();
+    renderApp('/pathways');
+    expect(await screen.findByRole('heading', { name: /راه برای تو$/ })).toBeInTheDocument();
+    expect(screen.getByText(/^بهترین: /)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'دیدن نتیجه' }));
+    expect(await screen.findByRole('dialog', { name: 'مسیریاب مهاجرت' })).toBeInTheDocument();
   });
 
   it('starts from what the profile says, and the answers can still be changed', async () => {
