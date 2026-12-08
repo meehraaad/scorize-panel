@@ -27,22 +27,6 @@ const SECTIONS = [
     end: false,
   },
   {
-    id: 'plans',
-    to: 'plans',
-    labelKey: 'hr:pay.section.plans',
-    permission: PAY_PERMISSION,
-    on: true,
-    end: false,
-  },
-  {
-    id: 'rules',
-    to: 'rules',
-    labelKey: 'hr:pay.section.rules',
-    permission: PAY_PERMISSION,
-    on: true,
-    end: true,
-  },
-  {
     id: 'writers',
     to: 'writers',
     labelKey: 'hr:pay.section.writers',
@@ -50,19 +34,13 @@ const SECTIONS = [
     on: true,
     end: true,
   },
-  {
-    id: 'pay',
-    to: 'pay',
-    labelKey: 'hr:pay.settings.title',
-    permission: PAY_PERMISSION,
-    on: true,
-    end: true,
-  },
 ] as const;
 
 /**
- * «تنظیمات» in the HR panel: office phone hours, staff access, and payroll/KPI setup (score plans,
- * reward/penalty rules, writer rates, pay settings), each gated by its own permission.
+ * «تنظیمات» in the HR panel: office phone hours, staff access and writer rates, each gated by its
+ * own permission. The groups' rules and pay settings are the staff page's «قاعده‌های حقوق و KPI»;
+ * the full KPI and rule lists (`kpis`, `rules`) and the month's values (`results`) are routed here,
+ * linked from there.
  */
 export default function SettingsLayout() {
   const { t } = useTranslation(['common', 'hr']);

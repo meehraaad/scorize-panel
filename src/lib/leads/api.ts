@@ -1,10 +1,10 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, type QueryKey } from '@tanstack/react-query';
 import { API_BASE, api } from '@/lib/api/client';
 
 /**
  * Lead sources and CSV lead uploads, shared by the sales manager and the marketing panel.
- * Django: `api/marketing/v1/sources.py` (the marketing team keeps its own sources; the system's
- * can't change) and `api/sales/v1/imports.py` (the upload; the marketing panel's copy is
+ * Django: `api/marketing/v1/sources.py` (the marketing team and the sales manager keep the
+ * sources; the system's can only be renamed) and `api/sales/v1/imports.py` (the upload; the marketing panel's copy is
  * `api/marketing/v1/leads/import/`, whose leads always go to the sales queue).
  */
 
@@ -21,8 +21,34 @@ export interface LeadSourceRow {
   system: boolean;
   /** Archived team sources stay on their leads but can't be picked. */
   active: boolean;
-  /** Leads with this source (the marketing list only). */
+  /** Leads with this source (the lists for keeping sources only). */
   leads?: number;
+  /** A system source's default name, when Django sends it; null for a team source. */
+  default?: string | null;
+  /** A sub-source's category: a system source's code or a top-level team source's `c<id>`. */
+  parent?: string | null;
+}
+
+/**
+ * The sources in list order with their sub-sources right under them (`depth` 1): each system
+ * source, then each team source at the top. A sub-source whose category is gone stays at the top.
+ */
+export function sourceTree<T extends LeadSourceRow>(rows: readonly T[]) {
+  const codes = new Set(rows.map((row) => row.code));
+  const top = rows.filter((row) => !row.parent || !codes.has(row.parent));
+  return top.flatMap((row) => [
+    { row, depth: 0 },
+    ...rows.filter((child) => child.parent === row.code).map((child) => ({ row: child, depth: 1 })),
+  ]);
+}
+
+/**
+ * The name a manager gave a system source (Django `SystemSourceName`), or null while it keeps
+ * its default: then the panel's own name for it (`source.<code>`) is shown.
+ */
+export function renamedSource(rows: readonly LeadSourceRow[] | undefined, code: string) {
+  const row = rows?.find((item) => item.code === code);
+  return row?.system && row.default != null && row.name !== row.default ? row.name : null;
 }
 
 /** The system's sources (Django `user_profile.leads.SYSTEM_SOURCES`), in the order lists show them. */
@@ -126,3 +152,24 @@ export function previewLeadImport(base: string, file: File) {
 export function applyLeadImport(base: string, options: LeadImportOptions) {
   return api<LeadImportResult>(`${base}/`, { method: 'POST', body: options });
 }
+
+/** Where a panel keeps lead sources (the hooks are in `./sources`). */
+export interface SourcesEndpoint {
+  /** The list's address without the trailing slash, e.g. `/sales/v1/manager/sources`. */
+  base: string;
+  key: QueryKey;
+}
+
+export const SALES_MANAGER_SOURCES: SourcesEndpoint = {
+  base: '/sales/v1/manager/sources',
+  key: ['sales', 'manager', 'sources'],
+};
+
+export const sourcesListQuery = ({ base, key }: SourcesEndpoint) =>
+  queryOptions({
+    queryKey: key,
+    queryFn: ({ signal }) => api<LeadSourceRow[]>(`${base}/`, { signal }),
+  });
+
+/** The sales manager's settings page («منبع‌های لید»). */
+export const managerSourcesQuery = sourcesListQuery(SALES_MANAGER_SOURCES);

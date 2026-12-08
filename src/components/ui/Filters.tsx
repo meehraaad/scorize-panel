@@ -8,6 +8,7 @@ export function FilterTabs<T extends string>({
   value,
   onChange,
   look = 'tabs',
+  compact = false,
 }: {
   label: string;
   /** `count` already formatted for the locale. */
@@ -15,6 +16,8 @@ export function FilterTabs<T extends string>({
   value: T;
   onChange: (value: T) => void;
   look?: 'tabs' | 'pills';
+  /** Smaller tabs for a narrow column. */
+  compact?: boolean;
 }) {
   return (
     <div
@@ -31,7 +34,7 @@ export function FilterTabs<T extends string>({
           className={
             look === 'pills'
               ? buttonClass(value === option.value ? 'dark' : 'outline')
-              : tabClass(value === option.value)
+              : tabClass(value === option.value, compact)
           }
         >
           {option.label}

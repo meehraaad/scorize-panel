@@ -54,40 +54,14 @@ export function WorkOverview({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <FilterTabs
-          label={t('profile.period.label')}
-          value={period}
-          onChange={onPeriod}
-          options={PERIODS.map((value) => ({ value, label: t(`profile.period.${value}`) }))}
-        />
-        <div className="flex items-center gap-2">
-          {period === 'month' && (
-            <div className="flex items-center gap-1">
-              <IconButton
-                icon="chevronEnd"
-                aria-label={t('pay.previous')}
-                onClick={() => onShift(shift - 1)}
-              />
-              <span className="min-w-28 text-center text-sm font-bold" aria-live="polite">
-                {f.monthYear(firstDayOf(month))}
-              </span>
-              <IconButton
-                icon="chevronStart"
-                aria-label={t('pay.next')}
-                disabled={shift >= 0}
-                onClick={() => onShift(shift + 1)}
-              />
-            </div>
-          )}
-          <span className="text-xs text-text-2">
-            {t('person.range', {
-              from: f.dateShort(dayOf(overview.first)),
-              to: f.dateShort(dayOf(overview.last)),
-            })}
-          </span>
-        </div>
-      </div>
+      <PeriodBar
+        overview={overview}
+        period={period}
+        month={month}
+        shift={shift}
+        onPeriod={onPeriod}
+        onShift={onShift}
+      />
 
       <Glance overview={overview} />
 
@@ -119,12 +93,7 @@ export function WorkOverview({
         </Card>
       )}
 
-      {reports.sales && <SalesReportCard team="sales" report={reports.sales} />}
-      {reports.support && <SalesReportCard team="support" report={reports.support} />}
-      {reports.executive && <DeliveryReportCard team="executive" report={reports.executive} />}
-      {reports.visa && <DeliveryReportCard team="visa" report={reports.visa} />}
-      {reports.writing && <WritingReportCard report={reports.writing} />}
-      {reports.marketing && <MarketingReportCard report={reports.marketing} />}
+      <TeamReports reports={reports} />
 
       {overview.task_items && (
         <SectionCard id="profile-task-items" title={t('profile.taskItems.title')} variant="panel">
@@ -159,6 +128,81 @@ export function WorkOverview({
         </SectionCard>
       )}
     </div>
+  );
+}
+
+/** The report's period: the last 7 days or a Jalali month (with its arrows), and its dates. */
+export function PeriodBar({
+  overview,
+  period,
+  month,
+  shift,
+  onPeriod,
+  onShift,
+  showRange = true,
+}: {
+  overview: Pick<StaffOverview, 'first' | 'last'>;
+  /** The dates beside the arrows (left out where the card under it shows them). */
+  showRange?: boolean;
+  period: ReportPeriod;
+  month: PayMonth;
+  shift: number;
+  onPeriod: (value: ReportPeriod) => void;
+  onShift: (nextShift: number) => void;
+}) {
+  const { t } = useTranslation('hr');
+  const f = useFormat();
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <FilterTabs
+        label={t('profile.period.label')}
+        value={period}
+        onChange={onPeriod}
+        options={PERIODS.map((value) => ({ value, label: t(`profile.period.${value}`) }))}
+      />
+      <div className="flex items-center gap-2">
+        {period === 'month' && (
+          <div className="flex items-center gap-1">
+            <IconButton
+              icon="chevronStart"
+              aria-label={t('pay.previous')}
+              onClick={() => onShift(shift - 1)}
+            />
+            <span className="min-w-28 text-center text-sm font-bold" aria-live="polite">
+              {f.monthYear(firstDayOf(month))}
+            </span>
+            <IconButton
+              icon="chevronEnd"
+              aria-label={t('pay.next')}
+              disabled={shift >= 0}
+              onClick={() => onShift(shift + 1)}
+            />
+          </div>
+        )}
+        {showRange && (
+          <span className="text-xs text-text-2">
+            {t('person.range', {
+              from: f.dateShort(dayOf(overview.first)),
+              to: f.dateShort(dayOf(overview.last)),
+            })}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Each of the person's teams' own report for the period (sales, delivery, writing, marketing). */
+export function TeamReports({ reports }: { reports: StaffOverview['reports'] }) {
+  return (
+    <>
+      {reports.sales && <SalesReportCard team="sales" report={reports.sales} />}
+      {reports.support && <SalesReportCard team="support" report={reports.support} />}
+      {reports.executive && <DeliveryReportCard team="executive" report={reports.executive} />}
+      {reports.visa && <DeliveryReportCard team="visa" report={reports.visa} />}
+      {reports.writing && <WritingReportCard report={reports.writing} />}
+      {reports.marketing && <MarketingReportCard report={reports.marketing} />}
+    </>
   );
 }
 
@@ -251,7 +295,7 @@ function Glance({ overview }: { overview: StaffOverview }) {
   );
 }
 
-function Big({
+export function Big({
   label,
   value,
   tone = '',

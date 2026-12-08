@@ -15,7 +15,7 @@ import { SkeletonRows } from '@/components/ui/Skeleton';
 import { StatGrid } from '@/components/ui/StatGrid';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
-import { salesSourcesQuery } from '@/lib/leads/api';
+import { renamedSource, salesSourcesQuery, sourceTree, type SystemSource } from '@/lib/leads/api';
 import { FIRST_CALL_TARGET_MINUTES, SCORE_BANDS, SOURCES, type LeadSource } from '@/lib/sales/api';
 import { pagesOf } from '@/lib/api/page';
 import {
@@ -27,6 +27,10 @@ import {
   type LeadQuery,
   type LeadsData,
 } from './api';
+import { ON_SERVER } from '@/lib/applicant/onServer';
+import { hasPermission } from '@/lib/auth/roles';
+import { useUser } from '@/lib/auth/session';
+import { MANAGER_PERMISSION } from './api/managerPermission';
 import { BulkBar } from './components/BulkBar';
 import { useSalesFormat } from './format';
 import { LeadTable } from './components/LeadTable';
@@ -77,6 +81,21 @@ export default function LeadsPage() {
   };
   const { data, isPending, isPlaceholderData } = useQuery(leadsQuery(query));
   const tagsOn = data?.supports.tags === true;
+  // A sales manager puts selected leads under another source (an active team source, sub-sources
+  // under their category), or back under their own system source.
+  const manager = hasPermission(useUser(), MANAGER_PERMISSION) && ON_SERVER.leadSourceSettings;
+  const moveTargets =
+    manager && teamSources.data
+      ? [
+          { value: '', label: t('leads.bulk.ownSource') },
+          ...sourceTree(teamSources.data.filter((row) => !row.system && row.active)).map(
+            ({ row, depth }) => ({
+              value: row.code,
+              label: depth ? t('leads.subSource', { name: row.name }) : row.name,
+            }),
+          ),
+        ]
+      : undefined;
   const { data: tags } = useQuery({ ...tagsQuery, enabled: tagsOn });
 
   // Any filter change starts again at page 1 with nothing selected.
@@ -187,11 +206,20 @@ export default function LeadsPage() {
             onChange={chooseSource}
             options={[
               { value: 'all', label: t('leads.allSources') },
-              ...SOURCES.map((value) => ({ value, label: t(`source.${value}`) })),
-              // The marketing team's sources, archived ones too: their leads are still there.
-              ...(teamSources.data ?? [])
-                .filter((item) => !item.system)
-                .map((item) => ({ value: item.code as LeadSource, label: item.name })),
+              // Each source with its sub-sources under it (a category's filter takes theirs
+              // too), team sources archived ones too: their leads are still there.
+              ...(teamSources.data
+                ? sourceTree(teamSources.data).map(({ row, depth }) => {
+                    const name = row.system
+                      ? (renamedSource(teamSources.data, row.code) ??
+                        t(`source.${row.code as SystemSource}`, { defaultValue: row.name }))
+                      : row.name;
+                    return {
+                      value: row.code as LeadSource,
+                      label: depth ? t('leads.subSource', { name }) : name,
+                    };
+                  })
+                : SOURCES.map((value) => ({ value, label: t(`source.${value}`) }))),
             ]}
           />
           {data?.supports.band !== false && (
@@ -301,6 +329,7 @@ export default function LeadsPage() {
             <BulkBar
               ids={[...selected]}
               tags={tagsOn ? (tags ?? []).filter((item) => item.active) : []}
+              sources={moveTargets}
               onDone={() => setSelected(new Set())}
             />
           )}

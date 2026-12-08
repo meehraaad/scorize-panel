@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { toCalendar } from '@/lib/calendar';
 import type { DisputeStatus, Kpi, PayMonth, ResultDetail, SlipLine } from '../pay/api';
+import { myInfoQuery, type MyInfo } from '../profileApi';
 
 /**
  * «من»: a staff member's own KPIs and pay, open to anyone with an active staff file. Django:
@@ -13,6 +14,9 @@ export interface MyKpi extends Pick<
 > {
   /** null: no value yet. */
   detail: ResultDetail | null;
+  /** Who it is for (the scope chip); a team's name for a team's KPI. */
+  scope?: Kpi['scope'];
+  team?: string | null;
 }
 
 export interface MyDispute {
@@ -41,6 +45,10 @@ export interface MySlip {
   net: number;
   /** Paid: no longer changes. Before that the slip can still change (objections). */
   final: boolean;
+  /** The official part (insurance and tax come from it alone); null: all of it. */
+  official?: number | null;
+  /** What the income tax was worked out on: the taxed pay after insurance. */
+  taxable?: number;
 }
 
 export interface MyMonth extends PayMonth {
@@ -102,4 +110,71 @@ export function useObject() {
     // HR's «نتیجه‌ها» lists objections (the same person may be HR).
     onSuccess: () => client.invalidateQueries({ queryKey: ['hr', 'pay'] }),
   });
+}
+
+/** «درخواست اصلاح به منابع انسانی»: one HR task per person that collects each ask. */
+export function useCorrection() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (text: string) =>
+      api<MyInfo>('/hr/v1/me/correction/', { method: 'POST', body: { text } }),
+    onSuccess: (info) => client.setQueryData(myInfoQuery.queryKey, info),
+  });
+}
+
+/** One of my KPIs on «این ماه» (`me/summary/`): this month so far. */
+export interface SummaryKpi {
+  id: number;
+  name: string;
+  unit: string;
+  direction: Kpi['direction'];
+  target: number;
+  worst: number | null;
+  /** null: not measured yet. */
+  value: number | null;
+  /** 0–100 (up to the KPI's cap). */
+  part: number | null;
+  reached: boolean;
+  trial: boolean;
+  /** Weight 0: measured for a rule, not in the score. */
+  measured_only: boolean;
+  /** Its percent of the score (counted KPIs only). */
+  share: number | null;
+}
+
+/** The KPI that would raise my score most, and what one more unit of it is worth. */
+export interface SummaryRaise {
+  kpi: number;
+  name: string;
+  unit: string;
+  direction: Kpi['direction'];
+  value: number;
+  target: number;
+  needed: number;
+  /** A whole-number KPI only. */
+  per_unit: { points: number; money: number } | null;
+  score_at_target: number | null;
+  money_at_target: number;
+}
+
+/**
+ * «این ماه» without the password (`GET me/summary/`, owner decision 1): the score, KPIs, goals,
+ * each rule's amount so far and the estimate. Never the salary, the slip or its amount.
+ */
+export interface MySummary {
+  year: number;
+  month: number;
+  days_left: number;
+  score: number | null;
+  /** The newest automatic measurement (nightly); null when nothing is measured yet. */
+  measured_at: string | null;
+  kpis: SummaryKpi[];
+  goals: { reached: number; total: number };
+  lines: { name: string; amount: number; trial: boolean }[];
+  /** Rules and the KPI bonus if things stay as they are; null when pay doesn't follow KPIs. */
+  estimate: number | null;
+  kpi_affects_pay: boolean;
+  raise: SummaryRaise | null;
+  /** The newest month whose slip I may open (with my password). */
+  last_slip: { year: number; month: number; final: boolean } | null;
 }

@@ -37,6 +37,37 @@ export { fieldErrors } from '@/lib/api/fieldErrors';
 export const isPhoneName = (name: string) => /^09\d{9}$/.test(toLatinDigits(name.trim()));
 
 /** The hire still has their form to fill (sent, or back for a fix): the file waits for it. */
+/** Words before a name that are not the name («دکتر سارا احمدی» is Sara). */
+const TITLES = new Set([
+  'دکتر',
+  'دكتر',
+  'مهندس',
+  'آقای',
+  'آقا',
+  'خانم',
+  'سرکار',
+  'جناب',
+  'استاد',
+  'dr',
+  'dr.',
+  'mr',
+  'mr.',
+  'mrs',
+  'mrs.',
+  'ms',
+  'ms.',
+  'eng.',
+]);
+
+/** The name a page calls someone by: the first word that isn't a title; a file still named by its
+ *  phone number keeps it whole. */
+export function firstName(name: string): string {
+  const clean = name.trim();
+  if (!clean || isPhoneName(clean)) return clean;
+  const words = clean.split(/\s+/);
+  return words.find((word) => !TITLES.has(word.toLowerCase())) ?? clean;
+}
+
 export const waitsForForm = (name: string, form: { status: string } | null | undefined) =>
   isPhoneName(name) || form?.status === 'draft' || form?.status === 'returned';
 
@@ -77,4 +108,12 @@ export function daysToBirthday(birth: string) {
   let next = new Date(now.getFullYear(), (month ?? 1) - 1, date ?? 1);
   if (next < today) next = new Date(now.getFullYear() + 1, (month ?? 1) - 1, date ?? 1);
   return Math.round((next.getTime() - today.getTime()) / 86_400_000);
+}
+
+/** An IBAN as the file shows it (owner decision 2): the country and its last four digits only. */
+export function maskIban(iban: string) {
+  const plain = iban.replace(/\s+/g, '').toUpperCase();
+  if (!plain) return '';
+  const last = plain.slice(-4);
+  return `${plain.startsWith('IR') ? 'IR' : ''}•• •••• •••• ${last}`;
 }

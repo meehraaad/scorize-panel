@@ -34,7 +34,7 @@ describe('the settings area (round 3)', () => {
     await i18n.changeLanguage('fa');
   });
 
-  it('is the last manager tab, with the five groups in their own row', async () => {
+  it('is the last manager tab, with the six groups in their own row', async () => {
     const user = userEvent.setup();
     loginAs(REZA);
     const router = renderApp('/sales/manager/settings');
@@ -69,6 +69,7 @@ describe('the settings area (round 3)', () => {
         .map((link) => link.getAttribute('href')),
     ).toEqual([
       '/sales/manager/settings/tags',
+      '/sales/manager/settings/sources',
       '/sales/manager/settings/pathways',
       '/sales/manager/settings/stages',
       '/sales/manager/settings/consultations',
@@ -83,12 +84,70 @@ describe('the settings area (round 3)', () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/sales/manager/settings/phone/overview'),
     );
-    // A phone page keeps its group and the manager tab current.
-    expect(within(await groups()).getByRole('link', { name: 'تلفن' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    // A phone page keeps its group and the manager tab current (once its lazy route has drawn:
+    // slower on CI's runners).
+    await waitFor(async () => {
+      expect(within(await groups()).getByRole('link', { name: 'تلفن' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    });
     expect(await screen.findByRole('navigation', { name: 'بخش‌های تلفن' })).toBeInTheDocument();
+  });
+
+  it('renames lead sources, the system’s too, and adds new ones', async () => {
+    const user = userEvent.setup();
+    loginAs(REZA);
+    renderApp('/sales/manager/settings/sources');
+    expect(
+      await screen.findByRole('heading', { name: 'منبع‌های لید', level: 1 }),
+    ).toBeInTheDocument();
+
+    const system = screen.getByRole('region', { name: 'منبع‌های سیستمی' });
+    const field = within(system).getByRole('textbox', { name: 'نام منبع کمپین و وبینار' });
+    await user.clear(field);
+    await user.type(field, 'فرم ارزیابی رایگان{Enter}');
+    expect(await within(system).findByText('فرم ارزیابی رایگان')).toBeInTheDocument();
+    expect(within(system).getByText('نام پیش‌فرض: کمپین و وبینار')).toBeInTheDocument();
+    // Another source's name is taken.
+    const manual = within(system).getByRole('textbox', { name: 'نام منبع ثبت دستی' });
+    await user.clear(manual);
+    await user.type(manual, 'فرم ارزیابی رایگان{Enter}');
+    expect(await within(system).findByText('منبعی با همین نام هست.')).toBeInTheDocument();
+    // And back to the default.
+    await user.click(within(system).getByRole('button', { name: 'نام پیش‌فرض' }));
+    await waitFor(() => expect(within(system).queryByText('فرم ارزیابی رایگان')).toBeNull());
+
+    const added = screen.getByRole('region', { name: 'منبع تازه' });
+    await user.type(within(added).getByRole('textbox', { name: 'نام منبع' }), 'وبینار پاییز');
+    await user.click(within(added).getByRole('button', { name: 'افزودن' }));
+    const own = screen.getByRole('region', { name: 'منبع‌های تیم' });
+    expect(await within(own).findByText('وبینار پاییز', { selector: 'span' })).toBeInTheDocument();
+  });
+
+  it('puts a source under a category, and the filter lists it there', async () => {
+    const user = userEvent.setup();
+    loginAs(REZA);
+    renderApp('/sales/manager/settings/sources');
+    const added = await screen.findByRole('region', { name: 'منبع تازه' });
+    await user.type(within(added).getByRole('textbox', { name: 'نام منبع' }), 'ارزیابی رایگان');
+    await user.selectOptions(within(added).getByRole('combobox', { name: 'دسته' }), 'campaign');
+    await user.click(within(added).getByRole('button', { name: 'افزودن' }));
+    const own = screen.getByRole('region', { name: 'منبع‌های تیم' });
+    expect(await within(own).findByText('زیرِ کمپین و وبینار')).toBeInTheDocument();
+    const system = screen.getByRole('region', { name: 'منبع‌های سیستمی' });
+    expect(await within(system).findByText('زیرمجموعه‌ها: ارزیابی رایگان')).toBeInTheDocument();
+
+    // Under a team source, then back to the top.
+    const category = within(own).getByRole('combobox', { name: 'دستهٔ منبع ارزیابی رایگان' });
+    await user.selectOptions(category, 'c1');
+    expect(await within(own).findByText('زیرِ اینستاگرام')).toBeInTheDocument();
+    expect(within(own).getByText('دسته')).toBeInTheDocument();
+    await user.selectOptions(
+      within(own).getByRole('combobox', { name: 'دستهٔ منبع ارزیابی رایگان' }),
+      '',
+    );
+    await waitFor(() => expect(within(own).queryByText('زیرِ اینستاگرام')).toBeNull());
   });
 
   it('reaches the bookings from the consultation types and back', async () => {

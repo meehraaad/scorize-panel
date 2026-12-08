@@ -311,7 +311,11 @@
       "removeTag": "Remove a tag",
       "tag": "Tag",
       "addTagDone": "Tag added to the selected customers.",
-      "removeTagDone": "Tag removed from the selected customers."
+      "removeTagDone": "Tag removed from the selected customers.",
+      "source": "Change source",
+      "sourceTo": "New source",
+      "ownSource": "Their own system source",
+      "sourceDone": "Source changed for {{n}} leads."
     },
     "pager": "Showing {{shown}} of {{total}} leads",
     "empty": "No leads match these filters.",
@@ -327,7 +331,10 @@
       "save": "Add and open",
       "phoneInvalid": "That mobile number isn't valid (09…).",
       "phoneExists": "This number is already registered.",
-      "nameRequired": "Enter a first name."
+      "nameRequired": "Enter a first name.",
+      "optional": "Optional",
+      "phoneHint": "Required: the customer signs in to their panel with this number and a code sent by SMS.",
+      "nameInvalid": "This name was not accepted; make it shorter."
     },
     "tag": "Tag",
     "allTags": "All tags",
@@ -342,7 +349,8 @@
       "addNew": "Add as a new lead",
       "noName": "No name",
       "other": "{{seller}}'s customer"
-    }
+    },
+    "subSource": "— {{name}}"
   },
   "board": {
     "title": "Sales board",
@@ -1546,7 +1554,8 @@
         "pathways": "Migration pathways",
         "stages": "Board stages",
         "consultations": "Consultations",
-        "phone": "Phone"
+        "phone": "Phone",
+        "sources": "Lead sources"
       }
     },
     "register": {
@@ -2792,6 +2801,10 @@
     },
     "import": {
       "open": "Add from CSV"
+    },
+    "sources": {
+      "title": "Lead sources",
+      "subtitle": "Rename sources or add new ones. A name set here shows on all of that source's leads and in the reports."
     }
   },
   "handoff": {
@@ -3635,12 +3648,12 @@
     },
     "contracts": {
       "title": "Contracts",
-      "won": "signed",
+      "won": "signed in this range",
+      "scope": "Every contract registered in this range, with or without a lead; the funnel above counts only the contracts of leads assigned in this range.",
       "cancelled": "{{n}} contracts cancelled",
       "chart": "Contracts per day: {{won}} signed and {{cancelled}} cancelled",
       "legend": "Red number: contracts cancelled that day",
       "week": "Week of {{day}}",
-      "undated": "{{n}} active contracts have no activation date: counted in the funnel, but in no day.",
       "tipWon": "{{n}} contracts signed",
       "tipCancelled": "{{n}} contracts cancelled"
     },

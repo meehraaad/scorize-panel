@@ -168,6 +168,7 @@ const PAGES: PageCase[] = [
     '/sales/manager/follow-ups',
     '/sales/manager/settings/stages',
     '/sales/manager/settings/tags',
+    '/sales/manager/settings/sources',
     '/sales/manager/settings/pathways',
     '/sales/manager/settings/pathways/new',
     '/sales/manager/settings/pathways/1',
@@ -182,6 +183,8 @@ const PAGES: PageCase[] = [
   // The executive panel's management (the retired supervisor panel's manager pages).
   ...[
     '/executive/manager',
+    '/executive/manager/report',
+    '/executive/manager/report?view=compare',
     '/executive/manager/cases',
     '/executive/manager/team',
     '/executive/manager/move',
@@ -239,15 +242,15 @@ const PAGES: PageCase[] = [
     '/hr/staff/teams/sales',
     '/hr/staff/3',
     '/hr/staff?view=moves',
+    '/hr/staff?view=rules',
+    '/hr/staff?cols=pay&open=1&tab=glance',
     '/hr/attendance',
     '/hr/attendance/month',
     '/hr/attendance/settings',
-    '/hr/settings/plans',
     '/hr/settings/results',
     '/hr/settings/kpis',
     '/hr/settings/rules',
     '/hr/settings/writers',
-    '/hr/settings/pay',
     '/hr/settings/access',
     '/hr/settings/access/groups',
     '/hr/settings/access/keys',
@@ -274,7 +277,7 @@ const PAGES: PageCase[] = [
   // The new hire's form (docs/backend-changes.md OB3).
   { path: '/me/onboarding', user: HIRE },
   {
-    path: '/hr/settings/plans/position%3A2',
+    path: '/hr/staff/rules/position%3A2',
     user: AMIR,
     later: [{ key: 'plan-preview', why: 'waits until the plan being edited stops changing' }],
   },

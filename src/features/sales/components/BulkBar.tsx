@@ -5,30 +5,37 @@ import { SelectField } from '@/components/ui/Choices';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { type BulkChange, type CustomerTag } from '../api';
 import { useBulkLeads } from '../api/leadsMutations';
+import { useMoveLeadsSource } from '@/lib/leads/sources';
 import { quickWhen, type QuickWhen } from '@/lib/when';
 import { toast } from '@/lib/toast';
 
 const STAGE_CHOICES = ['new', 'contacted', 'consulted', 'offer'] as const;
 const WHEN_CHOICES = ['tomorrow', 'three', 'week'] as const satisfies readonly QuickWhen[];
 
-type Action = 'stage' | 'followUp' | 'addTag' | 'removeTag';
+type Action = 'stage' | 'followUp' | 'addTag' | 'removeTag' | 'source';
 
 /**
- * Over the list while leads are selected: move them to a stage, set their next follow-up, or add
- * or remove a customer tag (S49; `tags` empty while the server has none).
+ * Over the list while leads are selected: move them to a stage, set their next follow-up, add
+ * or remove a customer tag (S49; `tags` empty while the server has none), or, for a sales
+ * manager (`sources` given), put them under another source.
  */
 export function BulkBar({
   ids,
   tags,
+  sources,
   onDone,
 }: {
   ids: number[];
   tags: readonly CustomerTag[];
+  /** The sources leads can be put under (`''`: back to their own system source); managers only. */
+  sources?: readonly { value: string; label: string }[] | undefined;
   onDone: () => void;
 }) {
   const { t } = useTranslation('sales');
   const f = useFormat();
   const bulk = useBulkLeads();
+  const move = useMoveLeadsSource();
+  const [target, setTarget] = useState('');
   const [action, setAction] = useState<Action>('stage');
   const [stage, setStage] = useState<(typeof STAGE_CHOICES)[number]>('contacted');
   const [when, setWhen] = useState<(typeof WHEN_CHOICES)[number]>('tomorrow');
@@ -37,6 +44,19 @@ export function BulkBar({
   const tagging = action === 'addTag' || action === 'removeTag';
 
   const apply = () => {
+    if (action === 'source') {
+      move.mutate(
+        { ids, source: target },
+        {
+          onError: () => toast.error(t('error')),
+          onSuccess: ({ moved }) => {
+            toast.success(t('leads.bulk.sourceDone', { n: f.number(moved) }));
+            onDone();
+          },
+        },
+      );
+      return;
+    }
     const change: BulkChange =
       action === 'stage'
         ? { stage }
@@ -82,9 +102,18 @@ export function BulkBar({
                     { value: 'removeTag' as const, label: t('leads.bulk.removeTag') },
                   ]
                 : []),
+              ...(sources ? [{ value: 'source' as const, label: t('leads.bulk.source') }] : []),
             ]}
           />
-          {tagging ? (
+          {action === 'source' && sources ? (
+            <SelectField
+              inline
+              label={t('leads.bulk.sourceTo')}
+              value={target}
+              onChange={setTarget}
+              options={sources}
+            />
+          ) : tagging ? (
             <SelectField
               inline
               label={t('leads.bulk.tag')}
@@ -114,7 +143,7 @@ export function BulkBar({
           )}
           <Button
             className="h-11 px-4 text-sm"
-            disabled={bulk.isPending || (tagging && !tagId)}
+            disabled={bulk.isPending || move.isPending || (tagging && !tagId)}
             onClick={apply}
           >
             {t('leads.bulk.apply')}

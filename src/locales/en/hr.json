@@ -65,7 +65,7 @@
   },
   "staff": {
     "title": "Staff",
-    "subtitle": "{{n}} working",
+    "subtitle": "{{n}} people · each person's file, pay, KPIs, rewards and penalties from this one list",
     "new": "New staff member",
     "label": "Staff list",
     "list": "Staff",
@@ -84,14 +84,31 @@
       "chart": "Org chart",
       "teams": "Teams",
       "moves": "Joining and leaving",
-      "rules": "Rules and KPIs"
+      "rules": "Pay and KPI rules"
     },
     "payTitle": "Staff and pay",
     "cols": {
       "label": "Columns",
-      "work": "Work",
-      "pay": "This month's pay"
-    }
+      "work": "Work and contract",
+      "pay": "Pay and performance · {{month}}"
+    },
+    "allTeams": "All teams",
+    "col": {
+      "manager": "Manager",
+      "contract": "Contract",
+      "state": "Status",
+      "salary": "Total salary",
+      "score": "{{month}} score",
+      "reward": "Rewards",
+      "penalty": "Penalties and deductions",
+      "net": "{{month}} net"
+    },
+    "openCol": "Open",
+    "open": "Open {{name}}",
+    "split": "Official {{official}} + supplemental {{extra}}",
+    "next": "From {{month}}: {{amount}}",
+    "listNote": "One list, two sets of columns. Pick a person to open their file, pay, KPIs, rewards, penalties and slip beside the list.",
+    "payNote": "All amounts are in tomans. «—» means no slip this month; «Incomplete» means a KPI value is still missing."
   },
   "chart": {
     "label": "Org chart",
@@ -174,7 +191,8 @@
       "overview": "Overview",
       "pay": "Pay and calculation",
       "file": "File",
-      "history": "History"
+      "history": "History",
+      "kpi": "Performance and KPIs"
     },
     "personal": "Personal details",
     "workContact": "Work and contact",
@@ -189,7 +207,6 @@
     "from": "From {{from}}",
     "open": "Open",
     "pay": "Pay and benefits",
-    "payHint": "Pay from KPIs comes in the next step",
     "changeSalary": "Change salary",
     "salary": "Base salary",
     "insurance": "Insurance",
@@ -201,7 +218,6 @@
     "noDocuments": "No documents yet.",
     "noMoves": "No joining or leaving checklist.",
     "ownRule": "This person's own score rule",
-    "slips": "Slips in «Pay and rewards»",
     "part": {
       "details": "Details, contract and documents",
       "form": "New-hire form",
@@ -231,7 +247,11 @@
     "salary": "Base salary: {{amount}}",
     "entry": "Joining checklist ({{status}})",
     "exit": "Leaving checklist ({{status}})",
-    "left": "Left"
+    "left": "Left",
+    "form": "New-hire form approved",
+    "document": "Document uploaded",
+    "dispute": "KPI objection",
+    "rule": "Own rule"
   },
   "infoDialog": {
     "title": "Edit details",
@@ -251,6 +271,7 @@
     "effectiveHint": "A later day: it takes effect that day",
     "note": "Reason or note",
     "save": "Save salary",
+    "officialOver": "The official part can’t be more than the whole salary.",
     "saved": "Salary saved"
   },
   "exitDialog": {
@@ -776,7 +797,7 @@
         "people": "People"
       },
       "checkHint": "Check the numbers and slips. Once shown, everyone sees their score and slip under «Me» and has a few days to object.",
-      "checkBlocked": "Enter the {{n}} values above first.",
+      "checkBlocked": "First enter the {{n}} values listed under «Needs attention».",
       "show": "Show to staff",
       "shown": "The month is shown to staff.",
       "objectUntil": "Objections until {{date}}",
@@ -785,6 +806,8 @@
       "hide": "Back to checking",
       "pay": "Finalise and pay",
       "payConfirm": "Finalise this month's pay, {{amount}} Tomans in all? Slips won't change after this; mistakes are corrected on next month's slip.",
+      "showConfirm": "{{n}} people will see their slips, and objections open.",
+      "hideConfirm": "Staff stop seeing their slips and objections close until you show them again.",
       "payYes": "Yes, finalise",
       "paidBy": "Finalised by {{name}} on {{date}}. A mistake? Open the person's slip and correct it next month.",
       "paidHint": "This month is paid and locked.",
@@ -881,7 +904,7 @@
       "changeSalary": "Change salary",
       "sum": "New total: {{amount}} Tomans",
       "goals": "Goals (KPI)",
-      "score": "This month's score {{n}}%",
+      "score": "{{month}} score {{n}}%",
       "noScore": "No score yet this month",
       "noGoals": "No goals.",
       "share": "{{n}}% of the score",
@@ -909,43 +932,153 @@
       "steps": "{{what}}: {{steps}}",
       "step": "{{from}} to {{to}}: {{amount}}",
       "minimum": "Nothing under a {{n}}% score",
-      "pooled": "team"
+      "pooled": "team",
+      "from": {
+        "next": "1 {{month}}",
+        "this": "This month ({{month}})",
+        "other": "Another day",
+        "day": "From"
+      }
     },
     "add": {
       "open": "Add",
-      "title": "Add for staff",
-      "what": "What?",
+      "title": "Add",
+      "lead": "What, for whom and how much. The preview beside the form shows who it reaches and by how much.",
+      "step": {
+        "what": "1. What",
+        "who": "2. For whom",
+        "kpi": "3. What and how much",
+        "reward": "3. How much reward",
+        "penalty": "3. How much penalty",
+        "once": "3. How much and when",
+        "salary": "3. How much and from when"
+      },
       "kind": {
-        "line": "One-off on the slip",
-        "salary": "Salary change",
-        "rule": "Rule, KPI or standing fine"
+        "kpi": "KPI",
+        "reward": "Reward rule",
+        "penalty": "Penalty rule",
+        "once": "Bonus, fine or advance",
+        "salary": "Salary change"
       },
       "kindHint": {
-        "line": "Bonus, fine, advance or overtime for one month",
-        "salary": "A percent or an amount, for many at once",
-        "rule": "Worked out every month by itself"
+        "kpi": "Measured every month; it makes the score",
+        "reward": "Every month by itself, from the KPI score",
+        "penalty": "Every month by itself, like late days or late tasks",
+        "once": "Once, on one month's slip only",
+        "salary": "A raise for one or more people, from a day"
       },
-      "who": "For whom? ({{n}} people)",
-      "everyone": "Everyone",
+      "scopes": {
+        "all": "All staff",
+        "position": "One or more positions",
+        "team": "One or more teams",
+        "person": "Some people"
+      },
+      "preview": "Preview",
+      "count": "People",
+      "people": "{{n}} people",
+      "pickFirst": "Nobody picked.",
+      "finalNote": "Finalized months don't change; this counts from the draft month on.",
+      "draftMonth": "the draft month",
+      "draft": "(draft)",
+      "errors": {
+        "final": "That month's pay is final and doesn't change; pick a later month or day.",
+        "just_saved": "This was just saved; it wasn't saved again.",
+        "exists": "These groups have it already: {{groups}}. Change it in the group's rules.",
+        "changed": "Someone's salary changed since the preview; check the new preview and save again."
+      },
+      "openRules": "Open rules",
+      "ruleSaved": "Saved; it counts from the draft month.",
+      "kpiNote": "Last month's values from {{month}}; counts in the score from {{starts}}.",
+      "lastMonthNote": "Worked out on {{month}}'s numbers; applies from {{starts}}.",
+      "cost": {
+        "kpi": "Share of the score",
+        "month": "Effect a month",
+        "total": "Total",
+        "loan": "Loans in all",
+        "salary": "More each month"
+      },
+      "save": {
+        "kpi": "Add KPI",
+        "reward": "Add reward rule",
+        "penalty": "Add penalty rule",
+        "once": "Add to {{month}}'s slips",
+        "loan": "Save advance in instalments",
+        "salary": "Save salary change"
+      },
+      "trial": "On trial first: shown, but not counted in score or pay until next month",
+      "trialRule": "On trial: shown on the slip but not paid",
+      "name": "Name (optional)",
+      "nameNeeded": "KPI name",
+      "noScore": "No score",
+      "underMinimum": "Under the minimum",
+      "kpi": {
+        "manual": "By hand (any name)",
+        "metric": "What to measure",
+        "target": "Target",
+        "dir": {
+          "higher": "Higher is better",
+          "lower": "Lower is better"
+        },
+        "weight": "Importance",
+        "weights": {
+          "1": "Low",
+          "2": "Normal",
+          "3": "High"
+        },
+        "sentence": "For {{who}}: “{{metric}}” with a target of {{target}} {{unit}}, {{weight}} importance. Counts in the score from {{starts}}.",
+        "sentenceTrial": "For {{who}}: “{{metric}}” with a target of {{target}} {{unit}}, on trial: shown from {{starts}} but not counted in the score.",
+        "weightOf": "Weight {{n}}",
+        "share": "{{n}}% share",
+        "was": "last month {{value}}"
+      },
+      "reward": {
+        "minimum": "If the month's KPI score is over (%)",
+        "percent": "In step with the score, up to (% of base)",
+        "example": "E.g. with a 90% score and a 25 million salary: {{amount}} Tomans.",
+        "advanced": "Advanced: steps, commission, team",
+        "placeholder": "KPI reward",
+        "sentence": "For {{who}}: with a score of {{minimum}}% or more, up to {{percent}}% of base salary as a reward."
+      },
+      "penalty": {
+        "each": "For each",
+        "free": "Over (a month)",
+        "amount": "Take off (Tomans)",
+        "cap": "Each person's penalties never pass the settings' cap ({{n}}% of base salary).",
+        "placeholder": "{{metric}} penalty",
+        "sentence": "For {{who}}: each “{{metric}}” over {{free}} a month takes off {{amount}} Tomans."
+      },
+      "once": {
+        "kind": "Kind",
+        "kinds": {
+          "bonus": "Bonus",
+          "fine": "Fine",
+          "advance": "Advance",
+          "overtime": "Overtime"
+        },
+        "note": "Note (shown on the slip)",
+        "spread": "Pay back in instalments from later salaries",
+        "instalments": "Instalments",
+        "instalmentsHint": "Up to {{n}} months; one instalment comes off each slip.",
+        "perMonth": "−{{amount}} × {{n}}",
+        "noSlip": "No pay this month",
+        "sentence": "A one-off {{kind}} of {{amount}} Tomans for {{who}}, on {{month}}'s slip.",
+        "sentenceLoan": "An advance of {{amount}} Tomans for {{who}}, paid back in {{n}} instalments from {{from}}.",
+        "newMonth": "{{month}}'s pay isn't started yet; saving starts its draft."
+      },
       "amountEach": "Amount for each person (Tomans)",
-      "onSlip": "On the slip of",
-      "preview": "Before saving",
-      "pickFirst": "Pick people and an amount to see the effect.",
-      "lineAdded": "Added to {{n}} people's slips; {{amount}} Tomans in all.",
-      "lineTaken": "Taken from {{n}} people's net pay; {{amount}} Tomans in all.",
-      "noPay": "These people's slip for the month isn't made yet or is final: {{names}}",
-      "saveLine": "Save on {{month}}'s slips",
+      "onSlip": "On which month's slip",
       "saved": "Saved on the slips.",
+      "loanSaved": "Advance saved; the instalments come off from next month.",
       "part": "Which part of the salary?",
       "parts": {
-        "extra": "On top of official",
+        "extra": "Supplemental pay",
         "official": "Official salary",
         "total": "Whole salary"
       },
       "partHint": {
         "extra": "Insurance and tax don't change.",
         "official": "Insurance and tax come from this; the whole salary goes up as much.",
-        "total": "A percent of the whole salary; the raise goes to the part on top."
+        "total": "A percent of the whole salary; the raise goes to the supplemental part."
       },
       "by": "How?",
       "byKind": {
@@ -955,13 +1088,25 @@
       "percent": "Percent (negative to lower)",
       "amount": "Amount (Tomans)",
       "round": "Round to",
-      "salaryMore": "{{n}} people's salary changes; {{amount}} Tomans more a month in all.",
-      "saveSalary": "Save salary change",
-      "salarySaved": "Salary change saved.",
-      "ruleHint": "Each rule belongs to a group. Pick the group to open its rules page; there you see what each person would get before saving.",
-      "onePerson": "Or for one person only",
-      "pickPerson": "Pick one",
-      "openRules": "Open rules"
+      "salary": {
+        "change": "{{before}} → {{after}} M",
+        "later": "From {{day}}: {{amount}} M (already set)",
+        "sentence": "{{part}} of {{who}} from {{day}}, {{value}}% {{dir}}.",
+        "sentenceAmount": "{{part}} of {{who}} from {{day}}, {{value}} Tomans {{dir}}.",
+        "less": "less",
+        "more": "more",
+        "from": "From",
+        "firstOf": "1 {{month}}",
+        "otherDay": "Another day",
+        "hint": "The official salary usually changes with the ministry's yearly circular, the supplemental part by agreement. Each person is in the preview; their salary stays until that day, then changes by itself.",
+        "placeholder": "Yearly raise",
+        "same": {
+          "extra": "No change: no supplemental pay",
+          "official": "No change",
+          "total": "No change"
+        }
+      },
+      "salarySaved": "Salary change saved."
     },
     "backToList": "Back to staff and pay"
   },
@@ -1023,7 +1168,59 @@
       "overview": "Work and attendance",
       "pay": "Pay and calculation",
       "work": "My details"
-    }
+    },
+    "hello": "Hello {{name}}",
+    "daysLeft_one": "{{month}} · {{n}} day to the end of the month",
+    "daysLeft_other": "{{month}} · {{n}} days to the end of the month",
+    "openTasks": "Open tasks",
+    "behind": "{{n}} overdue",
+    "weekHours": "Hours this week",
+    "raiseHigher": "{{n}} more {{unit}} in “{{name}}” brings your score to {{score}}.",
+    "raiseLower": "{{n}} {{unit}} less in “{{name}}” brings your score to {{score}}.",
+    "today": "Today's tasks",
+    "allTasks": "All tasks",
+    "howWorked": "How it's worked out",
+    "trial": "Trial",
+    "valueTarget": "{{value}} · target {{target}}",
+    "valueAtMost": "{{value}} · target at most {{target}}",
+    "slipOf": "{{month}} payslip",
+    "slipLocked": "The payslip's amount shows only with your account password.",
+    "showSlip": "Show payslip",
+    "attendanceOf": "{{month}} attendance",
+    "myTasks": "My tasks",
+    "doneTasks": "Tasks done",
+    "ofTasks_one": "of {{n}} task",
+    "ofTasks_other": "of {{n}} tasks",
+    "lateTasks_one": "{{n}} task late",
+    "lateTasks_other": "{{n}} tasks late",
+    "targetHours": "Target {{n}} hours",
+    "lateAbsent": "Late and absent",
+    "days_one": "{{n}} day",
+    "days_other": "{{n}} days",
+    "lateAbsentNote": "{{late}} late · {{absent}} absent",
+    "settingsTitle": "Notifications and settings",
+    "moreSettings": "More settings",
+    "dispute": {
+      "title": "A number isn't right?",
+      "rule": "Each month, for {{n}} days after it is shown, you can object to a number.",
+      "open": "Objections to {{month}} are open until {{date}}.",
+      "over": "The time to object to {{month}} is over.",
+      "later": "Objections to {{month}} open once it is shown to you, for {{n}} days.",
+      "action": "Object to {{month}}",
+      "which": "Which number?",
+      "closedNow": "The time to object to this month is over."
+    },
+    "raise": {
+      "title": "For {{month}}",
+      "now": "So far “{{name}}”: {{value}} of the {{target}} target.",
+      "perUnit": "Each more {{unit}} up to the target adds about {{points}} points.",
+      "perUnitMoney": "Each more {{unit}} up to the target adds about {{points}} points and {{amount}} in reward.",
+      "oneMore": "unit"
+    },
+    "rewardsCuts": "Rewards and deductions",
+    "workCard": "Work details",
+    "allInfo": "All my details",
+    "contractUntil": "{{kind}} · until {{day}}"
   },
   "onboarding": {
     "title": "Personal details form",
@@ -1482,18 +1679,33 @@
       "trialEnding_one": "The trial ends in {{n}} day.",
       "trialEnding_other": "The trial ends in {{n}} days.",
       "noSalary": "No base salary set.",
-      "missingInfo_one": "{{n}} main detail is empty.",
-      "missingInfo_other": "{{n}} main details are empty.",
+      "missingInfo_one": "{{fields}} is empty.",
+      "missingInfo_other": "{{fields}} are empty.",
+      "complete": "Complete",
+      "renew": "Renew contract",
+      "field": {
+        "national_code": "National code",
+        "birth_date": "Birth date",
+        "phone_number": "Mobile",
+        "address": "Address"
+      },
       "birthday_one": "Their birthday is in {{n}} day.",
       "birthday_other": "Their birthday is in {{n}} days.",
-      "birthdayToday": "It's their birthday today."
+      "birthdayToday": "It's their birthday today.",
+      "addDevice": "Add to the terminal"
     },
     "team": "Team"
   },
   "calc": {
     "percent": "{{n}}%",
-    "whereFrom": "Where your pay this month comes from",
-    "whereFromOf": "Where {{name}}'s pay this month comes from",
+    "changesTile": "Changes from {{month}}",
+    "changesTileLabel_one": "{{n}} change from {{month}}: see it",
+    "changesTileLabel_other": "{{n}} changes from {{month}}: see them",
+    "editOf": "Change “{{name}}”",
+    "op": { "plus": "plus", "minus": "minus", "equals": "equals" },
+    "rewardsTile": "Rewards and commission",
+    "whereFrom": "Where your pay for {{month}} comes from",
+    "whereFromOf": "Where {{name}}'s pay for {{month}} comes from",
     "whereHint": "Tap a box to see how it was worked out. Every number comes from the rules on this page.",
     "fixed": "Fixed pay",
     "rewards": "Rewards",
@@ -1551,7 +1763,8 @@
       "positionOf": "Position: {{name}}",
       "team": "Team",
       "only": "Only {{name}}",
-      "onlyYou": "Only you"
+      "onlyYou": "Only you",
+      "teamOf": "Team {{name}}"
     },
     "fixedAgreed": "The pay agreed today; the month's slip makes it final.",
     "change": {
@@ -1567,6 +1780,8 @@
       "calculator": "The system works this rule out, so its numbers can't change here; only the months and reason can.",
       "above": "Above",
       "each": "Per unit ({{unit}})",
+      "abovePenalty": "Free {{kpiUnit}} a month",
+      "eachPenalty": "For each further {{kpiUnit}} ({{unit}})",
       "from": "From",
       "to": "To",
       "percent": "percent",
@@ -1582,11 +1797,348 @@
       "between": "{{from}} to {{to}}",
       "since": "Since {{from}}",
       "fromStart": "From the start",
-      "kpiVersion": "Target {{target}}, zero at {{zero}}, share {{weight}}",
+      "kpiVersion": "Target {{target}}, zero at {{zero}}, weight {{weight}}",
       "saveFor": "Save for {{name}} from {{month}}",
       "saveFrom": "Save from {{month}}",
+      "saveFromFor": "Save for {{n}} people from {{month}}",
       "saved": "Rule saved",
-      "refused": "Not saved: the chosen month is paid or a number is missing."
+      "refused": "That month is paid and no longer changes; choose a later one.",
+      "people": "{{group}} · {{n}} people",
+      "count": "{{n}} people",
+      "pageDefault": "This page's default",
+      "kpiNumbers": "Target and score",
+      "share": "Share of the score (%)",
+      "kpiPlain": "With these numbers: {{goal}} {{unit}} or more = 100%, {{mid}} {{unit}} = 50%, {{zero}} {{unit}} = 0%.",
+      "kpiPlainLower": "With these numbers: {{goal}} {{unit}} or less = 100%, {{mid}} {{unit}} = 50%, {{zero}} {{unit}} = 0%.",
+      "current": "This month, not final yet",
+      "firstOpen": "The first month not final",
+      "next": "Next month",
+      "backToGroup": "Then the group's rule applies again",
+      "previewFailed": "The preview didn't load; try again.",
+      "impact": {
+        "title": "What it does to {{name}}'s {{month}} (so far)",
+        "titleGroup": "What it does to {{month}} (so far)",
+        "value": "This month's number so far",
+        "now": "With the current rule",
+        "new": "With the new rule",
+        "scoreNow": "Score with the current KPI",
+        "scoreNew": "Score with the new KPI",
+        "money": "Change in the month's rewards and penalties",
+        "group": "It reaches {{n}} people; their rewards and penalties this month change by {{diff}} Tomans in all.",
+        "measured": "On the numbers recorded up to {{date}}; they change until the month ends."
+      },
+      "kpiPlainFlat": "With these numbers: {{goal}} {{unit}} or more = 100%, less = 0%.",
+      "kpiPlainLowerFlat": "With these numbers: {{goal}} {{unit}} or less = 100%, more = 0%.",
+      "measured": "This KPI is only measured for a rule; it doesn’t count in the score."
+    },
+    "state": {
+      "final": "Final · {{date}}",
+      "finalNoDate": "Final",
+      "review": "In review, not final yet",
+      "draft": "Draft: changes until the month ends"
+    },
+    "print": {
+      "button": "Payslip PDF",
+      "title": "Payslip, {{month}}"
+    },
+    "changed": {
+      "rule": "“{{name}}” changes from {{month}} ({{after}} instead of {{before}}); it only affects {{month}} on.",
+      "kpi": "The KPI “{{name}}” changes from {{month}} (target {{target}} instead of {{before}}, zero at {{zero}}); it only affects {{month}} on."
+    },
+    "taxFree": "{{taxable}} is under the tax-free limit of {{cap}}",
+    "taxStep": "{{from}} to {{to}}: {{rate}}%",
+    "taxOn": "On {{taxable}} (taxed pay after insurance): {{steps}}",
+    "changeSalary": "Change salary",
+    "fixedSince": "Since {{date}}",
+    "noKpis": "{{name}} has no KPIs, so no score this month.",
+    "noKpisYou": "You have no KPIs, so no score this month.",
+    "rules": {
+      "title": "{{month}} rules for {{name}}",
+      "you": "you",
+      "hint": "Each month is worked out with that month's rules. Change the month at the top to see its rules; a change starts from the month you choose and never changes paid months.",
+      "kpis": "KPIs",
+      "money": "Rewards and penalties",
+      "general": "General rules",
+      "kpi": "Target {{target}} (100%), zero at {{zero}}, {{share}} of the score.",
+      "measured": "Target {{target}}; only measured for a penalty rule, not counted in the score."
+    },
+    "general": {
+      "cap": "Penalty cap",
+      "capText": "{{n}}% of fixed pay a month",
+      "insuranceText": "{{n}}% of the official pay",
+      "taxText": "The legal brackets, on the official pay after insurance",
+      "trialText": "A trial KPI is shown but doesn't count in the score or pay",
+      "objection": "Objections",
+      "objectionText": "{{n}} days after the month is shown; pay isn't final until each is answered"
+    },
+    "months": {
+      "title": "Months",
+      "score": "Score {{n}}",
+      "net": "Net {{amount}}"
+    },
+    "add": {
+      "title": "Add to {{month}}",
+      "locked": "{{month}} is paid and locked. A one-off reward, penalty, advance or overtime goes into {{next}}; a mistake in {{month}} is corrected in {{next}} as “last month’s correction”.",
+      "open": "A one-off reward, penalty, advance or overtime goes on this month's slip; a rule for this person alone counts from this month.",
+      "once": "+ One-off",
+      "rule": "+ Rule for {{name}} only",
+      "ruleShort": "+ Rule for this person only"
+    },
+    "deductionsLater": "Insurance, tax and the net are worked out once this month’s slip is made."
+  },
+  "pane": {
+    "teamOf": "{{team}} team",
+    "total": "Monthly salary",
+    "score": "{{month}} score",
+    "net": "{{month}} net",
+    "incomplete": "Incomplete",
+    "tab": {
+      "glance": "At a glance",
+      "month": "{{month}}: one-offs and slip",
+      "info": "File"
+    },
+    "noSlip": "No slip for {{month}}.",
+    "role": "Position",
+    "manager": "Manager",
+    "contract": "Contract",
+    "state": "Status",
+    "until": "Until {{day}}{{left}}",
+    "daysLeft": " · {{n}} days left",
+    "noEnd": "No end date",
+    "history": "Salary history",
+    "noHistory": "No changes recorded.",
+    "fullFile": "Full file (documents, hiring form, access) →"
+  },
+  "attention": {
+    "title": "Needs attention",
+    "missing": {
+      "before": "The «{{kpi}}» value for",
+      "after": "isn't in; their score stays incomplete until it is."
+    },
+    "dispute": "objected to «{{kpi}}»:",
+    "trial": "The trial of",
+    "contract": "The contract of",
+    "endsIn": "ends in {{n}} days.",
+    "endsToday": "ends today.",
+    "action": {
+      "missing": "Enter",
+      "dispute": "Answer",
+      "ending": "New contract"
     }
+  },
+  "rules": {
+    "groups": "Groups",
+    "section": {
+      "all": "For everyone",
+      "position": "Positions",
+      "team": "Teams",
+      "person": "People"
+    },
+    "goalsCount": "{{n}} KPIs",
+    "kind": {
+      "all": "Everyone",
+      "position": "Position",
+      "team": "Team",
+      "person": "One person"
+    },
+    "edit": "Edit",
+    "kpis": "KPIs",
+    "shareHint": "Each one's share of the score",
+    "noKpis": "This group has no KPIs of its own; it has everyone's.",
+    "noKpisAll": "No KPIs for everyone yet.",
+    "addKpi": "+ KPI for {{name}}",
+    "monthly": "Monthly rewards and penalties",
+    "noRules": "No rewards or penalties of its own.",
+    "addRule": "+ Reward or penalty for {{name}}",
+    "lastMonth": "Last month",
+    "commission": "Sales commission",
+    "commissionText": "From the sales manager's commission rules",
+    "teamBonus": "Team bonus",
+    "teamBonusText": "If the group's «{{goal}}» reaches {{at}}: {{amount}} tomans each",
+    "allKpis": "All KPIs",
+    "allRules": "All rewards and penalties",
+    "results": "The month's values",
+    "manual": "Manual",
+    "auto": "Automatic",
+    "lowerBetter": "lower is better",
+    "higherBetter": "higher is better",
+    "weight": "Weight",
+    "weights": {
+      "low": "Low",
+      "normal": "Normal",
+      "high": "High"
+    },
+    "settings": {
+      "title": "Settings for everyone",
+      "insurance": "Employee insurance share",
+      "insuranceValue": "{{n}}% of the official salary",
+      "cap": "Monthly penalty cap",
+      "capValue": "{{n}}% of base salary",
+      "noCap": "No cap",
+      "tax": "Tax",
+      "taxValue": "On the official salary only",
+      "days": "Days to object to a KPI",
+      "daysValue": "{{n}} days"
+    },
+    "measured": "Measured for a rule only (not in the score): {{names}}"
+  },
+  "hero": {
+    "quick": "Quick actions",
+    "call": "Call",
+    "mail": "Email",
+    "sms": "Message",
+    "task": "New task",
+    "missing": "Not on file",
+    "manager": "Manager: {{name}}",
+    "atWork": "At work today",
+    "notAtWork": "Not in yet today",
+    "score": "This month’s score",
+    "scoreOpen": "This month’s score: performance and KPIs",
+    "delta": "{{n}} on last month",
+    "noScore": "No values yet",
+    "tasks": "Tasks",
+    "open": "{{n}} open",
+    "noneLate": "None overdue",
+    "daysLeft_one": "{{n}} day left",
+    "daysLeft_other": "{{n}} days left",
+    "contractUntil": "{{kind}}, until {{day}}"
+  },
+  "overview": {
+    "period": {
+      "week": "This week",
+      "month": "This month"
+    },
+    "onTime": "On time",
+    "noTerminal": "Not on the attendance terminal, so no hours are recorded.",
+    "lateAbsent": "Late: {{late}} days · absent: {{absent}} days",
+    "days": "Each day at work",
+    "day": {
+      "present": "On time",
+      "late": "Late",
+      "absent": "Absent",
+      "pending": "Not in yet",
+      "off": "Day off",
+      "future": "Still to come"
+    },
+    "legend": "Green: on time · gold: late · red: absent · grey: day off",
+    "kpis": "{{month}} KPIs",
+    "allKpis": "All",
+    "of": "{{value}} of {{target}}",
+    "work": "Work details",
+    "device": "Attendance terminal",
+    "deviceNumber": "No. {{n}}"
+  },
+  "kpiTab": {
+    "plan": "Plan: {{name}}",
+    "editPlan": "Edit plan",
+    "none": "No KPIs this month",
+    "noneHint": "No KPI applies to their role or to them, or they did not work here this month.",
+    "score": "The month’s score",
+    "scoreSoFar": "{{month}} score so far",
+    "scoreOf": "{{month}} score",
+    "delta": "{{n}} on {{month}}",
+    "moneyAbout": "Rewards and deductions about {{amount}}",
+    "money": "Rewards and deductions: {{amount}}",
+    "months": "Recent months’ scores",
+    "kpis": "KPIs",
+    "source": {
+      "auto": "Automatic",
+      "manual": "Manual",
+      "override": "Corrected"
+    },
+    "reached": "Reached",
+    "target": "Target {{target}} · weight {{weight}}",
+    "targetAtMost": "Target at most {{target}} · weight {{weight}}",
+    "corrected": "“{{name}}” was corrected from {{from}} to {{to}}: {{note}}",
+    "lines": "This month’s rewards and deductions",
+    "noLines": "No rewards or deductions this month.",
+    "total": "Total",
+    "disputes": "Objections",
+    "noDisputes": "No objections for this month.",
+    "dispute": {
+      "open": "Open",
+      "accepted": "Accepted",
+      "rejected": "Rejected"
+    },
+    "raised": "The value went from {{from}} to {{to}}.",
+    "answer": "Answer",
+    "measured": "Measured only (for a penalty); not in the score"
+  },
+  "file": {
+    "empty": "Empty",
+    "add": "Add",
+    "uploaded": "Uploaded",
+    "upload": "Upload",
+    "bank": "Bank account and emergency contact",
+    "iban": "IBAN",
+    "emergency": "Emergency contact",
+    "emergencyPhone": "Emergency phone",
+    "noBank": "Shows here once the new-hire form is approved.",
+    "noTeam": "No team",
+    "sections": "{{n}} sections",
+    "keys": "{{n}} keys",
+    "official": "Official part (contract and insurance)",
+    "allOfIt": "All of it",
+    "payTab": "Pay and calculation"
+  },
+  "historyTab": {
+    "filter": "Kind of event",
+    "all": "All",
+    "pay": "Contract and pay",
+    "moves": "Joining and leaving",
+    "disputes": "Objections",
+    "documents": "Documents",
+    "empty": "Nothing of this kind yet.",
+    "steps": "{{n}} steps",
+    "form": "New-hire form approved",
+    "formHint": "Names, bank account and emergency contact added to the file",
+    "document": "Document uploaded: {{name}}",
+    "dispute": {
+      "open": "Objection to “{{name}}”",
+      "accepted": "Objection to “{{name}}” accepted",
+      "rejected": "Objection to “{{name}}” rejected"
+    },
+    "disputeRaised": "{{month}}’s value went from {{from}} to {{to}}",
+    "rule": {
+      "reward": "Reward for them only: {{name}}",
+      "penalty": "Penalty for them only: {{name}}",
+      "kpi": "KPI for them only: {{name}}"
+    },
+    "months": "{{from}} to {{to}}",
+    "fromMonth": "From {{from}}",
+    "replaces": "In place of the group’s"
+  },
+  "meInfo": {
+    "contract": "Your contract",
+    "kindLeft_one": "{{kind}} · {{n}} day left",
+    "kindLeft_other": "{{kind}} · {{n}} days left",
+    "contractFile": "Contract file",
+    "through": "How far through the contract",
+    "work": "Work",
+    "personal": "Personal",
+    "wrong": "Something wrong?",
+    "askCorrection": "Ask HR to correct it",
+    "correctionOpen": "Your correction request is with HR.",
+    "addToCorrection": "Add to the request",
+    "correctionHint": "Write what is wrong in your file and what it should say. HR sees it in their tasks.",
+    "whatToFix": "What should be corrected?",
+    "whatToFixPlaceholder": "For example, my birth date is 10 February 1993.",
+    "send": "Send",
+    "correctionSent": "HR has your request",
+    "contacts": "Internal contacts",
+    "documents": "My documents",
+    "missing": "Not uploaded",
+    "uploaded": "The document is in your file",
+    "uploadOne": "Upload {{name}}",
+    "open": "Open {{name}}",
+    "see": "Open",
+    "sending": "Sending…"
+  },
+  "meSettings": {
+    "today": "Today",
+    "earlier": "Earlier",
+    "look": "Appearance",
+    "account": "Account",
+    "login": "Login and password"
   }
 }

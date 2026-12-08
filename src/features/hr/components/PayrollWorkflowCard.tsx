@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
@@ -8,69 +8,27 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { InlineConfirm } from '@/components/ui/InlineConfirm';
-import { SectionCard } from '@/components/ui/SectionCard';
-import { TextField } from '@/components/ui/TextField';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
-import { hrPath } from '../paths';
+import { rulesPath } from '../paths';
 import {
   firstDayOf,
-  MANUAL,
   payrollExportUrl,
-  type Kpi,
   type KpiResults,
   type PayMonth,
   type Payroll,
-  type ResultRow,
-  type Slip,
 } from '../pay/api';
-import { Disputes } from '../pay/components/Disputes';
-import {
-  useFinalPayroll,
-  useReopenMonth,
-  useSaveResults,
-  useShowMonth,
-  useStartPayroll,
-} from '../pay/mutations';
-import { parseNumber } from '../pay/numbers';
-
-interface Missing {
-  row: ResultRow;
-  kpi: Kpi;
-}
+import { missingValues } from '../pay/monthState';
+import { useFinalPayroll, useReopenMonth, useShowMonth } from '../pay/mutations';
 
 type Step = 0 | 1 | 2;
 const STATES = ['check', 'shown', 'paid'] as const;
 
-export const slipRewards = (slip: Slip) =>
-  slip.rewards_total ?? Math.max(slip.gross - slip.base, 0);
-export const slipDeductions = (slip: Slip) =>
-  slip.deductions_total ?? slip.insurance + slip.tax + slip.deduction + slip.after_tax;
-
-/** Works a month's pay out as a draft once, when it has begun and has none yet. */
-export function useDraftPay(
-  month: PayMonth,
-  shift: number,
-  results: KpiResults | undefined,
-  payroll: Payroll | undefined,
-  enabled: boolean,
-) {
-  const start = useStartPayroll();
-  const asked = useRef(new Set<string>());
-  const key = `${String(month.year)}-${String(month.month)}`;
-  const needed =
-    enabled && shift <= 0 && !!results && !!payroll && payroll.id === null && !results.final;
-  useEffect(() => {
-    if (!needed || asked.current.has(key)) return;
-    asked.current.add(key);
-    start.mutate(month);
-  }, [needed, key, month, start]);
-}
-
 /**
- * Payment Report & Workflow Card (`bg-hero`) for the unified Staff + Pay page:
- * Jalali month switcher, 4 totals (Net, + Rewards, − Deductions/Tax, Avg KPI Score + seen),
- * 3-step payroll workflow, CSV export, plus inline Missing Manual KPIs and Open Objections.
+ * The month's pay band (`bg-hero`) above the staff list's pay columns: the month, its four totals
+ * (net, rewards, deductions, average score), the three steps (check, show to staff, pay) and the
+ * next one's action. What blocks a step (a value not entered, an objection) is listed in «نیاز به
+ * توجه» below, each opening the person's pane.
  */
 export function PayrollWorkflowCard({
   month,
@@ -87,15 +45,7 @@ export function PayrollWorkflowCard({
 }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
-  const kpis = new Map(results.kpis.map((kpi) => [kpi.id, kpi]));
-  const missing: Missing[] = results.rows.flatMap((row) =>
-    row.kpis.flatMap((id) => {
-      const kpi = kpis.get(id);
-      return kpi && kpi.metric === MANUAL && !kpi.trial && row.results[String(id)] === undefined
-        ? [{ row, kpi }]
-        : [];
-    }),
-  );
+  const missing = missingValues(results);
   const openDisputes = results.disputes.filter((row) => row.status === 'open').length;
   const step: Step = payroll.status === 'final' || results.final ? 2 : results.closed ? 1 : 0;
 
@@ -140,7 +90,7 @@ export function PayrollWorkflowCard({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1">
             <IconButton
-              icon="chevronEnd"
+              icon="chevronStart"
               tone="inherit"
               aria-label={t('pay.previous')}
               onClick={() => onShift(shift - 1)}
@@ -149,7 +99,7 @@ export function PayrollWorkflowCard({
               {f.monthYear(firstDayOf(month))}
             </h2>
             <IconButton
-              icon="chevronStart"
+              icon="chevronEnd"
               tone="inherit"
               aria-label={t('pay.next')}
               disabled={shift >= 1}
@@ -160,14 +110,17 @@ export function PayrollWorkflowCard({
             {t(`pay.month.state.${STATES[step]}`)}
           </Chip>
         </div>
-        <dl className="m-0 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <dl className="m-0 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           {stats.map((stat) => (
             <div
               key={stat.key}
-              className="flex flex-col gap-1 rounded-2xl bg-hero-raised px-4 py-3"
+              className="flex min-w-0 flex-col gap-1 rounded-2xl bg-hero-raised px-3 py-3 sm:px-4"
             >
-              <dt className="text-[13px] text-on-hero-2">{stat.label}</dt>
-              <dd className="m-0 text-[22px] font-extrabold tabular-nums">{stat.value}</dd>
+              <dt className="truncate text-[13px] text-on-hero-2">{stat.label}</dt>
+              {/* A ten-digit toman total fits a phone's half-width tile */}
+              <dd className="m-0 text-[17px] font-extrabold break-words tabular-nums sm:text-[22px]">
+                {stat.value}
+              </dd>
             </div>
           ))}
         </dl>
@@ -216,7 +169,7 @@ export function PayrollWorkflowCard({
           variant="card"
           title={t('pay.month.none')}
           action={
-            <Link className="font-semibold text-primary-text" to={hrPath('settings/plans')}>
+            <Link className="font-semibold text-primary-text" to={rulesPath()}>
               {t('pay.month.makePlans')}
             </Link>
           }
@@ -224,8 +177,6 @@ export function PayrollWorkflowCard({
           {t('pay.month.noneHint')}
         </EmptyState>
       )}
-      {step === 0 && missing.length > 0 && <MissingValues data={results} missing={missing} />}
-      <Disputes disputes={results.disputes} readOnly={step === 2} />
     </div>
   );
 }
@@ -250,7 +201,8 @@ function NextAction({
   const show = useShowMonth();
   const reopen = useReopenMonth();
   const final = useFinalPayroll();
-  const [confirming, setConfirming] = useState(false);
+  // Which step waits for a second click: showing the slips, taking them back, or paying
+  const [confirming, setConfirming] = useState<'show' | 'hide' | 'pay' | null>(null);
   const hint = 'text-[14px] leading-6 text-on-hero-2';
 
   if (step === 0)
@@ -261,17 +213,31 @@ function NextAction({
             ? t('pay.month.checkBlocked', { n: f.number(missing) })
             : t('pay.month.checkHint')}
         </p>
-        <Button
-          disabled={missing > 0 || show.isPending || payroll.slips.length === 0}
-          onClick={() =>
-            show.mutate(month, {
-              onSuccess: () => toast.success(t('pay.month.shown')),
-              onError: () => toast.error(t('error')),
-            })
-          }
-        >
-          {t('pay.month.show')}
-        </Button>
+        {confirming === 'show' ? (
+          <InlineConfirm
+            message={t('pay.month.showConfirm', { n: f.number(payroll.slips.length) })}
+            confirmLabel={t('pay.month.show')}
+            cancelLabel={t('me.cancel')}
+            pending={show.isPending}
+            onCancel={() => setConfirming(null)}
+            onConfirm={() =>
+              show.mutate(month, {
+                onSuccess: () => {
+                  setConfirming(null);
+                  toast.success(t('pay.month.shown'));
+                },
+                onError: () => toast.error(t('error')),
+              })
+            }
+          />
+        ) : (
+          <Button
+            disabled={missing > 0 || show.isPending || payroll.slips.length === 0}
+            onClick={() => setConfirming('show')}
+          >
+            {t('pay.month.show')}
+          </Button>
+        )}
       </div>
     );
 
@@ -293,35 +259,50 @@ function NextAction({
               .join(' · ')}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="onLuxe"
-              disabled={reopen.isPending}
-              onClick={() =>
-                reopen.mutate(month, {
-                  onSuccess: () => toast.success(t('pay.review.reopened')),
-                  onError: () => toast.error(t('error')),
-                })
-              }
-            >
-              {t('pay.month.hide')}
-            </Button>
-            {!confirming && (
-              <Button
-                disabled={openDisputes > 0 || payroll.id === null}
-                onClick={() => setConfirming(true)}
-              >
-                {t('pay.month.pay')}
-              </Button>
+            {confirming === null && (
+              <>
+                <Button
+                  variant="onLuxe"
+                  disabled={reopen.isPending}
+                  onClick={() => setConfirming('hide')}
+                >
+                  {t('pay.month.hide')}
+                </Button>
+                <Button
+                  disabled={openDisputes > 0 || payroll.id === null}
+                  onClick={() => setConfirming('pay')}
+                >
+                  {t('pay.month.pay')}
+                </Button>
+              </>
             )}
           </div>
         </div>
-        {confirming && payroll.id !== null && (
+        {confirming === 'hide' && (
+          <InlineConfirm
+            message={t('pay.month.hideConfirm')}
+            confirmLabel={t('pay.month.hide')}
+            cancelLabel={t('me.cancel')}
+            pending={reopen.isPending}
+            onCancel={() => setConfirming(null)}
+            onConfirm={() =>
+              reopen.mutate(month, {
+                onSuccess: () => {
+                  setConfirming(null);
+                  toast.success(t('pay.review.reopened'));
+                },
+                onError: () => toast.error(t('error')),
+              })
+            }
+          />
+        )}
+        {confirming === 'pay' && payroll.id !== null && (
           <InlineConfirm
             message={t('pay.month.payConfirm', { amount: f.number(payroll.totals.net) })}
             confirmLabel={t('pay.month.payYes')}
             cancelLabel={t('me.cancel')}
             pending={final.isPending}
-            onCancel={() => setConfirming(false)}
+            onCancel={() => setConfirming(null)}
             onConfirm={() =>
               payroll.id !== null &&
               final.mutate(payroll.id, {
@@ -350,71 +331,5 @@ function NextAction({
         </a>
       )}
     </div>
-  );
-}
-
-function MissingValues({ data, missing }: { data: KpiResults; missing: Missing[] }) {
-  const { t } = useTranslation('hr');
-  const save = useSaveResults();
-  const [values, setValues] = useState<Record<string, string>>({});
-  const keyOf = (item: Missing) => `${String(item.row.staff.id)}:${String(item.kpi.id)}`;
-  const typed = missing.filter((item) => (values[keyOf(item)] ?? '').trim() !== '');
-  const bad = typed.some((item) => parseNumber(values[keyOf(item)] ?? '') === null);
-  return (
-    <SectionCard
-      id="month-missing"
-      variant="panel"
-      size="lg"
-      title={t('pay.month.missingTitle')}
-      subtitle={t('pay.month.missingHint')}
-    >
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {missing.map((item) => (
-          <TextField
-            key={keyOf(item)}
-            label={t('pay.month.missingLabel', { name: item.row.staff.name, kpi: item.kpi.name })}
-            hint={t(
-              item.kpi.direction === 'lower' ? 'pay.kpis.targetAtMost' : 'pay.kpis.targetIs',
-              { target: item.kpi.target, unit: item.kpi.unit },
-            )}
-            inputMode="decimal"
-            dir="ltr"
-            value={values[keyOf(item)] ?? ''}
-            error={
-              (values[keyOf(item)] ?? '').trim() && parseNumber(values[keyOf(item)] ?? '') === null
-                ? t('pay.results.notNumber')
-                : undefined
-            }
-            onChange={(event) => setValues({ ...values, [keyOf(item)]: event.target.value })}
-          />
-        ))}
-      </div>
-      <Button
-        className="mt-4"
-        disabled={typed.length === 0 || bad || save.isPending}
-        onClick={() =>
-          save.mutate(
-            {
-              year: data.year,
-              month: data.month,
-              results: typed.map((item) => ({
-                staff: item.row.staff.id,
-                kpi: item.kpi.id,
-                result: parseNumber(values[keyOf(item)] ?? ''),
-              })),
-            },
-            {
-              onSuccess: () => {
-                setValues({});
-                toast.success(t('pay.results.saved'));
-              },
-              onError: () => toast.error(t('error')),
-            },
-          )
-        }
-      >
-        {t('pay.save')}
-      </Button>
-    </SectionCard>
   );
 }

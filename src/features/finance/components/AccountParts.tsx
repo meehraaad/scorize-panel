@@ -21,15 +21,19 @@ import { useDeactivateAccount, useEditAccount } from '../mutations';
 export function SideCard({
   title,
   action,
+  anchor,
   children,
 }: {
   title: string;
   action?: React.ReactNode;
+  /** The section's own address on the page (`#rate-key`). */
+  anchor?: string;
   children: React.ReactNode;
 }) {
   const id = useId();
   return (
     <section
+      id={anchor}
       aria-labelledby={id}
       className="flex min-w-0 flex-col gap-4 rounded-[26px] border border-hair bg-surface p-5 lg:p-6"
     >
@@ -100,6 +104,11 @@ export function AccountHero({
             {main && account.currency !== main && row.in_main !== null && (
               <span className="text-[13px] text-white/75 tabular-nums">
                 ≈ {m.money(row.in_main, main)}
+              </span>
+            )}
+            {main && main !== 'toman' && row.in_toman != null && (
+              <span className="text-[13px] text-white tabular-nums">
+                ≈ {balance(row.in_toman, 'toman')}
               </span>
             )}
           </>

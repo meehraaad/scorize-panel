@@ -71,6 +71,7 @@ export function NewTaskDialog({
   onCreated,
   also,
   into,
+  to,
 }: {
   open: boolean;
   panel: TasksPanel;
@@ -89,6 +90,8 @@ export function NewTaskDialog({
   also?: QueryKey;
   /** Opened from a board's column: the task goes there unless another is picked. */
   into?: { board: 'mine' | 'team'; column: number } | undefined;
+  /** Opened from a colleague's page: for them (another can be picked). */
+  to?: Colleague | undefined;
 }) {
   const { t } = useTranslation('tasks');
   const f = useFormat();
@@ -104,8 +107,8 @@ export function NewTaskDialog({
     into ? { board: into.board, column: String(into.column) } : { board: 'mine', column: '' },
   );
   const [text, setText] = useState('');
-  const [target, setTarget] = useState<Target>('me');
-  const [people, setPeople] = useState<Colleague[]>([]);
+  const [target, setTarget] = useState<Target>(to ? 'person' : 'me');
+  const [people, setPeople] = useState<Colleague[]>(to ? [to] : []);
   const [penalty, setPenalty] = useState(false);
   const [when, setWhen] = useState<(typeof WHENS)[number]>(
     due ? 'other' : dueDay ? 'day' : 'tomorrow',
