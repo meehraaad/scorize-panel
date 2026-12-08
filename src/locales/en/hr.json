@@ -191,7 +191,8 @@
       "overview": "Overview",
       "pay": "Pay and calculation",
       "file": "File",
-      "history": "History"
+      "history": "History",
+      "kpi": "Performance and KPIs"
     },
     "personal": "Personal details",
     "workContact": "Work and contact",
@@ -206,7 +207,6 @@
     "from": "From {{from}}",
     "open": "Open",
     "pay": "Pay and benefits",
-    "payHint": "Pay from KPIs comes in the next step",
     "changeSalary": "Change salary",
     "salary": "Base salary",
     "insurance": "Insurance",
@@ -218,7 +218,6 @@
     "noDocuments": "No documents yet.",
     "noMoves": "No joining or leaving checklist.",
     "ownRule": "This person's own score rule",
-    "slips": "Slips in «Pay and rewards»",
     "part": {
       "details": "Details, contract and documents",
       "form": "New-hire form",
@@ -248,7 +247,11 @@
     "salary": "Base salary: {{amount}}",
     "entry": "Joining checklist ({{status}})",
     "exit": "Leaving checklist ({{status}})",
-    "left": "Left"
+    "left": "Left",
+    "form": "New-hire form approved",
+    "document": "Document uploaded",
+    "dispute": "KPI objection",
+    "rule": "Own rule"
   },
   "infoDialog": {
     "title": "Edit details",
@@ -1625,7 +1628,8 @@
       "missingInfo_other": "{{n}} main details are empty.",
       "birthday_one": "Their birthday is in {{n}} day.",
       "birthday_other": "Their birthday is in {{n}} days.",
-      "birthdayToday": "It's their birthday today."
+      "birthdayToday": "It's their birthday today.",
+      "addDevice": "Add to the terminal"
     },
     "team": "Team"
   },
@@ -1823,5 +1827,130 @@
       "daysValue": "{{n}} days"
     },
     "measured": "Measured for a rule only (not in the score): {{names}}"
+  },
+  "hero": {
+    "quick": "Quick actions",
+    "call": "Call",
+    "mail": "Email",
+    "sms": "Message",
+    "task": "New task",
+    "missing": "Not on file",
+    "manager": "Manager: {{name}}",
+    "atWork": "At work today",
+    "notAtWork": "Not in yet today",
+    "score": "This month’s score",
+    "scoreOpen": "This month’s score: performance and KPIs",
+    "delta": "{{n}} on last month",
+    "noScore": "No values yet",
+    "tasks": "Tasks",
+    "open": "{{n}} open",
+    "noneLate": "None overdue",
+    "daysLeft_one": "{{n}} day left",
+    "daysLeft_other": "{{n}} days left",
+    "contractUntil": "{{kind}}, until {{day}}"
+  },
+  "overview": {
+    "period": {
+      "week": "This week",
+      "month": "This month"
+    },
+    "onTime": "On time",
+    "noTerminal": "Not on the attendance terminal, so no hours are recorded.",
+    "lateAbsent": "Late: {{late}} days · absent: {{absent}} days",
+    "days": "Each day at work",
+    "day": {
+      "present": "On time",
+      "late": "Late",
+      "absent": "Absent",
+      "pending": "Not in yet",
+      "off": "Day off"
+    },
+    "legend": "Green: on time · gold: late · red: absent · grey: day off",
+    "kpis": "{{month}} KPIs",
+    "allKpis": "All",
+    "of": "{{value}} of {{target}}",
+    "work": "Work details",
+    "device": "Attendance terminal",
+    "deviceNumber": "No. {{n}}"
+  },
+  "kpiTab": {
+    "plan": "Plan: {{name}}",
+    "editPlan": "Edit plan",
+    "none": "No KPIs this month",
+    "noneHint": "No KPI applies to their role or to them, or they did not work here this month.",
+    "score": "The month’s score",
+    "scoreSoFar": "{{month}} score so far",
+    "scoreOf": "{{month}} score",
+    "delta": "{{n}} on {{month}}",
+    "moneyAbout": "Rewards and deductions about {{amount}}",
+    "money": "Rewards and deductions: {{amount}}",
+    "months": "Recent months’ scores",
+    "kpis": "KPIs",
+    "source": {
+      "auto": "Automatic",
+      "manual": "Manual",
+      "override": "Corrected"
+    },
+    "reached": "Reached",
+    "target": "Target {{target}} · weight {{weight}}",
+    "targetAtMost": "Target at most {{target}} · weight {{weight}}",
+    "corrected": "“{{name}}” was corrected from {{from}} to {{to}}: {{note}}",
+    "lines": "This month’s rewards and deductions",
+    "noLines": "No rewards or deductions this month.",
+    "total": "Total",
+    "disputes": "Objections",
+    "noDisputes": "No objections for this month.",
+    "dispute": {
+      "open": "Open",
+      "accepted": "Accepted",
+      "rejected": "Rejected"
+    },
+    "raised": "The value went from {{from}} to {{to}}.",
+    "answer": "Answer",
+    "measured": "Measured only (for a penalty); not in the score"
+  },
+  "file": {
+    "empty": "Empty",
+    "add": "Add",
+    "uploaded": "Uploaded",
+    "upload": "Upload",
+    "bank": "Bank account and emergency contact",
+    "iban": "IBAN",
+    "emergency": "Emergency contact",
+    "emergencyPhone": "Emergency phone",
+    "noBank": "Shows here once the new-hire form is approved.",
+    "noTeam": "No team",
+    "sections": "{{n}} sections",
+    "keys": "{{n}} keys",
+    "official": "Official part (contract and insurance)",
+    "allOfIt": "All of it",
+    "payTab": "Pay and calculation"
+  },
+  "historyTab": {
+    "filter": "Kind of event",
+    "all": "All",
+    "pay": "Contract and pay",
+    "moves": "Joining and leaving",
+    "disputes": "Objections",
+    "documents": "Documents",
+    "empty": "Nothing of this kind yet.",
+    "steps": "{{n}} steps",
+    "form": "New-hire form approved",
+    "formHint": "Names, bank account and emergency contact added to the file",
+    "document": "Document uploaded: {{name}}",
+    "dispute": {
+      "open": "Objection to “{{name}}”",
+      "accepted": "Objection to “{{name}}” accepted",
+      "rejected": "Objection to “{{name}}” rejected"
+    },
+    "disputeRaised": "{{month}}’s value went from {{from}} to {{to}}",
+    "rule": {
+      "reward": "Reward for them only: {{name}}",
+      "penalty": "Penalty for them only: {{name}}",
+      "kpi": "KPI for them only: {{name}}"
+    },
+    "months": "{{from}} to {{to}}",
+    "fromMonth": "From {{from}}",
+    "replaces": "In place of the group’s"
   }
 }

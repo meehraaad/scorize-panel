@@ -69,7 +69,7 @@ const FINANCE_PERMISSIONS = [
 ] as const;
 
 /** attendance.manage_attendance: the HR panel's attendance section (src/features/attendance/api.ts). */
-const ATTENDANCE_PERMISSION = 'manage_attendance';
+export const ATTENDANCE_PERMISSION = 'manage_attendance';
 
 /** apply.can_manage_support_staff: the HR panel (src/features/hr/api.ts). */
 const HR_PERMISSION = 'can_manage_support_staff';

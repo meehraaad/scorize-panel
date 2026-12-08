@@ -145,7 +145,11 @@ import { gzipSync } from 'node:zlib';
 // JS 212.5: the finance header's live-rate bubble (its query and a lazy wrapper; the pill, the list
 // and the refresh load on demand), about 0.2 KB, on test's 211.9 in CI. With the PWA build 211.9
 // locally (Node 26), CI on Node 24 measured 212.3 (2026-12-07).
-const BUDGET_KB = { js: 212.5, css: 27.0 };
+// JS 212.8 / CSS 27.2: HR's staff profile tabs (phase 4: the overview's day strip and two-column
+// layouts, the KPI tab, the file's document slots and the grouped history). Their code stays in the
+// person page's chunk; the first load gains about 0.1 KB JS (212.4 → 212.5 locally) and the new
+// utility classes put CSS just over 27.0. Margin for CI's Node 24 (2026-12-08).
+const BUDGET_KB = { js: 212.8, css: 27.2 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

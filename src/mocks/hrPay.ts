@@ -1673,7 +1673,20 @@ export const hrPayHandlers = [
               },
             }
           : {},
-      attendance: { worked_hours: 40, late_days: 0, absent_days: 0, present_today: 1 },
+      attendance: {
+        worked_hours: 40,
+        late_days: 1,
+        absent_days: 0,
+        present_today: 1,
+        // The last 7 days: one late, Friday off (left out), today in.
+        days: Array.from({ length: 7 }, (_, back) => new Date(Date.now() - (6 - back) * 86_400_000))
+          .filter((day) => day.getDay() !== 5)
+          .map((day, index) => ({
+            date: `${String(day.getFullYear())}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`,
+            status: index === 1 ? 'late' : 'present',
+            hours: 8,
+          })),
+      },
       task_items: [{ id: 1, text: 'پیگیری لید', due: todayStr, done: false }],
       pay:
         url.searchParams.get('include_pay') === '0'

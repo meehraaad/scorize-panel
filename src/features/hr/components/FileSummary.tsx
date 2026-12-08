@@ -7,7 +7,7 @@ import { ON_SERVER } from '@/lib/applicant/onServer';
 import { useFormat } from '@/lib/i18n/useFormat';
 import type { Face } from '@/lib/face/api';
 import type { ContractKind, StaffFile, StaffState } from '../api';
-import type { OverviewWork } from '../profileApi';
+import type { OverviewWork, StaffOverview } from '../profileApi';
 import {
   dayOf,
   daysToBirthday,
@@ -34,7 +34,7 @@ const STATE_DOT: Record<StaffState, string> = {
 const PILL =
   'flex min-h-9 items-center gap-2 rounded-full bg-surface px-3.5 text-label font-medium shadow-panel';
 
-type Action = 'info' | 'contract' | 'salary' | 'document' | 'form' | 'moves';
+type Action = 'info' | 'contract' | 'salary' | 'document' | 'form' | 'moves' | 'device';
 
 interface Contact {
   icon: IconName;
@@ -115,6 +115,7 @@ function PersonHero({
   status,
   position,
   contacts,
+  quick,
   stats,
   actions,
   nameAs: Name = 'h1',
@@ -127,6 +128,8 @@ function PersonHero({
   status?: ReactNode;
   position: string | null;
   contacts: Contact[];
+  /** In place of the contact pills: the quick actions (HR's file). */
+  quick?: ReactNode;
   stats: HeroStat[];
   actions?: ReactNode;
 }) {
@@ -147,7 +150,8 @@ function PersonHero({
         {actions && <div className="flex w-full flex-wrap gap-2 sm:w-auto">{actions}</div>}
       </div>
 
-      {contacts.length > 0 && (
+      {quick}
+      {!quick && contacts.length > 0 && (
         <ul aria-label={t('summary.contact')} className="m-0 flex list-none flex-wrap gap-2 p-0">
           {contacts.map((item) => {
             const inner = (
@@ -198,54 +202,150 @@ function PersonHero({
   );
 }
 
+/** A quick action under the name: an icon over its word, a link or a button; dimmed without one. */
+const QUICK =
+  'flex min-h-14 flex-col items-center justify-center gap-1 rounded-card-sm bg-surface px-2 py-2 text-label font-medium shadow-panel';
+
+/** «تماس», «ایمیل», «پیام» (an SMS) and «کار جدید» (a task for them) on a staff file. */
+function QuickActions({
+  phone,
+  email,
+  onTask,
+}: {
+  phone: string | null;
+  email: string;
+  onTask: () => void;
+}) {
+  const { t } = useTranslation('hr');
+  const items: { key: string; icon: IconName; label: string; href: string | null }[] = [
+    { key: 'call', icon: 'phone', label: t('hero.call'), href: phone ? `tel:${phone}` : null },
+    { key: 'mail', icon: 'mail', label: t('hero.mail'), href: email ? `mailto:${email}` : null },
+    { key: 'sms', icon: 'chat', label: t('hero.sms'), href: phone ? `sms:${phone}` : null },
+  ];
+  return (
+    <nav aria-label={t('hero.quick')} className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">
+      {items.map((item) =>
+        item.href ? (
+          <a key={item.key} href={item.href} className={`${QUICK} hover:bg-canvas sm:min-w-24`}>
+            <Icon name={item.icon} size={18} className="text-primary-text" />
+            {item.label}
+          </a>
+        ) : (
+          <span
+            key={item.key}
+            aria-disabled="true"
+            title={t('hero.missing')}
+            className={`${QUICK} text-text-3 shadow-none sm:min-w-24`}
+          >
+            <Icon name={item.icon} size={18} />
+            {item.label}
+          </span>
+        ),
+      )}
+      <button type="button" onClick={onTask} className={`${QUICK} hover:bg-canvas sm:min-w-24`}>
+        <Icon name="plus" size={18} className="text-primary-text" />
+        {t('hero.task')}
+      </button>
+    </nav>
+  );
+}
+
 /**
- * A staff file at a glance (canvas "پرونده‌ی کارمند", redesign): who they are and how to reach
- * them, then the four things HR asks first: how long they've been here, their contract, their pay
- * and who they report to.
+ * A staff file at a glance (canvas «پرونده‌ی همکار»): who they are, their team and manager, whether
+ * they are at work today, the quick actions, then this month's score (pay's key; else how long they
+ * have been here), their tasks, their contract and their pay.
  */
-export function FileHero({ file, actions }: { file: StaffFile; actions: ReactNode }) {
+export function FileHero({
+  file,
+  overview,
+  actions,
+  onTask,
+  onScore,
+}: {
+  file: StaffFile;
+  overview: StaffOverview;
+  actions: ReactNode;
+  onTask: () => void;
+  /** The score card opens the KPI tab. */
+  onScore: () => void;
+}) {
   const { t } = useTranslation('hr');
   const f = useFormat();
   const common = useCommonStats();
-  const latin = (value: string | number) => <bdi dir="ltr">{f.digits(value)}</bdi>;
-  const { info } = file;
-  const contacts: Contact[] = [];
-  if (info.phone_number)
-    contacts.push({
-      icon: 'phone',
-      label: t('info.phone_number'),
-      value: latin(info.phone_number),
-      href: `tel:${info.phone_number}`,
-    });
-  if (info.office_extension)
-    contacts.push({
-      icon: 'building',
-      label: t('info.office_extension'),
-      value: latin(info.office_extension),
-    });
-  if (info.work_email)
-    contacts.push({
-      icon: 'mail',
-      label: t('info.work_email'),
-      value: latin(info.work_email),
-      href: `mailto:${info.work_email}`,
-    });
-  if (file.personnel_code)
-    contacts.push({
-      icon: 'user',
-      label: t('person.personnelCode'),
-      value: latin(file.personnel_code),
-    });
+  const { tasks, attendance, pay } = overview;
+  const tenure = common.tenure(file.entry_date, file.leaving_date);
+  const previous = pay?.history.at(-1);
+  const delta =
+    pay?.score != null &&
+    previous &&
+    previous.year * 12 + previous.month === pay.year * 12 + pay.month - 1
+      ? Math.round(pay.score - previous.score)
+      : null;
+  const score: HeroStat | null = pay
+    ? {
+        key: 'score',
+        label: t('hero.score'),
+        value: (
+          <button
+            type="button"
+            onClick={onScore}
+            className="text-start hover:text-primary-text"
+            aria-label={t('hero.scoreOpen')}
+          >
+            {pay.score === null ? '—' : f.number(Math.round(pay.score))}
+          </button>
+        ),
+        note:
+          delta !== null
+            ? t('hero.delta', {
+                n: `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${f.number(Math.abs(delta))}`,
+              })
+            : pay.score === null
+              ? t('hero.noScore')
+              : undefined,
+      }
+    : null;
+  const left = file.contract?.end ? daysUntil(file.contract.end) : null;
+  const contract: HeroStat =
+    file.contract?.end && left !== null && left >= 0
+      ? {
+          key: 'contract',
+          label: t('summary.contract'),
+          value: t('hero.daysLeft', { count: left, n: f.number(left) }),
+          note: t('hero.contractUntil', {
+            kind: t(`contract.${file.contract.kind}`),
+            day: f.date(dayOf(file.contract.end)),
+          }),
+          warn: file.is_active && left <= SOON_DAYS,
+        }
+      : common.contract(file.contract, file.is_active);
+  const sub = [
+    file.position?.name,
+    file.team && t(`team.${file.team}`),
+    file.manager && t('hero.manager', { name: file.manager.name }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <PersonHero
       label={t('summary.label')}
       name={isPhoneName(file.name) ? f.digits(file.name) : file.name}
       face={file.face}
-      position={file.position?.name ?? null}
+      position={sub || null}
       status={
         <>
           <span aria-hidden="true" className={`size-2 rounded-full ${STATE_DOT[file.state]}`} />
           {t(`state.${file.state}`)}
+          {attendance && file.is_active && (
+            <>
+              <span aria-hidden="true" className="text-text-3">
+                ·
+              </span>
+              <span className={attendance.present_today > 0 ? 'text-good' : 'text-text-3'}>
+                {t(attendance.present_today > 0 ? 'hero.atWork' : 'hero.notAtWork')}
+              </span>
+            </>
+          )}
           {waitsForForm(file.name, file.onboarding) && (
             <>
               <span aria-hidden="true" className="text-text-3">
@@ -256,11 +356,24 @@ export function FileHero({ file, actions }: { file: StaffFile; actions: ReactNod
           )}
         </>
       }
-      contacts={contacts}
+      contacts={[]}
+      quick={
+        <QuickActions phone={file.info.phone_number} email={file.info.work_email} onTask={onTask} />
+      }
       actions={actions}
       stats={[
-        common.tenure(file.entry_date, file.leaving_date),
-        common.contract(file.contract, file.is_active),
+        score ?? tenure,
+        {
+          key: 'tasks',
+          label: t('hero.tasks'),
+          value: t('hero.open', { n: f.number(tasks.open) }),
+          note:
+            tasks.overdue > 0
+              ? t('profile.glance.overdue', { count: tasks.overdue, n: f.number(tasks.overdue) })
+              : t('hero.noneLate'),
+          warn: tasks.overdue > 0,
+        },
+        contract,
         {
           key: 'salary',
           label: t('summary.salary'),
@@ -268,14 +381,13 @@ export function FileHero({ file, actions }: { file: StaffFile; actions: ReactNod
             file.pay.salary === null
               ? t('summary.none')
               : t('toman', { amount: f.number(file.pay.salary) }),
-          note: t(file.pay.has_insurance ? 'summary.insured' : 'summary.notInsured'),
+          note: [
+            t(file.pay.has_insurance ? 'summary.insured' : 'summary.notInsured'),
+            score && typeof tenure.value === 'string' && tenure.value,
+          ]
+            .filter(Boolean)
+            .join(' · '),
           warn: file.is_active && file.pay.salary === null,
-        },
-        {
-          key: 'manager',
-          label: t('summary.manager'),
-          value: file.manager?.name ?? t('summary.none'),
-          note: file.team ? t(`team.${file.team}`) : undefined,
         },
       ]}
     />
@@ -359,7 +471,7 @@ const TONE: Record<Alert['tone'], string> = {
 };
 
 /** What on the file needs HR now, most urgent first; empty when nothing does. */
-function useFileAlerts(file: StaffFile): Alert[] {
+function useFileAlerts(file: StaffFile, canDevice: boolean): Alert[] {
   const { t } = useTranslation('hr');
   const f = useFormat();
   const alerts: Alert[] = [];
@@ -427,7 +539,13 @@ function useFileAlerts(file: StaffFile): Alert[] {
       action: { label: t('person.changeSalary'), to: 'salary' },
     });
   if (file.devices.length === 0)
-    alerts.push({ key: 'device', tone: 'warn', icon: 'tablet', text: t('staff.noDevice') });
+    alerts.push({
+      key: 'device',
+      tone: 'warn',
+      icon: 'tablet',
+      text: t('staff.noDevice'),
+      ...(canDevice && { action: { label: t('summary.alert.addDevice'), to: 'device' as const } }),
+    });
   const missing = [
     file.info.national_code,
     file.info.birth_date,
@@ -471,13 +589,16 @@ function useFileAlerts(file: StaffFile): Alert[] {
 export function FileAlerts({
   file,
   onAction,
+  canDevice = false,
 }: {
   file: StaffFile;
   onAction: (to: Action) => void;
+  /** The viewer keeps the terminal's numbers: «روی دستگاه نیست» leads there. */
+  canDevice?: boolean;
 }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
-  const alerts = useFileAlerts(file);
+  const alerts = useFileAlerts(file, canDevice);
   if (alerts.length === 0)
     return file.is_active ? (
       <p className="m-0 flex items-center gap-2.5 rounded-card-sm bg-good-tint px-5 py-3.5 text-[15px] font-medium text-good">

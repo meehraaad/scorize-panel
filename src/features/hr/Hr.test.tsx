@@ -228,7 +228,9 @@ describe('HR panel', () => {
     expect(screen.getByText('در انتظار فرم')).toBeInTheDocument();
     // With the new-hire form on, the file opens on the invite: the checklist is its own tab.
     await user.click(screen.getByRole('button', { name: 'تاریخچه' }));
-    expect(screen.getByRole('progressbar', { name: '۰ از ۹ انجام شده' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('progressbar', { name: '۰ از ۹ انجام شده' }),
+    ).toBeInTheDocument();
   });
 
   it('asks for the missing fields before saving', async () => {
@@ -340,7 +342,7 @@ describe('HR panel', () => {
     loginAs(AMIR);
     renderApp('/hr/staff/1');
     await user.click(await screen.findByRole('button', { name: 'پرونده' }));
-    await user.click(screen.getByRole('button', { name: 'تغییر حقوق' }));
+    await user.click(await screen.findByRole('button', { name: 'تغییر حقوق' }));
     const dialog = await screen.findByRole('dialog', { name: 'تغییر حقوق' });
     await user.type(within(dialog).getByLabelText('حقوق پایه‌ی ماهانه (تومان)'), '36000000');
     await user.click(within(dialog).getByRole('button', { name: 'ثبت حقوق' }));

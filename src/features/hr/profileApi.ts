@@ -33,6 +33,18 @@ export interface AttendanceSummary {
   late_days: number;
   absent_days: number;
   present_today: number;
+  /**
+   * One person's days of the range, oldest first (a day not listed is a day off). Only on a
+   * person's overview, from a Django that sends it.
+   */
+  days?: AttendanceDay[];
+}
+
+export interface AttendanceDay {
+  date: string;
+  /** `pending`: today, not in yet. */
+  status: 'present' | 'late' | 'absent' | 'pending';
+  hours: number;
 }
 
 export interface PulseAlert {
