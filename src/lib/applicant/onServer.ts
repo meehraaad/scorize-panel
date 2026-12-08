@@ -24,6 +24,7 @@ export type ServerFeature =
   | 'foundersAssistant'
   | 'assistantOrganize'
   | 'customerTags'
+  | 'leadSourceSettings'
   | 'mailServers'
   | 'messageCenter'
   | 'accessPage'
@@ -259,6 +260,8 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
    * offer the manager's tags page; the chips and filter still follow each answer's `supports.tags`.
    */
   customerTags: true,
+  // The sales manager's «منبع‌های لید» (lang api/sales/v1/manager/sources/, SystemSourceName).
+  leadSourceSettings: true,
   /**
    * MS1–MS8 `api/mail/v1/` and `cases/<id>/bot/settings/`: the managers' mail page (our mail
    * servers, applicant mailboxes, the email bot's rules) and each case's bot settings

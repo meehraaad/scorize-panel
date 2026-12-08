@@ -168,6 +168,7 @@ const PAGES: PageCase[] = [
     '/sales/manager/follow-ups',
     '/sales/manager/settings/stages',
     '/sales/manager/settings/tags',
+    '/sales/manager/settings/sources',
     '/sales/manager/settings/pathways',
     '/sales/manager/settings/pathways/new',
     '/sales/manager/settings/pathways/1',

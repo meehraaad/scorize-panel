@@ -311,7 +311,11 @@
       "removeTag": "Remove a tag",
       "tag": "Tag",
       "addTagDone": "Tag added to the selected customers.",
-      "removeTagDone": "Tag removed from the selected customers."
+      "removeTagDone": "Tag removed from the selected customers.",
+      "source": "Change source",
+      "sourceTo": "New source",
+      "ownSource": "Their own system source",
+      "sourceDone": "Source changed for {{n}} leads."
     },
     "pager": "Showing {{shown}} of {{total}} leads",
     "empty": "No leads match these filters.",
@@ -345,7 +349,8 @@
       "addNew": "Add as a new lead",
       "noName": "No name",
       "other": "{{seller}}'s customer"
-    }
+    },
+    "subSource": "— {{name}}"
   },
   "board": {
     "title": "Sales board",
@@ -1549,7 +1554,8 @@
         "pathways": "Migration pathways",
         "stages": "Board stages",
         "consultations": "Consultations",
-        "phone": "Phone"
+        "phone": "Phone",
+        "sources": "Lead sources"
       }
     },
     "register": {
@@ -2795,6 +2801,10 @@
     },
     "import": {
       "open": "Add from CSV"
+    },
+    "sources": {
+      "title": "Lead sources",
+      "subtitle": "Rename sources or add new ones. A name set here shows on all of that source's leads and in the reports."
     }
   },
   "handoff": {
