@@ -68,7 +68,7 @@ export function KpiTab({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1">
           <IconButton
-            icon="chevronEnd"
+            icon="chevronStart"
             aria-label={t('pay.previous')}
             onClick={() => onShift(shift - 1)}
           />
@@ -76,7 +76,7 @@ export function KpiTab({
             {f.monthYear(firstDayOf(month))}
           </span>
           <IconButton
-            icon="chevronStart"
+            icon="chevronEnd"
             aria-label={t('pay.next')}
             disabled={shift >= 0}
             onClick={() => onShift(shift + 1)}

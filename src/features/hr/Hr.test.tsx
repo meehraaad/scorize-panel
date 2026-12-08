@@ -435,9 +435,12 @@ describe('HR panel', () => {
       await screen.findByRole('button', { name: 'باز کردن علی رضایی' }, { timeout: 3000 }),
     );
     await screen.findByRole('dialog', { name: 'علی رضایی' });
+    // The search reaches the address once typing pauses
+    await waitFor(() =>
+      expect(new URLSearchParams(router.state.location.search).get('q')).toBe('علی'),
+    );
     const params = new URLSearchParams(router.state.location.search);
     expect(params.get('cols')).toBe('pay');
-    expect(params.get('q')).toBe('علی');
     expect(params.get('open')).not.toBeNull();
     // The pay columns: a slip's figures, «—» where there is none
     const table = screen.getByRole('table', { name: 'کارکنان' });

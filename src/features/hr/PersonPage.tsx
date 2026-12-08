@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, startTransition, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { BackLink } from '@/components/ui/BackLink';
@@ -28,10 +28,13 @@ import { PayDetailsSections } from './components/PayDetailsSections';
 import { PersonOverview } from './components/PersonOverview';
 import { EditRule } from './calc/EditRule';
 import { PayCalculation, type AddKind, type EditTarget } from './calc/PayCalculation';
-import { STATE_TONE, isPhoneName, waitsForForm } from './format';
+import { STATE_TONE, firstName, isPhoneName, waitsForForm } from './format';
 import { hrPath } from './paths';
+import { monthKey, monthOfKey } from './calc/model';
 import { firstDayOf, payMonth, type PayMonth } from './pay/api';
 import { staffOverviewQuery, type ReportPeriod, type StaffPayMonth } from './profileApi';
+
+const monthIndex = ({ year, month }: PayMonth) => year * 12 + month;
 
 const dialogs = () => import('./components/FileDialogs');
 const InfoDialog = lazy(() => dialogs().then((module) => ({ default: module.InfoDialog })));
@@ -89,9 +92,31 @@ function PersonFile({ id }: { id: number }) {
   const { data: record } = useSuspenseQuery(fileQuery(id));
   const fullFile = isStaffFile(record) ? record : null;
 
-  const [period, setPeriod] = useState<ReportPeriod>('week');
-  const [reportShift, setReportShift] = useState(0);
-  const [payShift, setPayShift] = useState(0);
+  const [period, setPeriodNow] = useState<ReportPeriod>('week');
+  const [reportShift, setReportShiftNow] = useState(0);
+  // In a transition: the page keeps showing the last figures while the next ones load, instead of
+  // falling back to its skeleton
+  const setPeriod = (value: ReportPeriod) => startTransition(() => setPeriodNow(value));
+  const setReportShift = (value: number) => startTransition(() => setReportShiftNow(value));
+  const [params, setParams] = useSearchParams();
+  // The pay tab's month is in the address (`?pay=1405-08`), so a link or a reload keeps it
+  const payKey = params.get('pay');
+  const payShift =
+    payKey && /^\d{4}-\d{2}$/.test(payKey)
+      ? Math.min(monthIndex(monthOfKey(payKey)) - monthIndex(payMonth(0)), 0)
+      : 0;
+  const setPayShift = (value: number) =>
+    startTransition(() =>
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (value === 0) next.delete('pay');
+          else next.set('pay', monthKey(payMonth(value)));
+          return next;
+        },
+        { replace: true },
+      ),
+    );
   const reportMonth = payMonth(reportShift);
   const payPeriod = payMonth(payShift);
 
@@ -119,7 +144,6 @@ function PersonFile({ id }: { id: number }) {
     ...(canPay && overview.pay ? (['kpi', 'pay'] as const) : []),
     ...(hrFile ? (['file', 'history'] as const) : []),
   ];
-  const [params, setParams] = useSearchParams();
   const asked = params.get('tab');
   // Without `?tab=`, the tab the file opens on, chosen once (approving the form doesn't move it).
   const [fallback] = useState<Tab>(() =>
@@ -256,7 +280,7 @@ function PersonFile({ id }: { id: number }) {
           month={payPeriod}
           shift={payShift}
           onShift={setPayShift}
-          person={record.name.split(' ')[0] ?? record.name}
+          person={firstName(record.name)}
           positionName={record.position?.name ?? null}
           staff={{ id, name: record.name }}
           onChangeSalary={canManage && fullFile ? () => setOpen('salary') : undefined}
@@ -378,7 +402,7 @@ function ProfilePayTab({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1">
           <IconButton
-            icon="chevronEnd"
+            icon="chevronStart"
             aria-label={t('pay.previous')}
             onClick={() => onShift(shift - 1)}
           />
@@ -386,7 +410,7 @@ function ProfilePayTab({
             {f.monthYear(firstDayOf(month))}
           </span>
           <IconButton
-            icon="chevronStart"
+            icon="chevronEnd"
             aria-label={t('pay.next')}
             disabled={shift >= 0}
             onClick={() => onShift(shift + 1)}

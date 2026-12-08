@@ -10,16 +10,22 @@ import { useUser } from '@/lib/auth/session';
 const KEEP_MS = 15 * 60_000;
 let kept: { user: number; password: string; at: number } | null = null;
 
+/** The kept password if it is this user's and still fresh; an expired one is forgotten. */
+function current(user: number): string | null {
+  if (kept && Date.now() - kept.at >= KEEP_MS) kept = null;
+  return kept && kept.user === user ? kept.password : null;
+}
+
 export function useMeUnlock() {
   const user = useUser();
-  const [password, setState] = useState<string | null>(() =>
-    kept && kept.user === user.id && Date.now() - kept.at < KEEP_MS ? kept.password : null,
-  );
+  // Only to render again when it changes: the value is read fresh on every render, so a page left
+  // open past the 15 minutes asks again instead of sending an old password
+  const [, setVersion] = useState(0);
   const setPassword = (next: string | null) => {
     kept = next === null ? null : { user: user.id, password: next, at: Date.now() };
-    setState(next);
+    setVersion((version) => version + 1);
   };
-  return { password, setPassword };
+  return { password: current(user.id), setPassword };
 }
 
 /** Forgets the kept password (tests; each starts locked). */

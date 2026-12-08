@@ -6,6 +6,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { hasPermission } from '@/lib/auth/roles';
 import { useUser } from '@/lib/auth/session';
+import { useDirty } from '@/lib/useDirty';
 import { HR_PERMISSION, staffQuery } from '../../../api';
 import { OnceForm } from './OnceForm';
 import { KpiForm, PenaltyForm, RewardForm } from './RuleForms';
@@ -40,6 +41,8 @@ export default function AddDialog({
   const [who, setWho] = useState<WhoValue>(
     initial ? { ...EVERYONE, scope: 'person', staff: [initial.staff] } : EVERYONE,
   );
+  const chosen = useDirty({ kind, who });
+  const [typed, setTyped] = useState(false);
   const kinds = KINDS.filter((row) => row !== 'salary' || hr);
   const people: Person[] | undefined = staff.data?.results
     .filter((row) => row.is_active)
@@ -62,8 +65,16 @@ export default function AddDialog({
   );
   const props = { head, who, people: people ?? [], onDone: onClose };
   return (
-    <Dialog open onClose={onClose} title={t('pay.add.title')} closeLabel={t('close')} size="wide">
-      <div className="flex flex-col gap-6">
+    <Dialog
+      open
+      onClose={onClose}
+      guard={chosen || typed}
+      title={t('pay.add.title')}
+      closeLabel={t('close')}
+      size="wide"
+    >
+      {/* Anything typed in the form below (its fields are its own) keeps a stray tap from closing it */}
+      <div className="flex flex-col gap-6" onInput={() => setTyped(true)}>
         <p className="m-0 text-[14px] leading-7 text-text-2">{t('pay.add.lead')}</p>
         {!people ? (
           <SkeletonRows rows={4} />

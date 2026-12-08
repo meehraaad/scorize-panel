@@ -138,6 +138,12 @@ export function PayCalculation({
   };
 
   const counted = calc.kpis.filter((kpi) => !kpi.trial);
+  // «تغییرهای <ماه>»: how many KPIs and rules change, from the first month one does
+  const changes = data.changes ?? [];
+  const firstChange = changes.reduce<string | null>(
+    (first, row) => (first === null || row.starts < first ? row.starts : first),
+    null,
+  );
 
   return (
     <div className="flex flex-col gap-4 lg:gap-5">
@@ -147,6 +153,22 @@ export function PayCalculation({
             {data.final && <Icon name="lock" size={14} />}
             {state}
           </Chip>
+        )}
+        {firstChange && (
+          <a
+            href="#calc-changes"
+            className="flex items-center gap-2 rounded-2xl bg-canvas px-3 py-1.5 text-small hover:bg-tint"
+            aria-label={t('calc.changesTileLabel', {
+              count: changes.length,
+              n: f.number(changes.length),
+              month: f.monthYear(firstDayOf(monthOfKey(firstChange))),
+            })}
+          >
+            <span className="text-text-2">
+              {t('calc.changesTile', { month: f.month(firstDayOf(monthOfKey(firstChange))) })}
+            </span>
+            <span className="font-bold tabular-nums">{f.number(changes.length)}</span>
+          </a>
         )}
         {totals && (
           <Button variant="outline" className="ms-auto" onClick={printSlip}>
@@ -160,17 +182,19 @@ export function PayCalculation({
         <Card className="flex flex-col gap-4 p-5 lg:p-7">
           <div className="flex flex-col gap-1">
             <span className="text-label text-text-2">
-              {person ? t('calc.whereFromOf', { name: person }) : t('calc.whereFrom')}
+              {person
+                ? t('calc.whereFromOf', { name: person, month: monthName })
+                : t('calc.whereFrom', { month: monthName })}
             </span>
             <span className="text-small">{t('calc.whereHint')}</span>
           </div>
           <ol className="m-0 flex list-none flex-wrap items-stretch gap-2 p-0">
             <Term href="#calc-1" label={t('calc.fixed')} value={money(totals.base)} />
-            <Op>+</Op>
+            <Op sign="+" />
             <Term href="#calc-3" label={t('calc.rewardsTile')} value={money(totals.plus)} />
-            <Op>−</Op>
+            <Op sign="−" />
             <Term href="#calc-4" label={t('calc.penalties')} value={money(totals.minus)} />
-            <Op>−</Op>
+            <Op sign="−" />
             <Term
               href="#calc-5"
               label={t('calc.insuranceTax')}
@@ -178,15 +202,18 @@ export function PayCalculation({
             />
             {totals.after > 0 && (
               <>
-                <Op>−</Op>
+                <Op sign="−" />
                 <Term href="#calc-5" label={t('calc.afterTax')} value={money(totals.after)} />
               </>
             )}
-            <Op>=</Op>
+            <Op sign="=" />
             <Term strong label={t('calc.net')} value={money(totals.net)} />
           </ol>
           {(data.final || (data.changes?.length ?? 0) > 0) && (
-            <p className="m-0 flex items-start gap-2 rounded-2xl bg-canvas px-4 py-3 text-small">
+            <p
+              id="calc-changes"
+              className="m-0 flex scroll-mt-24 items-start gap-2 rounded-2xl bg-canvas px-4 py-3 text-small"
+            >
               <Icon name="lock" className="mt-1 size-4 shrink-0 text-text-2" />
               <span>
                 {data.final && t('calc.locked')}
@@ -198,7 +225,7 @@ export function PayCalculation({
           )}
         </Card>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div id="calc-changes" className="flex scroll-mt-24 flex-col gap-2">
           <p className="m-0 rounded-2xl bg-canvas px-4 py-3 text-small text-text-2">
             {t('calc.estimate')}
           </p>
@@ -279,7 +306,10 @@ export function PayCalculation({
                           </Chip>
                         )}
                         {onEdit && source && (
-                          <EditLink onClick={() => onEdit({ kind: 'kpi', kpi: source })} />
+                          <EditLink
+                            name={kpi.name}
+                            onClick={() => onEdit({ kind: 'kpi', kpi: source })}
+                          />
                         )}
                         {source && kpiExtra?.(source)}
                       </>
@@ -289,7 +319,7 @@ export function PayCalculation({
               })}
             </ul>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-canvas px-4 py-3">
-              <span className="text-small text-text-2" dir="rtl">
+              <span className="text-small text-text-2">
                 {calc.kpis
                   .filter((kpi) => kpi.adds !== null)
                   .map((kpi) => f.number(Math.round((kpi.adds ?? 0) * 10) / 10))
@@ -648,7 +678,7 @@ function RuleItem({
           {scope}
         </Chip>
       )}
-      {onEdit && <EditLink onClick={onEdit} />}
+      {onEdit && <EditLink name={name} onClick={onEdit} />}
     </li>
   );
 }
@@ -688,10 +718,15 @@ function Term({
   );
 }
 
-function Op({ children }: { children: ReactNode }) {
+const OP_WORD = { '+': 'plus', '−': 'minus', '=': 'equals' } as const;
+
+/** An operator between the tiles: a sign on screen, a word for screen readers. */
+function Op({ sign }: { sign: keyof typeof OP_WORD }) {
+  const { t } = useTranslation('hr');
   return (
-    <li aria-hidden="true" className="flex items-center text-section font-light text-text-3">
-      {children}
+    <li className="flex items-center text-section font-light text-text-3">
+      <span aria-hidden="true">{sign}</span>
+      <span className="sr-only">{t(`calc.op.${OP_WORD[sign]}`)}</span>
     </li>
   );
 }
@@ -809,7 +844,7 @@ function RuleRow({
               {t('pay.trial')}
             </Chip>
           )}
-          {onEdit && <EditLink onClick={onEdit} />}
+          {onEdit && <EditLink name={row.name} onClick={onEdit} />}
         </>
       }
       how={how || undefined}
@@ -907,11 +942,12 @@ function Cell({
   );
 }
 
-function EditLink({ onClick }: { onClick: () => void }) {
+function EditLink({ onClick, name }: { onClick: () => void; name: string }) {
   const { t } = useTranslation('hr');
   return (
     <button
       type="button"
+      aria-label={t('calc.editOf', { name })}
       onClick={onClick}
       className="min-h-tap px-1 text-small font-semibold text-primary-text"
     >
