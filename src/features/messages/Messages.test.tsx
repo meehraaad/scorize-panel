@@ -2,8 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
+import { http, HttpResponse } from 'msw';
+import { addOwnReadyMessage } from '@/mocks/messages';
 import { renderApp } from '@/test/renderApp';
-import '@/test/server';
+import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 
 const AMIR = 6; // superuser: both keys (src/mocks/messages.ts)
@@ -148,6 +150,71 @@ describe('messages section', () => {
     expect(
       await screen.findByRole('button', { name: 'باز کردن پیام آماده‌ی پیگیری' }),
     ).toBeInTheDocument();
+  });
+
+  it("lists colleagues' own ready messages with who made each, to read only", async () => {
+    // Founders > messages > ready was empty: the team's messages are each seller's own.
+    addOwnReadyMessage(NIMA, 'پیگیری نیما');
+    addOwnReadyMessage(REZA, 'پیگیری رضا');
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/founders/messages/ready');
+    const nima = await screen.findByRole('button', { name: 'باز کردن پیام آماده‌ی پیگیری نیما' });
+    expect(within(nima).getByText('ساخته‌ی نیما رستمی')).toBeInTheDocument();
+    expect(within(nima).getByText('شخصی')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'باز کردن پیام آماده‌ی پیگیری رضا' }),
+    ).toHaveTextContent(/ساخته‌ی رضا کامرانی/);
+    expect(
+      screen.getByRole('button', { name: 'باز کردن پیام آماده‌ی بعد از تماس اول' }),
+    ).toHaveTextContent('ساخته‌ی مدیریت');
+
+    // Only the colleagues' own, then only the shared ones
+    const scopes = screen.getByRole('group', { name: 'پیام‌های چه کسی' });
+    await user.click(within(scopes).getByRole('button', { name: 'شخصی همکاران' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /بعد از تماس اول/ })).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: /پیگیری نیما/ })).toBeInTheDocument();
+    await user.click(within(scopes).getByRole('button', { name: 'مشترک' }));
+    expect(await screen.findByRole('button', { name: /بعد از تماس اول/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /پیگیری نیما/ })).toBeNull();
+
+    // Read-only: only its maker changes it
+    await user.click(within(scopes).getByRole('button', { name: 'همه' }));
+    await user.click(await screen.findByRole('button', { name: /پیگیری نیما/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'پیگیری نیما' });
+    expect(within(dialog).getByText(/فقط خودش در تنظیماتش/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /ذخیره|حذف/ })).toBeNull();
+
+    // Ticket replies have no colleagues' own: a filtered empty list, not an error
+    await user.click(within(dialog).getByRole('button', { name: 'بستن' }));
+    await user.click(screen.getByRole('button', { name: 'جواب تیکت' }));
+    await user.click(within(scopes).getByRole('button', { name: 'شخصی همکاران' }));
+    expect(
+      await screen.findByText(
+        'پیام‌های شخصی همکاران فقط برای واتس‌اپ و پیامک فروشنده است، نه جواب تیکت.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('tells a failed list from an empty one, and retries', async () => {
+    let fail = true;
+    server.use(
+      http.get('/api/messages/v1/ready/', () =>
+        fail ? HttpResponse.json({ detail: 'boom' }, { status: 500 }) : HttpResponse.json([]),
+      ),
+    );
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/founders/messages/ready');
+    const alert = await screen.findByRole('alert', {}, { timeout: 5000 });
+    expect(alert).toHaveTextContent('این بخش بارگذاری نشد');
+    expect(screen.queryByText('هنوز پیام آماده‌ای ساخته نشده است.')).toBeNull();
+    fail = false;
+    await user.click(within(alert).getByRole('button', { name: 'تلاش دوباره' }));
+    expect(await screen.findByText('هنوز پیام آماده‌ای ساخته نشده است.')).toBeInTheDocument();
   });
 
   it('keeps people without a key out', async () => {

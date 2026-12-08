@@ -130,7 +130,25 @@
       "sales": "Also in tickets",
       "ticket": "Also for sellers"
     },
-    "on": "On"
+    "on": "On",
+    "scopes": "Whose messages",
+    "scope": {
+      "all": "All",
+      "shared": "Shared",
+      "personal": "Colleagues' own"
+    },
+    "personal": "Own",
+    "personalOf": "Own · {{name}}",
+    "madeBy": "Made by {{name}}",
+    "madeByManagement": "Made by management",
+    "emptyScope": {
+      "shared": "No shared messages here.",
+      "personal": {
+        "sales": "No colleague has made a ready message of their own yet.",
+        "ticket": "Colleagues' own messages are for seller WhatsApp and SMS only, not ticket replies."
+      }
+    },
+    "personalNote": "This is {{name}}'s own message: it's offered only on their customers' pages, and only they can change or delete it, in their settings."
   },
   "nav": "Messages sections",
   "section": {
