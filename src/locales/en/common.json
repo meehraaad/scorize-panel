@@ -9,21 +9,27 @@
       "name": "Applicant panel",
       "nav": {
         "label": "Applicant panel menu",
-        "home": "My case",
+        "home": "Path",
         "applications": "Applications",
         "documents": "Documents",
         "tickets": "Tickets",
         "contract": "Contract",
         "services": "Academy",
-        "pathways": "Migration paths"
+        "pathways": "Migration paths",
+        "case": "Case",
+        "caseSections": "Case sections"
       },
       "tabs": {
-        "home": "Home",
-        "applications": "Applications",
-        "documents": "Documents",
-        "tickets": "Tickets"
+        "home": "Path",
+        "case": "Case",
+        "services": "Academy"
       },
-      "description": "Your own file as an applicant"
+      "description": "Your own file as an applicant",
+      "caseTabs": {
+        "documents": "Documents",
+        "applications": "Applications",
+        "contract": "Contract"
+      }
     },
     "supervisor": {
       "name": "Supervisor panel",

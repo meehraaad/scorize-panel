@@ -10,7 +10,7 @@ import { markPanelOpen } from '@/pwa/panelOpen';
 import { useIdlePreload, useIntentPreload } from '@/lib/router/preload';
 import { applicantPanel } from '@/panels/applicant';
 import { panelsFor, rememberPanel } from '@/panels/registry';
-import { panelHref, useNoHiddenNav, type PanelDefinition } from '@/panels/types';
+import { navActive, panelHref, useNoHiddenNav, type PanelDefinition } from '@/panels/types';
 import { AccountMenu } from './AccountMenu';
 import { NavigationProgress } from './NavigationProgress';
 import { NavBadge } from './NavBadge';
@@ -108,11 +108,13 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
                 key={item.id}
                 to={panelHref(panel, item.to)}
                 end={item.to === ''}
-                className={navLink}
+                className={({ isActive }) =>
+                  navLink({ isActive: navActive(panel, item, location.pathname, isActive) })
+                }
               >
                 {({ isActive }) => (
                   <>
-                    {isActive && (
+                    {navActive(panel, item, location.pathname, isActive) && (
                       <span
                         aria-hidden="true"
                         className="size-1.5 flex-none rounded-full bg-hero-accent"

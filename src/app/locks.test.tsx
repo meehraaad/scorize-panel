@@ -28,6 +28,8 @@ const open = async (path: string, title: string) => {
 };
 
 const mainNav = () => screen.getAllByRole('navigation', { name: 'منوی پنل متقاضی' })[0];
+// «پرونده»'s switch: documents, applications, contract (features/case/CaseLayout).
+const caseNav = () => screen.getByRole('navigation', { name: 'بخش‌های پرونده' });
 
 describe('locked sections', () => {
   beforeEach(async () => {
@@ -49,10 +51,11 @@ describe('locked sections', () => {
 
     const nav = mainNav();
     if (!nav) throw new Error('No panel menu');
-    expect(within(nav).getByRole('link', { name: 'اپلای‌ها و نتایج' })).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'قرارداد و پرداخت' })).toBeInTheDocument();
-    expect(within(nav).getByRole('link', { name: 'پرونده‌ی من' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'مسیر' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'پرونده' })).toBeInTheDocument();
     expect(within(nav).queryByRole('link', { name: 'تیکت‌ها' })).toBeNull();
+    expect(within(caseNav()).getByRole('link', { name: 'اپلای‌ها و نتایج' })).toBeInTheDocument();
+    expect(within(caseNav()).getByRole('link', { name: 'قرارداد و پرداخت' })).toBeInTheDocument();
   });
 
   it('shows the tickets tab with a contract', async () => {
@@ -130,9 +133,7 @@ describe('locked sections', () => {
       within(banner).getByRole('button', { name: 'درخواست افزودن به قرارداد' }),
     ).toBeInTheDocument();
     // Only sections without a contract are locked in the menu.
-    const nav = mainNav();
-    if (!nav) throw new Error('No panel menu');
-    expect(within(nav).getByRole('link', { name: 'مدارک و نگارش' })).toBeInTheDocument();
+    expect(within(caseNav()).getByRole('link', { name: 'مدارک و نگارش' })).toBeInTheDocument();
   });
 
   it('shows an ended case as it is, under the closing banner', async () => {
@@ -150,8 +151,6 @@ describe('locked sections', () => {
     loginAs(SARA);
     await open('/contract', 'قرارداد و پرداخت');
     expect(screen.queryByRole('region', { name: 'این بخش قفل است' })).toBeNull();
-    const nav = mainNav();
-    if (!nav) throw new Error('No panel menu');
-    expect(within(nav).getByRole('link', { name: 'اپلای‌ها و نتایج' })).toBeInTheDocument();
+    expect(within(caseNav()).getByRole('link', { name: 'اپلای‌ها و نتایج' })).toBeInTheDocument();
   });
 });
