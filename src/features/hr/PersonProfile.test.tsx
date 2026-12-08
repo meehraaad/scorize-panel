@@ -30,7 +30,8 @@ describe('HR staff profile (phase 4)', () => {
       'tel:09121000002',
     );
     expect(within(hero).getByText('امتیاز این ماه')).toBeInTheDocument();
-    expect(within(hero).getByText('۱۵ روز مانده')).toBeInTheDocument();
+    expect(within(hero).getByText('روز مانده')).toBeInTheDocument();
+    expect(within(hero).getByText('۱۵')).toBeInTheDocument();
     const days = await screen.findByRole('list', { name: 'حضور روزها' });
     expect(within(days).getAllByRole('listitem')).toHaveLength(7);
     expect(screen.getByRole('heading', { name: /^شاخص‌های / })).toBeInTheDocument();

@@ -170,7 +170,7 @@ function PersonFile({ id }: { id: number }) {
             onScore={() => setTab('kpi')}
             actions={
               <>
-                <Button variant="outline" onClick={() => setOpen('info')}>
+                <Button variant="soft" onClick={() => setOpen('info')}>
                   <Icon name="pen" size={16} />
                   {t('person.edit')}
                 </Button>
@@ -223,6 +223,7 @@ function PersonFile({ id }: { id: number }) {
         />
       )}
       <FilterTabs
+        look="segmented"
         label={t('person.tabs')}
         value={tab}
         onChange={setTab}

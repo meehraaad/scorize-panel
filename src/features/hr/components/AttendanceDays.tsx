@@ -6,9 +6,9 @@ import type { AttendanceDay } from '../profileApi';
 
 type DayStatus = AttendanceDay['status'] | 'off' | 'future';
 
-/** A day's square (canvas «این هفته», «حضور آذر»): green on time, gold late, red absent, grey off. */
+/** A day's square (canvas «این هفته», «حضور آذر»): plum on time, gold late, red absent, grey off. */
 const DAY_TONE: Record<DayStatus, string> = {
-  present: 'bg-good',
+  present: 'bg-primary',
   late: 'bg-warn',
   absent: 'bg-danger',
   pending: 'border-2 border-dashed border-text-3 bg-transparent',
@@ -65,7 +65,7 @@ export function AttendanceDays({
           ))}
         </div>
       )}
-      <ol aria-label={t('overview.days')} className="m-0 grid list-none grid-cols-7 gap-1.5 p-0">
+      <ol aria-label={t('overview.days')} className="m-0 grid list-none grid-cols-7 gap-2 p-0">
         {Array.from({ length: lead }, (_, index) => (
           <li key={`lead-${String(index)}`} aria-hidden="true" />
         ))}
@@ -98,7 +98,7 @@ export function AttendanceDays({
                 <>
                   <span
                     aria-hidden="true"
-                    className={`h-7 w-full rounded-lg ${DAY_TONE[status]}`}
+                    className={`h-12 w-full rounded-xl lg:h-14 ${DAY_TONE[status]}`}
                   />
                   <span aria-hidden="true" className="text-caption text-text-2">
                     {week ? narrow.format(day) : f.number(toCalendar(day, 'persian').day)}

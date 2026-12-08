@@ -2,7 +2,9 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Avatar } from '@/components/ui/Avatar';
+import { buttonClass } from '@/components/ui/buttonStyles';
 import { Chip } from '@/components/ui/Chip';
+import { Icon } from '@/components/ui/Icon';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ProgressBar } from '@/components/ui/Progress';
 import { SectionCard } from '@/components/ui/SectionCard';
@@ -89,78 +91,75 @@ function Hero({
   const toman = (amount: number) => t('toman', { amount: f.number(Math.abs(amount)) });
   const lift = summary.raise;
   return (
-    <section
-      aria-labelledby="me-hello"
-      className="flex flex-col gap-5 rounded-card-sm bg-surface p-5 shadow-panel lg:rounded-card lg:px-8 lg:py-7"
-    >
-      <div className="flex items-center gap-3.5">
-        {phone && <Avatar name={first || '?'} size="xl" tone="primary" />}
+    <section aria-labelledby="me-hello" className="flex flex-col gap-5 lg:gap-7">
+      <div className="flex items-center gap-4 lg:gap-5">
+        <Avatar name={first || '?'} size="2xl" tone="brand" />
         <div className="flex flex-col gap-1">
-          <h1 id="me-hello" className="m-0 text-title font-extrabold">
+          <h1 id="me-hello" className="m-0 text-title font-extrabold tracking-tight lg:text-[34px]">
             {t('me.hello', { name: first })}
           </h1>
-          <p className="m-0 text-small text-text-2">
+          <p className="m-0 text-body text-text-2">
             {t('me.daysLeft', { month, count: summary.days_left, n: f.number(summary.days_left) })}
           </p>
         </div>
       </div>
-      <div className="flex flex-col gap-5 max-sm:items-center max-sm:text-center lg:flex-row lg:items-center lg:gap-10">
-        {phone && <ScoreRing score={summary.score} />}
-        <div className="flex flex-col gap-1 max-sm:items-center">
-          {!phone && (
-            <p className="m-0 flex items-baseline gap-2">
-              <span className="text-[56px] leading-none font-extrabold text-primary-text tabular-nums">
-                {summary.score === null ? '—' : f.number(Math.round(summary.score))}
-              </span>
-              <span className="text-small text-text-2">{t('me.ofHundred')}</span>
+      <div className="flex flex-col gap-5 rounded-card-sm bg-surface p-5 shadow-panel max-sm:items-center max-sm:text-center lg:flex-row lg:items-center lg:gap-10 lg:rounded-card lg:px-10 lg:py-8">
+        <ScoreRing score={summary.score} />
+        <div className="flex min-w-0 flex-1 flex-col gap-4 max-sm:items-center">
+          <div className="flex flex-col gap-1.5">
+            <p className="m-0 text-caption text-text-2">
+              {summary.score === null ? t('me.noScore') : t('me.soFar')}
+              {summary.measured_at && ` · ${f.dateShort(summary.measured_at)}`}
             </p>
-          )}
-          <p className="m-0 text-caption text-text-2">
-            {summary.score === null ? t('me.noScore') : t('me.soFar')}
-            {summary.measured_at && ` · ${f.dateShort(summary.measured_at)}`}
-          </p>
-          {summary.estimate !== null && summary.estimate !== 0 && (
-            <p className="m-0 mt-2 text-[15px] max-sm:text-[19px] max-sm:leading-relaxed max-sm:font-bold">
-              {t(summary.estimate > 0 ? 'me.ifReward' : 'me.ifPenalty', {
-                amount: toman(summary.estimate),
+            {summary.estimate !== null && summary.estimate !== 0 && (
+              <p className="m-0 text-[19px] leading-relaxed font-bold lg:text-[24px]">
+                {t(summary.estimate > 0 ? 'me.ifReward' : 'me.ifPenalty', {
+                  amount: toman(summary.estimate),
+                })}
+              </p>
+            )}
+          </div>
+          <dl className="m-0 grid w-full grid-cols-3 gap-2 lg:gap-3">
+            <Stat
+              phone={phone}
+              label={t('me.goals')}
+              value={t('me.goalsOf', {
+                n: f.number(summary.goals.reached),
+                total: f.number(summary.goals.total),
+              })}
+            />
+            <Stat
+              phone={phone}
+              label={t('me.openTasks')}
+              value={f.number(tasks.open)}
+              note={tasks.overdue > 0 ? t('me.behind', { n: f.number(tasks.overdue) }) : undefined}
+            />
+            {hours !== null && (
+              <Stat
+                phone={phone}
+                label={t('me.weekHours')}
+                value={t('profile.hours', { n: f.number(hours) })}
+              />
+            )}
+          </dl>
+          {lift && (
+            <p className="m-0 flex items-center gap-2.5 text-[14px] text-text-2">
+              <span
+                aria-hidden="true"
+                className="grid size-7 flex-none place-items-center rounded-full bg-tint text-primary-text"
+              >
+                <Icon name="target" size={15} />
+              </span>
+              {t(lift.direction === 'lower' ? 'me.raiseLower' : 'me.raiseHigher', {
+                n: f.number(lift.needed),
+                unit: lift.unit,
+                name: lift.name,
+                score: f.number(Math.round(lift.score_at_target ?? 0)),
               })}
             </p>
           )}
         </div>
-        <dl className="m-0 grid w-full flex-1 grid-cols-3 gap-2 sm:gap-x-6 sm:gap-y-4">
-          <Stat
-            phone={phone}
-            label={t('me.goals')}
-            value={t('me.goalsOf', {
-              n: f.number(summary.goals.reached),
-              total: f.number(summary.goals.total),
-            })}
-          />
-          <Stat
-            phone={phone}
-            label={t('me.openTasks')}
-            value={f.number(tasks.open)}
-            note={tasks.overdue > 0 ? t('me.behind', { n: f.number(tasks.overdue) }) : undefined}
-          />
-          {hours !== null && (
-            <Stat
-              phone={phone}
-              label={t('me.weekHours')}
-              value={t('profile.hours', { n: f.number(hours) })}
-            />
-          )}
-        </dl>
       </div>
-      {lift && (
-        <p className="m-0 rounded-2xl bg-tint px-4 py-3 text-[14px] font-medium max-sm:text-center">
-          {t(lift.direction === 'lower' ? 'me.raiseLower' : 'me.raiseHigher', {
-            n: f.number(lift.needed),
-            unit: lift.unit,
-            name: lift.name,
-            score: f.number(Math.round(lift.score_at_target ?? 0)),
-          })}
-        </p>
-      )}
     </section>
   );
 }
@@ -177,12 +176,12 @@ function Stat({
   note?: string | undefined;
 }) {
   return (
-    <div className="flex flex-col gap-1 max-sm:flex-col-reverse max-sm:items-center max-sm:gap-0.5 max-sm:rounded-xl max-sm:bg-canvas max-sm:px-1.5 max-sm:py-2.5">
+    <div className="flex flex-col gap-1 rounded-2xl bg-canvas px-4 py-3.5 max-sm:flex-col-reverse max-sm:items-center max-sm:gap-0.5 max-sm:rounded-xl max-sm:px-1.5 max-sm:py-2.5">
       <dt className="text-caption text-text-2 max-sm:text-[11px]">
         {label}
         {phone && note && <span className="font-semibold text-urgent">{` · ${note}`}</span>}
       </dt>
-      <dd className="m-0 text-[22px] leading-tight font-extrabold tabular-nums max-sm:text-[17px]">
+      <dd className="m-0 text-[20px] leading-tight font-extrabold tabular-nums max-sm:text-[17px]">
         {value}
         {!phone && note && (
           <span className="ms-2 text-caption font-semibold text-urgent">{note}</span>
@@ -192,7 +191,7 @@ function Stat({
   );
 }
 
-/** On phones (artboard «من · موبایل»): the score in a ring, out of 100. */
+/** The score in a plum ring, out of 100 (artboards «من» and «من · موبایل»). */
 function ScoreRing({ score }: { score: number | null }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
@@ -200,7 +199,7 @@ function ScoreRing({ score }: { score: number | null }) {
   const length = 2 * Math.PI * 52;
   const filled = round === null ? 0 : (Math.min(Math.max(round, 0), 100) / 100) * length;
   return (
-    <div className="relative size-[150px]">
+    <div className="relative size-[150px] flex-none lg:size-[168px]">
       <svg
         viewBox="0 0 120 120"
         className="size-full"
@@ -291,32 +290,35 @@ function WorkCard({ work }: { work: OverviewWork }) {
   );
 }
 
-/** «شاخص‌های <ماه>»: each KPI so far against its target. */
+/** «شاخص‌های <ماه>»: each KPI so far against its target, one card each (artboard «من»). */
 function Kpis({ summary }: { summary: MySummary }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
   const kpis = summary.kpis.filter((kpi) => !kpi.measured_only);
   const value = (n: number, unit: string) => `${f.number(n)} ${unit}`.trim();
   return (
-    <SectionCard
-      id="me-kpis"
-      title={t('overview.kpis', { month: f.month(firstDayOf(summary)) })}
-      end={
+    <section aria-labelledby="me-kpis" className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between gap-3 px-1">
+        <h2 id="me-kpis" className="m-0 text-label font-semibold text-text-2">
+          {t('overview.kpis', { month: f.month(firstDayOf(summary)) })}
+        </h2>
         <Link to="/me/pay" className="text-sm font-semibold text-primary-text">
           {t('me.howWorked')}
         </Link>
-      }
-    >
+      </div>
       {kpis.length === 0 ? (
-        <EmptyState variant="inset" title={t('me.none')}>
+        <EmptyState variant="card" title={t('me.none')}>
           {t('me.noneHint')}
         </EmptyState>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-4 p-0 px-5 pb-5 lg:px-8">
+        <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:gap-4">
           {kpis.map((kpi) => (
-            <li key={kpi.id} className="flex flex-col gap-1.5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 text-[15px]">
-                <span className="flex items-center gap-2 font-medium">
+            <li
+              key={kpi.id}
+              className="flex flex-col gap-3 rounded-card-sm bg-surface px-5 py-4 shadow-panel lg:rounded-card lg:px-6 lg:py-5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-[15px] font-bold">
                   {kpi.name}
                   {kpi.trial && (
                     <Chip tone="neutral" small>
@@ -330,20 +332,25 @@ function Kpis({ summary }: { summary: MySummary }) {
                   </Chip>
                 ) : (
                   kpi.part !== null && (
-                    <span className="text-small font-semibold text-primary-text tabular-nums">
+                    <span className="text-small font-semibold text-text-2 tabular-nums">
                       {t('me.percent', { n: f.number(Math.round(kpi.part)) })}
                     </span>
                   )
                 )}
               </div>
-              <span className="text-small text-text-2 tabular-nums">
-                {kpi.value === null
-                  ? t('me.noValue')
-                  : t(kpi.direction === 'lower' ? 'me.valueAtMost' : 'me.valueTarget', {
-                      value: value(kpi.value, kpi.unit),
-                      target: value(kpi.target, kpi.unit),
-                    })}
-              </span>
+              <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span className="text-[30px] leading-none font-extrabold tracking-tight tabular-nums">
+                  {kpi.value === null ? '—' : f.number(kpi.value)}
+                </span>
+                <span className="text-small text-text-2 tabular-nums">
+                  {kpi.value === null
+                    ? t('me.noValue')
+                    : t(kpi.direction === 'lower' ? 'me.valueAtMost' : 'me.valueTarget', {
+                        value: kpi.unit,
+                        target: value(kpi.target, kpi.unit),
+                      }).replace(/^\s*·\s*/, '')}
+                </span>
+              </p>
               <ProgressBar
                 value={Math.min(kpi.part ?? 0, 100)}
                 size="sm"
@@ -353,7 +360,7 @@ function Kpis({ summary }: { summary: MySummary }) {
           ))}
         </ul>
       )}
-    </SectionCard>
+    </section>
   );
 }
 
@@ -400,11 +407,17 @@ function SlipCard({ summary }: { summary: MySummary }) {
   if (!slip) return null;
   return (
     <SectionCard id="me-slip" title={t('me.slipOf', { month: f.month(firstDayOf(slip)) })}>
-      <div className="flex flex-col gap-3 px-5 pb-5 lg:px-8">
+      <div className="flex flex-col items-center gap-3 px-5 pt-1 pb-6 text-center lg:px-8">
+        <span
+          aria-hidden="true"
+          className="grid size-12 place-items-center rounded-full bg-canvas text-text"
+        >
+          <Icon name="lock" size={20} />
+        </span>
         <p className="m-0 text-small text-text-2">{t('me.slipLocked')}</p>
         <Link
           to={`/me/pay?year=${String(slip.year)}&month=${String(slip.month)}`}
-          className="inline-flex min-h-tap items-center self-start rounded-full bg-primary px-4 text-sm font-semibold text-on-primary"
+          className={buttonClass('dark')}
         >
           {t('me.showSlip')}
         </Link>

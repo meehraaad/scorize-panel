@@ -4,6 +4,8 @@ const VARIANTS = {
   premium: 'bg-cta font-semibold hover:brightness-110 transition-[filter]',
   outline:
     'bg-surface text-text font-medium shadow-[inset_0_0_0_1px_var(--line-2)] hover:shadow-[inset_0_0_0_1px_var(--line-3)]',
+  /** A calm action in a profile's header: a grey fill, no frame. */
+  soft: 'bg-track text-text font-semibold hover:brightness-95 transition-[filter]',
   /** A strong action next to a primary one (an offer card that isn't the featured one). */
   dark: 'bg-hero text-on-hero hover:brightness-125 font-semibold transition-[filter]',
   /** A second or third action under the main one (in a sheet): text only, no frame. */

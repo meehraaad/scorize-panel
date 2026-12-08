@@ -14,8 +14,38 @@ export function FilterTabs<T extends string>({
   options: readonly { value: T; label: string; count?: string }[];
   value: T;
   onChange: (value: T) => void;
-  look?: 'tabs' | 'pills';
+  /** `segmented`: one grey track, the chosen tab raised in it (a page's own places). */
+  look?: 'tabs' | 'pills' | 'segmented';
 }) {
+  if (look === 'segmented')
+    return (
+      <div className="-mx-4 flex [scrollbar-width:none] overflow-x-auto px-4 lg:mx-0 lg:justify-center lg:px-0">
+        <div
+          role="group"
+          aria-label={label}
+          className="flex flex-none gap-1 rounded-[14px] bg-track p-1"
+        >
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={value === option.value}
+              onClick={() => onChange(option.value)}
+              className={`inline-flex min-h-11 flex-none items-center gap-2 rounded-[10px] px-4 text-sm font-semibold whitespace-nowrap ${
+                value === option.value
+                  ? 'bg-surface text-text shadow-panel'
+                  : 'text-text-2 hover:text-text'
+              }`}
+            >
+              {option.label}
+              {option.count !== undefined && (
+                <span className="text-[13px] font-normal text-text-2">{option.count}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
   return (
     <div
       role="group"
