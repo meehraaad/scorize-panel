@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { api, API_BASE } from '@/lib/api/client';
 import { fromCalendar, toCalendar } from '@/lib/calendar';
 import type { Face } from '@/lib/face/api';
-import { HR_API, HR_KEY } from '../api';
+import { HR_API, HR_KEY, type Team } from '../api';
 
 /**
  * «حقوق و KPI»: the KPIs (for everyone, a position, a team or one person; measured by the system
@@ -204,6 +204,8 @@ export interface PayRule extends Scoped {
   pooled: boolean;
   /** Shown on the slip, not paid. */
   trial: boolean;
+  /** On the plans list: what it gave on last month's slips (null: last month's pay wasn't worked out). */
+  last_month?: number | null;
 }
 
 /**
@@ -223,6 +225,8 @@ export interface SlipLine {
   amount: number;
   detail: string;
   trial: boolean;
+  /** The rule the line came from (null: by hand, or the penalty cap's refund; absent in older answers). */
+  rule?: number | null;
 }
 
 export interface Slip {
@@ -366,10 +370,18 @@ export interface Plan extends Scoped {
   /** `amount` Tomans for each unit of `kpi` over `above` (the goal's target). */
   penalty: PayRule | null;
   others: PayRule[];
+  /**
+   * KPIs of weight 0: measured only for a rule (a penalty «افزودن» made), never in the score and
+   * never a goal. Absent before lang's phase 3.
+   */
+  measured?: Kpi[];
   /** The sales commission is paid to the group (its rule). */
   commission: boolean;
   /** «اگر کل گروه به `at_least` برسد، به هر نفر `amount` تومان» on goal `goal` (an index). */
   team_bonus: TeamBonus | null;
+  /** What the commission and the team bonus gave last month (null: none, or no pay then). */
+  commission_last_month?: number | null;
+  team_bonus_last_month?: number | null;
   /** Every goal on trial: shown, not paid. */
   trial: boolean;
 }
@@ -383,6 +395,8 @@ export interface TeamBonus {
 export interface GoalInput extends Omit<KpiInput, keyof Scoped | 'trial'> {
   id: number | null;
   params: Record<string, unknown>;
+  /** This goal alone on trial; left out: the plan's `trial`. */
+  trial?: boolean | null;
 }
 
 export interface PlanInput {
@@ -501,14 +515,22 @@ export interface BulkSalaryInput {
   /** ISO day. */
   effective: string;
   note: string;
+  /**
+   * On a save: each person's salary the preview started from (staff id → total); someone's
+   * changed since → 409 `changed`.
+   */
+  expect?: Record<string, number | null>;
   dry_run: boolean;
 }
 
 export interface BulkSalaryResult {
   rows: {
     staff: { id: number; name: string };
-    before: { total: number; official: number | null };
+    /** What is in force on `effective` (a change set before it counts). */
+    before: { total: number | null; official: number | null };
     after: { total: number; official: number | null };
+    /** A change already set after `effective`: it replaces this one from its own day. */
+    later?: { amount: number; official: number | null; effective: string } | null;
   }[];
   /** What the month's salaries grow by, all together. */
   difference: number;
@@ -522,14 +544,81 @@ export interface BulkLineInput extends PayMonth {
   note: string;
   /** The line's name on the slip; empty: the kind's own. */
   label: string;
+  /** An advance paid back over this many months from the next one (a staff loan); 1: off this slip. */
+  instalments?: number;
   dry_run: boolean;
 }
 
 export interface BulkLineResult {
   /** `found`: has pay that month, so gets the line. */
   rows: { staff: { id: number; name: string }; found: boolean }[];
+  /** The month's pay: `draft`, or `new` before it is started. */
+  state?: 'draft' | 'new';
+  instalments?: number;
+  /** Each month's instalment, and the day the first comes off (ISO); null without instalments. */
+  instalment?: number | null;
+  loan_from?: string | null;
   saved: boolean;
 }
+
+/** What «افزودن» adds to one or more groups each month: a KPI, a reward on the score, a penalty. */
+export type ComposeKind = 'kpi' | 'reward' | 'penalty';
+
+export interface ComposeInput {
+  kind: ComposeKind;
+  scope: Scope;
+  positions: number[];
+  teams: string[];
+  staff: number[];
+  /** Empty: the number's own name (needed for a number entered by hand). */
+  name: string;
+  /** Shown but not counted in the score or paid. */
+  trial: boolean;
+  kpi?: { metric: string; target: number; weight: number; params?: Record<string, unknown> };
+  /** `percent` of the base at a full score; nothing under `minimum` (a score percent). */
+  reward?: { percent: number; minimum: number | null };
+  /** `amount` Tomans for each unit of `metric` over `free` a month. */
+  penalty?: { metric: string; free: number; amount: number; params?: Record<string, unknown> };
+  dry_run: boolean;
+}
+
+/** Who it reaches and what it would have meant on last month's numbers (`year`, `month`). */
+export interface ComposeResult extends PayMonth {
+  kind: ComposeKind;
+  /** The first month it counts in (`YYYY-MM`, Persian); null: every month that isn't final. */
+  starts: string | null;
+  /** The picked groups' names ('' is everyone, a team is its key). */
+  groups: string[];
+  people: {
+    staff: { id: number; name: string };
+    position: string | null;
+    team: Team | null;
+    /** Last month's value (the score for a reward). */
+    value: number | null;
+    /** A KPI's share of the person's score, percent. */
+    share: number | null;
+    /** A reward (+) or penalty (−) in Tomans; null for a KPI. */
+    amount: number | null;
+  }[];
+  count: number;
+  /** Rewards less penalties for everyone; null for a KPI. */
+  cost: number | null;
+  trial: boolean;
+  /** Groups that have it already (saving gives 409 `exists`). */
+  exists: string[];
+  saved: boolean;
+}
+
+export const composePreviewQuery = (body: Omit<ComposeInput, 'dry_run'>) =>
+  queryOptions({
+    queryKey: [...PAY_KEY, 'compose-preview', body],
+    queryFn: ({ signal }) =>
+      api<ComposeResult>(`${HR_API}/kpi-plans/add/`, {
+        method: 'POST',
+        body: { ...body, dry_run: true },
+        signal,
+      }),
+  });
 
 /** What a salary change for many people would give each (nothing saved). */
 export const bulkSalaryPreviewQuery = (body: Omit<BulkSalaryInput, 'dry_run'>) =>

@@ -14,7 +14,7 @@ const open = async () => {
   await screen.findByRole('heading', { name: 'حساب کاربری و اعلان‌ها', level: 1 });
 };
 
-const notifications = () => screen.getByRole('region', { name: /^اعلان‌ها/ });
+const notifications = () => screen.getByRole('region', { name: /^اعلان‌ها(?! از)/ });
 
 describe('account and notifications', () => {
   beforeEach(async () => {
@@ -55,7 +55,7 @@ describe('account and notifications', () => {
     const user = userEvent.setup();
     await open();
 
-    const channels = screen.getByRole('region', { name: 'پیام‌ها از کجا به شما برسد؟' });
+    const channels = screen.getByRole('region', { name: 'اعلان‌ها از کجا برسد؟' });
     expect(within(channels).getByRole('switch', { name: /بات تلگرام/ })).toBeDisabled();
     const save = within(channels).getByRole('button', { name: 'ثبت تغییرات' });
     expect(save).toBeDisabled();
