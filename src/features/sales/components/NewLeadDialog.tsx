@@ -11,6 +11,8 @@ import { toast } from '@/lib/toast';
 import { useCreateLead } from '../api/leadsMutations';
 import { customerPath } from '../paths';
 
+const FIELDS = ['first_name', 'last_name', 'phone', 'note'] as const;
+
 /** A lead the seller found themselves (referral, walk-in). Opens the new customer's page. */
 export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation('sales');
@@ -23,9 +25,16 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
   const [checked, setChecked] = useState(false);
 
   const normalized = normalizePhone(phone);
-  const serverPhone =
-    create.error instanceof ApiError &&
-    (create.error.body as { phone?: string[] } | null)?.phone?.[0];
+  // Django refuses a field by name (`{"phone": ["exists"]}`); each shows under its own field.
+  const refused =
+    create.error instanceof ApiError
+      ? ((create.error.body as Record<string, unknown> | null) ?? {})
+      : {};
+  const fieldCode = (field: string) => {
+    const codes = refused[field];
+    return Array.isArray(codes) && typeof codes[0] === 'string' ? codes[0] : undefined;
+  };
+  const serverPhone = fieldCode('phone');
   const phoneError =
     checked && !normalized
       ? t('leads.new.phoneInvalid')
@@ -34,7 +43,13 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
         : serverPhone
           ? t('leads.new.phoneInvalid')
           : undefined;
-  const nameError = checked && !first.trim() ? t('leads.new.nameRequired') : undefined;
+  const nameError =
+    checked && !first.trim()
+      ? t('leads.new.nameRequired')
+      : fieldCode('first_name')
+        ? t('leads.new.nameInvalid')
+        : undefined;
+  const lastError = fieldCode('last_name') ? t('leads.new.nameInvalid') : undefined;
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -46,10 +61,11 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
         onSuccess: ({ customer }) => {
           void navigate(customerPath(customer));
         },
-        // A refused phone number shows on its field instead.
+        // A refused field shows under that field instead.
         onError: (error) => {
-          if (!(error instanceof ApiError && (error.body as { phone?: unknown } | null)?.phone))
-            toast.error(t('error'));
+          const body =
+            error instanceof ApiError ? (error.body as Record<string, unknown> | null) : null;
+          if (!FIELDS.some((field) => body?.[field])) toast.error(t('error'));
         },
       },
     );
@@ -86,6 +102,8 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
             label={t('leads.new.lastName')}
             value={last}
             onChange={(event) => setLast(event.target.value)}
+            hint={t('leads.new.optional')}
+            error={lastError}
             autoComplete="off"
           />
         </div>
@@ -93,6 +111,7 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
           label={t('leads.new.phone')}
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
+          hint={t('leads.new.phoneHint')}
           error={phoneError}
           inputMode="tel"
           dir="ltr"
@@ -103,6 +122,7 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
           placeholder={t('leads.new.notePlaceholder')}
           value={note}
           onChange={(event) => setNote(event.target.value)}
+          hint={t('leads.new.optional')}
           rows={3}
         />
       </form>
