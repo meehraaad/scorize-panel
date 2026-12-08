@@ -1152,6 +1152,10 @@ export const hrPayHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
+  http.get(`${API}/me/summary/`, () => {
+    if (!staffAllowed()) return forbidden();
+    return HttpResponse.json(mySummary());
+  }),
   // Read with my password, on every visit (400 when wrong).
   http.post(`${API}/me/kpis/`, async ({ request }) => {
     if (!staffAllowed()) return forbidden();
@@ -1688,12 +1692,17 @@ export const hrPayHandlers = [
       birthdays: [],
     });
   }),
-  http.get(`${API}/me/overview/`, () => {
+  // The period (`week`, or a month's first to last day) and, when asked, my tasks.
+  http.get(`${API}/me/overview/`, ({ request }) => {
     const userId = storage.get();
     if (!userId || userId === 1) return forbidden();
     const person = payStaff()[0];
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const firstStr = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
+    const url = new URL(request.url);
+    const isMonth = url.searchParams.get('period') === 'month';
+    const range = isMonth ? monthRange(url) : null;
+    const todayStr = range?.last ?? new Date().toISOString().slice(0, 10);
+    const firstStr =
+      range?.first ?? new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
     return HttpResponse.json({
       first: firstStr,
       last: todayStr,
@@ -1713,7 +1722,16 @@ export const hrPayHandlers = [
         devices: [101],
         contract: { id: 1, kind: 'permanent', start: firstStr, end: null, file: null },
       },
-      tasks: { open: 4, overdue: 1, today: 1, done: 6, on_time: 85, on_time_before: 80 },
+      tasks: {
+        open: 4,
+        overdue: 1,
+        today: 1,
+        done: isMonth ? 24 : 6,
+        on_time: 85,
+        on_time_before: 80,
+        eligible: isMonth ? 28 : 7,
+        late: isMonth ? 3 : 1,
+      },
       reports: {
         sales: {
           leads: 12,
@@ -1725,7 +1743,15 @@ export const hrPayHandlers = [
           rating: 4.8,
         },
       },
-      attendance: { worked_hours: 40, late_days: 0, absent_days: 0, present_today: 1 },
+      attendance: {
+        worked_hours: isMonth ? 96 : 40,
+        late_days: 1,
+        absent_days: isMonth ? 1 : 0,
+        present_today: 1,
+        target_hours: isMonth ? 104 : 40,
+        days: attendanceDays(firstStr, todayStr),
+      },
+      ...(url.searchParams.get('include_tasks') === '1' ? { task_items: MY_TASKS } : {}),
     });
   }),
   http.get(`${API}/staff/:id/overview/`, ({ params, request }) => {
@@ -1797,3 +1823,120 @@ export const hrPayHandlers = [
     });
   }),
 ];
+
+/** A month's first and last day from `?year&month` (Jalali), as Gregorian ISO dates. */
+function monthRange(url: URL) {
+  const now = payMonth();
+  const month = {
+    year: Number(url.searchParams.get('year')) || now.year,
+    month: Number(url.searchParams.get('month')) || now.month,
+  };
+  const first = firstDayOf(month);
+  const next = firstDayOf(
+    month.month === 12 ? { year: month.year + 1, month: 1 } : { ...month, month: month.month + 1 },
+  );
+  const iso = (day: Date) =>
+    `${String(day.getFullYear())}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  return { first: iso(first), last: iso(new Date(next.getTime() - 86_400_000)) };
+}
+
+/** Each workday up to today: on time, with one late and one absent day; Fridays off. */
+function attendanceDays(first: string, last: string) {
+  const days: { date: string; status: 'present' | 'late' | 'absent' | 'pending'; hours: number }[] =
+    [];
+  const today = new Date().toISOString().slice(0, 10);
+  for (let day = new Date(`${first}T12:00:00`); ; day = new Date(day.getTime() + 86_400_000)) {
+    const date = `${String(day.getFullYear())}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+    if (date > last || date > today) break;
+    if (day.getDay() === 5) continue;
+    const status = days.length === 2 ? 'late' : days.length === 5 ? 'absent' : 'present';
+    days.push({ date, status, hours: status === 'absent' ? 0 : 8 });
+  }
+  return days;
+}
+
+const MY_TASKS = [
+  {
+    id: 901,
+    text: 'تماس پیگیری با سارا احمدی',
+    due: new Date(Date.now() - 86_400_000).toISOString(),
+    done: false,
+  },
+  { id: 902, text: 'ارسال پیش‌فاکتور آلمان', due: new Date().toISOString(), done: false },
+  { id: 903, text: 'جلسه‌ی تیم', due: new Date().toISOString(), done: true },
+];
+
+/** «این ماه» without a password (lang `me/summary/`). */
+function mySummary() {
+  const now = payMonth();
+  return {
+    ...now,
+    days_left: 15,
+    score: 88,
+    measured_at: new Date().toISOString(),
+    kpis: [
+      {
+        id: 1,
+        name: 'تماس موفق',
+        unit: 'تماس',
+        direction: 'higher',
+        target: 300,
+        worst: 0,
+        value: 342,
+        part: 100,
+        reached: true,
+        trial: false,
+        measured_only: false,
+        share: 33,
+      },
+      {
+        id: 2,
+        name: 'قرارداد',
+        unit: 'قرارداد',
+        direction: 'higher',
+        target: 8,
+        worst: 0,
+        value: 6,
+        part: 75,
+        reached: false,
+        trial: false,
+        measured_only: false,
+        share: 50,
+      },
+      {
+        id: 3,
+        name: 'رضایت مشتری',
+        unit: '',
+        direction: 'higher',
+        target: 4.5,
+        worst: 0,
+        value: 4.6,
+        part: 100,
+        reached: true,
+        trial: false,
+        measured_only: false,
+        share: 17,
+      },
+    ],
+    goals: { reached: 2, total: 3 },
+    lines: [
+      { name: 'امتیاز بالای ۸۵', amount: 3_000_000, trial: false },
+      { name: 'تأخیر بیش از ۳ بار', amount: -500_000, trial: false },
+    ],
+    estimate: 2_500_000,
+    kpi_affects_pay: true,
+    raise: {
+      kpi: 2,
+      name: 'قرارداد',
+      unit: 'قرارداد',
+      direction: 'higher',
+      value: 6,
+      target: 8,
+      needed: 2,
+      per_unit: { points: 6, money: 150_000 },
+      score_at_target: 100,
+      money_at_target: 300_000,
+    },
+    last_slip: { ...payMonth(-1), final: true },
+  };
+}

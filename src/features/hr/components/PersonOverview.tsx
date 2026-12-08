@@ -4,24 +4,13 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
 import { ProgressBar } from '@/components/ui/Progress';
 import { SectionCard } from '@/components/ui/SectionCard';
-import { addDays, toCalendar } from '@/lib/calendar';
 import { useFormat } from '@/lib/i18n/useFormat';
 import type { StaffFile } from '../api';
 import { dayOf } from '../format';
 import { firstDayOf, type PayMonth } from '../pay/api';
-import type { AttendanceDay, ReportPeriod, StaffOverview } from '../profileApi';
+import type { ReportPeriod, StaffOverview } from '../profileApi';
+import { AttendanceDays } from './AttendanceDays';
 import { Big, PeriodBar, TeamReports } from './WorkOverview';
-
-type DayStatus = AttendanceDay['status'] | 'off';
-
-/** A day's square on the strip (canvas «این هفته»): green on time, gold late, red absent, grey off. */
-const DAY_TONE: Record<DayStatus, string> = {
-  present: 'bg-good',
-  late: 'bg-warn',
-  absent: 'bg-danger',
-  pending: 'border-2 border-dashed border-text-3 bg-transparent',
-  off: 'bg-hair',
-};
 
 /**
  * HR's «نمای کلی» of one person (canvas «پرونده‌ی همکار»): the period's work and each day at the
@@ -119,7 +108,7 @@ function PeriodCard({ overview, period }: { overview: StaffOverview; period: Rep
         />
       </dl>
       {attendance?.days ? (
-        <DayStrip first={overview.first} last={overview.last} days={attendance.days} />
+        <AttendanceDays first={overview.first} last={overview.last} days={attendance.days} />
       ) : (
         !attendance && <p className="m-0 text-small text-text-2">{t('overview.noTerminal')}</p>
       )}
@@ -132,50 +121,6 @@ function PeriodCard({ overview, period }: { overview: StaffOverview; period: Rep
         </p>
       )}
     </section>
-  );
-}
-
-/** Each day of the range: a square in its colour over its weekday (a week) or its day (a month). */
-function DayStrip({ first, last, days }: { first: string; last: string; days: AttendanceDay[] }) {
-  const { t, i18n } = useTranslation('hr');
-  const f = useFormat();
-  const byDate = new Map(days.map((day) => [day.date, day]));
-  const start = dayOf(first);
-  const end = dayOf(last);
-  const all: Date[] = [];
-  for (let day = start; day <= end && all.length < 62; day = addDays(day, 1)) all.push(day);
-  const week = all.length <= 7;
-  const narrow = new Intl.DateTimeFormat(i18n.language === 'fa' ? 'fa-IR' : 'en-GB', {
-    weekday: week ? 'narrow' : undefined,
-  });
-  const iso = (day: Date) =>
-    `${String(day.getFullYear())}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-  return (
-    <div className="flex flex-col gap-2">
-      <ol aria-label={t('overview.days')} className={`m-0 grid list-none grid-cols-7 gap-1.5 p-0`}>
-        {all.map((day) => {
-          const found = byDate.get(iso(day));
-          const status: DayStatus = found?.status ?? 'off';
-          return (
-            <li
-              key={iso(day)}
-              className="flex flex-col items-center gap-1"
-              aria-label={`${f.date(day)}: ${t(`overview.day.${status}`)}${
-                found && found.hours > 0
-                  ? ` · ${t('profile.hours', { n: f.number(found.hours) })}`
-                  : ''
-              }`}
-            >
-              <span aria-hidden="true" className={`h-7 w-full rounded-lg ${DAY_TONE[status]}`} />
-              <span aria-hidden="true" className="text-caption text-text-2">
-                {week ? narrow.format(day) : f.number(toCalendar(day, 'persian').day)}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="m-0 text-caption text-text-2">{t('overview.legend')}</p>
-    </div>
   );
 }
 
@@ -240,7 +185,7 @@ function KpiMini({
   );
 }
 
-function TaskItems({ items }: { items: NonNullable<StaffOverview['task_items']> }) {
+export function TaskItems({ items }: { items: NonNullable<StaffOverview['task_items']> }) {
   const f = useFormat();
   return (
     <ul className="m-0 flex list-none flex-col p-0 pb-3">

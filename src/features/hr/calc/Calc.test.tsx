@@ -20,7 +20,7 @@ describe('«حقوق و محاسبه»', () => {
     const user = userEvent.setup();
     localStorage.setItem('scorize.mock.session', String(AMIR));
     renderApp('/me');
-    await user.click(await screen.findByRole('button', { name: 'حقوق و محاسبه' }));
+    await user.click(await screen.findByRole('link', { name: 'حقوق و محاسبه' }));
     await user.type(await screen.findByLabelText('رمز عبور'), 'password123');
     await user.click(screen.getByRole('button', { name: 'باز کردن' }));
     const score = await screen.findByRole('region', { name: 'امتیاز KPI' });

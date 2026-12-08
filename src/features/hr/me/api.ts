@@ -110,3 +110,60 @@ export function useObject() {
     onSuccess: () => client.invalidateQueries({ queryKey: ['hr', 'pay'] }),
   });
 }
+
+/** One of my KPIs on «این ماه» (`me/summary/`): this month so far. */
+export interface SummaryKpi {
+  id: number;
+  name: string;
+  unit: string;
+  direction: Kpi['direction'];
+  target: number;
+  worst: number | null;
+  /** null: not measured yet. */
+  value: number | null;
+  /** 0–100 (up to the KPI's cap). */
+  part: number | null;
+  reached: boolean;
+  trial: boolean;
+  /** Weight 0: measured for a rule, not in the score. */
+  measured_only: boolean;
+  /** Its percent of the score (counted KPIs only). */
+  share: number | null;
+}
+
+/** The KPI that would raise my score most, and what one more unit of it is worth. */
+export interface SummaryRaise {
+  kpi: number;
+  name: string;
+  unit: string;
+  direction: Kpi['direction'];
+  value: number;
+  target: number;
+  needed: number;
+  /** A whole-number KPI only. */
+  per_unit: { points: number; money: number } | null;
+  score_at_target: number | null;
+  money_at_target: number;
+}
+
+/**
+ * «این ماه» without the password (`GET me/summary/`, owner decision 1): the score, KPIs, goals,
+ * each rule's amount so far and the estimate. Never the salary, the slip or its amount.
+ */
+export interface MySummary {
+  year: number;
+  month: number;
+  days_left: number;
+  score: number | null;
+  /** The newest automatic measurement (nightly); null when nothing is measured yet. */
+  measured_at: string | null;
+  kpis: SummaryKpi[];
+  goals: { reached: number; total: number };
+  lines: { name: string; amount: number; trial: boolean }[];
+  /** Rules and the KPI bonus if things stay as they are; null when pay doesn't follow KPIs. */
+  estimate: number | null;
+  kpi_affects_pay: boolean;
+  raise: SummaryRaise | null;
+  /** The newest month whose slip I may open (with my password). */
+  last_slip: { year: number; month: number; final: boolean } | null;
+}

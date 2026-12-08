@@ -19,7 +19,7 @@ import {
 import { draftsQuery, healthQuery, optionsQuery } from '@/features/assessments/api';
 import { myOnboardingQuery } from '@/features/hr/onboarding/me';
 import { ONBOARDING_PATH } from '@/features/hr/paths';
-import { myOverviewQuery } from '@/features/hr/profileApi';
+import { myOverviewQuery, mySummaryQuery } from '@/features/hr/profileApi';
 import { ON_SERVER } from '@/lib/applicant/onServer';
 import { ApiError, api } from '@/lib/api/client';
 import type { SessionUser } from '@/lib/auth/session';
@@ -66,9 +66,21 @@ const CHOOSE_PATH = '/choose';
 // Loaders run in parallel, so each one asks for the session; React Query sends a single request.
 const currentUser = () => queryClient.query({ ...sessionQuery, staleTime: 'static' });
 
+/**
+ * «من» is for an active staff member; anyone else has the account page. A new hire whose staff
+ * record isn't active yet still fills their form there.
+ */
+async function staffOnlyInMe() {
+  const user = await currentUser();
+  if (user && isActiveStaff(user)) return null;
+  if (user?.staff && hasOpenForm(user)) return redirect(ONBOARDING_PATH);
+  return redirect('/account');
+}
+
 async function sellerOnlyInMe() {
   const user = await currentUser();
-  return user && getRoles(user).includes('sales') ? null : redirect('/me');
+  if (!user || !isActiveStaff(user)) return staffOnlyInMe();
+  return getRoles(user).includes('sales') ? null : redirect('/me');
 }
 
 /** A new hire whose form is still theirs to fill (whoami OB5): it opens first after login. */
@@ -237,16 +249,53 @@ const pageRoutes: RouteObject[] = [
             ...lazyPage(() => import('@/features/settings/SettingsPage'), [], { skeleton: 'form' }),
           },
           {
-            // A staff member's own pages: KPIs and pay, plus sales performance and call ratings.
+            // A staff member's own pages («من»): this month, work, pay, details, notifications; sellers
+            // also their sales month and call ratings. Not staff: the account page.
             path: 'me',
             Component: MeLayout,
             children: [
               {
                 index: true,
-                // Work overview loads without password; pay details unlock after typing password.
-                ...lazyPage(() => import('@/features/hr/me/MyPayPage'), ['hr'], {
+                // No password: the score, goals and estimate; the slip's amount is on «حقوق و محاسبه».
+                ...lazyPage(() => import('@/features/hr/me/ThisMonthPage'), ['hr'], {
+                  data: () => [
+                    mySummaryQuery,
+                    myOverviewQuery({ period: 'week', includeTasks: true }),
+                  ],
+                  skeleton: 'dashboard',
+                  guard: staffOnlyInMe,
+                }),
+              },
+              {
+                path: 'work',
+                ...lazyPage(() => import('@/features/hr/me/WorkPage'), ['hr'], {
+                  skeleton: 'dashboard',
+                  // Its data depends on the period in the address: the page asks for it.
+                  guard: staffOnlyInMe,
+                }),
+              },
+              {
+                // No data on open: the month is read only after the password.
+                path: 'pay',
+                ...lazyPage(() => import('@/features/hr/me/PayPage'), ['hr'], {
+                  skeleton: 'form',
+                  guard: staffOnlyInMe,
+                }),
+              },
+              {
+                path: 'info',
+                ...lazyPage(() => import('@/features/hr/me/InfoPage'), ['hr'], {
                   data: () => [myOverviewQuery()],
                   skeleton: 'form',
+                  guard: staffOnlyInMe,
+                }),
+              },
+              {
+                path: 'settings',
+                ...lazyPage(() => import('./me/MeSettingsPage'), ['hr', 'account'], {
+                  data: () => [accountQuery, notificationsQuery],
+                  skeleton: 'dashboard',
+                  guard: staffOnlyInMe,
                 }),
               },
               {

@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import type { Face } from '@/lib/face/api';
 import { HR_API, HR_KEY, type ContractKind, type Named, type Team } from './api';
-import type { MyMonth } from './me/api';
+import type { MyMonth, MySummary } from './me/api';
 import type { CalcExtras } from './calc/model';
 import type { KpiResults, PayMonth, Slip } from './pay/api';
 
@@ -26,6 +26,10 @@ export interface PulseTaskSummary {
   /** 0–100 percent; null when nothing counted in the period. */
   on_time: number | null;
   on_time_before: number | null;
+  /** Due in the period and done or overdue («از N کار»); from a Django that sends it. */
+  eligible?: number;
+  /** Of `eligible`, not done on time. */
+  late?: number;
 }
 
 export interface AttendanceSummary {
@@ -33,6 +37,8 @@ export interface AttendanceSummary {
   late_days: number;
   absent_days: number;
   present_today: number;
+  /** The office's open hours on their workdays of the period so far («هدف N ساعت»). */
+  target_hours?: number;
   /**
    * One person's days of the range, oldest first (a day not listed is a day off). Only on a
    * person's overview, from a Django that sends it.
@@ -197,3 +203,9 @@ export const staffOverviewQuery = (
       api<StaffOverview>(`${HR_API}/staff/${String(id)}/overview/?${query}`, { signal }),
   });
 };
+
+/** «این ماه» without a password (`GET me/summary/`; the types in `me/api`). */
+export const mySummaryQuery = queryOptions({
+  queryKey: [...HR_KEY, 'me-summary'],
+  queryFn: ({ signal }) => api<MySummary>(`${HR_API}/me/summary/`, { signal }),
+});

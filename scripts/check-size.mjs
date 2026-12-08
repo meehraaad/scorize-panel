@@ -149,7 +149,9 @@ import { gzipSync } from 'node:zlib';
 // layouts, the KPI tab, the file's document slots and the grouped history). Their code stays in the
 // person page's chunk; the first load gains about 0.1 KB JS (212.4 → 212.5 locally) and the new
 // utility classes put CSS just over 27.0. Margin for CI's Node 24 (2026-12-08).
-const BUDGET_KB = { js: 212.8, css: 27.2 };
+// JS 213.0: «من»'s tabs as routes (this month, work, pay, details, notifications), its guard and
+// the password-free summary's query; the pages stay lazy. 212.9 locally (2026-12-08).
+const BUDGET_KB = { js: 213.0, css: 27.2 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

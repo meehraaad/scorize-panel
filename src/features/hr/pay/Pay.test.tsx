@@ -197,7 +197,7 @@ describe('HR pay and KPIs', () => {
     // The person (the mocks show «من» as Ali) opens Pay tab and objects to a value.
     await user.click(screen.getByRole('button', { name: 'حساب کاربری' }));
     await user.click(await screen.findByRole('link', { name: 'حساب کاربری' }));
-    await user.click(await screen.findByRole('button', { name: 'حقوق و محاسبه' }));
+    await user.click(await screen.findByRole('link', { name: 'حقوق و محاسبه' }));
     await user.type(await screen.findByLabelText('رمز عبور'), 'password123');
     await user.click(screen.getByRole('button', { name: 'باز کردن' }));
     // The KPI's line in «امتیاز KPI» (its name is in the month's rules list too)
@@ -241,20 +241,28 @@ describe('HR pay and KPIs', () => {
     async (path) => {
       loginAs(2); // Maryam: staff, not a seller
       renderApp(path);
-      expect(
-        await screen.findByRole('heading', { name: 'امتیاز و پرداخت من' }),
-      ).toBeInTheDocument();
-      expect(screen.queryByRole('navigation', { name: 'بخش‌های من' })).not.toBeInTheDocument();
+      expect(await screen.findByRole('heading', { name: /^سلام/ })).toBeInTheDocument();
+      const tabs = screen.getByRole('navigation', { name: 'بخش‌های من' });
+      expect(within(tabs).queryByRole('link', { name: 'عملکرد فروش' })).not.toBeInTheDocument();
     },
   );
 
-  it('opens my overview without password and my pay only with my password', async () => {
+  it('opens «این ماه» without a password and the slip only with my password', async () => {
     const user = userEvent.setup();
     loginAs(AMIR);
-    renderApp('/me');
-    // Work overview opens immediately without password
-    expect(await screen.findByRole('region', { name: 'گزارش فروش' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'حقوق و محاسبه' }));
+    const router = renderApp('/me');
+    // Score, goals, each rule's amount and the estimate: no password
+    expect(await screen.findByRole('heading', { name: /^سلام/ })).toBeInTheDocument();
+    expect(screen.getByText('۸۸')).toBeInTheDocument();
+    expect(
+      screen.getByText(/با ۲ قرارداد دیگر در «قرارداد»، امتیازتان به ۱۰۰ می‌رسد/),
+    ).toBeInTheDocument();
+    const lines = screen.getByRole('region', { name: 'پاداش و کسر' });
+    expect(within(lines).getByText('+۳٬۰۰۰٬۰۰۰')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'کارهای امروز' })).toBeInTheDocument();
+    // The slip's amount only on «حقوق و محاسبه», with the password
+    await user.click(screen.getByRole('link', { name: 'نمایش فیش' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/me/pay'));
     await user.type(await screen.findByLabelText('رمز عبور'), 'wrong');
     await user.click(screen.getByRole('button', { name: 'باز کردن' }));
     expect(await screen.findByText('رمز عبور درست نیست.')).toBeInTheDocument();
@@ -262,6 +270,34 @@ describe('HR pay and KPIs', () => {
     await user.type(screen.getByLabelText('رمز عبور'), 'password123');
     await user.click(screen.getByRole('button', { name: 'باز کردن' }));
     expect((await screen.findAllByText('تماس موفق')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('region', { name: 'عددی درست نیست؟' })).toBeInTheDocument();
+    // Another tab and back: the password typed once is not asked again
+    await user.click(screen.getByRole('link', { name: 'کار و حضور' }));
+    expect(await screen.findByRole('region', { name: 'گزارش فروش' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'حقوق و محاسبه' }));
+    expect(await screen.findByRole('region', { name: 'امتیاز KPI' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('رمز عبور')).not.toBeInTheDocument();
+  });
+
+  it('shows my month of attendance as a calendar on «کار و حضور»', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/me/work');
+    expect(await screen.findByText('هدف ۴۰ ساعت')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'ماهانه' }));
+    expect(await screen.findByText('از ۲۸ کار')).toBeInTheDocument();
+    expect(screen.getByText('۳ کار با تأخیر')).toBeInTheDocument();
+    expect(screen.getByText('هدف ۱۰۴ ساعت')).toBeInTheDocument();
+    const days = screen.getByRole('list', { name: 'حضور روزها' });
+    expect(within(days).getAllByLabelText(/: با تأخیر/).length).toBe(1);
+    expect(within(days).getAllByLabelText(/: غیبت$/).length).toBe(1);
+    expect(screen.getByRole('region', { name: 'کارهای من' })).toBeInTheDocument();
+  });
+
+  it('sends a non-staff account from «من» to the account page', async () => {
+    loginAs(1);
+    const router = renderApp('/me/pay');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/account'));
   });
 
   it("sets a group's score plan with − and +, and sees last month's effect", async () => {

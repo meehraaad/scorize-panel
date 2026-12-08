@@ -480,10 +480,14 @@
   "noName": "No name",
   "me": {
     "nav": "My sections",
-    "pay": "Score and pay",
+    "pay": "Pay and calculation",
     "sales": "Sales performance",
     "callRatings": "My call ratings",
-    "onboarding": "Personal details form"
+    "onboarding": "Personal details form",
+    "month": "This month",
+    "work": "Work and attendance",
+    "info": "My details",
+    "settings": "Notifications and settings"
   },
   "passwordGate": {
     "card": "Enter your password",
