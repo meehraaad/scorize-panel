@@ -3,8 +3,8 @@ import { API_BASE, api } from '@/lib/api/client';
 
 /**
  * Lead sources and CSV lead uploads, shared by the sales manager and the marketing panel.
- * Django: `api/marketing/v1/sources.py` (the marketing team keeps its own sources; the system's
- * can't change) and `api/sales/v1/imports.py` (the upload; the marketing panel's copy is
+ * Django: `api/marketing/v1/sources.py` (the marketing team and the sales manager keep the
+ * sources; the system's can only be renamed) and `api/sales/v1/imports.py` (the upload; the marketing panel's copy is
  * `api/marketing/v1/leads/import/`, whose leads always go to the sales queue).
  */
 
@@ -21,8 +21,19 @@ export interface LeadSourceRow {
   system: boolean;
   /** Archived team sources stay on their leads but can't be picked. */
   active: boolean;
-  /** Leads with this source (the marketing list only). */
+  /** Leads with this source (the lists for keeping sources only). */
   leads?: number;
+  /** A system source's default name, when Django sends it; null for a team source. */
+  default?: string | null;
+}
+
+/**
+ * The name a manager gave a system source (Django `SystemSourceName`), or null while it keeps
+ * its default: then the panel's own name for it (`source.<code>`) is shown.
+ */
+export function renamedSource(rows: readonly LeadSourceRow[] | undefined, code: string) {
+  const row = rows?.find((item) => item.code === code);
+  return row?.system && row.default != null && row.name !== row.default ? row.name : null;
 }
 
 /** The system's sources (Django `user_profile.leads.SYSTEM_SOURCES`), in the order lists show them. */

@@ -11,13 +11,15 @@ import { forbidden, notFound, storage } from './session';
 /**
  * Lead sources as Django answers them (api/marketing/v1/sources.py, api/sales/v1/sources.py) and
  * the marketing panel's CSV upload (api/marketing/v1/leads.py: the sales manager's upload, leads
- * always to the queue). The system sources come first and can't change; a used source is
- * archived when deleted.
+ * always to the queue), and the sales manager's copy of the same views
+ * (api/sales/v1/manager/sources/). The system sources come first and can only be renamed (a blank
+ * name brings the default back); a used source is archived when deleted.
  */
 const MARKETING = '/api/marketing/v1';
 const SALES = '/api/sales/v1';
 const MARKETERS = new Set([6, 7]);
 const SELLERS = new Set([3, 4]);
+const SALES_MANAGERS = new Set([4]);
 const SYSTEM_NAMES: Record<string, string> = {
   failed_purchase: 'خرید ناموفق',
   call_request: 'درخواست تماس',
@@ -36,6 +38,7 @@ interface Stored {
 }
 
 const fresh = () => ({
+  renamed: {} as Record<string, string>,
   sources: [
     { id: 1, name: 'اینستاگرام', active: true, leads: 3 },
     { id: 2, name: 'نمایشگاه پاییز', active: false, leads: 5 },
@@ -65,6 +68,7 @@ const custom = (source: Stored, counts: boolean): LeadSourceRow => ({
   name: source.name,
   system: false,
   active: source.active,
+  default: null,
   ...(counts && { leads: source.leads }),
 });
 
@@ -72,9 +76,10 @@ const rows = (counts: boolean): LeadSourceRow[] => [
   ...SYSTEM_SOURCES.map((code) => ({
     id: null,
     code,
-    name: SYSTEM_NAMES[code] ?? code,
+    name: state.renamed[code] ?? SYSTEM_NAMES[code] ?? code,
     system: true,
     active: true,
+    default: SYSTEM_NAMES[code] ?? code,
     ...(counts && { leads: 0 }),
   })),
   ...state.sources.map((source) => custom(source, counts)),
@@ -86,28 +91,30 @@ export const uploadSource = (code: string) =>
   state.sources.some((source) => source.active && `c${String(source.id)}` === code);
 
 const marketer = () => MARKETERS.has(storage.get() ?? 0);
-const taken = (name: string, except?: number) =>
-  Object.values(SYSTEM_NAMES).some((system) => keyOf(system) === keyOf(name)) ||
-  state.sources.some((source) => source.id !== except && keyOf(source.name) === keyOf(name));
+const salesManager = () => SALES_MANAGERS.has(storage.get() ?? 0);
+const systemNow = () =>
+  Object.fromEntries(
+    Object.keys(SYSTEM_NAMES).map((code) => [code, state.renamed[code] ?? SYSTEM_NAMES[code]]),
+  );
+const taken = (name: string, except?: number, exceptCode?: string) =>
+  Object.entries(systemNow()).some(
+    ([code, system]) => code !== exceptCode && keyOf(system ?? '') === keyOf(name),
+  ) || state.sources.some((source) => source.id !== except && keyOf(source.name) === keyOf(name));
 const nameError = () => HttpResponse.json({ name: ['منبعی با همین نام هست.'] }, { status: 400 });
 
-export const leadSourceHandlers = [
-  http.get(`${SALES}/sources/`, () =>
-    SELLERS.has(storage.get() ?? 0) ? HttpResponse.json(rows(false)) : forbidden(),
-  ),
-  http.get(`${MARKETING}/sources/`, () =>
-    marketer() ? HttpResponse.json(rows(true)) : forbidden(),
-  ),
-  http.post(`${MARKETING}/sources/`, async ({ request }) => {
-    if (!marketer()) return forbidden();
+/** The views that keep sources, served to marketing and to the sales manager alike. */
+const keepingHandlers = (base: string, allowed: () => boolean) => [
+  http.get(`${base}/`, () => (allowed() ? HttpResponse.json(rows(true)) : forbidden())),
+  http.post(`${base}/`, async ({ request }) => {
+    if (!allowed()) return forbidden();
     const { name = '' } = (await request.json()) as { name?: string };
     if (!name.trim() || taken(name)) return nameError();
     const source = { id: state.next++, name: name.trim(), active: true, leads: 0 };
     state.sources.push(source);
     return HttpResponse.json(custom(source, true), { status: 201 });
   }),
-  http.patch(`${MARKETING}/sources/:id/`, async ({ params, request }) => {
-    if (!marketer()) return forbidden();
+  http.patch(`${base}/:id/`, async ({ params, request }) => {
+    if (!allowed()) return forbidden();
     const source = state.sources.find((item) => item.id === Number(params.id));
     if (!source) return notFound();
     const body = (await request.json()) as { name?: string; active?: boolean };
@@ -118,8 +125,8 @@ export const leadSourceHandlers = [
     if (body.active !== undefined) source.active = body.active;
     return HttpResponse.json(custom(source, true));
   }),
-  http.delete(`${MARKETING}/sources/:id/`, ({ params }) => {
-    if (!marketer()) return forbidden();
+  http.delete(`${base}/:id/`, ({ params }) => {
+    if (!allowed()) return forbidden();
     const source = state.sources.find((item) => item.id === Number(params.id));
     if (!source) return notFound();
     if (source.leads > 0) {
@@ -129,6 +136,29 @@ export const leadSourceHandlers = [
     state.sources = state.sources.filter((item) => item !== source);
     return new HttpResponse(null, { status: 204 });
   }),
+  http.patch(`${base}/system/:code/`, async ({ params, request }) => {
+    if (!allowed()) return forbidden();
+    const code = String(params.code);
+    const standard = SYSTEM_NAMES[code];
+    if (standard === undefined) return notFound();
+    const { name = '' } = (await request.json()) as { name?: string };
+    const next = name.trim().split(/\s+/).join(' ');
+    if (!next || next === standard) {
+      Reflect.deleteProperty(state.renamed, code);
+    } else {
+      if (taken(next, undefined, code)) return nameError();
+      state.renamed[code] = next;
+    }
+    return HttpResponse.json(rows(true).find((row) => row.code === code));
+  }),
+];
+
+export const leadSourceHandlers = [
+  http.get(`${SALES}/sources/`, () =>
+    SELLERS.has(storage.get() ?? 0) ? HttpResponse.json(rows(false)) : forbidden(),
+  ),
+  ...keepingHandlers(`${MARKETING}/sources`, marketer),
+  ...keepingHandlers(`${SALES}/manager/sources`, salesManager),
   http.post(`${MARKETING}/leads/import/preview/`, async ({ request }) => {
     if (!marketer()) return forbidden();
     const file = (await request.formData()).get('file');

@@ -1546,7 +1546,8 @@
         "pathways": "Migration pathways",
         "stages": "Board stages",
         "consultations": "Consultations",
-        "phone": "Phone"
+        "phone": "Phone",
+        "sources": "Lead sources"
       }
     },
     "register": {
@@ -2792,6 +2793,10 @@
     },
     "import": {
       "open": "Add from CSV"
+    },
+    "sources": {
+      "title": "Lead sources",
+      "subtitle": "Rename sources or add new ones. A name set here shows on all of that source's leads and in the reports."
     }
   },
   "handoff": {

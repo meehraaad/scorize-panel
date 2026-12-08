@@ -15,7 +15,7 @@ import { SkeletonRows } from '@/components/ui/Skeleton';
 import { StatGrid } from '@/components/ui/StatGrid';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
-import { salesSourcesQuery } from '@/lib/leads/api';
+import { renamedSource, salesSourcesQuery } from '@/lib/leads/api';
 import { FIRST_CALL_TARGET_MINUTES, SCORE_BANDS, SOURCES, type LeadSource } from '@/lib/sales/api';
 import { pagesOf } from '@/lib/api/page';
 import {
@@ -187,7 +187,10 @@ export default function LeadsPage() {
             onChange={chooseSource}
             options={[
               { value: 'all', label: t('leads.allSources') },
-              ...SOURCES.map((value) => ({ value, label: t(`source.${value}`) })),
+              ...SOURCES.map((value) => ({
+                value,
+                label: renamedSource(teamSources.data, value) ?? t(`source.${value}`),
+              })),
               // The marketing team's sources, archived ones too: their leads are still there.
               ...(teamSources.data ?? [])
                 .filter((item) => !item.system)

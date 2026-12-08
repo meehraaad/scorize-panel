@@ -52,6 +52,7 @@ import { hasAnyPermission, hasPermission } from '@/lib/auth/roles';
 import { sessionQuery } from '@/lib/auth/session';
 import { idParam, keepOnSearchChange, lazyPage } from '@/lib/router/lazyPage';
 import { salesSourcesQuery } from '@/lib/leads/api';
+import { managerSourcesQuery } from '@/lib/leads/sources';
 import { reportPageQuery } from '@/features/sales/report/query';
 import { notebookQuery } from '@/lib/notes/api';
 import { SALES_API } from '@/lib/sales/api';
@@ -385,7 +386,8 @@ export const salesPanel: PanelDefinition = {
           index: true,
           // `leads`: the CSV upload dialog.
           ...lazyPage(() => import('@/features/sales/manager/AssignPage'), ['leads'], {
-            data: () => [assignQuery(1)],
+            // The sources' names: a system source a manager renamed shows by that name in the rules.
+            data: () => [assignQuery(1), salesSourcesQuery],
             skeleton: 'list',
           }),
         },
@@ -499,6 +501,18 @@ export const salesPanel: PanelDefinition = {
                 skeleton: 'list',
               }),
             },
+            ...(ON_SERVER.leadSourceSettings
+              ? [
+                  {
+                    // Lead sources: rename any (the system's too), add, archive (shared editor).
+                    path: 'sources',
+                    ...lazyPage(() => import('@/features/sales/manager/SourcesPage'), ['leads'], {
+                      data: () => [managerSourcesQuery],
+                      skeleton: 'list' as const,
+                    }),
+                  },
+                ]
+              : []),
             // Migration pathways, shared with the marketing manager.
             ...pathwayRoutes(),
             {

@@ -14,6 +14,7 @@ import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import {
   UPLOAD_SYSTEM_SOURCES,
+  renamedSource,
   applyLeadImport,
   previewLeadImport,
   sampleHref,
@@ -151,7 +152,7 @@ function ImportFlow({ base, sources, sellers, refresh, canReplace = false, onClo
             options={[
               ...UPLOAD_SYSTEM_SOURCES.map((value) => ({
                 value,
-                label: t(`import.sourceSystem.${value}`),
+                label: renamedSource(sources, value) ?? t(`import.sourceSystem.${value}`),
               })),
               ...sources
                 .filter((item) => !item.system && item.active)
