@@ -169,9 +169,10 @@ import { gzipSync } from 'node:zlib';
 // (214.679 / 27.333 before), plus CI's Node 24 margin (2026-12-08).
 // CSS 27.6: the staff profile and «من» brought to the canvas (gradient avatar, segmented tabs, score
 // ring, the KPI card grid); CI measured 27.5 (2026-12-08).
-// JS 215.3 / CSS 27.8: both of the above together, with the executive manager's segmented tabs and
-// token undo: 215.188 / 27.713 locally, plus CI's Node 24 margin (2026-12-09).
-const BUDGET_KB = { js: 215.3, css: 27.8 };
+// JS 215.9 / CSS 28.3: both of the above together with the executive manager's segmented tabs and
+// token undo, and test's «مسیر مهاجرت» finder banner (+0.5 KB CSS): 215.201 / 28.210 locally, CI
+// (Node 24) measured 215.8 / 28.2 (2026-12-09).
+const BUDGET_KB = { js: 215.9, css: 28.3 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
