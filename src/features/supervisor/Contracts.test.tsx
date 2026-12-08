@@ -209,7 +209,7 @@ describe('contracts page', () => {
       }),
     );
     expect(await toasts().findByText('تغییر برگشت.')).toBeInTheDocument();
-    await waitFor(() => expect(Array.isArray((bodies[1] as { items?: unknown }).items)).toBe(true));
+    await waitFor(() => expect(typeof (bodies[1] as { token?: unknown }).token).toBe('string'));
     expect(
       await within(await card('سارا محمدی')).findByText('۲ خدمت بدون مسئول'),
     ).toBeInTheDocument();

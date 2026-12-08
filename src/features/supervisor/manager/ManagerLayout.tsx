@@ -51,6 +51,7 @@ export default function ManagerLayout() {
     <PageStack>
       <SectionNav
         label={t('manager.nav')}
+        look="segmented"
         sections={sections.map((id) => ({
           id,
           to: managerPath(id),

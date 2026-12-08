@@ -141,8 +141,8 @@ function ofKind(row: ContractRow, kind: string | null): ContractRow | null {
   return { ...row, services, planned };
 }
 
-/** What each change replaced, for `services/owners/undo/` (one undo, by whoever made it). */
-let lastUndo: string | null = null;
+/** What the last change replaced, kept here as Django keeps it in its signed token (one undo, once). */
+let lastUndo: { token: string; items: { service: number; owner: number | null }[] } | null = null;
 
 export const contractsHandlers = [
   http.get(`${API}/manager/contracts/`, ({ request }) => {
@@ -240,17 +240,18 @@ export const contractsHandlers = [
     if (found.some((entry) => entry?.service.status === 'closed'))
       return HttpResponse.json({ detail: 'This service is closed.' }, { status: 409 });
     let changed = 0;
-    const undo: OwnersUndo = { items: [], added: [], removed: [] };
+    const previous: { service: number; owner: number | null }[] = [];
     for (const entry of found) {
       if (!entry) continue;
       const person = SERVICE_STAFF.find((p) => p.id === entry.item.owner);
       if (!person || entry.service.owner?.id === person.id) continue;
-      undo.items.push({ service: entry.service.id, owner: entry.service.owner?.id ?? null });
+      previous.push({ service: entry.service.id, owner: entry.service.owner?.id ?? null });
       entry.service.owner = { id: person.id, name: person.name };
       recordOwner(entry.caseId, `مسئول خدمت ${entry.service.name}: ${person.name}`);
       changed += 1;
     }
-    lastUndo = JSON.stringify(undo);
+    const undo: OwnersUndo | null = changed ? { token: `mock-${Date.now()}` } : null;
+    lastUndo = undo ? { token: undo.token, items: previous } : null;
     return HttpResponse.json({ changed, removed: 0, undo });
   }),
 
@@ -259,13 +260,14 @@ export const contractsHandlers = [
     const started = startedCases();
     if (started instanceof Response) return forbidden();
     const body = (await request.json()) as OwnersUndo;
-    if (JSON.stringify(body) !== lastUndo)
+    const kept = lastUndo;
+    if (!kept || body.token !== kept.token)
       return HttpResponse.json(
         { detail: 'These services changed since.', code: 'changed_since' },
         { status: 409 },
       );
     lastUndo = null;
-    for (const item of body.items)
+    for (const item of kept.items)
       for (const { services } of started) {
         const service = services.find((entry) => entry.id === item.service);
         if (!service) continue;

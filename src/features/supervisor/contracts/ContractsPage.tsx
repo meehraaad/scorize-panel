@@ -201,7 +201,7 @@ function Contracts() {
       <div className="flex flex-wrap items-center gap-3">
         <FilterTabs<View>
           label={t('contracts.view.label')}
-          look="pills"
+          look="segmented"
           value={view}
           onChange={(value) =>
             update(value === 'customers' ? { view: null, owner: null } : { view: value })

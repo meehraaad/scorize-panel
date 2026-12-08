@@ -1,4 +1,4 @@
-import { buttonClass, tabClass } from './buttonStyles';
+import { buttonClass, segmentedClass, segmentedTrackClass, tabClass } from './buttonStyles';
 import { Icon } from './Icon';
 
 /** A row of pill buttons to filter a list, each with its count. Scrolls sideways on phones. */
@@ -15,7 +15,8 @@ export function FilterTabs<T extends string>({
   options: readonly { value: T; label: string; count?: string }[];
   value: T;
   onChange: (value: T) => void;
-  look?: 'tabs' | 'pills';
+  /** `segmented`: the parts on one track (two views of one page). */
+  look?: 'tabs' | 'pills' | 'segmented';
   /** Smaller tabs for a narrow column. */
   compact?: boolean;
 }) {
@@ -23,7 +24,11 @@ export function FilterTabs<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="relative -mx-4 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4 py-0.5 lg:mx-0 lg:px-0.5"
+      className={
+        look === 'segmented'
+          ? segmentedTrackClass
+          : 'relative -mx-4 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4 py-0.5 lg:mx-0 lg:px-0.5'
+      }
     >
       {options.map((option) => (
         <button
@@ -34,7 +39,9 @@ export function FilterTabs<T extends string>({
           className={
             look === 'pills'
               ? buttonClass(value === option.value ? 'dark' : 'outline')
-              : tabClass(value === option.value, compact)
+              : look === 'segmented'
+                ? segmentedClass(value === option.value)
+                : tabClass(value === option.value, compact)
           }
         >
           {option.label}

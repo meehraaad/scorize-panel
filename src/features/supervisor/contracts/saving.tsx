@@ -38,15 +38,16 @@ export function OwnersSaving({ children }: { children: ReactNode }) {
           { items, removePrevious, notify },
           {
             onSuccess: (result) => {
+              const undoToken = result.undo;
               const id = toast.success(title(result), {
                 duration: UNDO_MS,
                 action:
-                  result.changed > 0
+                  result.changed > 0 && undoToken
                     ? {
                         label: t('contracts.undo.button'),
                         run: () => {
                           toast.dismiss(id);
-                          undo.mutate(result.undo, {
+                          undo.mutate(undoToken, {
                             onSuccess: () => toast.success(t('contracts.undo.done')),
                             onError: (error) =>
                               toast.error(

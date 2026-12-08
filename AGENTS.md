@@ -96,6 +96,15 @@ versions V6/V7 for the applicant panel.
   (`managerArea`, `src/panels/sales/index.tsx`). The branching funnel, the journey (`Journey.tsx`) and the comparison (`ComparePicker`,
   `compare.tsx`; a delta's colour says better or worse, `goodWhen`) draw with the shared `components/charts/`
   (`Histogram`, `StackBar`, `Ghost`, `Delta`, the funnel).
+- **The executive manager** (`/executive/manager`, `src/panels/executive/manager.ts`; pages in
+  `features/supervisor/{contracts,manager,scopes}`; lang docs/executive/manager-completion/PLAN.md and
+  docs/client-services.md): «قراردادها» (index; lane, search, owner, kind and `?supervisor=` in the address),
+  «تیم» (`?person=` opens «انتقال کار», `?focus=` rings a card), «وضعیت خدمت‌ها» (`services`, `?period=`,
+  `?team=`), «سرپرست‌ها و دامنه‌ها» (`scopes`), «تنظیم خدمت‌ها» (`kinds`), the team report (`report`), and mail.
+  Old `cases` and `move` addresses redirect with `replace`. Every owner change goes through the page
+  (`contracts/saving.tsx`): its toast's «برگرداندن» sends back the server's signed `undo.token` as it came
+  (null when nothing changed). Needs `apply.can_assign_supervisor`; the service pages need
+  `ON_SERVER.clientServices`.
 - **Links from API data** go through `safeHref()` (`src/lib/url.ts`). The CSP (`security-headers.conf`)
   allows no inline scripts except the hashed boot script in `index.html`.
 

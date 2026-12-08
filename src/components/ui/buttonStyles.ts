@@ -56,3 +56,11 @@ export const tabClass = (active: boolean, compact = false) =>
   `inline-flex flex-none items-center gap-2 rounded-full font-medium whitespace-nowrap ${
     compact ? 'h-10 px-3 text-[14px]' : 'h-11 px-4 text-[15px]'
   } ${active ? 'bg-surface text-text shadow-panel' : 'text-text-2 hover:text-text'}`;
+
+/** Parts on one track (a second level of tabs, or two views of one page): the track, then each part. */
+export const segmentedTrackClass =
+  'flex max-w-full [scrollbar-width:none] gap-1 self-start overflow-x-auto rounded-[14px] bg-track p-1';
+export const segmentedClass = (active: boolean) =>
+  `inline-flex min-h-11 flex-none items-center gap-2 rounded-[10px] px-3 text-sm font-semibold whitespace-nowrap ${
+    active ? 'bg-surface text-text shadow-panel' : 'text-text-2 hover:text-text'
+  }`;

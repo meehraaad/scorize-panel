@@ -183,17 +183,19 @@ export interface OwnerChange {
   owner: number;
 }
 
-/** What `services/owners/undo/` takes to put a change back (by the same person, within 10 minutes). */
+/**
+ * What `services/owners/undo/` takes to put a change back (by the same person, within 10 minutes).
+ * Opaque and signed by the server: pass it back as it came.
+ */
 export interface OwnersUndo {
-  items: { service: number; owner: number | null }[];
-  added: { case: number; staff: number }[];
-  removed: { case: number; staff: number }[];
+  token: string;
 }
 
 export interface OwnersResult {
   changed: number;
   removed: number;
-  undo: OwnersUndo;
+  /** null when nothing changed. */
+  undo: OwnersUndo | null;
 }
 
 /** Several owners in one go, all or nothing (`services/owners/`); `notify` tells each new owner. */

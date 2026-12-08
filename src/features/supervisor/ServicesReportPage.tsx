@@ -160,7 +160,7 @@ export default function ServicesReportPage() {
         {teams.length > 0 && (
           <section
             aria-label={t('servicesReport.teams')}
-            className="grid grid-cols-1 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] lg:gap-3"
+            className="grid grid-cols-1 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(260px,1fr))] lg:gap-3"
           >
             {teams.map((row) => (
               <TeamCard
