@@ -3638,12 +3638,12 @@
     },
     "contracts": {
       "title": "Contracts",
-      "won": "signed",
+      "won": "signed in this range",
+      "scope": "Every contract registered in this range, with or without a lead; the funnel above counts only the contracts of leads assigned in this range.",
       "cancelled": "{{n}} contracts cancelled",
       "chart": "Contracts per day: {{won}} signed and {{cancelled}} cancelled",
       "legend": "Red number: contracts cancelled that day",
       "week": "Week of {{day}}",
-      "undated": "{{n}} active contracts have no activation date: counted in the funnel, but in no day.",
       "tipWon": "{{n}} contracts signed",
       "tipCancelled": "{{n}} contracts cancelled"
     },
