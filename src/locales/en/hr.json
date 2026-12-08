@@ -1694,7 +1694,8 @@
       "positionOf": "Position: {{name}}",
       "team": "Team",
       "only": "Only {{name}}",
-      "onlyYou": "Only you"
+      "onlyYou": "Only you",
+      "teamOf": "Team {{name}}"
     },
     "fixedAgreed": "The pay agreed today; the month's slip makes it final.",
     "change": {
@@ -1725,12 +1726,93 @@
       "between": "{{from}} to {{to}}",
       "since": "Since {{from}}",
       "fromStart": "From the start",
-      "kpiVersion": "Target {{target}}, zero at {{zero}}, share {{weight}}",
+      "kpiVersion": "Target {{target}}, zero at {{zero}}, weight {{weight}}",
       "saveFor": "Save for {{name}} from {{month}}",
       "saveFrom": "Save from {{month}}",
       "saved": "Rule saved",
-      "refused": "Not saved: the chosen month is paid or a number is missing."
-    }
+      "refused": "That month is paid and no longer changes; choose a later one.",
+      "people": "{{group}} · {{n}} people",
+      "count": "{{n}} people",
+      "pageDefault": "This page's default",
+      "kpiNumbers": "Target and score",
+      "share": "Share of the score (%)",
+      "kpiPlain": "With these numbers: {{goal}} {{unit}} or more = 100%, {{mid}} {{unit}} = 50%, {{zero}} {{unit}} = 0%.",
+      "kpiPlainLower": "With these numbers: {{goal}} {{unit}} or less = 100%, {{mid}} {{unit}} = 50%, {{zero}} {{unit}} = 0%.",
+      "current": "This month, not final yet",
+      "firstOpen": "The first month not final",
+      "next": "Next month",
+      "backToGroup": "Then the group's rule applies again",
+      "previewFailed": "The preview didn't load; try again.",
+      "impact": {
+        "title": "What it does to {{name}}'s {{month}} (so far)",
+        "titleGroup": "What it does to {{month}} (so far)",
+        "value": "This month's number so far",
+        "now": "With the current rule",
+        "new": "With the new rule",
+        "scoreNow": "Score with the current KPI",
+        "scoreNew": "Score with the new KPI",
+        "money": "Change in the month's rewards and penalties",
+        "group": "It reaches {{n}} people; their rewards and penalties this month change by {{diff}} Tomans in all.",
+        "measured": "On the numbers recorded up to {{date}}; they change until the month ends."
+      },
+      "kpiPlainFlat": "With these numbers: {{goal}} {{unit}} or more = 100%, less = 0%.",
+      "kpiPlainLowerFlat": "With these numbers: {{goal}} {{unit}} or less = 100%, more = 0%.",
+      "measured": "This KPI is only measured for a rule; it doesn’t count in the score."
+    },
+    "state": {
+      "final": "Final · {{date}}",
+      "finalNoDate": "Final",
+      "review": "In review, not final yet",
+      "draft": "Draft: changes until the month ends"
+    },
+    "print": {
+      "button": "Payslip PDF",
+      "title": "Payslip, {{month}}"
+    },
+    "changed": {
+      "rule": "“{{name}}” changes from {{month}} ({{after}} instead of {{before}}); it only affects {{month}} on.",
+      "kpi": "The KPI “{{name}}” changes from {{month}} (target {{target}} instead of {{before}}, zero at {{zero}}); it only affects {{month}} on."
+    },
+    "taxFree": "{{taxable}} is under the tax-free limit of {{cap}}",
+    "taxStep": "{{from}} to {{to}}: {{rate}}%",
+    "taxOn": "On {{taxable}} (taxed pay after insurance): {{steps}}",
+    "changeSalary": "Change salary",
+    "fixedSince": "Since {{date}}",
+    "noKpis": "{{name}} has no KPIs, so no score this month.",
+    "noKpisYou": "You have no KPIs, so no score this month.",
+    "rules": {
+      "title": "{{month}} rules for {{name}}",
+      "you": "you",
+      "hint": "Each month is worked out with that month's rules. Change the month at the top to see its rules; a change starts from the month you choose and never changes paid months.",
+      "kpis": "KPIs",
+      "money": "Rewards and penalties",
+      "general": "General rules",
+      "kpi": "Target {{target}} (100%), zero at {{zero}}, {{share}} of the score.",
+      "measured": "Target {{target}}; only measured for a penalty rule, not counted in the score."
+    },
+    "general": {
+      "cap": "Penalty cap",
+      "capText": "{{n}}% of fixed pay a month",
+      "insuranceText": "{{n}}% of the official pay",
+      "taxText": "The legal brackets, on the official pay after insurance",
+      "trialText": "A trial KPI is shown but doesn't count in the score or pay",
+      "objection": "Objections",
+      "objectionText": "{{n}} days after the month is shown; pay isn't final until each is answered"
+    },
+    "months": {
+      "title": "Months",
+      "score": "Score {{n}}",
+      "net": "Net {{amount}}"
+    },
+    "add": {
+      "title": "Add to {{month}}",
+      "locked": "{{month}} is paid and locked. A one-off reward, penalty, advance or overtime goes into {{next}}; a mistake in {{month}} is corrected in {{next}} as “last month’s correction”.",
+      "open": "A one-off reward, penalty, advance or overtime goes on this month's slip; a rule for this person alone counts from this month.",
+      "once": "+ One-off",
+      "rule": "+ Rule for {{name}} only",
+      "ruleShort": "+ Rule for this person only"
+    },
+    "deductionsLater": "Insurance, tax and the net are worked out once this month’s slip is made."
   },
   "pane": {
     "teamOf": "{{team}} team",

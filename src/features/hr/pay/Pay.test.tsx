@@ -200,7 +200,9 @@ describe('HR pay and KPIs', () => {
     await user.click(await screen.findByRole('button', { name: 'حقوق و محاسبه' }));
     await user.type(await screen.findByLabelText('رمز عبور'), 'password123');
     await user.click(screen.getByRole('button', { name: 'باز کردن' }));
-    const calls = await screen.findByText('تماس موفق');
+    // The KPI's line in «امتیاز KPI» (its name is in the month's rules list too)
+    const score = await screen.findByRole('region', { name: 'امتیاز KPI' });
+    const calls = within(score).getByText('تماس موفق');
     const kpi = within(calls.closest('li') as HTMLElement);
     await user.click(kpi.getByRole('button', { name: 'به این عدد اعتراض دارم' }));
     await user.type(kpi.getByLabelText('چرا این عدد درست نیست؟'), 'دو روز مرخصی بودم');
@@ -259,7 +261,7 @@ describe('HR pay and KPIs', () => {
     await user.clear(screen.getByLabelText('رمز عبور'));
     await user.type(screen.getByLabelText('رمز عبور'), 'password123');
     await user.click(screen.getByRole('button', { name: 'باز کردن' }));
-    expect(await screen.findByText('تماس موفق')).toBeInTheDocument();
+    expect((await screen.findAllByText('تماس موفق')).length).toBeGreaterThan(0);
   });
 
   it("sets a group's score plan with − and +, and sees last month's effect", async () => {

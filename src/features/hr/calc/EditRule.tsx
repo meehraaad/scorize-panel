@@ -7,20 +7,23 @@ import { personRowsQuery } from './changeApi';
 export type EditRef = { kind: 'kpi'; kpi: { id: number } } | { kind: 'rule'; rule: { id: number } };
 
 /**
- * Finds the full row behind a «تغییر» (who it is for, its months, its metric) in the person's
- * rows for the month, then opens the change panel. Shown inside a Suspense boundary.
+ * Finds the full row behind a «تغییر» (who it is for, its months, its metric, how many people its
+ * group has) in the person's rows for the month, then opens the change panel. Shown inside a
+ * Suspense boundary.
  */
 export function EditRule({
   target,
   staff,
   month,
   kpis,
+  positionName,
   onClose,
 }: {
   target: EditRef;
   staff: { id: number; name: string };
   month: PayMonth;
   kpis: readonly { id: number; name: string }[];
+  positionName?: string | null | undefined;
   onClose: () => void;
 }) {
   const { data } = useSuspenseQuery(personRowsQuery(staff.id, month));
@@ -33,5 +36,13 @@ export function EditRule({
     if (row) change = { kind: 'rule', row };
   }
   if (!change) return null;
-  return <ChangeSheet target={change} staff={staff} kpis={kpis} onClose={onClose} />;
+  return (
+    <ChangeSheet
+      target={change}
+      staff={staff}
+      kpis={kpis}
+      context={{ firstOpen: data.first_open, everyone: data.everyone, positionName }}
+      onClose={onClose}
+    />
+  );
 }

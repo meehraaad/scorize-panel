@@ -13,6 +13,7 @@ import { SectionCard } from '@/components/ui/SectionCard';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { TextAreaField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api/client';
+import { useUser } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { safeHref } from '@/lib/url';
@@ -22,7 +23,7 @@ import { PayDetailsSections } from '../components/PayDetailsSections';
 import { WorkOverview } from '../components/WorkOverview';
 import { PayCalculation } from '../calc/PayCalculation';
 import { CONTRACT_TONE, dayOf } from '../format';
-import { firstDayOf, payMonth } from '../pay/api';
+import { firstDayOf, payMonth, type PayMonth } from '../pay/api';
 import { DISPUTE_TONES } from '../pay/disputeTones';
 import { MonthBar } from '../pay/components/MonthBar';
 import { myOverviewQuery, type ReportPeriod, type StaffOverview } from '../profileApi';
@@ -222,7 +223,15 @@ function Opened({
           {t('me.noneHint')}
         </EmptyState>
       ) : (
-        <MonthBody data={data} password={password} onChange={onChange} />
+        <MonthBody
+          data={data}
+          password={password}
+          onChange={onChange}
+          onMonth={(row) => {
+            const now = payMonth(0);
+            onShift(row.year * 12 + row.month - (now.year * 12 + now.month));
+          }}
+        />
       )}
     </div>
   );
@@ -232,16 +241,22 @@ function MonthBody({
   data,
   password,
   onChange,
+  onMonth,
 }: {
   data: MyMonth;
   password: string;
   onChange: (data: MyMonth) => void;
+  onMonth: (month: PayMonth) => void;
 }) {
+  const user = useUser();
   return (
     <>
       <PayCalculation
         data={data}
         person={null}
+        fullName={user.staff?.full_name ?? `${user.first_name} ${user.last_name}`.trim()}
+        showState={false}
+        onMonth={onMonth}
         kpiExtra={(kpi) => (
           <KpiObjection
             kpi={kpi}

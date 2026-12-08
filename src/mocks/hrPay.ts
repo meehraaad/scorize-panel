@@ -1,4 +1,6 @@
 import { http, HttpResponse } from 'msw';
+import type { ChangePreview } from '@/features/hr/calc/changeApi';
+import type { CalcExtras, CalcMonthRow } from '@/features/hr/calc/model';
 import type { MyMonth } from '@/features/hr/me/api';
 import type {
   Dispute,
@@ -484,7 +486,15 @@ function resultsOf(month: PayMonth): KpiResults {
 const finalConflict = () =>
   HttpResponse.json({ detail: "This month's pay is final.", code: 'final' }, { status: 409 });
 
-type KpiBody = Omit<Kpi, 'id' | 'staff' | 'params'> & { staff: number | null };
+type KpiBody = Omit<Kpi, 'id' | 'staff' | 'params'> & {
+  staff: number | null;
+  share?: number;
+  share_for?: number;
+};
+
+/** Django turns a share of one person's score into a weight; the mock keeps the share as the weight. */
+const withWeight = ({ share, share_for: _for, ...body }: KpiBody): KpiBody =>
+  share === undefined ? body : { ...body, weight: Math.max(1, Math.round(share)) };
 type RuleBody = Omit<PayRule, 'id' | 'staff'> & { staff: number | null };
 
 const withStaff = <T extends { staff: number | null }>(body: T) => ({
@@ -507,11 +517,9 @@ function measure(month: PayMonth) {
   }
 }
 
-export function staffPayMonth(
-  staffId: number,
-  month: PayMonth,
-  keeper = false,
-): MyMonth & { payroll_slip?: Slip | null; results?: KpiResults } {
+type StaffMonth = MyMonth & CalcExtras & { payroll_slip?: Slip | null; results?: KpiResults };
+
+export function staffPayMonth(staffId: number, month: PayMonth, keeper = false): StaffMonth {
   const me = payStaff().find((item) => item.id === staffId) ?? payStaff()[0];
   const final = isFinal(month);
   const review = reviewOf(month);
@@ -539,7 +547,7 @@ export function staffPayMonth(
   const lines = slip ? slip.lines : linesOf(month, me, score);
   const rewards = lines.filter((line) => line.amount > 0);
   const punishments = lines.filter((line) => line.amount < 0);
-  const result: MyMonth & { payroll_slip?: Slip | null; results?: KpiResults } = {
+  const result: StaffMonth = {
     ...base,
     worked: true,
     can_object: !final && until !== null && until >= new Date().toISOString().slice(0, 10),
@@ -560,11 +568,33 @@ export function staffPayMonth(
       writer_rates: {},
       writer_payout: 0,
     },
-    slip: slip && { ...slip, final },
+    slip: slip && {
+      ...slip,
+      final,
+      // Django's `taxed_of` less insurance: the official part (capped at gross), else gross
+      taxable: Math.max(Math.min(slip.official ?? slip.gross, slip.gross) - slip.insurance, 0),
+    },
     disputes: disputesOf(month)
       .filter((row) => row.staff === me.id)
       .map(({ staff: _staff, year: _year, month: _month, resolved_by: _by, ...row }) => row),
     history: historyOf(month, me),
+    rules: rules
+      .filter((rule) => appliesTo(rule, me))
+      .map((rule) => ({
+        ...rule,
+        month_amount: lines
+          .filter((line) => line.label === rule.name)
+          .reduce((sum, line) => sum + line.amount, 0),
+      })),
+    kpi_bonus_percent: settings.kpi_affects_pay ? settings.kpi_bonus_percent : null,
+    insurance_percent: settings.insurance_percent,
+    final_at: final ? `${toValue(firstDayOf(nextOf(month)), false)}T09:00:00+03:30` : null,
+    salary_since: null,
+    months: monthsOf(month, me, keeper),
+    changes: [],
+    next_open: keyOf(final ? nextOf(month) : month),
+    tax_brackets: settings.tax_brackets,
+    objection_days: settings.objection_days,
   };
   if (keeper) {
     result.payroll_slip = slip;
@@ -579,6 +609,32 @@ export function staffPayMonth(
 
 function myMonth(month: PayMonth): MyMonth {
   return staffPayMonth(payStaff()[0]?.id ?? 1, month, false);
+}
+
+const keyOf = ({ year, month }: PayMonth) => `${String(year)}-${String(month).padStart(2, '0')}`;
+const nextOf = ({ year, month }: PayMonth): PayMonth =>
+  month === 12 ? { year: year + 1, month: 1 } : { year, month: month + 1 };
+
+/** The month and the five before, newest first, with the net where the slip may be shown (`months`). */
+/** How many people a group's row reaches (`reach` in Django). */
+const reachOf = (row: Pick<Kpi, 'scope' | 'position' | 'team' | 'staff'>) =>
+  payStaff().filter((person) => appliesTo(row, person)).length;
+
+function monthsOf(month: PayMonth, me: Person, keeper: boolean): CalcMonthRow[] {
+  const rows: CalcMonthRow[] = [];
+  const number = month.year * 12 + month.month - 1;
+  for (let at = number; at > number - 6; at--) {
+    const when = { year: Math.floor(at / 12), month: (at % 12) + 1 };
+    const { own, values } = mine(when, me);
+    const score = scoreOf(own, values);
+    const payroll = months.find((item) => item.year === when.year && item.month === when.month);
+    const saved = payroll?.slips.find((slip) => slip.staff === me.id);
+    const shown = payroll && saved && (keeper || isFinal(when) || reviewOf(when).closed);
+    const net = shown ? (slipOf(payroll, saved)?.net ?? null) : null;
+    if (score === null && net === null) continue;
+    rows.push({ ...when, score, net, final: isFinal(when) });
+  }
+  return rows;
 }
 
 /** My score in the 5 months before (`history` in Django). */
@@ -1201,7 +1257,11 @@ export const hrPayHandlers = [
   http.get(`${API}/kpis/`, () => (hrAllowed() ? HttpResponse.json({ kpis }) : forbidden())),
   http.post(`${API}/kpis/`, async ({ request }) => {
     if (!hrAllowed()) return forbidden();
-    const kpi: Kpi = { params: {}, ...withStaff((await request.json()) as KpiBody), id: ++nextId };
+    const kpi: Kpi = {
+      params: {},
+      ...withStaff(withWeight((await request.json()) as KpiBody)),
+      id: ++nextId,
+    };
     kpis.push(kpi);
     return HttpResponse.json(kpi, { status: 201 });
   }),
@@ -1209,7 +1269,7 @@ export const hrPayHandlers = [
     if (!hrAllowed()) return forbidden();
     const kpi = kpis.find((row) => row.id === Number(params.id));
     if (!kpi) return notFound();
-    Object.assign(kpi, withStaff((await request.json()) as KpiBody));
+    Object.assign(kpi, withStaff(withWeight((await request.json()) as KpiBody)));
     return HttpResponse.json(kpi);
   }),
   http.delete(`${API}/kpis/:id/`, ({ params }) => {
@@ -1429,6 +1489,45 @@ export const hrPayHandlers = [
       { status: body.dry_run ? 200 : 201 },
     );
   }),
+  // Django's `change.ChangePreviewView`: a stand-in before and after (the mock has no pay engine)
+  http.post(`${API}/staff/:id/change-preview/`, async ({ params, request }) => {
+    if (!hrAllowed()) return forbidden();
+    const person = payStaff().find((item) => item.id === Number(params.id));
+    if (!person) return notFound();
+    const body = (await request.json()) as {
+      kind: 'kpi' | 'rule';
+      id: number | null;
+      body: { amount?: number; starts?: string };
+    };
+    const month = payMonth(0);
+    const { own, values } = mine(month, person);
+    const score = scoreOf(own, values);
+    const old = body.id === null ? undefined : rules.find((rule) => rule.id === body.id);
+    const before = old ? -Math.abs(old.amount) : -150_000;
+    const after = body.body.amount === undefined ? before : -Math.abs(body.body.amount);
+    const answer: ChangePreview = {
+      kind: body.kind,
+      ...month,
+      starts: body.body.starts ?? keyOf(month),
+      measured_to: toValue(new Date(), false),
+      people: [
+        {
+          staff: { id: person.id, name: person.name },
+          value: 3,
+          line_before: body.kind === 'rule' ? before : null,
+          line_after: body.kind === 'rule' ? after : null,
+          score_before: score,
+          score_after: score,
+          money_before: before,
+          money_after: after,
+        },
+      ],
+      count: 1,
+      money_before: before,
+      money_after: after,
+    };
+    return HttpResponse.json(answer);
+  }),
   // Django's `glance.PersonPayView`: one person's salary, KPIs and rules in a month
   http.get(`${API}/staff/:id/pay/`, ({ params, request }) => {
     if (!hrAllowed()) return forbidden();
@@ -1465,11 +1564,14 @@ export const hrPayHandlers = [
           value: value ?? null,
           part: value === undefined ? null : Math.round(partOf(kpi, value) * 1000) / 10,
           share: kpi.trial ? 0 : Math.round((kpi.weight / weights) * 1000) / 10,
+          reach: reachOf(kpi),
         };
       }),
       rules: rules
         .filter((rule) => appliesTo(rule, person))
-        .map((rule) => ({ ...rule, month_amount: amountOf(rule) })),
+        .map((rule) => ({ ...rule, month_amount: amountOf(rule), reach: reachOf(rule) })),
+      everyone: payStaff().length,
+      first_open: keyOf(isFinal(payMonth(0)) ? nextOf(payMonth(0)) : payMonth(0)),
       kpi_bonus:
         settings.kpi_affects_pay && settings.kpi_bonus_percent
           ? { percent: settings.kpi_bonus_percent, amount: slip ? slip.kpi_bonus : null }

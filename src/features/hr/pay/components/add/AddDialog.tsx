@@ -14,7 +14,7 @@ import { EVERYONE, type Person, type WhoValue } from './people';
 import { Who } from './Who';
 
 /** The five things «افزودن» adds (canvas «افزودن»). */
-type Kind = 'kpi' | 'reward' | 'penalty' | 'once' | 'salary';
+export type Kind = 'kpi' | 'reward' | 'penalty' | 'once' | 'salary';
 const KINDS: readonly Kind[] = ['kpi', 'reward', 'penalty', 'once', 'salary'];
 
 /**
@@ -24,13 +24,22 @@ const KINDS: readonly Kind[] = ['kpi', 'reward', 'penalty', 'once', 'salary'];
  * shows; a refusal (a final month, a repeat, a group that has it) is said in words and the form
  * keeps what was typed. A salary change needs HR's key.
  */
-export default function AddDialog({ onClose }: { onClose: () => void }) {
+export default function AddDialog({
+  onClose,
+  initial,
+}: {
+  onClose: () => void;
+  /** Opened from a person's «حقوق و محاسبه» («افزودن به …»): what, for that person alone. */
+  initial?: { kind: Kind; staff: number } | undefined;
+}) {
   const { t } = useTranslation('hr');
   const user = useUser();
   const hr = hasPermission(user, HR_PERMISSION);
   const staff = useQuery(staffQuery());
-  const [kind, setKind] = useState<Kind>('kpi');
-  const [who, setWho] = useState<WhoValue>(EVERYONE);
+  const [kind, setKind] = useState<Kind>(initial?.kind ?? 'kpi');
+  const [who, setWho] = useState<WhoValue>(
+    initial ? { ...EVERYONE, scope: 'person', staff: [initial.staff] } : EVERYONE,
+  );
   const kinds = KINDS.filter((row) => row !== 'salary' || hr);
   const people: Person[] | undefined = staff.data?.results
     .filter((row) => row.is_active)

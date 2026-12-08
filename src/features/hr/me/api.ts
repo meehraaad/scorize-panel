@@ -13,6 +13,9 @@ export interface MyKpi extends Pick<
 > {
   /** null: no value yet. */
   detail: ResultDetail | null;
+  /** Who it is for (the scope chip); a team's name for a team's KPI. */
+  scope?: Kpi['scope'];
+  team?: string | null;
 }
 
 export interface MyDispute {
@@ -41,6 +44,10 @@ export interface MySlip {
   net: number;
   /** Paid: no longer changes. Before that the slip can still change (objections). */
   final: boolean;
+  /** The official part (insurance and tax come from it alone); null: all of it. */
+  official?: number | null;
+  /** What the income tax was worked out on: the taxed pay after insurance. */
+  taxable?: number;
 }
 
 export interface MyMonth extends PayMonth {

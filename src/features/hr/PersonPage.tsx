@@ -27,7 +27,7 @@ import { MoveCard } from './components/MoveCard';
 import { PayDetailsSections } from './components/PayDetailsSections';
 import { PersonOverview } from './components/PersonOverview';
 import { EditRule } from './calc/EditRule';
-import { PayCalculation, type EditTarget } from './calc/PayCalculation';
+import { PayCalculation, type AddKind, type EditTarget } from './calc/PayCalculation';
 import { STATE_TONE, isPhoneName, waitsForForm } from './format';
 import { hrPath } from './paths';
 import { firstDayOf, payMonth, type PayMonth } from './pay/api';
@@ -47,6 +47,7 @@ const OnboardingTab = lazy(() => import('./onboarding/components/OnboardingTab')
 const AccessTab = lazy(() => import('./components/AccessTab'));
 // The slip sheet: opened from the Pay tab when editing a person's slip.
 const PersonSheet = lazy(() => import('./pay/components/PersonSheet'));
+const AddDialog = lazy(() => import('./pay/components/add/AddDialog'));
 // «کار جدید»: the shared task composer, addressed to this person.
 const NewTaskDialog = lazy(() =>
   import('@/components/tasks/NewTask').then((module) => ({ default: module.NewTaskDialog })),
@@ -258,6 +259,7 @@ function PersonFile({ id }: { id: number }) {
           person={record.name.split(' ')[0] ?? record.name}
           positionName={record.position?.name ?? null}
           staff={{ id, name: record.name }}
+          onChangeSalary={canManage && fullFile ? () => setOpen('salary') : undefined}
         />
       )}
       {tab === 'file' && fullFile && (
@@ -343,6 +345,7 @@ function ProfilePayTab({
   person,
   positionName,
   staff,
+  onChangeSalary,
 }: {
   payData: StaffPayMonth;
   month: PayMonth;
@@ -352,11 +355,19 @@ function ProfilePayTab({
   positionName: string | null;
   /** Who «تغییر» changes rules for (the tab itself needs the pay key). */
   staff: { id: number; name: string };
+  /** «تغییر حقوق»: HR's salary dialog (HR's key). */
+  onChangeSalary?: (() => void) | undefined;
 }) {
   const { t } = useTranslation('hr');
   const f = useFormat();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<EditTarget | null>(null);
+  const [adding, setAdding] = useState<AddKind | null>(null);
+  // «ماه‌ها»: a month as a shift from this month (the tab's month picker)
+  const shiftTo = (row: PayMonth) => {
+    const now = payMonth(0);
+    onShift(row.year * 12 + row.month - (now.year * 12 + now.month));
+  };
   // «تغییر» needs a Django that sends the month's rules (lang PR 465): until then it stays hidden.
   const canEdit = Array.isArray(payData.rules);
   const kpisMap = new Map(payData.results.kpis.map((kpi) => [kpi.id, kpi]));
@@ -392,8 +403,12 @@ function ProfilePayTab({
         <PayCalculation
           data={payData}
           person={person}
+          fullName={staff.name}
           positionName={positionName}
           onEdit={canEdit ? setEditing : undefined}
+          onMonth={shiftTo}
+          onAdd={setAdding}
+          onChangeSalary={onChangeSalary}
         />
       ) : (
         <EmptyState variant="card" title={t('me.none')}>
@@ -410,7 +425,17 @@ function ProfilePayTab({
             staff={staff}
             month={month}
             kpis={payData.kpis}
+            positionName={positionName}
             onClose={() => setEditing(null)}
+          />
+        </Suspense>
+      )}
+
+      {adding && (
+        <Suspense fallback={null}>
+          <AddDialog
+            initial={{ kind: adding === 'once' ? 'once' : 'reward', staff: staff.id }}
+            onClose={() => setAdding(null)}
           />
         </Suspense>
       )}
