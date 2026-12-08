@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, type QueryKey } from '@tanstack/react-query';
 import { API_BASE, api } from '@/lib/api/client';
 
 /**
@@ -137,3 +137,24 @@ export function previewLeadImport(base: string, file: File) {
 export function applyLeadImport(base: string, options: LeadImportOptions) {
   return api<LeadImportResult>(`${base}/`, { method: 'POST', body: options });
 }
+
+/** Where a panel keeps lead sources (the hooks are in `./sources`). */
+export interface SourcesEndpoint {
+  /** The list's address without the trailing slash, e.g. `/sales/v1/manager/sources`. */
+  base: string;
+  key: QueryKey;
+}
+
+export const SALES_MANAGER_SOURCES: SourcesEndpoint = {
+  base: '/sales/v1/manager/sources',
+  key: ['sales', 'manager', 'sources'],
+};
+
+export const sourcesListQuery = ({ base, key }: SourcesEndpoint) =>
+  queryOptions({
+    queryKey: key,
+    queryFn: ({ signal }) => api<LeadSourceRow[]>(`${base}/`, { signal }),
+  });
+
+/** The sales manager's settings page («منبع‌های لید»). */
+export const managerSourcesQuery = sourcesListQuery(SALES_MANAGER_SOURCES);

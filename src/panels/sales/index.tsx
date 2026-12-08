@@ -52,7 +52,7 @@ import { hasAnyPermission, hasPermission } from '@/lib/auth/roles';
 import { sessionQuery } from '@/lib/auth/session';
 import { idParam, keepOnSearchChange, lazyPage } from '@/lib/router/lazyPage';
 import { salesSourcesQuery } from '@/lib/leads/api';
-import { managerSourcesQuery } from '@/lib/leads/sources';
+import { managerSourcesQuery } from '@/lib/leads/api';
 import { reportPageQuery } from '@/features/sales/report/query';
 import { notebookQuery } from '@/lib/notes/api';
 import { SALES_API } from '@/lib/sales/api';

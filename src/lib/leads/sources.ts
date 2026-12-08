@@ -1,6 +1,13 @@
-import { queryOptions, useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
-import { salesSourcesQuery, type LeadSourceRow } from './api';
+import { salesSourcesQuery, type LeadSourceRow, type SourcesEndpoint } from './api';
+
+export {
+  SALES_MANAGER_SOURCES,
+  managerSourcesQuery,
+  sourcesListQuery,
+  type SourcesEndpoint,
+} from './api';
 
 /**
  * Keeping lead sources (Django `api/marketing/v1/sources.py`), for the marketing team
@@ -9,26 +16,6 @@ import { salesSourcesQuery, type LeadSourceRow } from './api';
  * the default back; which leads a system source covers never changes). Deleting one that leads
  * use archives it instead, so those leads keep its name.
  */
-export interface SourcesEndpoint {
-  /** The list's address without the trailing slash, e.g. `/sales/v1/manager/sources`. */
-  base: string;
-  key: QueryKey;
-}
-
-export const SALES_MANAGER_SOURCES: SourcesEndpoint = {
-  base: '/sales/v1/manager/sources',
-  key: ['sales', 'manager', 'sources'],
-};
-
-export const sourcesListQuery = ({ base, key }: SourcesEndpoint) =>
-  queryOptions({
-    queryKey: key,
-    queryFn: ({ signal }) => api<LeadSourceRow[]>(`${base}/`, { signal }),
-  });
-
-/** The sales manager's settings page («منبع‌های لید»). */
-export const managerSourcesQuery = sourcesListQuery(SALES_MANAGER_SOURCES);
-
 /** A change renames leads everywhere: the list, the sales panel's names and its lead rows. */
 function useRefresh({ key }: SourcesEndpoint) {
   const client = useQueryClient();
