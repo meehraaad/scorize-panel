@@ -36,7 +36,7 @@ import { prefetchTickets } from '@/features/tickets/config';
 import type { PanelDefinition } from '../types';
 import { CampaignFormRedirect, SessionRedirect } from './SessionRedirect';
 import { applicantTickets } from '@/lib/applicant/tickets';
-import { finderOptionsQuery } from '@/lib/applicant/pathways';
+import { finderOptionsQuery, lastCheckQuery } from '@/lib/applicant/pathways';
 
 /** Every account has this panel. Design: canvas V6/V7 "پنل متقاضی". */
 export const applicantPanel: PanelDefinition = {
@@ -363,7 +363,7 @@ export const applicantPanel: PanelDefinition = {
               {
                 path: 'pathways',
                 ...lazyPage(() => import('@/features/pathways/FinderPage'), ['pathways'], {
-                  data: () => [finderOptionsQuery],
+                  data: () => [finderOptionsQuery, lastCheckQuery],
                   skeleton: 'form',
                 }),
               },
