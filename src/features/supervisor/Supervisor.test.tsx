@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
 import { clearCaseChats } from '@/lib/supervisor/caseChats';
 import { renderApp } from '@/test/renderApp';
-import '@/test/server';
+import { server } from '@/test/server';
 
 const MARYAM = 2; // supervisor (src/mocks/supervisor.ts)
 const SARA_CASE = '/supervisor/files/1240';
@@ -190,6 +190,48 @@ describe('case pages in the executive panel', () => {
   it("tickets: a case's old tickets address opens its chat over the case file", async () => {
     renderApp(`${SARA_CASE}/tickets`);
     expect(await screen.findByRole('dialog', { name: 'سارا محمدی' })).toBeInTheDocument();
+  });
+
+  it('chat: each service has its own tab and says who answers it; a reply lands in its thread only', async () => {
+    const user = userEvent.setup();
+    const posted: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'POST' && request.url.includes('/messages/'))
+        posted.push(new URL(request.url).pathname);
+    });
+    renderApp(`${SARA_CASE}/tickets`);
+    const dock = await screen.findByRole('dialog', { name: 'سارا محمدی' });
+    // The general thread, then one per service: one kind in two countries, two with one owner,
+    // and the visa nobody owns yet.
+    await within(dock).findByRole('button', { name: 'عمومی' });
+    const names = within(dock)
+      .getAllByRole('button')
+      .filter((button) => button.hasAttribute('aria-pressed'))
+      .map((button) => button.textContent);
+    expect(names).toEqual([
+      'عمومی',
+      'پذیرش · کانادا',
+      'پذیرش · آلمان',
+      'ویزا · کانادا',
+      'ویزا · آلمان',
+    ]);
+    expect(within(dock).getByText('سوپروایزرهای پرونده')).toBeInTheDocument();
+
+    await user.click(within(dock).getByRole('button', { name: 'پذیرش · آلمان' }));
+    expect(await within(dock).findByText('مریم کاظمی')).toBeInTheDocument();
+    await user.click(within(dock).getByRole('button', { name: 'ویزا · کانادا' }));
+    expect(await within(dock).findByText('بدون مسئول')).toBeInTheDocument();
+
+    await user.type(within(dock).getByRole('textbox', { name: 'متن پیام' }), 'مدارک ویزا رسید');
+    await user.click(within(dock).getByRole('button', { name: 'ارسال' }));
+    expect(await within(dock).findByText('مدارک ویزا رسید')).toBeInTheDocument();
+    expect(posted).toEqual(['/api/supervisor/v1/cases/1240/tickets/service/124050/messages/']);
+    server.events.removeAllListeners();
+
+    await user.click(within(dock).getByRole('button', { name: 'عمومی' }));
+    await waitFor(() => {
+      expect(within(dock).queryByText('مدارک ویزا رسید')).toBeNull();
+    });
   });
 
   it("tasks: the shared tasks page with the supervisor's follow-ups", async () => {

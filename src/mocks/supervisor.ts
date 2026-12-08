@@ -903,6 +903,8 @@ export function unassignedServices(): UnassignedServices {
 // ── State ────────────────────────────────────────────────────────────────────────────────────
 
 let cases: Map<number, MockCase> | null = null;
+/** Each service's own conversation (SVC3), by service id. */
+const serviceMessages = new Map<number, TicketMessage[]>();
 let mockKinds: ServiceKind[] | null = null;
 /** Cases a manager moved to someone else (POST manager/move/). */
 const movedTo = new Map<number, { id: number; name: string }>();
@@ -2164,23 +2166,73 @@ export const supervisorHandlers = [
     });
   }),
 
-  // ── Tickets (one case's supervisors' thread, seen by staff) ──
+  // ── Tickets (one case's general thread and one per service, seen by staff) ──
   http.get(`${API}/cases/:id/tickets/`, ({ params }) => {
     const item = caseOr404(params);
     if (item instanceof Response) return item;
+    const team = item.data.supervisors.map((name) => ({ name, role: 'supervisor' as const }));
     return HttpResponse.json<TicketsOverview>({
       threads: [
-        {
-          id: 'supervisor',
-          department: 'supervisor',
+        { id: 'supervisor', department: 'supervisor', writing: null, unread: item.unread, team },
+        // Django's `service_ref`: a service's thread is answered by its owner, else the supervisors.
+        ...item.services.map((service) => ({
+          id: `service/${String(service.id)}`,
+          department: 'supervisor' as const,
           writing: null,
-          unread: item.unread,
-          team: item.data.supervisors.map((name) => ({ name, role: 'supervisor' as const })),
-        },
+          service: {
+            id: service.id,
+            kind: service.kind,
+            name: service.name,
+            country: service.country,
+            status: service.status,
+            owner: service.owner?.name ?? null,
+          },
+          unread: 0,
+          team: service.owner ? [{ name: service.owner.name, role: 'supervisor' as const }] : team,
+        })),
       ],
       faqs: [],
     });
   }),
+
+  http.get(`${API}/cases/:id/tickets/service/:service/messages/`, ({ params }) => {
+    const item = caseOr404(params);
+    if (item instanceof Response) return item;
+    if (!item.services.some((service) => service.id === Number(params['service'])))
+      return notFound();
+    const messages = serviceMessages.get(Number(params['service'])) ?? [];
+    return HttpResponse.json<MessagePage>({ messages, has_more: false });
+  }),
+
+  http.post(`${API}/cases/:id/tickets/service/:service/messages/`, async ({ params, request }) => {
+    const item = caseOr404(params);
+    if (item instanceof Response) return item;
+    const service = item.services.find((one) => one.id === Number(params['service']));
+    if (!service) return notFound();
+    const raw = (await request.formData()).get('message');
+    const text = typeof raw === 'string' ? raw.trim() : '';
+    if (!text) return HttpResponse.json({ message: ['required'] }, { status: 400 });
+    const message: TicketMessage = {
+      id: newId(),
+      mine: true,
+      author: SUPERVISOR_NAME,
+      role: 'supervisor',
+      sent_at: new Date().toISOString(),
+      text,
+      priority: 1,
+      attachment: null,
+      seen: false,
+      rating: null,
+      auto: false,
+    };
+    serviceMessages.set(service.id, [...(serviceMessages.get(service.id) ?? []), message]);
+    return HttpResponse.json(message, { status: 201 });
+  }),
+
+  http.post(
+    `${API}/cases/:id/tickets/service/:service/seen/`,
+    () => new HttpResponse(null, { status: 204 }),
+  ),
 
   http.get(`${API}/cases/:id/tickets/supervisor/messages/`, ({ params, request }) => {
     const item = caseOr404(params);
@@ -2356,6 +2408,7 @@ export const supervisorHandlers = [
 
 export function resetSupervisorMocks() {
   cases = null;
+  serviceMessages.clear();
   mockKinds = null;
   movedTo.clear();
   botSettings.clear();

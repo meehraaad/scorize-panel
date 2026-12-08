@@ -1,4 +1,6 @@
 import { http, HttpResponse } from 'msw';
+import { isNationalIdName } from '@/lib/identity';
+import { toLatinDigits } from '@/lib/text';
 import type {
   ApplyFile,
   NewSale,
@@ -669,7 +671,11 @@ export const salesCustomerHandlers = [
     if (Object.keys(sent).some((name) => !options.variables.some((row) => row.name === name)))
       return HttpResponse.json({ variables: ['unknown'] }, { status: 400 });
     const variables = Object.fromEntries(
-      options.variables.map((row) => [row.name, (sent[row.name] ?? row.default).trim()]),
+      options.variables.map((row) => {
+        const value = (sent[row.name] ?? row.default).trim();
+        // A national code's blank is kept in ASCII digits.
+        return [row.name, isNationalIdName(row.name) ? toLatinDigits(value) : value];
+      }),
     );
     if (action !== 'save' && Object.values(variables).some((value) => !value))
       return HttpResponse.json({ variables: ['required'] }, { status: 400 });

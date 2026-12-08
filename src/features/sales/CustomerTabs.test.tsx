@@ -790,6 +790,79 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     expect(screen.getByRole('status')).toHaveTextContent('همه‌ی متغیرهای قرارداد را پر کنید.');
   });
 
+  it('offer: «کد ملی» takes ASCII digits typed, pasted or restored; its neighbour is untouched', async () => {
+    const user = userEvent.setup();
+    const NATIONAL = 'كد ملي'; // the manager typed it with Arabic letters
+    const sent: { variables: Record<string, string> }[] = [];
+    let stored: string | null = null;
+    server.use(
+      http.get('*/api/sales/v1/customers/105/offer/', async ({ request }) => {
+        const res = await getResponse(handlers, request);
+        const body = (await res?.json()) as {
+          options: Record<string, unknown>;
+          draft: { variables: Record<string, string> } | null;
+        };
+        return HttpResponse.json({
+          ...body,
+          options: {
+            ...body.options,
+            variables: [
+              { name: NATIONAL, default: '' },
+              { name: 'تعداد سرچ', default: '10' },
+            ],
+          },
+          // An older draft, saved before the field kept ASCII digits.
+          draft:
+            sent[0] && stored !== null
+              ? { ...sent[0], variables: { ...sent[0].variables, [NATIONAL]: stored } }
+              : body.draft,
+        });
+      }),
+      http.post('*/api/sales/v1/customers/105/offer/', async ({ request }) => {
+        const body = (await request.clone().json()) as { variables: Record<string, string> };
+        sent.push(body);
+        // The shared mock knows only the standard blanks: it saves the rest.
+        const { [NATIONAL]: _national, ...known } = body.variables;
+        const forwarded = new Request(request.url, {
+          method: 'POST',
+          headers: request.headers,
+          body: JSON.stringify({ ...body, variables: known }),
+        });
+        return getResponse(handlers, forwarded);
+      }),
+    );
+    renderApp(`${ERFAN}/offer?step=3`);
+    await screen.findByRole('heading', { level: 1, name: 'قرارداد استاندارد' });
+    const field = screen.getByLabelText(NATIONAL);
+    expect(field).toHaveAttribute('inputmode', 'numeric');
+    await user.type(field, '۰۰۱۲۳٤٥');
+    expect(field).toHaveValue('0012345');
+    await user.clear(field);
+    await user.click(field);
+    await user.paste('٠٠١٢٣٤٥٦٧٨');
+    expect(field).toHaveValue('0012345678');
+    const searches = screen.getByLabelText('تعداد سرچ');
+    await user.clear(searches);
+    await user.type(searches, '۱۵');
+    expect(searches).toHaveValue('۱۵');
+
+    await user.click(screen.getByRole('button', { name: 'ذخیره‌ی پیش‌نویس' }));
+    await waitFor(() => {
+      expect(sent.at(-1)?.variables).toEqual({ [NATIONAL]: '0012345678', 'تعداد سرچ': '۱۵' });
+    });
+
+    // Restored with Persian digits: shown, previewed and sent in ASCII.
+    stored = '۰۰۱۲۳۴۵۶۷۸';
+    cleanup();
+    renderApp(`${ERFAN}/offer?step=3`);
+    await screen.findByRole('heading', { level: 1, name: 'قرارداد استاندارد' });
+    expect(screen.getByLabelText(NATIONAL)).toHaveValue('0012345678');
+    await user.click(screen.getByRole('button', { name: 'ذخیره‌ی پیش‌نویس' }));
+    await waitFor(() => {
+      expect(sent.at(-1)?.variables[NATIONAL]).toBe('0012345678');
+    });
+  });
+
   it('new contract: the seller picks a kind on the customer page, then builds it step by step (S71)', async () => {
     const user = userEvent.setup();
     const router = renderApp(ERFAN);
