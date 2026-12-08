@@ -635,5 +635,33 @@
     "points": "Points from {{from}} to {{to}}",
     "ranking": "Ranking score from {{from}} to {{to}}",
     "separator": ", "
+  },
+  "banner": {
+    "label": "Pathway finder",
+    "start": {
+      "title": "Which country, which way?",
+      "time": "About 2 minutes",
+      "free": "Free",
+      "action": "Start"
+    },
+    "partial": {
+      "title": "You're halfway there",
+      "ready": "{{route}} is ready",
+      "more": "Pick up where you left off",
+      "action": "Continue",
+      "progress": "{{percent}}% of the questions",
+      "percent": "{{n}}%"
+    },
+    "done": {
+      "eyebrow": "Your finder result",
+      "title_one": "{{n}} way for you",
+      "title_other": "{{n}} ways for you",
+      "none": "No route fits yet",
+      "best": "Best: {{route}}",
+      "close": "Closest: {{route}}",
+      "action": "See the result",
+      "again": "Start again",
+      "on": "Result of {{date}}"
+    }
   }
 }

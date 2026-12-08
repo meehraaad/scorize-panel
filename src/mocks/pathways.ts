@@ -406,6 +406,8 @@ const NO_PREFILL: FinderPrefill = {
 let prefill = NO_PREFILL;
 /** The last body the finder sent to `check/`. */
 let lastCheck: object | null = null;
+/** Django: the newest `final` check (`GET pathways/last/`). */
+let lastFinal: object | null = null;
 /** The what-if checks sent since the last reset (Django stores none of them). */
 export const whatIfs: CheckBody[] = [];
 /** How many occupation searches came in, by text. */
@@ -452,6 +454,7 @@ export function resetPathwayMocks() {
   noOccupationAnswers = false;
   prefill = NO_PREFILL;
   lastCheck = null;
+  lastFinal = null;
   whatIfs.length = 0;
   searches = [];
 }
@@ -468,6 +471,10 @@ export function setFinderPrefill(next: Partial<FinderPrefill>) {
   prefill = { ...NO_PREFILL, ...next };
 }
 export const lastPathwayCheck = () => lastCheck;
+/** A finished check from before (another day or device): the banner shows its result. */
+export function withFinishedFinder(answers: Answers) {
+  lastFinal = { id: 7, created_at: now(), goal: 'work', results: resultsFor({ answers }) };
+}
 /** Canada's route ranked by the CRS (Django `Pathway.ranking`), with the latest draw staff entered. */
 export function withRankedCanada(cutoff: number | null = null, cutoffOn: string | null = null) {
   const canada = pathways.find((p) => p.country.id === CANADA.id && p.goal === 'work');
@@ -720,6 +727,11 @@ export const pathwayHandlers = [
       ],
     });
   }),
+  // Django: the newest finished check, for the finder's banner.
+  http.get('/api/applicant/v1/pathways/last/', () => {
+    if (!storage.get()) return forbidden();
+    return HttpResponse.json({ check: lastFinal });
+  }),
   // Django: the finder was opened (one `EstimateStart` a day, the sales funnel's first step).
   http.post('/api/applicant/v1/pathways/started/', () => {
     if (!storage.get()) return forbidden();
@@ -753,10 +765,10 @@ export const pathwayHandlers = [
       body.answers.monthly_income_eur =
         income.currency === 'eur' ? income.amount : Math.round(tomans / (TOMANS.e ?? 1));
     }
-    return HttpResponse.json(
-      { id: 1, created_at: now(), results: resultsFor(body) },
-      { status: 201 },
-    );
+    const saved = { id: 1, created_at: now(), results: resultsFor(body) };
+    if ((body as { final?: boolean }).final)
+      lastFinal = { ...saved, goal: (body as { goal?: string }).goal ?? null };
+    return HttpResponse.json(saved, { status: 201 });
   }),
   // Django: the same evaluation, nothing stored and no lead.
   http.post('/api/applicant/v1/pathways/what-if/', async ({ request }) => {
