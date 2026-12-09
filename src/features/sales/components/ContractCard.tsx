@@ -1,18 +1,24 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Chip, type ChipTone } from '@/components/ui/Chip';
 import { Notice } from '@/components/ui/Notice';
+import { Icon } from '@/components/ui/Icon';
 import { StepBar } from '@/components/ui/Progress';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { useFormat } from '@/lib/i18n/useFormat';
-import { handoffQuery, offerQuery, type OfferStatus } from '../api';
+import { agreedBy } from '@/lib/agreement/api';
+import { handoffQuery, offerQuery, type HandoffContract, type OfferStatus } from '../api';
+import { agreementQuery } from '../api/agreement';
 import { useSalesFormat } from '../format';
 import { customerPath } from '../paths';
 
 type CardState = OfferStatus['state'] | 'approved';
 type Step = 'made' | 'customer' | 'manager' | 'returned' | 'resend' | 'sign' | 'case';
+/** What an approved contract still waits for, each on its own (they don't wait for each other). */
+type Left = 'review' | 'scan' | 'pay' | 'case';
 type Act = 'continue' | 'edit' | 'fix' | 'print' | 'scan' | 'preview';
 
 const TONE: Record<CardState, ChipTone> = {
@@ -32,6 +38,22 @@ const WAY: Record<CardState, { steps: Step[]; current: number }> = {
   approved: { steps: ['made', 'manager', 'sign', 'case'], current: 2 },
 };
 
+/** Each thing an approved contract waits for, done or not, with what it is waiting on. */
+function leftOf(contract: HandoffContract, customerAgreed: boolean | null) {
+  const paid = contract.prepayment === null || contract.prepayment.status === 'paid';
+  return [
+    // null: the desk is not read yet (or the customer agreed before the desk existed).
+    { key: 'review' as Left, done: customerAgreed !== false, detail: null },
+    { key: 'scan' as Left, done: contract.scans.length > 0, detail: null },
+    {
+      key: 'pay' as Left,
+      done: paid,
+      detail: contract.prepayment && !paid ? contract.prepayment.status : null,
+    },
+    { key: 'case' as Left, done: contract.state === 'active', detail: null },
+  ];
+}
+
 /**
  * The customer's contract on their page (S71, canvas "قرارداد تازه · وضعیت روی صفحه‌ی مشتری"):
  * the open offer (a draft, sent to the customer, waiting for the manager, or returned with the
@@ -44,9 +66,17 @@ export function ContractCard({ customer }: { customer: number }) {
   const s = useSalesFormat();
   const { data: offer } = useSuspenseQuery(offerQuery(customer));
   const { data: handoff } = useSuspenseQuery(handoffQuery(customer));
+  const [expanded, setExpanded] = useState(false);
   const open = offer.status;
   const approved = !open && handoff.contract !== null && handoff.contract.state !== 'active';
+  // Only an approved contract asks the desk whether the customer agreed to it in their panel.
+  const { data: agreement } = useQuery({ ...agreementQuery(customer), enabled: approved });
   if (!open && !approved) return null;
+  const left =
+    approved && handoff.contract
+      ? leftOf(handoff.contract, agreement ? agreedBy(agreement, 'customer') : null)
+      : [];
+  const next = left.find((row) => !row.done);
 
   const state: CardState = open ? open.state : 'approved';
   const base = customerPath(customer);
@@ -81,7 +111,10 @@ export function ContractCard({ customer }: { customer: number }) {
         </Chip>
       }
     >
-      <p className="m-0 text-[15px] leading-8 text-text-2">{t(`contractCard.text.${state}`)}</p>
+      {/* One line: what happens next. The way and the full text open on demand. */}
+      <p className="m-0 text-[15px] leading-7 text-text-2">
+        {next ? t(`contractCard.next.${next.key}`) : t(`contractCard.short.${state}`)}
+      </p>
       {open?.state === 'returned' && offer.comment && (
         <Notice tone="error">
           <b>
@@ -92,12 +125,66 @@ export function ContractCard({ customer }: { customer: number }) {
           {offer.comment}
         </Notice>
       )}
-      <StepBar
-        label={t('contractCard.steps')}
-        steps={way.steps.map((key) => ({ key, label: t(`contractCard.${key}`) }))}
-        current={way.current}
-        tone="plum"
-      />
+      {approved ? (
+        <ul aria-label={t('contractCard.left')} className="m-0 flex list-none flex-wrap gap-2 p-0">
+          {left.map((row) => (
+            <li key={row.key}>
+              <Chip tone={row.done ? 'good' : row === next ? 'warn' : 'neutral'} small>
+                {row.done && <Icon name="check" size={14} />}
+                {t(`contractCard.leftStep.${row.key}`)}
+                <span className="sr-only">
+                  {' '}
+                  {t(row.done ? 'contractCard.done' : 'contractCard.waiting')}
+                </span>
+              </Chip>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <StepBar
+          label={t('contractCard.steps')}
+          steps={way.steps.map((key) => ({ key, label: t(`contractCard.${key}`) }))}
+          current={way.current}
+          tone="plum"
+        />
+      )}
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls="contract-card-more"
+        onClick={() => setExpanded((value) => !value)}
+        className="flex min-h-11 items-center gap-1.5 self-start text-sm font-semibold text-primary-text hover:underline"
+      >
+        {t(expanded ? 'contractCard.less' : 'contractCard.more')}
+        <Icon name={expanded ? 'collapse' : 'expand'} size={16} />
+      </button>
+      {expanded && (
+        <div id="contract-card-more" className="flex flex-col gap-3">
+          <p className="m-0 text-sm leading-7 text-text-2">{t(`contractCard.text.${state}`)}</p>
+          {approved && (
+            <ol className="m-0 flex list-none flex-col gap-2 p-0">
+              {left.map((row) => (
+                <li key={row.key} className="flex items-start gap-2.5 text-sm">
+                  <span
+                    aria-hidden="true"
+                    className={`mt-0.5 flex size-5 flex-none items-center justify-center rounded-full ${row.done ? 'bg-good-tint text-good' : 'bg-neutral-tint text-neutral'}`}
+                  >
+                    {row.done && <Icon name="check" size={12} />}
+                  </span>
+                  <span className="flex flex-col">
+                    <span className="font-semibold">{t(`contractCard.leftStep.${row.key}`)}</span>
+                    <span className="text-text-2">
+                      {row.detail
+                        ? t(`contractCard.pay.${row.detail}`)
+                        : t(`contractCard.leftText.${row.key}.${row.done ? 'done' : 'waiting'}`)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           <Link to={main[1]} className={buttonClass('primary')}>

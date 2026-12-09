@@ -91,6 +91,26 @@ export function useDecideDraft() {
   });
 }
 
+/**
+ * Closes the customer's open contract that blocks an approval, with a reason (Django's
+ * `supervisor/v1/manager/contracts/<id>/close/`, managers who assign supervisors): a pending one is
+ * cancelled with its case, a started one terminated. 409 `paid` while its prepayment is paid.
+ */
+export function useCloseContract() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason: string }) =>
+      api(`/supervisor/v1/manager/contracts/${String(id)}/close/`, {
+        method: 'POST',
+        body: { reason },
+      }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: SALES_KEY });
+      void client.invalidateQueries({ queryKey: ['supervisor'] });
+    },
+  });
+}
+
 /** Moves a closed contract to another seller, with a reason the customer's history keeps (S59). */
 export function useMoveContract() {
   const client = useQueryClient();

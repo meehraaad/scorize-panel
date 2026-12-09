@@ -289,7 +289,7 @@ export const STANDARD_CLAUSES: OfferData['options']['clauses'] = [
 
 /** The standard contract's blanks (S69, Django's `ContractVariable`). */
 export const STANDARD_VARIABLES: OfferData['options']['variables'] = [
-  { name: 'تعداد سرچ', default: '10' },
+  { name: 'تعداد سرچ', default: '10', kind: 'number', required: true },
 ];
 
 /** Django's `BUILTINS`: what the system fills, with the builder preview's samples. */
@@ -298,6 +298,8 @@ export const BUILTIN_VARIABLES: OfferData['options']['builtins'] = [
   { name: 'تلفن مشتری', sample: '09120000000' },
   { name: 'ایمیل مشتری', sample: 'sara@example.com' },
   { name: 'مبلغ قرارداد', sample: '120,000,000 تومان' },
+  { name: 'مبلغ کل', sample: '120,000,000 تومان' },
+  { name: 'پیش‌پرداخت', sample: '48,000,000 تومان' },
   { name: 'کشورها', sample: 'آلمان' },
   { name: 'مقطع', sample: 'کارشناسی ارشد' },
   { name: 'تعداد اپلای', sample: '6' },
@@ -668,7 +670,13 @@ export const salesCustomerHandlers = [
     // Django's `clean_values` (S69): known blanks only, a missing one takes its default, and what
     // goes to someone leaves none empty.
     const sent = (offer.variables as Record<string, string> | undefined) ?? {};
-    if (Object.keys(sent).some((name) => !options.variables.some((row) => row.name === name)))
+    if (
+      Object.keys(sent).some(
+        (name) =>
+          !options.variables.some((row) => row.name === name) &&
+          !BUILTIN_VARIABLES.some((row) => row.name === name),
+      )
+    )
       return HttpResponse.json({ variables: ['unknown'] }, { status: 400 });
     const variables = Object.fromEntries(
       options.variables.map((row) => {
@@ -677,8 +685,19 @@ export const salesCustomerHandlers = [
         return [row.name, isNationalIdName(row.name) ? toLatinDigits(value) : value];
       }),
     );
-    if (action !== 'save' && Object.values(variables).some((value) => !value))
-      return HttpResponse.json({ variables: ['required'] }, { status: 400 });
+    // Only a required blank (S69) must be filled; each missing one named.
+    const missing = options.variables.filter(
+      (row) => (row.required ?? true) && !variables[row.name],
+    );
+    if (action !== 'save' && missing.length)
+      return HttpResponse.json(
+        {
+          variables: Object.fromEntries(
+            missing.map((row) => [row.name, [`«${row.name}» را پر کنید.`]]),
+          ),
+        },
+        { status: 400 },
+      );
     data.offers.set(item.id, { ...offer, clauses, variables });
     item.lead.amount = amount;
     // Django's `status_of` (S71): what the customer page's contract card says.

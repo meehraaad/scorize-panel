@@ -84,6 +84,8 @@ export interface OfferOptions {
   /** The blanks the seller fills (S69), and what the system fills itself. */
   variables: ContractVariable[];
   builtins: BuiltinVariable[];
+  /** What the customer's record already says for some blanks (national code, father's name). */
+  prefill?: Record<string, string>;
 }
 
 /**
@@ -107,6 +109,11 @@ export interface Instalment {
   when: InstalmentWhen;
   /** ISO date, only when `when` is `date`. */
   date: string | null;
+  /**
+   * The seller typed this amount: it stays, and what is left of the price is spread over the rows
+   * not typed (`rebalance`). Absent on drafts saved before.
+   */
+  fixed?: boolean;
 }
 
 /** A clause of the standard contract (Django's `ContractClause`, S51). */
@@ -137,10 +144,18 @@ export interface ClauseEdit {
   after: number | null;
 }
 
+/** How a blank is typed: free text, a number, or a date (ISO; the contract prints it in Jalali). */
+export const VARIABLE_KINDS = ['text', 'number', 'date'] as const;
+export type VariableKind = (typeof VARIABLE_KINDS)[number];
+
 /** A blank of the kind of contract the seller fills for each customer (S69), e.g. «تعداد سرچ». */
 export interface ContractVariable {
   name: string;
   default: string;
+  /** Absent from an older server: text. */
+  kind?: VariableKind;
+  /** Needed before the offer goes to the customer or the manager. Absent: required. */
+  required?: boolean;
 }
 
 /** What the system fills in a clause itself (the customer's name, the amount…), with a sample. */
