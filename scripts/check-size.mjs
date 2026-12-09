@@ -175,7 +175,10 @@ import { gzipSync } from 'node:zlib';
 // JS 215.9 / CSS 28.3: the finder banner together with the executive manager (phase 5 above, the
 // segmented tabs and token undo): 215.201 / 28.210 locally, CI (Node 24) measured 215.8 / 28.2
 // (2026-12-09).
-const BUDGET_KB = { js: 215.9, css: 28.3 };
+// JS 216.3: management → messages' «تسک‌های سیستمی» route, its query and export link in the messages
+// api module the founders panel already loads, and the site-health menu's own pulse icon; the page
+// and its dialog stay lazy. 215.5 locally, CI (Node 24) measured 216.1 (2026-12-09).
+const BUDGET_KB = { js: 216.3, css: 28.3 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
