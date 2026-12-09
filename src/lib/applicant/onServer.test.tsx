@@ -27,7 +27,7 @@ describe('features by what Django serves', () => {
     loginAs(2); // Maryam: no contract
     renderApp('/');
     expect(
-      await screen.findByRole('region', { name: 'راه مهاجرتت را پیدا کن' }),
+      await screen.findByRole('region', { name: 'کدام کشور، با کدام راه؟' }),
     ).toBeInTheDocument();
   });
 

@@ -159,7 +159,7 @@ describe('applicant home', () => {
     const user = userEvent.setup();
     loginAs(MARYAM);
     const router = renderApp('/');
-    const finder = await screen.findByRole('region', { name: 'راه مهاجرتت را پیدا کن' });
+    const finder = await screen.findByRole('region', { name: 'کدام کشور، با کدام راه؟' });
     const talk = screen.getByRole('region', { name: 'قبل از هر هزینه‌ای، مسیرتان را روشن کنید' });
     expect(finder.compareDocumentPosition(talk) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // One offer: the soonest free time, whichever way it is held.
