@@ -7,6 +7,7 @@ import { buttonClass } from '@/components/ui/buttonStyles';
 import { Card } from '@/components/ui/Card';
 import { ChoiceGroup, SelectField } from '@/components/ui/Choices';
 import { Chip } from '@/components/ui/Chip';
+import { Icon } from '@/components/ui/Icon';
 import { DiffText } from '@/components/ui/DiffText';
 import { PartySteps } from '@/components/ui/PartySteps';
 import { TextAreaField } from '@/components/ui/TextField';
@@ -65,6 +66,15 @@ export function AgreementDesk({ customer }: { customer: number }) {
               })}
         </Chip>
       </div>
+
+      {data.state === 'approved' && (
+        <p className="m-0 flex items-start gap-2 rounded-2xl bg-good-tint px-4 py-3 text-sm leading-7 text-good">
+          <Icon name="check" size={18} className="mt-1 flex-none" />
+          {t(
+            agreedBy(data, 'customer') ? 'agreement.approved.agreed' : 'agreement.approved.waiting',
+          )}
+        </p>
+      )}
 
       <PartySteps
         label={t('agreement.parties')}

@@ -182,6 +182,27 @@ export interface ContractDraft {
   figures: DraftFigures;
   /** Who agreed on the last version (S62); the manager's approval is the manager's agreement. */
   parties: { party: AgreementParty; name: string; agreed_at: string | null }[];
+  /** The customer's pending or active contract, which keeps this one from being approved. */
+  open_contract?: BlockingContract | null;
+}
+
+/**
+ * A customer's open contract (one at a time): approving another waits until it is closed with a
+ * reason, by a manager who assigns supervisors (`can_close`).
+ */
+export interface BlockingContract {
+  id: number;
+  /** `pending`: not started (closing it cancels its case); `active`: started (it is terminated). */
+  status: 'pending' | 'active';
+  status_label: string;
+  start_date: string;
+  offer_date: string;
+  seller: string;
+  /** The applicant file, if it has one. */
+  case: number | null;
+  amount: number;
+  currency: string;
+  can_close: boolean;
 }
 
 export interface DraftFigures {

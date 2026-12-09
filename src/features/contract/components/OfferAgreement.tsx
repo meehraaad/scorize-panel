@@ -54,8 +54,11 @@ function OfferHero({ agreement }: { agreement: Agreement }) {
           id="offer-title"
           className="m-0 font-display text-[26px] leading-snug font-bold lg:text-4xl"
         >
-          {t('offer.title')}
+          {agreement.state === 'approved' ? t('offer.approvedTitle') : t('offer.title')}
         </h2>
+        {agreement.state === 'approved' && (
+          <span className="text-[15px] leading-7 text-on-luxe-2">{t('offer.approvedText')}</span>
+        )}
         {amount && <span className="text-xl font-bold tabular-nums">{amount.value}</span>}
       </div>
       <dl className="m-0 grid gap-x-8 gap-y-3 sm:grid-cols-2">

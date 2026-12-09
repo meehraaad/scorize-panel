@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/Button';
 import { BackLink } from '@/components/ui/BackLink';
 import { ChoiceGroup, SelectField, TextAreaField, TogglePill } from '@/components/ui/Choices';
 import { Chip } from '@/components/ui/Chip';
+import { DatePicker } from '@/components/ui/DatePicker';
 import { Dialog } from '@/components/ui/Dialog';
+import { DigitField } from '@/components/ui/DigitField';
 import { DiffText } from '@/components/ui/DiffText';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
@@ -28,6 +30,7 @@ import {
   type OfferRules,
   type ServiceMode,
   type TextVersion,
+  VARIABLE_KINDS,
 } from '../api';
 import {
   useOrderClauses,
@@ -591,7 +594,14 @@ function ClauseForm({
 function Variables({ data }: { data: ContractBuilder }) {
   const { t } = useTranslation('sales');
   const save = useSaveVariables(data.template.id);
-  const [rows, setRows] = useState(data.variables);
+  // Older servers send no kind (text) and no `required` (required).
+  const [rows, setRows] = useState(() =>
+    data.variables.map((row) => ({
+      ...row,
+      kind: row.kind ?? ('text' as const),
+      required: row.required ?? true,
+    })),
+  );
   const builtin = new Set(data.builtins.map((row) => row.name));
   const names = rows.map((row) => row.name.trim());
   const problem = names.some((name) => !name || /[{}]/.test(name))
@@ -601,7 +611,15 @@ function Variables({ data }: { data: ContractBuilder }) {
       : new Set(names).size !== names.length
         ? t('manager.builder.variables.twice')
         : null;
-  const dirty = JSON.stringify(rows) !== JSON.stringify(data.variables);
+  const dirty =
+    JSON.stringify(rows) !==
+    JSON.stringify(
+      data.variables.map((row) => ({
+        ...row,
+        kind: row.kind ?? 'text',
+        required: row.required ?? true,
+      })),
+    );
   const set = (index: number, row: Partial<(typeof rows)[number]>) =>
     setRows(rows.map((item, at) => (at === index ? { ...item, ...row } : item)));
 
@@ -618,7 +636,12 @@ function Variables({ data }: { data: ContractBuilder }) {
           event.preventDefault();
           if (!problem)
             save.mutate(
-              rows.map((row) => ({ name: row.name.trim(), default: row.default.trim() })),
+              rows.map((row) => ({
+                name: row.name.trim(),
+                default: row.default.trim(),
+                kind: row.kind,
+                required: row.required,
+              })),
               {
                 onSuccess: () => toast.success(t('manager.builder.variables.saved')),
                 onError: () => toast.error(t('error')),
@@ -629,33 +652,78 @@ function Variables({ data }: { data: ContractBuilder }) {
         {rows.length === 0 && (
           <p className="m-0 text-sm text-text-2">{t('manager.builder.variables.empty')}</p>
         )}
-        {rows.map((row, index) => (
-          <div key={index} className="grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
-            <TextField
-              label={t('manager.builder.variables.name')}
-              value={row.name}
-              maxLength={50}
-              onChange={(event) => set(index, { name: event.target.value })}
-            />
-            <TextField
-              label={t('manager.builder.variables.default')}
-              value={row.default}
-              maxLength={200}
-              onChange={(event) => set(index, { default: event.target.value })}
-            />
-            <IconButton
-              icon="trash"
-              tone="muted"
-              aria-label={t('manager.builder.variables.remove', {
-                name: row.name || t('manager.builder.variables.name'),
-              })}
-              onClick={() => setRows(rows.filter((_, at) => at !== index))}
-            />
-          </div>
-        ))}
+        {rows.map((row, index) => {
+          const defaultLabel = t('manager.builder.variables.default');
+          return (
+            <div
+              key={index}
+              className="flex flex-col gap-2 rounded-2xl p-3 shadow-[inset_0_0_0_1px_var(--line-2)]"
+            >
+              <div className="grid items-end gap-2 sm:grid-cols-[1fr_11rem_1fr_auto]">
+                <TextField
+                  label={t('manager.builder.variables.name')}
+                  value={row.name}
+                  maxLength={50}
+                  onChange={(event) => set(index, { name: event.target.value })}
+                />
+                <SelectField
+                  label={t('manager.builder.variables.kind')}
+                  value={row.kind}
+                  // A default typed for another kind would not fit: it starts empty.
+                  onChange={(kind) => set(index, { kind, default: '' })}
+                  options={VARIABLE_KINDS.map((kind) => ({
+                    value: kind,
+                    label: t(`manager.builder.variables.kinds.${kind}`),
+                  }))}
+                />
+                {row.kind === 'date' ? (
+                  <DatePicker
+                    label={defaultLabel}
+                    clearable
+                    value={row.default}
+                    onChange={(value) => set(index, { default: value })}
+                  />
+                ) : row.kind === 'number' ? (
+                  <DigitField
+                    mode="decimal"
+                    label={defaultLabel}
+                    value={row.default}
+                    onChange={(value) => set(index, { default: value })}
+                  />
+                ) : (
+                  <TextField
+                    label={defaultLabel}
+                    value={row.default}
+                    maxLength={200}
+                    onChange={(event) => set(index, { default: event.target.value })}
+                  />
+                )}
+                <IconButton
+                  icon="trash"
+                  tone="muted"
+                  aria-label={t('manager.builder.variables.remove', {
+                    name: row.name || t('manager.builder.variables.name'),
+                  })}
+                  onClick={() => setRows(rows.filter((_, at) => at !== index))}
+                />
+              </div>
+              <Switch
+                label={t('manager.builder.variables.required')}
+                description={t('manager.builder.variables.requiredText')}
+                checked={row.required}
+                onChange={(required) => set(index, { required })}
+              />
+            </div>
+          );
+        })}
         {problem && <p className="m-0 text-[13px] text-warn">{problem}</p>}
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setRows([...rows, { name: '', default: '' }])}>
+          <Button
+            variant="outline"
+            onClick={() =>
+              setRows([...rows, { name: '', default: '', kind: 'text', required: true }])
+            }
+          >
             {t('manager.builder.variables.add')}
           </Button>
           {dirty && (

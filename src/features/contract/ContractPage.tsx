@@ -22,7 +22,8 @@ import { previewContract } from './preview';
  * ContractStarting, ContractGuest, ContractGuestSession, ContractOther):
  * - active: what is waiting for the applicant, the contract on the luxe card, instalments with the
  *   documents beside them, then their details
- * - approved and waiting for its prepayment (S46): the prepayment on the luxe card, then the plan
+ * - approved and waiting for its prepayment (S46): the approved version to read and agree to (it
+ *   stays open until the case starts), the prepayment on the luxe card, then the plan
  * - no contract: the offer a seller sent, to agree to (S62), then what the tab holds after one, the two contracts as tickets (Turkey online, the
  *   full contract at the office), research interests and the questions before one (canvas
  *   "قرارداد و پرداخت: بدون قرارداد"
@@ -67,6 +68,8 @@ export default function ContractPage() {
   return (
     <PageStack spacing="wide">
       <PageHeader title={t('title')} subtitle={t('subtitle')} />
+      {/* Approved and not started: the version the sales manager approved, to read and agree to. */}
+      {lock === 'pending' && ON_SERVER.offerAgreement && <OfferAgreement />}
       {starting ? (
         <>
           <StartHero prepayment={prepayment} contract={data} />
