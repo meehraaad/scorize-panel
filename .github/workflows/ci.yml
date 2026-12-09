@@ -3,7 +3,9 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    # test too: its full, uncached lint catches what a PR's cached lint can miss, and seeds the
+    # ESLint cache PRs read (a PR can only read its own caches and its base branch's).
+    branches: [main, test]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,7 +15,8 @@ permissions:
   contents: read
 
 jobs:
-  # The checks run side by side; `check` passes when all of them do (the name branch rules wait on).
+  # The checks run side by side; `check` passes only when all of them do (the name branch rules
+  # wait on). docs/ci.md explains the jobs and what to keep in mind when changing them.
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -25,7 +28,23 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
-      - run: pnpm lint
+      # ESLint reads types (strictTypeChecked), so a cached file can miss a finding caused by a
+      # change in a file it imports. PRs use the cache for speed; pushes to test and main restore
+      # nothing and lint everything. The key changes with the lockfile, ESLint config and tsconfigs.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'pull_request'
+        with:
+          path: .eslintcache
+          key: eslint-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'tsconfig*.json') }}-${{ github.sha }}
+          restore-keys: eslint-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'tsconfig*.json') }}-
+      # content, not mtime: checkout gives every file a new time.
+      - run: pnpm lint --cache --cache-location .eslintcache --cache-strategy content
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        # Also after a failed lint (ESLint never caches a file with errors), so the fix run is fast.
+        if: always() && hashFiles('.eslintcache') != ''
+        with:
+          path: .eslintcache
+          key: eslint-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.js', 'tsconfig*.json') }}-${{ github.sha }}
       - run: pnpm i18n:check
 
   typecheck:
@@ -40,7 +59,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
 
+  # The tests in 3 parts on 3 runners. vitest gives each file to exactly one part, and every file
+  # already runs in its own worker, so splitting can't change a result. fail-fast off: every part
+  # finishes, so one run shows every failure. Reproduce a part locally: pnpm test --shard=2/3
   test:
+    name: test (${{ matrix.shard }}/3)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,7 +77,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
+      - run: pnpm test --shard=${{ matrix.shard }}/3
 
   build:
     runs-on: ubuntu-latest
@@ -67,10 +94,19 @@ jobs:
           VITE_ENABLE_PWA: 'true'
       - run: pnpm size
 
+  # Runs always and fails unless every needed job succeeded. Without `if: always()` a failed job
+  # makes `check` *skipped*, and GitHub counts a skipped required check as passed.
+  # Every new job goes in `needs`.
   check:
+    if: always()
     needs: [lint, typecheck, test, build]
     runs-on: ubuntu-latest
     steps:
+      - name: Fail unless every check passed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: |
+          echo "::error::Not every check passed: ${{ join(needs.*.result, ', ') }}"
+          exit 1
       - run: echo "All checks passed"
 
   image:

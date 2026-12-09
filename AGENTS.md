@@ -124,4 +124,9 @@ versions V6/V7 for the applicant panel.
 `pnpm typecheck` on your side, then push. CI runs the rest, so don't wait for it or re-run it locally.
 Put several small asks in one PR rather than one PR each.
 
+**CI** (docs/ci.md): the tests run in 3 parts (`test (n/3)`; reproduce one with
+`pnpm test --shard=n/3`), and `check` is the one gate: a new job goes in its `needs`. A PR's lint
+is cached; the full lint runs after a merge on `test`, so fix a red `test` lint at once. Quick
+check before pushing: `pnpm vitest run --changed origin/test`.
+
 - **Popups:** every modal `<dialog>` opens through `components/ui/useModal` (`Dialog`, `Sheet`, `StageDialog`, the date pickers, `CallRequest`, the agenda popup, the «بیشتر» sheet; `PanelSwitcher` is its own). The dim layer and the page's scroll lock are one CSS rule in `styles/index.css` (`::backdrop` loses custom properties on older iOS Safari, so never use `backdrop:bg-black/40`). The finance «اتصال گوشی و پیامک» popup (`features/finance/components/shortcutGuide/`: `SmsSetupDialog`, `SetupSamples`, `SetupTemplateMaker`) is the guide and the tool in one; opened without an account it asks which first.
