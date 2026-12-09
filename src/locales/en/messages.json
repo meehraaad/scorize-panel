@@ -153,6 +153,63 @@
   "nav": "Messages sections",
   "section": {
     "system": "Automatic messages",
-    "ready": "Ready messages"
+    "ready": "Ready messages",
+    "tasks": "System tasks"
+  },
+  "tasks": {
+    "title": "System tasks",
+    "subtitle": "Every task the site makes on its own for staff or applicants: what triggers it, who gets it, how long they have and whether lateness costs anything.",
+    "label": "System task list",
+    "audience": "For whom",
+    "audiences": {
+      "all": "All",
+      "staff": "Staff tasks",
+      "applicant": "Applicant tasks"
+    },
+    "search": "Search tasks",
+    "searchPlaceholder": "Title, trigger, assignee or ID",
+    "panel": "Panel",
+    "allPanels": "All panels",
+    "penalty": "Penalty",
+    "allPenalties": "All penalties",
+    "penalties": {
+      "none": "None",
+      "conditional": "Conditional",
+      "configured": "Configured",
+      "unverified": "Unverified"
+    },
+    "penaltyChip": "Penalty: {{penalty}}",
+    "export": "Export every task to Excel",
+    "count": "{{n}} rules",
+    "empty": "No task matches this search and these filters.",
+    "open": "Open task {{title}}",
+    "deadlineShort": "Deadline: {{deadline}}",
+    "conditional": "Needs a setting or key",
+    "paid": "Late tasks affect pay today: {{n}} pay rules on the task KPIs are active.",
+    "notPaid": "No pay rule on the task KPIs is active today, so no late task costs money.",
+    "version": "catalog {{version}} · build {{revision}}",
+    "detail": {
+      "trigger": "Trigger",
+      "schedule": "Schedule",
+      "prerequisites": "Prerequisites",
+      "assignee": "Assignee",
+      "deadline": "Deadline and settings",
+      "penalty": "Penalty and its condition",
+      "activation": "Activation",
+      "dedupe": "Not repeated by",
+      "text": "Task text",
+      "notes": "Notes",
+      "sources": "Code that makes it",
+      "callers": "Reached from",
+      "review": "Review status"
+    },
+    "exportDev": "Export every task to Excel, with technical details",
+    "dev": "Technical details",
+    "range": "{{from}}–{{to}} of {{n}} rules",
+    "audiencesShort": {
+      "all": "All",
+      "staff": "Staff",
+      "applicant": "Applicants"
+    }
   }
 }

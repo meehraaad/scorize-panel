@@ -192,6 +192,7 @@ export const PAGES: PageCase[] = [
   ...[
     '/founders/messages',
     '/founders/messages/ready',
+    '/founders/messages/tasks',
     '/founders/access',
     '/founders/access/groups',
     '/founders/access/keys',
