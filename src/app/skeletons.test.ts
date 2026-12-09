@@ -15,13 +15,21 @@ function unnamed(list: RouteObject[], parent = '', named = false): string[] {
 }
 
 // Panel pages (everything inside PanelLayout) show their own shape while loading, never a spinner
-// (docs/performance.md, "Loading states"). Login, /start, /choose and the dev gallery are outside.
-const OUTSIDE = new Set(['login', 'start', 'choose', 'dev/components']);
+// (docs/performance.md, "Loading states"). Login (with the public invoice beside it), /start,
+// /choose, the finder alone (no panel menus) and the dev gallery are outside.
+const OUTSIDE = new Set(['login', 'start', 'choose', 'finder', 'dev/components']);
 const isOutside = (route: RouteObject): boolean =>
   OUTSIDE.has(route.path ?? '') || Boolean(route.children?.some(isOutside));
 
+// Every route sits under one workspace layout, whose children include login: check its children,
+// or the whole tree counts as outside and nothing is checked.
+const topLevel = routes.flatMap((route) => route.children ?? [route]);
+
 describe('loading states', () => {
   it('every panel page names its skeleton (lazyPage(…, { skeleton }))', () => {
-    expect(unnamed(routes.filter((route) => !isOutside(route)))).toEqual([]);
+    const inside = topLevel.filter((route) => !isOutside(route));
+    // Not an empty check: the panels' pages are really in it.
+    expect(inside.length).toBeGreaterThan(5);
+    expect(unnamed(inside)).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@ spinner or a blank screen. Five rules get there; each is enforced by a test or a
 
 | Rule                                          | Where                                       | Enforced by                   |
 | --------------------------------------------- | ------------------------------------------- | ----------------------------- |
-| Page data loads with the page's code          | `lazyPage(…, { data })`                     | `src/app/pageData.test.tsx`   |
+| Page data loads with the page's code          | `lazyPage(…, { data })`                     | `src/app/pageData/`           |
 | Every page has a loading shape                | `lazyPage(…, { skeleton })`, `PageSkeleton` | `src/app/skeletons.test.ts`   |
 | The next page starts loading before the click | `src/lib/router/preload.ts`                 | `src/app/preload.test.tsx`    |
 | Answers are reused, not refetched             | `src/lib/api/queryClient.ts`, `persist.ts`  | `src/lib/api/persist.test.ts` |
@@ -48,9 +48,27 @@ Each route declares what its page shows first (`src/lib/router/lazyPage.ts`):
 - Loaders never `await` data: navigation is not held up. A failure surfaces when the page reads
   the query, inside the page's error boundary.
 
-**The guard**: `pageData.test.tsx` opens every panel page against the fake Django and fails when a
-query is first loaded after the route has loaded, which is exactly a waterfall. **A new page goes
-into its `PAGES` list.**
+**The guard** (`src/app/pageData/`) opens every panel page against the fake Django and fails when a
+query is first loaded after the route has loaded, which is exactly a waterfall.
+
+- **A new page goes into `PAGES` in `pages.ts`**, the one list of pages. Never write page tests in
+  a part file.
+- The pages are opened by `part1.test.ts` … `part3.test.ts`, each taking every third page of
+  `PAGES` (`partOf`), so they run side by side. A new page lands in a part by itself.
+- `coverage.test.ts` fails when:
+  - a page route has no page in `PAGES`, so a new route without a check fails
+  - a page is opened by no part or by two
+  - the part files don't match `PARTS`
+- To run in more parts, raise `PARTS` and add `partN.test.ts` (two lines, like the others). The
+  guard fails until both match.
+- `UNCHECKED` in `coverage.test.ts` lists routes with no page, each with why:
+  - a page that only redirects
+  - a waterfall still to fix: `/executive/board`, `/hr/board` and `/finance/close/:month` start
+    their data after rendering (found when the guard was added)
+
+  Fixing one means its route data gains those queries; then move the page into `PAGES` and drop
+  its line. Never add a new page to `UNCHECKED` to make it pass: give its route the data instead.
+  The list only shrinks: a route there that gains a page fails until its line is removed.
 
 ## 2. Loading states: the page's shape, never a spinner
 

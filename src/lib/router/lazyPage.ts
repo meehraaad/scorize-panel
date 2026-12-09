@@ -84,7 +84,7 @@ export function usePageSkeleton(): SkeletonKind {
  * A lazily loaded page: each page is its own chunk, so a phone only downloads the code for the
  * page it opens. Its code, its dictionary namespaces and its data (`data`) all load at once, as
  * soon as the route matches, so opening a page costs one round trip, never a chain of them
- * (docs/performance.md). `pageData.test.tsx` fails when a page fetches something its route did not.
+ * (docs/performance.md). `src/app/pageData/` fails when a page fetches something its route did not.
  */
 export function lazyPage(
   load: () => Promise<{ default: ComponentType }>,
