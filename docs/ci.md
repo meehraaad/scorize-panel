@@ -8,7 +8,7 @@ Branch protection waits on two names only: `check` (this workflow) and `branch-r
 | --------------------------- | ---------------------------------------------------------- | ---------- |
 | `lint`                      | `format:check`, ESLint (cached on PRs), `i18n:check`       | ~1–3 min   |
 | `typecheck`                 | `pnpm typecheck`                                           | ~1.5 min   |
-| `test (1/3)` … `test (3/3)` | `pnpm test --shard=n/3`: a third of the test files each    | ~2.5–3 min |
+| `test (1/3)` … `test (3/3)` | `pnpm test --shard=n/3`: a third of the test files each    | ~2–3.5 min |
 | `build`                     | `pnpm build`, then `pnpm size`                             | ~1.5 min   |
 | `check`                     | fails unless every job above succeeded                     | seconds    |
 | `image`                     | pushes to `main` only: the `ghcr.io/…/scorize-panel` image | —          |
@@ -33,6 +33,10 @@ Branch protection waits on two names only: `check` (this workflow) and `branch-r
   so splitting changes no result. `fail-fast` is off: every part finishes, so one run shows every
   failure.
 - Reproduce a failing part locally: `pnpm test --shard=2/3` (the job's name says which part).
+- Some tests are flaky on CI's slower runners (they pass locally and on a re-run):
+  `SettingsArea`, `preload`, `onServer`, `i18n`, `SalesReport`, the supervisor `Manager` test.
+  Re-run only the failed part (`gh run rerun <id> --failed`) before hunting a bug, and fix the
+  flake when you can; don't add retries to hide it.
 - The parts are split by file count, not by time. If one part gets clearly slower than the
   others, or every part passes ~3 min, raise the count: the matrix list and the `/3` together.
 - Before pushing, a quick run of only the tests your change touches:
