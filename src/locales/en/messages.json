@@ -162,8 +162,9 @@
     "label": "System task list",
     "audience": "For whom",
     "audiences": {
+      "all": "All",
       "staff": "Staff tasks",
-      "applicant": "Applicant to-dos"
+      "applicant": "Applicant tasks"
     },
     "search": "Search tasks",
     "searchPlaceholder": "Title, trigger, assignee or ID",
@@ -179,7 +180,6 @@
     },
     "penaltyChip": "Penalty: {{penalty}}",
     "export": "Export every task to Excel",
-    "exportHint": "An Excel file of every rule, whatever the filters here, with your review columns",
     "count": "{{n}} rules",
     "empty": "No task matches this search and these filters.",
     "open": "Open task {{title}}",
@@ -202,6 +202,14 @@
       "sources": "Code that makes it",
       "callers": "Reached from",
       "review": "Review status"
+    },
+    "exportDev": "Export every task to Excel, with technical details",
+    "dev": "Technical details",
+    "range": "{{from}}–{{to}} of {{n}} rules",
+    "audiencesShort": {
+      "all": "All",
+      "staff": "Staff",
+      "applicant": "Applicants"
     }
   }
 }

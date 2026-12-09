@@ -3,7 +3,7 @@ import type { SystemTasks } from '@/features/messages/api';
 /** Real rows from Django's `apply/task_catalog.py` (a few of each audience), as `/api/messages/v1/tasks/` sends them. */
 export const SYSTEM_TASKS: SystemTasks = {
   revision: '2e84c042',
-  version: '700acb849ca8',
+  version: '6d2c64fd2b82',
   pay_links: {
     kpis: [],
     rules: [],
@@ -430,7 +430,7 @@ export const SYSTEM_TASKS: SystemTasks = {
       assignee: 'پرداخت‌کننده.',
       deadline: 'ندارد',
       penalty: 'none',
-      penalty_note: 'کار متقاضی است؛ به شاخص یا حقوق کارکنان وصل نیست.',
+      penalty_note: 'تسک متقاضی است؛ به شاخص یا حقوق کارکنان وصل نیست.',
       sources: [
         {
           name: 'activity.signals.declined_receipt_activity',
@@ -462,7 +462,7 @@ export const SYSTEM_TASKS: SystemTasks = {
       assignee: 'رزروکننده.',
       deadline: '۷ روز بعد از پایان جلسه',
       penalty: 'none',
-      penalty_note: 'کار متقاضی است؛ به شاخص یا حقوق کارکنان وصل نیست.',
+      penalty_note: 'تسک متقاضی است؛ به شاخص یا حقوق کارکنان وصل نیست.',
       sources: [
         {
           name: 'activity.asks.session_survey',

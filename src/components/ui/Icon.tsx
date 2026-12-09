@@ -328,6 +328,7 @@ const PATHS = {
       <path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" />
     </>
   ),
+  pulse: <path d="M3 12h4l3-7 4 14 3-7h4" />,
   trendUp: (
     <>
       <path d="M3 17l6-6 4 4 8-8" />

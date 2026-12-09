@@ -76,7 +76,7 @@ const NAVIGATION: NavItem[] = [
           to: 'site-health',
           label: 'panels.founders.nav.siteHealth',
           tab: 'panels.founders.tabs.siteHealth',
-          icon: 'chart',
+          icon: 'pulse',
           permission: FOUNDERS_PERMISSION,
         } satisfies NavItem,
       ]

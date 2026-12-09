@@ -251,5 +251,9 @@ export const systemTasksQuery = queryOptions({
   queryFn: ({ signal }) => api<SystemTasks>(`${MESSAGES_API}/tasks/`, { signal }),
 });
 
-/** The full inventory as an Excel workbook (every rule, whatever the filters). */
-export const systemTasksExportHref = `${API_BASE}${MESSAGES_API}/tasks/export/`;
+/**
+ * The full inventory as an Excel workbook (every rule, whatever the filters); `dev`: with the
+ * developers' columns (ids, settings, keys, code references), as the page's switch shows them.
+ */
+export const systemTasksExportHref = (dev: boolean) =>
+  `${API_BASE}${MESSAGES_API}/tasks/export/${dev ? '?dev=1' : ''}`;

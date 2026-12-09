@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
+import { SYSTEM_TASKS } from '@/mocks/systemTasks';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 
@@ -15,30 +16,44 @@ const loginAs = (id: number) => {
 
 const list = () => screen.getByRole('region', { name: 'فهرست تسک‌های سیستمی' });
 
+async function open() {
+  loginAs(AMIR);
+  renderApp('/founders/messages/tasks');
+  await screen.findByRole('heading', { name: 'تسک‌های سیستمی', level: 1 });
+}
+
 describe('system tasks in messages', () => {
   beforeEach(async () => {
     localStorage.clear();
     await i18n.changeLanguage('fa');
   });
 
-  it('lists the automatic tasks by panel, filters them and opens one', async () => {
+  it('lists both kinds of task, each its own list by panel, and filters them', async () => {
     const user = userEvent.setup();
-    loginAs(AMIR);
-    renderApp('/founders/messages/tasks');
-    expect(
-      await screen.findByRole('heading', { name: 'تسک‌های سیستمی', level: 1 }),
-    ).toBeInTheDocument();
+    await open();
     expect(screen.getByRole('link', { name: 'تسک‌های سیستمی' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(within(list()).getByRole('heading', { name: 'فروش', level: 2 })).toBeInTheDocument();
-    expect(within(list()).getByText('۷ قاعده')).toBeInTheDocument();
+    // «همه»: the staff tasks and the applicant's, never merged into one list
+    expect(
+      within(list()).getByRole('heading', { name: 'تسک‌های کارکنان', level: 2 }),
+    ).toBeVisible();
+    expect(within(list()).getByRole('heading', { name: 'تسک‌های متقاضی', level: 2 })).toBeVisible();
+    expect(within(list()).getByRole('heading', { name: 'فروش', level: 3 })).toBeInTheDocument();
+    expect(within(list()).getByText('۹ قاعده')).toBeInTheDocument();
     const receipt = within(list()).getByRole('button', {
       name: 'باز کردن تسک بررسی رسید کارت‌به‌کارت (فروشنده‌ی مسئول)',
     });
     expect(within(receipt).getByText('مهلت: ۳ ساعت بعد از بارگذاری رسید')).toBeInTheDocument();
     expect(within(receipt).getByText('جریمه: مشروط')).toBeInTheDocument();
+
+    // One audience: the switch sits in the list's card, as another filter
+    const audience = within(list()).getByRole('group', { name: 'برای چه کسی' });
+    await user.click(within(audience).getByRole('button', { name: /تسک‌های متقاضی/ }));
+    expect(within(list()).getByText('۲ قاعده')).toBeInTheDocument();
+    expect(within(list()).getAllByText('جریمه: ندارد')).toHaveLength(2);
+    await user.click(within(audience).getByRole('button', { name: /تسک‌های کارکنان/ }));
 
     // The penalty filter, then the panel filter
     await user.selectOptions(screen.getByRole('combobox', { name: 'جریمه' }), 'none');
@@ -52,42 +67,64 @@ describe('system tasks in messages', () => {
     expect(
       within(list()).getByRole('button', { name: 'باز کردن تسک کار مرحله‌ی بورد محتوا' }),
     ).toBeInTheDocument();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'پنل' }), '');
+  });
 
-    // Search by the rule's id
+  it('opens a rule, with the technical details only when they are on', async () => {
+    const user = userEvent.setup();
+    await open();
     await user.type(screen.getByRole('searchbox', { name: 'جست‌وجو در تسک‌ها' }), 'FOLLOWUP');
     expect(within(list()).getByText('۱ قاعده')).toBeInTheDocument();
-    await user.click(
-      within(list()).getByRole('button', { name: 'باز کردن تسک تماس دوباره بعد از تماس بی‌پاسخ' }),
-    );
-    const dialog = await screen.findByRole('dialog', { name: 'تماس دوباره بعد از تماس بی‌پاسخ' });
+    const row = () =>
+      within(list()).getByRole('button', { name: 'باز کردن تسک تماس دوباره بعد از تماس بی‌پاسخ' });
+    await user.click(row());
+    let dialog = await screen.findByRole('dialog', { name: 'تماس دوباره بعد از تماس بی‌پاسخ' });
     expect(within(dialog).getByText('فردا ساعت ۲۳:۵۹')).toBeInTheDocument();
-    expect(within(dialog).getByText(/هر ساعت، دقیقه‌ی ۱۷/)).toBeInTheDocument();
-    expect(
-      within(dialog).getAllByText(/^apply\/followups\.py:\d+$/, { selector: 'code' }),
-    ).toHaveLength(2);
-    expect(within(dialog).getByText('apply.followups.unanswered_calls')).toBeInTheDocument();
+    expect(within(dialog).getByText('هر ساعت، دقیقه‌ی ۱۷')).toBeInTheDocument();
     expect(within(dialog).getByText('جریمه: مشروط')).toBeInTheDocument();
-  });
+    expect(within(dialog).queryByText('FOLLOWUP-NO-ANSWER')).toBeNull();
+    expect(within(dialog).queryByText('apply.followups.unanswered_calls')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'بستن' }));
 
-  it('shows the applicant to-dos on their own tab', async () => {
-    const user = userEvent.setup();
-    loginAs(AMIR);
-    renderApp('/founders/messages/tasks');
-    await screen.findByRole('heading', { name: 'تسک‌های سیستمی', level: 1 });
-    await user.click(screen.getByRole('button', { name: /کارهای متقاضی/ }));
-    expect(
-      within(list()).getByRole('button', { name: 'باز کردن تسک نظرسنجی جلسه‌ی مشاوره' }),
-    ).toBeInTheDocument();
-    expect(within(list()).getAllByText('جریمه: ندارد')).toHaveLength(2);
-  });
-
-  it('downloads the whole inventory as Excel', async () => {
-    loginAs(AMIR);
-    renderApp('/founders/messages/tasks');
-    const link = await screen.findByRole('link', { name: 'خروجی اکسل همه‌ی تسک‌ها' });
+    const link = screen.getByRole('link', { name: 'خروجی اکسل همه‌ی تسک‌ها' });
     expect(link).toHaveAttribute('href', '/api/messages/v1/tasks/export/');
     expect(link).toHaveAttribute('download');
+
+    await user.click(screen.getByRole('switch', { name: 'اطلاعات فنی' }));
+    expect(
+      screen.getByRole('link', { name: 'خروجی اکسل همه‌ی تسک‌ها با اطلاعات فنی' }),
+    ).toHaveAttribute('href', '/api/messages/v1/tasks/export/?dev=1');
+    await user.click(row());
+    dialog = await screen.findByRole('dialog', { name: 'تماس دوباره بعد از تماس بی‌پاسخ' });
+    expect(within(dialog).getByText('FOLLOWUP-NO-ANSWER')).toBeInTheDocument();
+    expect(within(dialog).getByText('apply.followups.unanswered_calls')).toBeInTheDocument();
+    expect(within(dialog).getAllByText(/^apply\/followups\.py:\d+$/)).toHaveLength(2);
+    expect(within(dialog).getByText('apply.followups.LOOKBACK')).toBeInTheDocument();
+  });
+
+  it('pages a long list', async () => {
+    const rule = SYSTEM_TASKS.staff[0];
+    if (!rule) throw new Error('no mock rule');
+    const many = Array.from({ length: 20 }, (_, index) => ({
+      ...rule,
+      id: `RULE-${String(index + 1)}`,
+      title: `قاعده‌ی ${String(index + 1)}`,
+    }));
+    server.use(
+      http.get('/api/messages/v1/tasks/', () =>
+        HttpResponse.json({ ...SYSTEM_TASKS, staff: many, applicant: [] }),
+      ),
+    );
+    const user = userEvent.setup();
+    await open();
+    expect(within(list()).getByText('۱ تا ۱۵ از ۲۰ قاعده')).toBeInTheDocument();
+    expect(within(list()).getByRole('button', { name: 'باز کردن تسک قاعده‌ی 15' })).toBeVisible();
+    expect(within(list()).queryByRole('button', { name: 'باز کردن تسک قاعده‌ی 16' })).toBeNull();
+    await user.click(within(list()).getByRole('button', { name: 'بعدی' }));
+    expect(within(list()).getByText('۱۶ تا ۲۰ از ۲۰ قاعده')).toBeInTheDocument();
+    expect(within(list()).getByRole('button', { name: 'باز کردن تسک قاعده‌ی 16' })).toBeVisible();
+    // A new filter starts from the first page
+    await user.type(screen.getByRole('searchbox', { name: 'جست‌وجو در تسک‌ها' }), 'قاعده');
+    expect(within(list()).getByText('۱ تا ۱۵ از ۲۰ قاعده')).toBeInTheDocument();
   });
 
   it('shows the section error when the list fails, and keeps the menus', async () => {
