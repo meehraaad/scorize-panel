@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { api } from '@/lib/api/client';
+import { API_BASE, api } from '@/lib/api/client';
 
 /**
  * Management > messages: every message the site sends on its own (when, to whom, through what, its
@@ -172,3 +172,84 @@ export const readyHistoryQuery = (id: number) =>
   });
 
 export type ReadyInput = Pick<ReadyMessage, 'kind' | 'title' | 'text' | 'is_active'>;
+
+// System tasks
+
+/**
+ * Every task the site makes on its own, read-only (Django `apply/task_catalog.py`): the staff tasks
+ * and the applicant's to-dos, with their trigger, assignee, deadline (from the code's constants),
+ * penalty and the code that makes them. The Excel file holds the same rows.
+ */
+export const TASK_PENALTIES = ['none', 'conditional', 'configured', 'unverified'] as const;
+export type TaskPenalty = (typeof TASK_PENALTIES)[number];
+export const TASK_AUDIENCES = ['staff', 'applicant'] as const;
+export type TaskAudience = (typeof TASK_AUDIENCES)[number];
+export type TaskKind = 'event' | 'recurring' | 'staff_action';
+
+/** A function in Django's code and where it is (`path:line`, as the code is now). */
+export interface CodeRef {
+  name: string;
+  ref: string;
+}
+
+export interface TaskRule {
+  /** Stable: `FIN-RECEIPT-HANDLER`. */
+  id: string;
+  audience: TaskAudience;
+  /** The part of the business, in Persian. */
+  area: string;
+  /** The panel the task lands in; `all`: no panel (every panel lists it); `applicant`. */
+  panel: string;
+  panel_label: string;
+  title: string;
+  kind: TaskKind;
+  kind_label: string;
+  trigger: string;
+  prerequisites: string;
+  /** When a recurring rule runs, in words. */
+  schedule: string;
+  /** Its celery beat entry and task, as code: `automatic-followups → apply.tasks.…`. */
+  schedule_entry: string;
+  assignee: string;
+  deadline: string;
+  /** The constants and settings the deadline reads, with their value now (`HANDLER_HOURS`, ۳). */
+  deadline_settings: { name: string; value: string }[];
+  penalty: TaskPenalty;
+  penalty_label: string;
+  penalty_note: string;
+  /** An env flag or admin setting it needs; '' when none. */
+  activation: string;
+  dedupe: string;
+  text: string;
+  notes: string;
+  review: string;
+  sources: CodeRef[];
+  callers: CodeRef[];
+}
+
+export interface SystemTasks {
+  /** The deployed build, or the checkout's commit; '' when unknown. */
+  revision: string;
+  /** Changes with every rule, value or code position. */
+  version: string;
+  /** Whether a task's lateness costs money today: KPIs on the task metrics and the pay rules on them. */
+  pay_links: {
+    kpis: { id: number; name: string; metric: string; trial: boolean }[];
+    rules: { id: number; name: string; effect: string; basis: string }[];
+    score_rules: number;
+    wired: boolean;
+  };
+  panels: { id: string; label: string }[];
+  penalties: { id: TaskPenalty; label: string }[];
+  kinds: { id: TaskKind; label: string }[];
+  staff: TaskRule[];
+  applicant: TaskRule[];
+}
+
+export const systemTasksQuery = queryOptions({
+  queryKey: [...MESSAGES_KEY, 'tasks'],
+  queryFn: ({ signal }) => api<SystemTasks>(`${MESSAGES_API}/tasks/`, { signal }),
+});
+
+/** The full inventory as an Excel workbook (every rule, whatever the filters). */
+export const systemTasksExportHref = `${API_BASE}${MESSAGES_API}/tasks/export/`;

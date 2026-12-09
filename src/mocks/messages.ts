@@ -8,6 +8,7 @@ import type {
 import type { OwnReadyMessage } from '@/features/sales/api/readyMessages';
 import { unknownVariables } from '@/lib/messageVariables';
 import { forbidden, notFound, storage } from './session';
+import { SYSTEM_TASKS } from './systemTasks';
 
 /**
  * Fake messages section (scorize-revolution `api/messages/v1/`): a few automatic messages (one of
@@ -230,6 +231,17 @@ function change(title: string, text: string, is_active: boolean): Change {
 }
 
 export const messagesHandlers = [
+  http.get(`${API}/tasks/`, () => (allowed() ? HttpResponse.json(SYSTEM_TASKS) : forbidden())),
+  http.get(`${API}/tasks/export/`, () =>
+    allowed()
+      ? new HttpResponse(new Uint8Array([0x50, 0x4b, 0x03, 0x04]), {
+          headers: {
+            'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition': `attachment; filename="system-tasks-${SYSTEM_TASKS.version}.xlsx"`,
+          },
+        })
+      : forbidden(),
+  ),
   http.get(`${API}/system/`, () => {
     if (!allowed()) return forbidden();
     return HttpResponse.json({

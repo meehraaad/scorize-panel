@@ -9,11 +9,12 @@ import { MESSAGES_PATH, READY_PERMISSION, SYSTEM_PERMISSION } from './api';
 const SECTIONS = [
   { id: 'system', to: '', permission: SYSTEM_PERMISSION },
   { id: 'ready', to: 'ready', permission: READY_PERMISSION },
+  { id: 'tasks', to: 'tasks', permission: SYSTEM_PERMISSION },
 ] as const;
 
 /**
- * Management > messages: the automatic messages and the ready ones, a sub-tab each for the
- * holders of its key (one key: no tabs).
+ * Management > messages: the automatic messages, the ready ones and the system tasks (read with the
+ * automatic messages' key), a sub-tab each for the holders of its key (one tab: none).
  */
 export default function MessagesLayout() {
   const { t } = useTranslation('messages');

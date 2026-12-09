@@ -16,6 +16,7 @@ import {
   readyMessagesQuery,
   readyVariablesQuery,
   systemMessagesQuery,
+  systemTasksQuery,
 } from '@/features/messages/api';
 import { siteHealthQuery } from '@/features/site-health/api';
 import { ON_SERVER } from '@/lib/applicant/onServer';
@@ -201,6 +202,14 @@ export const foundersPanel: PanelDefinition = {
                 ...lazyPage(() => import('@/features/messages/ReadyMessagesPage'), [], {
                   guard: messagesKey(READY_PERMISSION),
                   data: () => [readyMessagesQuery(FIRST_READY_KIND), readyVariablesQuery],
+                  skeleton: 'list',
+                }),
+              },
+              {
+                path: 'tasks',
+                ...lazyPage(() => import('@/features/messages/SystemTasksPage'), [], {
+                  guard: messagesKey(SYSTEM_PERMISSION),
+                  data: () => [systemTasksQuery],
                   skeleton: 'list',
                 }),
               },
