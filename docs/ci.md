@@ -33,10 +33,9 @@ Branch protection waits on two names only: `check` (this workflow) and `branch-r
   so splitting changes no result. `fail-fast` is off: every part finishes, so one run shows every
   failure.
 - Reproduce a failing part locally: `pnpm test --shard=2/6` (the job's name says which part).
-- Some tests are flaky on CI's slower runners (they pass locally and on a re-run):
-  `SettingsArea`, `preload`, `onServer`, `i18n`, `SalesReport`, the supervisor `Manager` test.
-  Re-run only the failed part (`gh run rerun <id> --failed`) before hunting a bug, and fix the
-  flake when you can; don't add retries to hide it.
+- A test that fails on CI and passes when its part is re-run (`gh run rerun <id> --failed`) is
+  flaky: reproduce it under load and fix its cause in the same PR or the next one, never with a
+  retry or a longer timeout. How, and the races found so far: docs/testing.md.
 - The parts are split by file count, not by time. A part can't finish faster than its slowest
   file, so more parts only help while no single file is slower than a part. Measure first (per
   file: `pnpm vitest run --reporter=json --outputFile=<file>`):
