@@ -29,7 +29,8 @@ versions V6/V7 for the applicant panel.
   Every page is lazy (`lazyPage`). Layers are enforced by ESLint (see docs/architecture.md).
 - **Fast pages** (docs/performance.md). Each route lists every query its page reads on first render
   and names its loading shape: `lazyPage(load, namespaces, { data, skeleton })`. Add each new page
-  to `src/app/pageData.test.tsx`. No spinners: loading shows `PageSkeleton` / `SkeletonRows`.
+  to `PAGES` in `src/app/pageData/pages.ts` (never to a part file; `coverage.test.ts` fails a route
+  without one). No spinners: loading shows `PageSkeleton` / `SkeletonRows`.
 - **API calls** go through `api()` in `src/lib/api/client.ts` and React Query, straight to Django's
   endpoints (table in docs/backend-integration.md; schema at `/api/schema/`): the app has no mock
   mode and no sample data. `src/mocks/` is the fake Django the **tests** run against: mirror each
@@ -124,8 +125,8 @@ versions V6/V7 for the applicant panel.
 `pnpm typecheck` on your side, then push. CI runs the rest, so don't wait for it or re-run it locally.
 Put several small asks in one PR rather than one PR each.
 
-**CI** (docs/ci.md): the tests run in 3 parts (`test (n/3)`; reproduce one with
-`pnpm test --shard=n/3`), and `check` is the one gate: a new job goes in its `needs`. A PR's lint
+**CI** (docs/ci.md): the tests run in 6 parts (`test (n/6)`; reproduce one with
+`pnpm test --shard=n/6`), and `check` is the one gate: a new job goes in its `needs`. A PR's lint
 is cached; the full lint runs after a merge on `test`, so fix a red `test` lint at once. Quick
 check before pushing: `pnpm vitest run --changed origin/test`.
 

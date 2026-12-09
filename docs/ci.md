@@ -8,7 +8,7 @@ Branch protection waits on two names only: `check` (this workflow) and `branch-r
 | --------------------------- | ---------------------------------------------------------- | ---------- |
 | `lint`                      | `format:check`, ESLint (cached on PRs), `i18n:check`       | ~1–3 min   |
 | `typecheck`                 | `pnpm typecheck`                                           | ~1.5 min   |
-| `test (1/3)` … `test (3/3)` | `pnpm test --shard=n/3`: a third of the test files each    | ~2–3.5 min |
+| `test (1/6)` … `test (6/6)` | `pnpm test --shard=n/6`: a sixth of the test files each    | ~1.5–2 min |
 | `build`                     | `pnpm build`, then `pnpm size`                             | ~1.5 min   |
 | `check`                     | fails unless every job above succeeded                     | seconds    |
 | `image`                     | pushes to `main` only: the `ghcr.io/…/scorize-panel` image | —          |
@@ -25,20 +25,28 @@ Branch protection waits on two names only: `check` (this workflow) and `branch-r
 - Don't give a needed job an `if` that can skip it on a PR: the gate treats a skipped job as a
   failure. Put such a job outside `check.needs` on purpose, and say so in a comment.
 - Branch protection requires the name `check`. Renaming it, or requiring a matrix job like
-  `test (1/3)` by name instead, needs a change in the repo's settings too.
+  `test (1/6)` by name instead, needs a change in the repo's settings too.
 
 ## Tests in parts
 
 - vitest gives each test file to exactly one part, and each file already runs in its own worker,
   so splitting changes no result. `fail-fast` is off: every part finishes, so one run shows every
   failure.
-- Reproduce a failing part locally: `pnpm test --shard=2/3` (the job's name says which part).
+- Reproduce a failing part locally: `pnpm test --shard=2/6` (the job's name says which part).
 - Some tests are flaky on CI's slower runners (they pass locally and on a re-run):
   `SettingsArea`, `preload`, `onServer`, `i18n`, `SalesReport`, the supervisor `Manager` test.
   Re-run only the failed part (`gh run rerun <id> --failed`) before hunting a bug, and fix the
   flake when you can; don't add retries to hide it.
-- The parts are split by file count, not by time. If one part gets clearly slower than the
-  others, or every part passes ~3 min, raise the count: the matrix list and the `/3` together.
+- The parts are split by file count, not by time. A part can't finish faster than its slowest
+  file, so more parts only help while no single file is slower than a part. Measure first (per
+  file: `pnpm vitest run --reporter=json --outputFile=<file>`):
+  - if one file is the floor, split that file;
+  - if every part is clearly slower than build and typecheck (~1.5 min), raise the count: the
+    matrix list and the `/6` together.
+- The page-data check was the floor (171 pages in one file, ~63 s, mostly its 300 ms quiet wait
+  per page), so it runs as `src/app/pageData/part1…3.test.ts` over one list of pages
+  (docs/performance.md, "The guard"). Its parts are even by design, about 21 s each locally. The
+  slowest files now are `SalesReport` (~26 s) and `CustomerTabs` (~23 s).
 - Before pushing, a quick run of only the tests your change touches:
   `pnpm vitest run --changed origin/test`. The full suite locally takes ~2 min on a 12-core laptop.
 
