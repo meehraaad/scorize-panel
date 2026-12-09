@@ -179,24 +179,24 @@ function ActivityItem({ activity }: { activity: Activity }) {
         <div className="flex flex-wrap gap-1">
           <TextButton
             disabled={busy}
-            onClick={() =>
-              snooze.mutate(activity.id, {
-                onSuccess: () => toast.success(t('snoozed')),
-                onError: () => toast.error(t('error')),
-              })
-            }
+            onClick={() => {
+              void snooze.mutateAsync(activity.id).then(
+                () => toast.success(t('snoozed')),
+                () => toast.error(t('error')),
+              );
+            }}
           >
             {t('later')}
           </TextButton>
           {!activity.required && (
             <TextButton
               disabled={busy}
-              onClick={() =>
-                dismiss.mutate(activity.id, {
-                  onSuccess: () => toast.success(t('dismissed')),
-                  onError: () => toast.error(t('error')),
-                })
-              }
+              onClick={() => {
+                void dismiss.mutateAsync(activity.id).then(
+                  () => toast.success(t('dismissed')),
+                  () => toast.error(t('error')),
+                );
+              }}
             >
               {t('dismiss')}
             </TextButton>
@@ -279,12 +279,11 @@ function InlineAnswer({ activity }: { activity: Activity }) {
       setMissing(true);
       return;
     }
-    respond.mutate(
-      { id: activity.id, response: value },
-      {
-        onSuccess: () => toast.success(t('sent')),
-        onError: () => toast.error(t('error')),
-      },
+    // mutateAsync, not mutate's callbacks: a saved answer leaves the list, this row unmounts, and
+    // React Query skips mutate()'s onSuccess for an unmounted component (the toast was lost).
+    void respond.mutateAsync({ id: activity.id, response: value }).then(
+      () => toast.success(t('sent')),
+      () => toast.error(t('error')),
     );
   };
 
