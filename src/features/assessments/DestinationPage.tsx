@@ -1,6 +1,6 @@
 import type { Fact } from './api';
 import { sameAnswerContent } from './answerEquality';
-import { useSearchParams } from 'react-router';
+import { useSearchParams } from '@/lib/router/searchParams';
 import { DestinationPlan } from './DestinationPlan';
 import { FinancialPanel } from './FinancialPanel';
 import { useEffect, useId, useState } from 'react';

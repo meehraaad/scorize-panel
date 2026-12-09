@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useSearchParams } from '@/lib/router/searchParams';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { Notice } from '@/components/ui/Notice';
 import { IdentifyStep } from './components/IdentifyStep';

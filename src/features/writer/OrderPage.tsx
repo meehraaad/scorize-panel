@@ -1,7 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, useSearchParams } from 'react-router';
+import { useParams } from 'react-router';
+import { useSearchParams } from '@/lib/router/searchParams';
 import { BackLink } from '@/components/ui/BackLink';
 import { PageColumns, PageStack } from '@/components/ui/PageColumns';
 import { getRoles } from '@/lib/auth/roles';

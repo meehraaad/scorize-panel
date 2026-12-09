@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
+import { useSearchParams } from '@/lib/router/searchParams';
 import { PageStack } from '@/components/ui/PageColumns';
 import { NotificationsCard } from '@/features/account/components/NotificationsCard';
 import { TasksPage } from '@/features/tasks/TasksPage';

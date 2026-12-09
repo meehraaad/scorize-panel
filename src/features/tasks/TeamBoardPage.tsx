@@ -1,6 +1,6 @@
 import { Suspense, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useSearchParams } from '@/lib/router/searchParams';
 import { BoardSwitch } from '@/components/board/BoardSwitch';
 import { MyBoardView } from '@/components/board/MyBoard';
 import type { BoardPanel } from '@/lib/boards/api';

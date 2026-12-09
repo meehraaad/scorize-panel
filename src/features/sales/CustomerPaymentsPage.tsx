@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useSearchParams } from '@/lib/router/searchParams';
 import { InvoiceCard } from '@/components/invoice/InvoiceCard';
 import { SellerBar } from '@/components/invoice/SellerBar';
 import { Button } from '@/components/ui/Button';
