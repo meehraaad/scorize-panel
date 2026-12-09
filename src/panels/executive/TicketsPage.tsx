@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useSearchParams } from '@/lib/router/searchParams';
 import { FilterTabs } from '@/components/ui/Filters';
 import InboxPage from '@/features/supervisor/InboxPage';
 import { orderPath } from '@/features/writer/paths';

@@ -23,12 +23,14 @@ describe('preload on intent', () => {
 
     // The board's request has started (it may still be on its way). The link is looked up on each
     // try: the panel frame can re-render while it loads, and a link found earlier can be detached.
+    // Each try moves focus away first: focusing a link that already has focus fires nothing, so a
+    // first focus that came before the listener was attached (slow runners) would never repeat.
     await waitFor(() => {
       const [nav] = screen.getAllByRole('navigation', navigation);
       if (!nav) throw new Error('No panel nav');
-      within(nav)
-        .getByRole('link', { name: i18n.t('panels.sales.nav.board') })
-        .focus();
+      const link = within(nav).getByRole('link', { name: i18n.t('panels.sales.nav.board') });
+      link.blur();
+      link.focus();
       expect(queryClient.getQueryState(boardQuery.queryKey)).toBeDefined();
     });
     // Nothing navigated: the data waits in the cache for the click.

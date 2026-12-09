@@ -5,6 +5,16 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+// react-router's useSearchParams hands a functional update the params of the last render, so two
+// quick updates lose the first: use src/lib/router/searchParams (same API). Listed in every
+// no-restricted-imports block below, since a later block replaces an earlier one's options.
+const ROUTER_SEARCH_PARAMS = {
+  name: 'react-router',
+  importNames: ['useSearchParams'],
+  message:
+    "Use useSearchParams from '@/lib/router/searchParams': it starts each update from the newest address.",
+};
+
 export default tseslint.config(
   { ignores: ['dist', 'dev-dist', 'coverage'] },
   {
@@ -65,6 +75,11 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/router/searchParams.ts'],
+    rules: { 'no-restricted-imports': ['error', { paths: [ROUTER_SEARCH_PARAMS] }] },
+  },
   // The type scale (docs/architecture.md, "Type scale"): named sizes (text-title, text-lead, …), no
   // pixel sizes. Enforced where a screen has moved to it; the rest of the panel moves screen by screen.
   {
@@ -94,11 +109,13 @@ export default tseslint.config(
   // A layer imports only from the layers on its left; tests may import anything.
   {
     files: ['src/lib/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
-    ignores: ['**/*.test.{ts,tsx}'],
+    // searchParams.ts wraps react-router's useSearchParams, so it alone may import it.
+    ignores: ['**/*.test.{ts,tsx}', 'src/lib/router/searchParams.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
+          paths: [ROUTER_SEARCH_PARAMS],
           patterns: [
             {
               group: ['@/features/*', '@/panels/*', '@/app/*'],
@@ -118,6 +135,7 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: [ROUTER_SEARCH_PARAMS],
           patterns: [
             {
               group: ['@/features/*', '@/panels/*', '@/app/*'],
@@ -140,6 +158,7 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: [ROUTER_SEARCH_PARAMS],
           patterns: [
             {
               group: ['@/features/*'],
@@ -162,6 +181,7 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: [ROUTER_SEARCH_PARAMS],
           patterns: [
             { group: ['@/app/*'], message: 'The app assembles panels, not the other way around.' },
           ],

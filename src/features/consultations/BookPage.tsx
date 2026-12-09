@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router';
+import { useSearchParams } from '@/lib/router/searchParams';
 import { useTranslation } from 'react-i18next';
 import { BookingFlow } from '@/components/applicant/booking/BookingFlow';
 import { BackLink } from '@/components/ui/BackLink';

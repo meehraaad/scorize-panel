@@ -32,8 +32,9 @@ pnpm dev                 # → http://localhost:5173/panel/
 | `pnpm test`                 | تست‌ها (Vitest)                                         |
 | `pnpm i18n:check`           | مطمئن می‌شود همه‌ی زبان‌ها همه‌ی کلیدهای فارسی را دارند |
 
-CI (`.github/workflows/ci.yml`) همه‌ی این‌ها را روی هر PR اجرا می‌کند و با هر push روی `main`
-ایمیج `ghcr.io/shamrad/scorize-panel` را می‌سازد.
+CI (`.github/workflows/ci.yml`) همه‌ی این‌ها را روی هر PR و هر push روی `test` و `main` اجرا
+می‌کند (تست‌ها در ۳ بخش موازی) و با هر push روی `main` ایمیج `ghcr.io/shamrad/scorize-panel` را
+می‌سازد. جزئیات و نکته‌ها: `docs/ci.md`.
 
 ## قوانین اصلی
 

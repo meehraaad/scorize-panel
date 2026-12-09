@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { delay, http, HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import i18n from '@/lib/i18n';
 import { monthRange } from '@/lib/calendar';
@@ -757,10 +757,15 @@ describe('sales report', () => {
 
   it('never shows one filter’s title over another’s numbers (F07)', async () => {
     const user = userEvent.setup();
+    // k1's answer waits until the test lets it go, so "while it loads" is a state, not a race.
+    let release = () => {};
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     server.use(
       http.get(REPORT, async ({ request }) => {
         const search = new URL(request.url).searchParams;
-        if (search.get('source')) await delay(400);
+        if (search.get('source')) await answered;
         return HttpResponse.json(salesReportOf(search));
       }),
     );
@@ -770,8 +775,11 @@ describe('sales report', () => {
     await user.click(screen.getByRole('button', { name: /^منبع لید:/ }));
     await user.click(screen.getByRole('option', { name: /کمپین وبینار آلمان/ }));
     // While k1 loads, the last view's numbers are gone (and so is its export link).
-    expect(screen.queryByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText('۶۱ قرارداد از ۱٬۲۴۸ لید')).not.toBeInTheDocument();
+    });
     expect(screen.queryByRole('button', { name: /اکسل/ })).not.toBeInTheDocument();
+    release();
     expect(await screen.findByText('۹ قرارداد از ۱۸۰ لید')).toBeInTheDocument();
   });
 

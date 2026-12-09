@@ -20,3 +20,6 @@ docs/onboarding/
 
 # Playwright
 .playwright-mcp/
+
+# ESLint cache (pnpm lint --cache; CI keeps its own)
+.eslintcache

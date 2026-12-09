@@ -431,7 +431,7 @@ cache, measuring): docs/performance.md.
   their page.
 - Every route declares the data its page shows first and its loading shape
   (`lazyPage(load, namespaces, { data, skeleton })`), so code and data load together and the page's
-  skeleton shows meanwhile; `pageData.test.tsx` and `skeletons.test.ts` enforce both.
+  skeleton shows meanwhile; `src/app/pageData/` and `skeletons.test.ts` enforce both.
 - The panel's Suspense boundary is keyed by pathname so a new page shows its loading state during
   navigation instead of leaving the previous screen visible under the new URL. Search-only changes
   keep form state. Customer and case-file tabs have a separate boundary so their data cannot block customer actions
