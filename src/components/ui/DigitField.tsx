@@ -22,11 +22,7 @@ interface DigitFieldProps extends InputProps {
  * sign a point, and what a paste brings around the digits (spaces, half-spaces, dashes, slashes,
  * thousands separators) left out.
  */
-function cleanDigits(
-  text: string,
-  mode: 'digits' | 'decimal' = 'digits',
-  maxDigits?: number,
-) {
+function cleanDigits(text: string, mode: 'digits' | 'decimal' = 'digits', maxDigits?: number) {
   const latin = toLatinDigits(text).replace(/[٫]/g, '.');
   if (mode === 'digits') {
     const digits = latin.replace(/\D/g, '');
