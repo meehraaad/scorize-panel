@@ -4,6 +4,7 @@ import { queryClient } from '@/lib/api/queryClient';
 import i18n from '@/lib/i18n';
 import { withoutExecutivePanel } from '@/mocks/handlers';
 import { renderApp } from '@/test/renderApp';
+import { settled } from '@/test/settled';
 import '@/test/server';
 import { AMIR, NIMA, partOf, REZA } from './pages';
 
@@ -66,12 +67,7 @@ async function openAndRecord(path: string) {
     });
     unsubscribeRouter();
     // Settled: nothing in flight for a while, so dependent requests have had their chance to start.
-    let quietSince = 0;
-    await waitFor(() => {
-      if (queryClient.isFetching() > 0) quietSince = 0;
-      else quietSince ||= Date.now();
-      expect(quietSince && Date.now() - quietSince).toBeGreaterThanOrEqual(300);
-    });
+    await settled();
     return { fetches, location: router.state.location.pathname + router.state.location.search };
   } finally {
     unsubscribe();

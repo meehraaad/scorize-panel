@@ -14,6 +14,7 @@ import {
   suggestedSchedule,
 } from './plan';
 import { server } from '@/test/server';
+import { settled } from '@/test/settled';
 import { toasts } from '@/test/toasts';
 import { saleWallet } from '@/mocks/salesCustomer';
 
@@ -403,6 +404,9 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const user = userEvent.setup();
     renderApp(ERFAN);
     await screen.findByText('فروش تازه');
+    // The page's own requests are done (on a slow runner some still start after its first text),
+    // so the count below is only what the sale does.
+    await settled();
     // Everything on the page is stale by now: a revalidation would fetch it all again.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.now() + 10 * 60_000);
@@ -810,11 +814,14 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const dialog = await screen.findByRole('dialog', { name: 'پیش‌نمایش قرارداد' });
     expect(within(dialog).getByText('قرارداد استاندارد')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'بستن' }));
+    // Fully closed before the next click, like a person would wait.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     // «بعدی» stays on this step: the missing blank is named and its field focused.
     await user.click(screen.getByRole('button', { name: 'بعدی: پیش‌نمایش و ارسال' }));
+    // Looked up on each try: the field can be redrawn after the check.
+    await waitFor(() => expect(screen.getByLabelText('دانشگاه مقصد')).toHaveFocus());
     const blank = screen.getByLabelText('دانشگاه مقصد');
-    await waitFor(() => expect(blank).toHaveFocus());
     expect(blank).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getAllByText('«دانشگاه مقصد» را پر کنید.').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'ارسال برای تأیید مدیر' })).not.toBeInTheDocument();
