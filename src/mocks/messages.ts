@@ -20,6 +20,13 @@ const SUPERUSER = 6;
 const STAFF = [2, 3, 4, SUPERUSER];
 const now = () => new Date().toISOString();
 const AMIR = { id: SUPERUSER, name: 'امیر عابدی' };
+/** Names of the mock staff (src/mocks/handlers.ts) who may keep messages of their own. */
+const STAFF_NAMES: Record<number, string> = {
+  2: 'مریم کاظمی',
+  3: 'نیما رستمی',
+  4: 'رضا کامرانی',
+  [SUPERUSER]: AMIR.name,
+};
 
 /** Django's user_profile/ready_variables.py */
 const READY_VARIABLES = [
@@ -139,6 +146,8 @@ const ready = (): ReadyMessage[] => [
     is_active: true,
     order: 0,
     updated_at: null,
+    owner: null,
+    created_by: null,
   },
   {
     id: 2,
@@ -148,6 +157,8 @@ const ready = (): ReadyMessage[] => [
     is_active: true,
     order: 0,
     updated_at: null,
+    owner: null,
+    created_by: null,
   },
 ];
 
@@ -165,6 +176,27 @@ export function resetMessagesMocks() {
   readyHistory.clear();
   own.clear();
   nextId = 100;
+}
+
+/** Each seller's own, as management's list shows them (Django `ReadyRowSerializer`): sales only. */
+const personalRows = (): ReadyMessage[] =>
+  [...own.entries()].flatMap(([user, rows]) => {
+    const owner = { id: user, name: STAFF_NAMES[user] ?? String(user) };
+    return rows.map((row, order) => ({
+      ...row,
+      kind: 'sales' as const,
+      is_active: true,
+      order,
+      owner,
+      created_by: owner,
+    }));
+  });
+
+/** For tests: a message `user` made in their settings (`api/sales/v1/ready-messages/`). */
+export function addOwnReadyMessage(user: number, title: string, text = 'سلام {customer}') {
+  const row: OwnReadyMessage = { id: nextId++, title, text, updated_at: now() };
+  own.set(user, [...(own.get(user) ?? []), row]);
+  return row;
 }
 
 const sharedForSellers = () =>
@@ -243,9 +275,16 @@ export const messagesHandlers = [
 
   http.get(`${API}/ready/`, ({ request }) => {
     if (!allowed()) return forbidden();
-    const kind = new URL(request.url).searchParams.get('kind') ?? 'sales';
+    const params = new URL(request.url).searchParams;
+    const kind = params.get('kind') ?? 'sales';
+    const scope = params.get('scope') ?? 'all';
+    if (!['all', 'shared', 'personal'].includes(scope)) return invalid('scope', 'Not a list.');
+    const rows = [
+      ...(scope === 'personal' ? [] : readies),
+      ...(scope === 'shared' ? [] : personalRows()),
+    ];
     return HttpResponse.json(
-      readies.filter((row) => row.kind === kind || (kind !== 'both' && row.kind === 'both')),
+      rows.filter((row) => row.kind === kind || (kind !== 'both' && row.kind === 'both')),
     );
   }),
 
@@ -255,8 +294,18 @@ export const messagesHandlers = [
 
   http.post(`${API}/ready/`, async ({ request }) => {
     if (!allowed()) return forbidden();
-    const body = (await request.json()) as Omit<ReadyMessage, 'id' | 'order' | 'updated_at'>;
-    const row: ReadyMessage = { ...body, id: nextId++, order: readies.length, updated_at: now() };
+    const body = (await request.json()) as Pick<
+      ReadyMessage,
+      'kind' | 'title' | 'text' | 'is_active'
+    >;
+    const row: ReadyMessage = {
+      ...body,
+      id: nextId++,
+      order: readies.length,
+      updated_at: now(),
+      owner: null,
+      created_by: AMIR,
+    };
     readies.push(row);
     readyHistory.set(row.id, [change(row.title, row.text, row.is_active)]);
     return HttpResponse.json(row, { status: 201 });

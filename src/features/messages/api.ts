@@ -144,12 +144,24 @@ export interface ReadyMessage {
   is_active: boolean;
   order: number;
   updated_at: string | null;
+  /**
+   * The colleague whose own message it is (made in their settings, offered to them alone): read
+   * here, changed only by them. null: management's, shared by every seller.
+   */
+  owner: Person | null;
+  /** Who made it; null: made before changes were kept (in the admin). */
+  created_by: Person | null;
 }
 
-export const readyMessagesQuery = (kind: ReadyTab) =>
+/** Whose ready messages a tab lists: everyone's, management's (shared) or colleagues' own. */
+export const READY_SCOPES = ['all', 'shared', 'personal'] as const;
+export type ReadyScope = (typeof READY_SCOPES)[number];
+
+export const readyMessagesQuery = (kind: ReadyTab, scope: ReadyScope = 'all') =>
   queryOptions({
-    queryKey: [...MESSAGES_KEY, 'ready', kind],
-    queryFn: ({ signal }) => api<ReadyMessage[]>(`${MESSAGES_API}/ready/?kind=${kind}`, { signal }),
+    queryKey: [...MESSAGES_KEY, 'ready', kind, scope],
+    queryFn: ({ signal }) =>
+      api<ReadyMessage[]>(`${MESSAGES_API}/ready/?kind=${kind}&scope=${scope}`, { signal }),
   });
 
 export const readyHistoryQuery = (id: number) =>

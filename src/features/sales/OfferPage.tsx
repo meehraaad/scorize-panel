@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { SelectField, TextAreaField } from '@/components/ui/Choices';
 import { Dialog } from '@/components/ui/Dialog';
 import { DatePicker } from '@/components/ui/DatePicker';
+import { DigitField } from '@/components/ui/DigitField';
 import { Notice } from '@/components/ui/Notice';
 import { PageColumns, PageStack } from '@/components/ui/PageColumns';
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -17,6 +18,10 @@ import { TagList } from '@/components/ui/Tags';
 import { TextField } from '@/components/ui/TextField';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { useDisplayName } from '@/lib/i18n/useDisplayName';
+import { ApiError } from '@/lib/api/client';
+import { toCalendar, parseValue } from '@/lib/calendar';
+import { isNationalIdName, normalizeNationalCode } from '@/lib/identity';
+import { toLatinDigits } from '@/lib/text';
 import {
   customerQuery,
   offerQuery,
@@ -29,6 +34,7 @@ import {
   type OfferAction,
   type OfferData,
   type ListedServices,
+  type ContractVariable,
   type OfferOptions,
 } from './api';
 import { clausesComplete, offerText } from './clauses';
@@ -39,7 +45,13 @@ import type { ContractDocument } from './api';
 import { ScheduleEditor } from './components/ScheduleEditor';
 import { useSalesFormat } from './format';
 import { customerPath } from './paths';
-import { scheduleComplete, scheduleTotal, suggestedSchedule } from './plan';
+import {
+  rebalance,
+  scheduleComplete,
+  scheduleProblem,
+  scheduleTotal,
+  suggestedSchedule,
+} from './plan';
 import { toast } from '@/lib/toast';
 
 const FLOW = ['draft', 'manager', 'panel', 'signed'] as const;
@@ -104,19 +116,82 @@ const startingOffer = (customer: CustomerData, options: OfferOptions): Offer => 
     priceOf({ features: firstFeature(options), discount: 0 }, options),
     options.instalments.includes(3) ? 3 : (options.instalments[0] ?? 1),
     nextMonth(),
+    options.currency,
   ),
   clauses: [],
   variables: defaultValues(options),
   manager_note: '',
 });
 
-/** The kind of contract's blanks at their defaults (S69). */
-const defaultValues = (options: OfferOptions) =>
-  Object.fromEntries(options.variables.map((row) => [row.name, row.default]));
+/** A blank's value as Django keeps it: a national code in ASCII digits (a string: its leading zero stays). */
+const blankValue = (name: string, value: string) =>
+  isNationalIdName(name) ? toLatinDigits(value).replace(/\D/g, '') : value;
 
-/** A value for each of this kind's blanks: the draft's, or the default (Django's `clean_values`). */
+/** How a blank is typed (S69): older servers send no kind (text) and no `required` (required). */
+const kindOf = (row: ContractVariable) => row.kind ?? 'text';
+const requiredOf = (row: ContractVariable) => row.required ?? true;
+
+/**
+ * A value for each of this kind's blanks (Django's `clean_values`): the draft's, else what the
+ * customer's record says (national code, father's name), else the default.
+ */
 const valuesFor = (values: Record<string, string> | undefined, options: OfferOptions) =>
-  Object.fromEntries(options.variables.map((row) => [row.name, values?.[row.name] ?? row.default]));
+  Object.fromEntries(
+    options.variables.map((row) => [
+      row.name,
+      blankValue(row.name, values?.[row.name] || options.prefill?.[row.name] || row.default),
+    ]),
+  );
+
+/** The kind of contract's blanks at their starting values. */
+const defaultValues = (options: OfferOptions) => valuesFor(undefined, options);
+
+/** An ISO date as the contract prints it, `1405/11/01` (Django's `variables.jalali`). */
+function jalaliText(value: string) {
+  const date = parseValue(value);
+  if (!date) return value;
+  const day = toCalendar(date, 'persian');
+  return `${String(day.year)}/${String(day.month).padStart(2, '0')}/${String(day.day).padStart(2, '0')}`;
+}
+
+/** One thing that keeps the offer from being sent, on the step and the field that fix it. */
+interface Issue {
+  step: number;
+  /** The id of the field (or its section) to bring into view and focus. */
+  field: string;
+  text: string;
+}
+
+/** Steps of the page the server's 400 fields belong to. */
+const FIELD_STEP: Record<string, number> = {
+  features: 1,
+  services: 1,
+  degree: 1,
+  applies: 1,
+  start: 1,
+  months: 1,
+  language_score: 1,
+  language_deadline: 1,
+  countries: 1,
+  discount: 2,
+  amount: 2,
+  schedule: 2,
+  clauses: 3,
+  variables: 3,
+};
+
+/** Focuses the field (or the first control inside a section) and scrolls it to the middle. */
+function focusField(field: string) {
+  requestAnimationFrame(() => {
+    const element = document.getElementById(field);
+    if (!element) return;
+    const control = element.matches('input, select, textarea, button')
+      ? element
+      : element.querySelector<HTMLElement>('input:not([readonly]), select, textarea, button');
+    element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    (control ?? element).focus({ preventScroll: true });
+  });
+}
 
 /**
  * The draft moved to another kind of contract (S68): its services that this kind offers, none of
@@ -273,8 +348,10 @@ function OfferForm({
   // Until the seller edits the instalments, they follow the price and the start date; once edited
   // (or saved before on this kind of contract), they stay as agreed in the session.
   const [custom, setCustom] = useState(sameKind);
-  const set = <K extends keyof Offer>(key: K, value: Offer[K]) =>
+  const set = <K extends keyof Offer>(key: K, value: Offer[K]) => {
+    setServerIssues((current) => (current.length ? [] : current));
     setOffer((current) => ({ ...current, [key]: value }));
+  };
   const setSchedule = (rows: Instalment[]) => {
     setCustom(true);
     set('schedule', rows);
@@ -289,11 +366,13 @@ function OfferForm({
   const listed = options.services ?? null;
   const chosenServices = listed ? servicesOn(offer.services, options) : [];
   const free = total === 0 && (listed ? listed.price !== null : offer.features.length > 0);
+  // Once edited, the rows typed stay and what is left of the price follows (`rebalance`), also when
+  // the price changes afterwards.
   const schedule = free
     ? []
     : custom
-      ? offer.schedule
-      : suggestedSchedule(total, offer.schedule.length, offer.start);
+      ? rebalance(offer.schedule, total, options.currency)
+      : suggestedSchedule(total, offer.schedule.length, offer.start, options.currency);
   // A discount above the limit, or an amount outside the contract's range (S74), goes to the manager first.
   const outsideRange =
     (options.min_amount !== null && total < options.min_amount) ||
@@ -308,28 +387,50 @@ function OfferForm({
   const rowsDone = (free || scheduleComplete(schedule)) && clausesComplete(offer.clauses);
   const kinds = options.templates.length > 1;
   const addsUp = scheduleTotal(schedule) === total;
-  // Every blank filled before it goes to the customer or the manager (S69).
-  const filled = options.variables.every((row) => (offer.variables[row.name] ?? '').trim() !== '');
-  const blockers: string[] = [];
-  if (listed && listed.price === null) blockers.push(t('offer.service.noPrice'));
-  if (
-    (listed ? !chosenServices.some((key) => key !== 'writing') : offer.features.length === 0) ||
-    offer.countries.length === 0
-  ) {
-    blockers.push(t('offer.incomplete'));
-  }
+  const problem = free ? null : scheduleProblem(schedule, total);
+  // Each thing to fix, on the step and field that own it (S71).
+  const issues: Issue[] = [];
+  if (listed && listed.price === null)
+    issues.push({ step: 1, field: 'offer-features', text: t('offer.service.noPrice') });
+  if (listed ? !chosenServices.some((key) => key !== 'writing') : offer.features.length === 0)
+    issues.push({ step: 1, field: 'offer-features', text: t('offer.issues.features') });
+  if (offer.countries.length === 0)
+    issues.push({ step: 1, field: 'offer-countries', text: t('offer.issues.countries') });
   if (offer.applies < options.min_applies || offer.applies > options.max_applies) {
-    blockers.push(
-      t('offer.appliesRange', {
+    issues.push({
+      step: 1,
+      field: 'offer-applies',
+      text: t('offer.appliesRange', {
         min: f.number(options.min_applies),
         max: f.number(options.max_applies),
       }),
-    );
+    });
   }
-  if (!free && !scheduleComplete(schedule)) blockers.push(t('offer.schedule.incomplete'));
-  else if (!addsUp) blockers.push(t('offer.schedule.mismatch'));
-  if (!clausesComplete(offer.clauses)) blockers.push(t('offer.clauses.incomplete'));
-  if (!filled) blockers.push(t('offer.variables.incomplete'));
+  if (!free && !scheduleComplete(schedule))
+    issues.push({ step: 2, field: 'offer-schedule', text: t('offer.schedule.incomplete') });
+  else if (!addsUp || problem)
+    issues.push({ step: 2, field: 'offer-schedule', text: t('offer.schedule.mismatch') });
+  if (!clausesComplete(offer.clauses))
+    issues.push({ step: 3, field: 'offer-clauses', text: t('offer.clauses.incomplete') });
+  // A required blank (the kind of contract says which, S69) must be filled; optional ones may stay empty.
+  options.variables.forEach((row, index) => {
+    const value = (offer.variables[row.name] ?? '').trim();
+    if (requiredOf(row) && value === '')
+      issues.push({
+        step: 3,
+        field: `offer-var-${String(index)}`,
+        text: t('offer.variables.missing', { name: row.name }),
+      });
+  });
+  // What Django refused last time, until the seller changes the offer.
+  const [serverIssues, setServerIssues] = useState<Issue[]>([]);
+  const allIssues = [...issues, ...serverIssues];
+  const blockers = allIssues.map((issue) => issue.text);
+  // Steps whose «بعدی» was pressed with something left to fix: their fields show it.
+  const [tried, setTried] = useState<number[]>([]);
+  const shows = (n: number) => tried.includes(n);
+  const issueOf = (field: string) =>
+    allIssues.find((issue) => issue.field === field && shows(issue.step))?.text;
   const valid = blockers.length === 0;
   const names = listed
     ? f.list(
@@ -345,20 +446,92 @@ function OfferForm({
     ...Object.fromEntries(options.builtins.map((row) => [row.name, ''])),
     'نام مشتری': customer.name,
     'مبلغ قرارداد': money(total),
+    // From the instalments step (Django fills them the same way): never typed again.
+    'مبلغ کل': money(total),
+    پیش‌پرداخت: schedule[0] ? money(schedule[0].amount) : '',
     کشورها: f.list(offer.countries),
     مقطع: tc(`degree.${offer.degree}`),
     'تعداد اپلای': f.number(offer.applies),
     'مدت قرارداد': t('offer.monthsOption', { n: f.number(offer.months) }),
-    ...offer.variables,
+    ...Object.fromEntries(
+      options.variables.map((row) => {
+        const value = offer.variables[row.name] ?? '';
+        return [row.name, kindOf(row) === 'date' && value ? jalaliText(value) : value];
+      }),
+    ),
   };
   const steps = STEPS.map((key) => ({ key, label: t(`offer.steps.${key}`) }));
   const label = (index: number) => steps[index - 1]?.label ?? '';
+
+  /** «بعدی»: on to the next step, or stay and show what this one still needs, its first field focused. */
+  const next = () => {
+    const here = issues.filter((issue) => issue.step === step);
+    if (here.length === 0) {
+      onStep(step + 1);
+      return;
+    }
+    setTried((current) => (current.includes(step) ? current : [...current, step]));
+    focusField(here[0]?.field ?? '');
+  };
+  const goTo = (issue: Issue) => {
+    setTried((current) => (current.includes(issue.step) ? current : [...current, issue.step]));
+    if (issue.step !== step) onStep(issue.step);
+    // After the step renders.
+    setTimeout(() => focusField(issue.field), 0);
+  };
+
+  /** Django's 400 as issues on their steps and fields (a blank by its name). */
+  const fromServer = (error: unknown): Issue[] => {
+    if (!(error instanceof ApiError) || error.status !== 400 || !error.body) return [];
+    const body = error.body as Record<string, unknown>;
+    const first = (value: unknown) =>
+      Array.isArray(value) ? String(value[0] ?? '') : typeof value === 'string' ? value : '';
+    return Object.entries(body).flatMap(([key, value]): Issue[] => {
+      if (key === 'variables' && value && typeof value === 'object' && !Array.isArray(value))
+        return Object.entries(value as Record<string, unknown>).map(([name, message]) => {
+          const index = options.variables.findIndex((row) => row.name === name);
+          return {
+            step: 3,
+            field: index < 0 ? 'offer-clauses' : `offer-var-${String(index)}`,
+            text: first(message),
+          };
+        });
+      const text = first(value);
+      if (!text) return [];
+      const at = FIELD_STEP[key] ?? 4;
+      const field =
+        {
+          countries: 'offer-countries',
+          applies: 'offer-applies',
+          schedule: 'offer-schedule',
+          amount: 'offer-schedule',
+          discount: 'offer-price',
+          clauses: 'offer-clauses',
+          variables: 'offer-clauses',
+        }[key] ?? (at === 1 ? 'offer-details' : 'offer-note');
+      return [{ step: at, field, text }];
+    });
+  };
 
   const act = (action: OfferAction) =>
     save.mutate(
       { offer: { ...offer, schedule }, action },
       {
-        onError: () => toast.error(t('error')),
+        onError: (error) => {
+          const found = fromServer(error);
+          if (found.length === 0) {
+            toast.error(
+              error instanceof ApiError && error.status === 409
+                ? ((error.body as { detail?: string } | null)?.detail ?? t('error'))
+                : t('error'),
+            );
+            return;
+          }
+          setServerIssues(found);
+          toast.error(t('offer.issues.server'));
+          const firstIssue = found[0];
+          if (firstIssue) goTo(firstIssue);
+        },
         onSuccess: () => {
           if (action === 'submit') void navigate(customerPath(id));
           else toast.success(t(`offer.done.${action}`));
@@ -367,17 +540,20 @@ function OfferForm({
     );
 
   const doc = offerDocument(offer, options, customer, schedule, total, kind);
+  // The agreement goes to the manager; «فقط ارسال پیشنهاد» shows the customer the text first (the
+  // desk) and still needs the manager before it becomes a contract.
   const sendButtons = (
     <>
-      <Button disabled={!valid || save.isPending} onClick={() => act('submit')}>
-        {t('offer.submit')}
-      </Button>
       <Button
-        variant="outline"
+        variant="quiet"
+        title={t('offer.sendHint')}
         disabled={!valid || needsManager || save.isPending}
         onClick={() => act('send')}
       >
         {t('offer.send')}
+      </Button>
+      <Button disabled={!valid || save.isPending} onClick={() => act('submit')}>
+        {t('offer.submit')}
       </Button>
     </>
   );
@@ -434,6 +610,13 @@ function OfferForm({
                 }}
               />
             </nav>
+            {shows(step) && allIssues.some((issue) => issue.step === step) && (
+              <IssueList
+                issues={allIssues.filter((issue) => issue.step === step)}
+                title={t('offer.issues.title')}
+                onPick={goTo}
+              />
+            )}
             {step === 1 && (
               <>
                 <SectionCard
@@ -504,7 +687,9 @@ function OfferForm({
                       }))}
                     />
                     <AmountField
+                      id="offer-applies"
                       label={t('offer.applies')}
+                      error={issueOf('offer-applies')}
                       value={offer.applies}
                       onChange={(value) =>
                         set('applies', Math.min(options.max_applies, value ?? options.min_applies))
@@ -525,12 +710,14 @@ function OfferForm({
                         label: t('offer.monthsOption', { n: f.number(months) }),
                       }))}
                     />
-                    <TextField
+                    <DigitField
+                      mode="decimal"
+                      maxDigits={3}
                       label={t('offer.languageScore')}
-                      dir="ltr"
-                      placeholder="IELTS 6.5"
+                      hint={t('offer.languageScoreHint')}
+                      placeholder="6.5"
                       value={offer.language_score}
-                      onChange={(event) => set('language_score', event.target.value)}
+                      onChange={(value) => set('language_score', value)}
                     />
                     <DatePicker
                       only="future"
@@ -540,10 +727,15 @@ function OfferForm({
                       onChange={(value) => set('language_deadline', value)}
                     />
                   </div>
-                  <div className="flex flex-col gap-2.5">
+                  <div id="offer-countries" className="flex flex-col gap-2.5">
                     <span className="text-sm font-semibold text-text-2">
                       {t('offer.countries')}
                     </span>
+                    {issueOf('offer-countries') && (
+                      <span role="alert" className="text-sm text-danger">
+                        {issueOf('offer-countries')}
+                      </span>
+                    )}
                     <TagList
                       latin={false}
                       label={t('offer.countries')}
@@ -605,12 +797,14 @@ function OfferForm({
                 {free ? (
                   <Notice tone="info">{t('offer.free')}</Notice>
                 ) : (
-                  <ScheduleEditor
-                    schedule={schedule}
-                    total={total}
-                    currency={options.currency}
-                    onChange={setSchedule}
-                  />
+                  <div id="offer-schedule" className="flex flex-col gap-3">
+                    <ScheduleEditor
+                      schedule={schedule}
+                      total={total}
+                      currency={options.currency}
+                      onChange={setSchedule}
+                    />
+                  </div>
                 )}
               </SectionCard>
             )}
@@ -641,16 +835,19 @@ function OfferForm({
                         {t('offer.variables.hint')}
                       </p>
                       <div className="grid gap-3 sm:grid-cols-2">
-                        {options.variables.map((row) => (
-                          <TextField
+                        {options.variables.map((row, index) => (
+                          <BlankField
                             key={row.name}
-                            label={row.name}
+                            id={`offer-var-${String(index)}`}
+                            row={row}
                             value={offer.variables[row.name] ?? ''}
-                            onChange={(event) =>
-                              set('variables', {
-                                ...offer.variables,
-                                [row.name]: event.target.value,
-                              })
+                            prefilled={
+                              Boolean(options.prefill?.[row.name]) &&
+                              options.prefill?.[row.name] === offer.variables[row.name]
+                            }
+                            error={issueOf(`offer-var-${String(index)}`)}
+                            onChange={(value) =>
+                              set('variables', { ...offer.variables, [row.name]: value })
                             }
                           />
                         ))}
@@ -694,20 +891,12 @@ function OfferForm({
                   />
                 </SectionCard>
                 {!valid ? (
-                  <Notice tone="warn">
-                    {blockers.length === 1 ? (
-                      blockers[0]
-                    ) : (
-                      <div className="flex flex-col gap-1">
-                        <span className="font-semibold">{t('offer.cantSend')}</span>
-                        <ul className="m-0 flex list-disc flex-col gap-0.5 ps-5">
-                          {blockers.map((reason) => (
-                            <li key={reason}>{reason}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </Notice>
+                  <IssueList
+                    issues={allIssues}
+                    title={t('offer.cantSend')}
+                    onPick={goTo}
+                    withStep
+                  />
                 ) : (
                   needsManager && (
                     <Notice tone="info">
@@ -733,7 +922,7 @@ function OfferForm({
               back={step > 1 ? t('offer.steps.back', { step: label(step - 1) }) : null}
               next={step < STEPS.length ? t('offer.steps.next', { step: label(step + 1) }) : null}
               onBack={() => onStep(step - 1)}
-              onNext={() => onStep(step + 1)}
+              onNext={next}
             >
               {step === STEPS.length && sendButtons}
             </StepButtons>
@@ -804,6 +993,9 @@ function OfferForm({
               >
                 {t('offer.save')}
               </Button>
+              {step === STEPS.length && (
+                <span className="text-xs leading-5 text-text-2">{t('offer.sendHint')}</span>
+              )}
               {step !== STEPS.length && blockers.length > 0 && (
                 <span className="text-xs text-text-2">{blockers[0]}</span>
               )}
@@ -902,5 +1094,121 @@ function ListedServicesField({
         {price === null ? t('offer.service.noPrice') : t('offer.service.price', { price })}
       </p>
     </div>
+  );
+}
+
+/**
+ * One blank of the contract as its kind asks (S69): a date picker, digits (a number, or a national
+ * code: Persian digits become Latin as typed, its leading zero kept, its check digit hinted), or
+ * text. An optional one says so; a value from the customer's record says where it came from.
+ */
+function BlankField({
+  id,
+  row,
+  value,
+  prefilled,
+  error,
+  onChange,
+}: {
+  id: string;
+  row: ContractVariable;
+  value: string;
+  prefilled: boolean;
+  error: string | undefined;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useTranslation('sales');
+  const optional = !requiredOf(row);
+  const label = optional ? t('offer.variables.optional', { name: row.name }) : row.name;
+  const fromRecord = prefilled ? t('offer.variables.prefilled') : undefined;
+  if (kindOf(row) === 'date')
+    return (
+      <div id={id}>
+        <DatePicker
+          label={label}
+          clearable
+          value={value}
+          error={error}
+          hint={fromRecord}
+          onChange={onChange}
+        />
+      </div>
+    );
+  if (isNationalIdName(row.name)) {
+    const checked = value.length === 10 && normalizeNationalCode(value) === null;
+    return (
+      <DigitField
+        id={id}
+        label={label}
+        maxDigits={10}
+        placeholder="0012345678"
+        value={value}
+        error={error}
+        hint={checked ? t('offer.variables.nationalIdCheck') : fromRecord}
+        onChange={onChange}
+      />
+    );
+  }
+  if (kindOf(row) === 'number')
+    return (
+      <DigitField
+        id={id}
+        mode="decimal"
+        label={label}
+        value={value}
+        error={error}
+        hint={fromRecord}
+        onChange={onChange}
+      />
+    );
+  return (
+    <TextField
+      id={id}
+      label={label}
+      value={value}
+      error={error}
+      hint={fromRecord}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+/** What is left to fix, each a button that opens its step and focuses its field. */
+function IssueList({
+  issues,
+  title,
+  onPick,
+  withStep = false,
+}: {
+  issues: Issue[];
+  title: string;
+  onPick: (issue: Issue) => void;
+  withStep?: boolean;
+}) {
+  const { t } = useTranslation('sales');
+  return (
+    <Notice tone="warn">
+      <div className="flex flex-col gap-1.5">
+        <span className="font-semibold">{title}</span>
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {issues.map((issue) => (
+            <li key={`${issue.field}-${issue.text}`}>
+              <button
+                type="button"
+                onClick={() => onPick(issue)}
+                className="text-start underline decoration-dotted underline-offset-4 hover:decoration-solid"
+              >
+                {withStep
+                  ? t('offer.issues.onStep', {
+                      step: t(`offer.steps.${STEPS[issue.step - 1] ?? 's4'}`),
+                      text: issue.text,
+                    })
+                  : issue.text}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Notice>
   );
 }

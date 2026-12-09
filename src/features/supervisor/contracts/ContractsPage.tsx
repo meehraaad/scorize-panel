@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { NavigationType, useNavigationType, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { SelectField } from '@/components/ui/Choices';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -19,18 +19,22 @@ import {
   type ContractService,
 } from '../api';
 import { ContractCard } from './ContractCard';
-import { OwnerDialog } from './OwnerDialog';
+import { daysSince, isBusy } from './load';
+import { OwnerDialog, type OwnerStart } from './OwnerDialog';
+import { OwnersSaving } from './saving';
+import { PeopleCards, TeamRail } from './TeamRail';
 
 type LaneFilter = 'all' | ContractLane;
-
-/** The hero's figures, each a shortcut to its lane. */
-const HERO_LANES: { key: LaneFilter; tone: string }[] = [
-  { key: 'new', tone: 'text-hero-current' },
-  { key: 'unowned', tone: 'text-hero-danger' },
-  { key: 'active', tone: 'text-on-hero' },
-  { key: 'all', tone: 'text-on-hero' },
-];
 type View = 'customers' | 'people';
+
+interface Tile {
+  key: 'unowned' | 'oldest' | 'busy' | 'ready';
+  value: string;
+  lane: ContractLane | null;
+  tone: string;
+}
+const TILE =
+  'flex min-h-tap flex-col items-start gap-1 rounded-2xl bg-hero-raised px-4 py-3 text-start';
 
 /**
  * «قراردادها»: every contract in one list (lang `api/supervisor/v1/contracts.py`). New ones are
@@ -39,37 +43,75 @@ type View = 'customers' | 'people';
  * «بر اساس کارشناس» lists one person's cases, to hand all their services over (leave, leaving).
  */
 export default function ContractsPage() {
+  return (
+    <OwnersSaving>
+      <Contracts />
+    </OwnersSaving>
+  );
+}
+
+function Contracts() {
   const { t } = useTranslation('supervisor');
   const f = useFormat();
   const [params, setParams] = useSearchParams();
-  const first = contractsFilterOf(params);
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+  const filter = contractsFilterOf(params);
+  // The box's own text: the address follows it (deferred), and it follows the address only when
+  // something else changed it (Back, a link), never mid-typing.
+  const [search, setSearch] = useState(filter.search);
+  const written = useRef(filter.search);
+  const typed = useDeferredValue(search);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
-  const [picking, setPicking] = useState<readonly number[] | null>(null);
-  const view: View = first.owner ? 'people' : ((params.get('view') as View | null) ?? 'customers');
-  const filter = { ...first, search: useDeferredValue(search), page };
+  const [picking, setPicking] = useState<{ ids: readonly number[]; start: OwnerStart } | null>(
+    null,
+  );
+  const pick = (ids: readonly number[], start: OwnerStart = null) => setPicking({ ids, start });
+  const view: View = filter.owner ? 'people' : ((params.get('view') as View | null) ?? 'customers');
   const { data, isPending, isPlaceholderData } = useQuery(contractsQuery(filter));
 
-  const setParam = (key: string, value: string | null) => {
-    setPage(1);
+  /** Every filter lives in the address; a change starts again from page 1 with nothing chosen. */
+  const update = (patch: Record<string, string | null>, keepPage = false) => {
     setSelected(new Set());
     setParams(
       (current) => {
-        if (value === null) current.delete(key);
-        else current.set(key, value);
-        return current;
+        const next = new URLSearchParams(current);
+        if (!keepPage) next.delete('page');
+        for (const [key, value] of Object.entries(patch)) {
+          if (value === null || value === '') next.delete(key);
+          else next.set(key, value);
+        }
+        return next;
       },
-      { replace: true },
+      { replace: true, preventScrollReset: true },
     );
   };
 
-  // Every started service on the page, to name what is chosen and what the owner dialog changes.
+  useEffect(() => {
+    const next = typed.trim();
+    if (next === written.current) return;
+    written.current = next;
+    update({ search: next || null });
+    // Only the typed text writes the address.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typed]);
+  // Our own writes replace the entry and may land after more typing: only Back, Forward or a link
+  // (pop, push) bring a search the box doesn't have.
+  const navigation = useNavigationType();
+  useEffect(() => {
+    if (navigation === NavigationType.Replace || filter.search === written.current) return;
+    written.current = filter.search;
+    setSearch(filter.search);
+  }, [filter.search, navigation]);
+
+  // Every started service on the page (and, with a person, all of theirs on any page), to name
+  // what is chosen and what the owner dialog changes.
   const services = useMemo(() => {
     const map = new Map<number, { service: ContractService; caseName: string; caseId: number }>();
     for (const row of data?.results ?? [])
       for (const service of row.services ?? [])
         map.set(service.id, { service, caseName: row.name, caseId: row.case });
+    for (const item of data?.owned ?? [])
+      if (!map.has(item.service.id))
+        map.set(item.service.id, { service: item.service, caseName: item.name, caseId: item.case });
     return map;
   }, [data]);
   const chosenCases = new Set([...selected].map((id) => services.get(id)?.caseId));
@@ -85,49 +127,85 @@ export default function ContractsPage() {
     });
 
   const counts = data?.counts;
-  const lane: LaneFilter = first.lane ?? 'all';
+  const lane: LaneFilter = filter.lane ?? 'all';
   const pages = data ? Math.max(1, Math.ceil(data.count / data.page_size)) : 1;
-  const person = data?.people.find((one) => one.id === first.owner);
-  const theirs = person
-    ? [...services.values()]
-        .filter((entry) => entry.service.owner?.id === person.id)
-        .map((entry) => entry.service.id)
-    : [];
+  const person = data?.people.find((one) => one.id === filter.owner);
+  const theirs = person ? (data?.owned ?? []).map((item) => item.service.id) : [];
+  const supervisors = (data?.people ?? []).filter((one) => one.team === 'executive');
+  const chosen = [...selected].flatMap((id) => services.get(id)?.service ?? []);
+  // The board's four tiles; those with a lane open it.
+  const tiles: Tile[] | null = data
+    ? [
+        {
+          key: 'unowned',
+          value: f.number(data.stats.unowned_services),
+          lane: 'unowned',
+          tone: 'text-hero-danger',
+        },
+        {
+          key: 'oldest',
+          value: data.stats.oldest_unowned_since
+            ? t('contracts.tiles.days', {
+                n: f.number(daysSince(data.stats.oldest_unowned_since)),
+              })
+            : '—',
+          lane: 'unowned',
+          tone: 'text-hero-current',
+        },
+        {
+          key: 'busy',
+          value: f.number(data.people.filter(isBusy).length),
+          lane: null,
+          tone: 'text-on-hero',
+        },
+        { key: 'ready', value: f.number(data.stats.ready), lane: 'new', tone: 'text-hero-good' },
+      ]
+    : null;
 
   return (
     <PageStack>
       <PageHeader title={t('contracts.title')} subtitle={t('contracts.subtitle')} />
 
-      {counts && (
+      {tiles && (
         <section
           aria-label={t('contracts.summary')}
           className="grid grid-cols-2 gap-2.5 rounded-card-sm bg-hero p-4 text-on-hero shadow-hero lg:grid-cols-4 lg:gap-3 lg:rounded-card lg:p-6"
         >
-          {HERO_LANES.map(({ key, tone }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setParam('lane', key === 'all' ? null : key)}
-              className="flex min-h-tap flex-col items-start gap-1 rounded-2xl bg-hero-raised px-4 py-3 text-start hover:bg-hero-line"
-            >
-              <span className="text-label text-on-hero-2">{t(`contracts.lane.${key}`)}</span>
-              <span className={`text-title leading-none font-extrabold tabular-nums ${tone}`}>
-                {f.number(counts[key])}
-              </span>
-            </button>
-          ))}
+          {tiles.map(({ key, value, lane: target, tone }) => {
+            const body = (
+              <>
+                <span className="text-label text-on-hero-2">{t(`contracts.tiles.${key}`)}</span>
+                <span className={`text-title leading-none font-extrabold tabular-nums ${tone}`}>
+                  {value}
+                </span>
+              </>
+            );
+            return target ? (
+              <button
+                key={key}
+                type="button"
+                onClick={() => update({ lane: target })}
+                className={`${TILE} hover:bg-hero-line`}
+              >
+                {body}
+              </button>
+            ) : (
+              <div key={key} className={TILE}>
+                {body}
+              </div>
+            );
+          })}
         </section>
       )}
 
       <div className="flex flex-wrap items-center gap-3">
         <FilterTabs<View>
           label={t('contracts.view.label')}
-          look="pills"
+          look="segmented"
           value={view}
-          onChange={(value) => {
-            setParam('view', value === 'customers' ? null : value);
-            if (value === 'customers') setParam('owner', null);
-          }}
+          onChange={(value) =>
+            update(value === 'customers' ? { view: null, owner: null } : { view: value })
+          }
           options={[
             { value: 'customers', label: t('contracts.view.customers') },
             { value: 'people', label: t('contracts.view.people') },
@@ -137,95 +215,127 @@ export default function ContractsPage() {
           label={t('contracts.search')}
           placeholder={t('contracts.search')}
           value={search}
-          onChange={(value) => {
-            setSearch(value);
-            setPage(1);
-            setSelected(new Set());
-          }}
+          onChange={setSearch}
         />
+        <div className="w-full sm:w-auto sm:min-w-[200px] sm:flex-[0_1_240px]">
+          <SelectField
+            label={t('contracts.supervisor.label')}
+            hideLabel
+            value={filter.supervisor === null ? '' : String(filter.supervisor)}
+            onChange={(value) => update({ supervisor: value || null })}
+            options={[
+              { value: '', label: t('contracts.supervisor.all') },
+              { value: 'none', label: t('contracts.supervisor.none') },
+              ...supervisors.map((one) => ({
+                value: String(one.id),
+                label: t('contracts.supervisor.option', { name: one.name }),
+              })),
+            ]}
+          />
+        </div>
       </div>
 
       {view === 'people' && data && (
-        <div className="flex flex-wrap items-end gap-3 rounded-card-sm bg-surface p-4 shadow-panel lg:p-5">
-          <div className="min-w-[260px] flex-1">
-            <SelectField
-              label={t('contracts.people.label')}
-              value={person ? String(person.id) : ''}
-              onChange={(value) => setParam('owner', value || null)}
-              options={[
-                { value: '', label: t('contracts.people.choose') },
-                ...data.people.map((one) => ({
-                  value: String(one.id),
-                  label: t('contracts.people.option', {
-                    name: one.name,
-                    team: t(`contracts.team.${one.team ?? 'other'}`, {
-                      defaultValue: t('contracts.team.other'),
-                    }),
-                    n: f.number(one.services),
-                  }),
-                })),
-              ]}
-            />
-          </div>
+        <div className="flex flex-col gap-3">
+          <PeopleCards
+            people={data.people}
+            current={person?.id ?? null}
+            onOpen={(one) => update({ owner: String(one.id) })}
+          />
           {person && (
-            <Button
-              disabled={theirs.length === 0}
-              onClick={() => {
-                toggle(theirs, true);
-                setPicking(theirs);
-              }}
-            >
-              {t('contracts.people.moveAll', { n: f.number(theirs.length) })}
-            </Button>
+            <div className="flex flex-wrap items-center gap-3 rounded-card-sm bg-surface p-4 shadow-panel lg:p-5">
+              <div className="min-w-[240px] flex-1">
+                <h2 className="m-0 text-section font-bold">
+                  {t('contracts.people.theirs', { name: person.name })}
+                </h2>
+                <p className="m-0 text-small text-text-2">{t('contracts.people.hint')}</p>
+              </div>
+              <Button
+                disabled={theirs.length === 0}
+                onClick={() => {
+                  toggle(theirs, true);
+                  pick(theirs);
+                }}
+              >
+                {t('contracts.people.moveAll', { n: f.number(theirs.length) })}
+              </Button>
+            </div>
           )}
-          <p className="m-0 w-full text-small text-text-2">{t('contracts.people.hint')}</p>
         </div>
       )}
 
       {counts && (
-        <FilterTabs<LaneFilter>
-          label={t('contracts.lane.label')}
-          value={lane}
-          onChange={(value) => setParam('lane', value === 'all' ? null : value)}
-          options={(['all', ...CONTRACT_LANES] as const).map((key) => ({
-            value: key,
-            label: t(`contracts.lane.${key}`),
-            count: f.number(counts[key]),
-          }))}
-        />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <FilterTabs<LaneFilter>
+            label={t('contracts.lane.label')}
+            value={lane}
+            onChange={(value) => update({ lane: value === 'all' ? null : value })}
+            options={(['all', ...CONTRACT_LANES] as const).map((key) => ({
+              value: key,
+              label: t(`contracts.lane.${key}`),
+              count: f.number(counts[key]),
+            }))}
+          />
+          {data.kinds.length > 0 && (
+            <FilterTabs<string>
+              label={t('contracts.kind.label')}
+              look="pills"
+              value={filter.kind ?? ''}
+              onChange={(value) => update({ kind: value || null })}
+              options={[
+                { value: '', label: t('contracts.kind.all') },
+                ...data.kinds.map((kind) => ({ value: kind.key, label: kind.name })),
+              ]}
+            />
+          )}
+        </div>
       )}
 
-      {isPending || !data ? (
-        <SkeletonRows rows={4} />
-      ) : data.results.length === 0 ? (
-        <EmptyState variant="card">{t('contracts.empty')}</EmptyState>
-      ) : (
-        <ul
-          className={`m-0 flex list-none flex-col gap-3 p-0 transition-opacity ${isPlaceholderData ? 'opacity-60' : ''}`}
-        >
-          {data.results.map((row) => (
-            <li key={row.case}>
-              <ContractCard
-                row={row}
-                people={data.people}
-                selected={selected}
-                onToggle={toggle}
-                onPick={setPicking}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      <div
+        className={
+          view === 'customers'
+            ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-5'
+            : 'flex flex-col'
+        }
+      >
+        <div className="flex min-w-0 flex-col gap-3">
+          {isPending || !data ? (
+            <SkeletonRows rows={4} />
+          ) : data.results.length === 0 ? (
+            <EmptyState variant="card">{t('contracts.empty')}</EmptyState>
+          ) : (
+            <ul
+              className={`m-0 flex list-none flex-col gap-3 p-0 transition-opacity ${isPlaceholderData ? 'opacity-60' : ''}`}
+            >
+              {data.results.map((row) => (
+                <li key={row.case}>
+                  <ContractCard
+                    row={row}
+                    people={data.people}
+                    selected={selected}
+                    onToggle={toggle}
+                    onPick={pick}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {view === 'customers' && data && (
+          <TeamRail
+            people={data.people}
+            chosen={chosen}
+            onGive={(one) => pick([...selected], { to: 'person', person: one.id })}
+          />
+        )}
+      </div>
 
       {data && pages > 1 && (
         <Pager
-          page={page}
+          page={filter.page}
           pages={pages}
           pending={isPlaceholderData}
-          onPage={(next) => {
-            setPage(next);
-            setSelected(new Set());
-          }}
+          onPage={(next) => update({ page: next > 1 ? String(next) : null }, true)}
         />
       )}
 
@@ -242,7 +352,10 @@ export default function ContractsPage() {
                 cases: f.number(chosenCases.size),
               })}
             </span>
-            <Button onClick={() => setPicking([...selected])}>{t('contracts.bulk.assign')}</Button>
+            <Button onClick={() => pick([...selected])}>{t('contracts.bulk.assign')}</Button>
+            <Button variant="onDark" onClick={() => pick([...selected], { to: 'suggested' })}>
+              {t('contracts.bulk.eachSuggested')}
+            </Button>
             <Button variant="onDark" onClick={() => setSelected(new Set())}>
               {t('contracts.bulk.clear')}
             </Button>
@@ -252,7 +365,8 @@ export default function ContractsPage() {
 
       {picking && data && (
         <OwnerDialog
-          ids={picking}
+          ids={picking.ids}
+          start={picking.start}
           services={services}
           people={data.people}
           onClose={() => setPicking(null)}

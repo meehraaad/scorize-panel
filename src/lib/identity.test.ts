@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isLatinName,
+  isNationalIdName,
   isPersianText,
   normalizeIban,
   normalizeIdNumber,
@@ -52,5 +53,14 @@ describe('ID card number', () => {
     expect(normalizeIdNumber('0499370899')).toBe('0499370899');
     expect(normalizeIdNumber('12345678901')).toBeNull();
     expect(normalizeIdNumber('12a')).toBeNull();
+  });
+});
+
+describe('isNationalIdName', () => {
+  it('knows a national code blank by its name, however it was spelled', () => {
+    for (const name of ['کد ملی', 'کدملی', 'کد‌ملی', 'كد ملي', ' شماره  ملی '])
+      expect(isNationalIdName(name)).toBe(true);
+    for (const name of ['تعداد سرچ', 'کد پستی', 'کد ملی پدر'])
+      expect(isNationalIdName(name)).toBe(false);
   });
 });

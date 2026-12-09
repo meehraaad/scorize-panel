@@ -13,7 +13,10 @@ import type {
   ServiceKind,
   ServiceKindsData,
   StageBody,
+  KindStarter,
   TeamData,
+  ContractScope,
+  PersonCasesData,
   CaseService,
   CaseStage,
   CaseWriting,
@@ -787,7 +790,15 @@ export const SERVICE_STAFF: ServiceCandidate[] = [
   { id: 7, name: 'مریم کاظمی', services: 18, team: 'executive', countries: ['کانادا', 'آلمان'] },
   { id: 11, name: 'علی نوری', services: 12, team: 'executive', countries: ['ایتالیا'] },
   { id: 21, name: 'نگار صادقی', services: 6, team: 'visa', countries: ['کانادا', 'آلمان'] },
+  { id: 31, name: 'امید جعفری', services: 4, team: 'search', countries: [] },
 ];
+/** Each person's capacity and domains (lang: `SupportStaff.service_capacity`, `SupervisorScope`). */
+export const STAFF_CAPACITY: Record<number, number | null> = { 7: 20, 11: 24, 21: 22 };
+export const STAFF_SCOPES: Record<number, ContractScope[]> = {
+  7: [{ kind: 'admission', kind_name: 'پذیرش', country: 'کانادا', leads: false }],
+  21: [{ kind: 'visa', kind_name: 'ویزا', country: null, leads: true }],
+  31: [{ kind: 'search', kind_name: 'سرچ', country: null, leads: false }],
+};
 const SERVICE_KINDS = { admission: 'پذیرش', visa: 'ویزا' } as const;
 
 /** One admission service per country; the first case also bought the visa (its owner not chosen yet). */
@@ -811,15 +822,20 @@ function servicesOf(seed: CaseSeed): CaseService[] {
 }
 
 const SCOPE_PEOPLE = [
-  { id: 7, name: 'مریم کاظمی', countries: ['کانادا', 'آلمان'] },
-  { id: 11, name: 'علی نوری', countries: ['ایتالیا'] },
-  { id: 21, name: 'نگار صادقی', countries: [] },
+  { id: 7, name: 'مریم کاظمی', team: 'executive', countries: ['کانادا', 'آلمان'] },
+  { id: 11, name: 'علی نوری', team: 'executive', countries: ['ایتالیا'] },
+  { id: 21, name: 'نگار صادقی', team: 'visa', countries: [] },
 ];
 const SCOPE_COUNTRIES = [
   { id: 1, name: 'آلمان' },
   { id: 2, name: 'ایتالیا' },
   { id: 3, name: 'کانادا' },
 ];
+const SCOPE_KIND_NAMES: Record<string, string> = {
+  admission: 'پذیرش',
+  visa: 'ویزا',
+  search: 'سرچ',
+};
 let mockScopes: Scope[] = [];
 
 /** Django's `domains()`: open services per kind and country, and how many nobody owns. */
@@ -903,6 +919,8 @@ export function unassignedServices(): UnassignedServices {
 // ── State ────────────────────────────────────────────────────────────────────────────────────
 
 let cases: Map<number, MockCase> | null = null;
+/** Each service's own conversation (SVC3), by service id. */
+const serviceMessages = new Map<number, TicketMessage[]>();
 let mockKinds: ServiceKind[] | null = null;
 /** Cases a manager moved to someone else (POST manager/move/). */
 const movedTo = new Map<number, { id: number; name: string }>();
@@ -940,6 +958,17 @@ export function mockCase(id: number): CaseData | null {
   const records = casesOrError();
   const item = records instanceof Map ? records.get(id) : undefined;
   return item ? caseData(item) : null;
+}
+
+/** The case of a customer's user id (the executive customer page's address, as Django keys it). */
+export function mockCaseOfUser(user: number): CaseData | null {
+  const records = casesOrError();
+  if (!(records instanceof Map)) return null;
+  for (const item of records.values()) {
+    const data = caseData(item);
+    if (data.user === user) return data;
+  }
+  return null;
 }
 
 const docCount = (item: MockCase) => ({
@@ -1001,6 +1030,59 @@ const KIND_TEAMS = [
   { key: 'writing', name: 'تیم نگارش' },
 ];
 
+/** The kinds of contract each built-in kind is sold in (Django: `TemplateService`). */
+const KIND_TEMPLATES: Record<string, ServiceKind['templates']> = {
+  admission: [
+    { id: null, name: 'قرارداد استاندارد', mode: 'fixed' },
+    { id: 7, name: 'پکیج آلمان', mode: 'fixed' },
+  ],
+  visa: [
+    { id: null, name: 'قرارداد استاندارد', mode: 'optional' },
+    { id: 8, name: 'قرارداد ویزا', mode: 'fixed' },
+  ],
+  search: [{ id: null, name: 'قرارداد استاندارد', mode: 'optional' }],
+};
+
+/** A new kind's first stages (Django: `service_types.STARTERS`). */
+const KIND_STARTERS: Record<KindStarter, [string, boolean][]> = {
+  empty: [],
+  visa: [
+    ['مدارک', false],
+    ['گرفتن نوبت سفارت', false],
+    ['جلسه‌ی سفارت', false],
+    ['در انتظار نتیجه', false],
+    ['صادر شد', true],
+  ],
+  simple: [
+    ['شروع', false],
+    ['در حال انجام', false],
+    ['تمام شد', true],
+  ],
+};
+
+/** Django's `save_stages`: the whole list in order, or the 409 code that refuses it (nothing changes). */
+function saveKindStages(kind: ServiceKind, stages: StageBody[]): string | null {
+  if (!kind.has_stages) return 'no_stages';
+  const kept = new Set(stages.map((row) => row.id));
+  const gone = kind.stages.filter((stage) => !kept.has(stage.id));
+  if (gone.some((stage) => stage.services > 0)) return 'stage_in_use';
+  if (gone.some((stage) => !stage.removable)) return 'built_in_stage';
+  kind.stages = stages.map((row, index) => {
+    const old = kind.stages.find((stage) => stage.id === row.id);
+    const country = KIND_COUNTRIES.find((one) => one.id === row.country) ?? null;
+    return {
+      id: old?.id ?? newId(),
+      key: old?.key ?? `stage-${String(index)}`,
+      name: row.name,
+      final: row.final,
+      country,
+      services: old?.services ?? 0,
+      removable: old?.removable ?? true,
+    };
+  });
+  return null;
+}
+
 /** The built-in kinds as Django makes them (`sync.CONTRACT_KINDS`, `stages.KIND_STAGES`). */
 function kindsList(): ServiceKind[] {
   const stage = (id: number, key: string, name: string, final = false, keyed = false) => ({
@@ -1031,6 +1113,8 @@ function kindsList(): ServiceKind[] {
     tool: key === 'search' ? null : (key as ServiceKind['tool']),
     services: 4,
     has_stages: true,
+    follows_case: key === 'admission',
+    templates: KIND_TEMPLATES[key] ?? [],
     stages,
     ...extra,
   });
@@ -1070,8 +1154,12 @@ function teamData(cases: MockCase[]): TeamData {
     return {
       id: person.id,
       name: person.name,
-      team: person.team === 'visa' ? ('visa' as const) : ('executive' as const),
+      team: person.team ?? 'executive',
       countries: person.countries,
+      capacity: capacities.has(person.id)
+        ? (capacities.get(person.id) ?? null)
+        : (STAFF_CAPACITY[person.id] ?? null),
+      scopes: STAFF_SCOPES[person.id] ?? [],
       cases: theirs.length,
       waiting: waiting.length,
       waiting_since: waiting.length ? ago(2 * DAY) : null,
@@ -1090,6 +1178,15 @@ function teamData(cases: MockCase[]): TeamData {
     },
   };
 }
+
+const PERSON_CASES_PAGE = 20;
+
+/** A person's open cases: those they supervise, not closed. */
+const openCasesOf = (all: MockCase[], person: number) =>
+  all.filter(
+    (item) =>
+      item.data.stage !== 'closed' && supervisorsOf(item.data.id).some((one) => one.id === person),
+  );
 
 /** Capacity the manager set per person in the mock (PATCH manager/team/<id>/capacity/). */
 const capacities = new Map<number, number | null>([[7, 12]]);
@@ -1560,10 +1657,10 @@ export const supervisorHandlers = [
     return all instanceof Response ? all : HttpResponse.json(kindsData());
   }),
   http.post(`${API}/manager/service-types/`, async ({ request }) => {
-    const body = (await request.json()) as Pick<
+    const { starter = 'empty', ...body } = (await request.json()) as Pick<
       ServiceKind,
       'name' | 'team' | 'needs_country' | 'is_active'
-    >;
+    > & { starter?: KindStarter };
     const kinds = kindsList();
     kinds.push({
       ...body,
@@ -1574,61 +1671,129 @@ export const supervisorHandlers = [
       tool: null,
       services: 0,
       has_stages: true,
-      stages: [],
+      follows_case: false,
+      templates: [],
+      stages: KIND_STARTERS[starter].map(([name, final], index) => ({
+        id: newId(),
+        key: `stage-${String(index + 1)}`,
+        name,
+        final,
+        country: null,
+        services: 0,
+        removable: true,
+      })),
     });
     return HttpResponse.json(kindsData(), { status: 201 });
   }),
   http.patch(`${API}/manager/service-types/:id/`, async ({ params, request }) => {
     const kind = kindsList().find((one) => one.id === Number(params['id']));
     if (!kind) return new HttpResponse(null, { status: 404 });
-    Object.assign(kind, await request.json());
+    const { stages, ...fields } = (await request.json()) as Partial<ServiceKind> & {
+      stages?: StageBody[];
+    };
+    if (
+      fields.needs_country !== undefined &&
+      fields.needs_country !== kind.needs_country &&
+      (kind.built_in || kind.services > 0)
+    )
+      return HttpResponse.json({ code: 'needs_country' }, { status: 409 });
+    // One transaction: a refused stage list leaves the fields unchanged too.
+    const before = kind.stages;
+    const refused = stages ? saveKindStages(kind, stages) : null;
+    if (refused) {
+      kind.stages = before;
+      return HttpResponse.json({ code: refused }, { status: 409 });
+    }
+    Object.assign(kind, fields);
     return HttpResponse.json(kindsData());
   }),
   http.put(`${API}/manager/service-types/:id/stages/`, async ({ params, request }) => {
     const kind = kindsList().find((one) => one.id === Number(params['id']));
     if (!kind) return new HttpResponse(null, { status: 404 });
     const { stages } = (await request.json()) as { stages: StageBody[] };
-    const kept = new Set(stages.map((row) => row.id));
-    if (kind.stages.some((stage) => !kept.has(stage.id) && !stage.removable))
-      return HttpResponse.json({ detail: 'This stage stays.' }, { status: 409 });
-    kind.stages = stages.map((row, index) => {
-      const old = kind.stages.find((stage) => stage.id === row.id);
-      const country = KIND_COUNTRIES.find((one) => one.id === row.country) ?? null;
-      return {
-        id: old?.id ?? newId(),
-        key: old?.key ?? `stage-${String(index)}`,
-        name: row.name,
-        final: row.final,
-        country,
-        services: old?.services ?? 0,
-        removable: old?.removable ?? true,
-      };
-    });
+    const refused = saveKindStages(kind, stages);
+    if (refused) return HttpResponse.json({ code: refused }, { status: 409 });
     return HttpResponse.json(kindsData());
   }),
 
+  // One person's open cases, to choose which to move (Django: manager.py PersonCasesView).
+  http.get(`${API}/manager/team/:id/cases/`, ({ params, request }) => {
+    const all = casesOrError();
+    if (all instanceof Response) return all;
+    const person = Number(params.id);
+    const url = new URL(request.url);
+    const search = url.searchParams.get('search')?.trim() ?? '';
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const theirs = openCasesOf([...all.values()], person)
+      .filter((item) => !search || item.data.name.includes(search))
+      .sort(
+        (a, b) =>
+          Number(b.unread > 0) - Number(a.unread > 0) || a.data.name.localeCompare(b.data.name),
+      );
+    const rows = theirs.map((item) => ({
+      id: item.data.id,
+      name: item.data.name,
+      file_number: item.data.id,
+      services: item.services
+        .filter((service) => service.owner?.id === person)
+        .map((service) => ({ kind_name: service.name, country: service.country })),
+      waiting_since: item.unread > 0 ? ago(2 * DAY) : null,
+      filled:
+        supervisorsOf(item.data.id).length === 1
+          ? item.services.filter((one) => !one.owner).length
+          : 0,
+    }));
+    const data: PersonCasesData = {
+      count: rows.length,
+      page_size: PERSON_CASES_PAGE,
+      summary: {
+        cases: rows.length,
+        services: rows.reduce((sum, row) => sum + row.services.length, 0),
+        waiting: rows.filter((row) => row.waiting_since).length,
+        filled: rows.reduce((sum, row) => sum + row.filled, 0),
+      },
+      results: rows.slice((page - 1) * PERSON_CASES_PAGE, page * PERSON_CASES_PAGE),
+    };
+    return HttpResponse.json(data);
+  }),
+
+  // Django: their own team or the executive team, and only services the target may own.
   http.post(`${API}/manager/move/`, async ({ request }) => {
     const all = casesOrError();
     if (all instanceof Response) return all;
     const body = (await request.json()) as { person: number; to: number; cases?: number[] };
+    const source = SERVICE_STAFF.find((person) => person.id === body.person);
     const target = SERVICE_STAFF.find((person) => person.id === body.to);
-    if (!target || body.to === body.person)
-      return HttpResponse.json({ to: ['Choose someone else.'] }, { status: 400 });
-    const theirs = [...all.values()].filter(
-      (item) =>
-        supervisorsOf(item.data.id).some((one) => one.id === body.person) &&
-        (body.cases ? body.cases.includes(item.data.id) : item.data.stage !== 'closed'),
+    if (
+      !target ||
+      body.to === body.person ||
+      (target.team !== 'executive' && target.team !== source?.team)
+    )
+      return HttpResponse.json(
+        { to: ['Choose an active person of their team or the executive team.'] },
+        { status: 400 },
+      );
+    const theirs = openCasesOf([...all.values()], body.person).filter(
+      (item) => !body.cases || body.cases.includes(item.data.id),
     );
+    if (!theirs.length)
+      return HttpResponse.json(
+        { detail: 'None of these cases is theirs any more.', code: 'nothing_to_move' },
+        { status: 409 },
+      );
     let services = 0;
+    let filled = 0;
     for (const item of theirs) {
+      const alone = supervisorsOf(item.data.id).length === 1;
       movedTo.set(item.data.id, { id: target.id, name: target.name });
       item.services = item.services.map((service) => {
-        if (service.owner?.id !== body.person) return service;
-        services += 1;
+        if (service.owner?.id === body.person) services += 1;
+        else if (!(alone && !service.owner)) return service;
+        else filled += 1;
         return { ...service, owner: { id: target.id, name: target.name } };
       });
     }
-    return HttpResponse.json({ cases: theirs.length, services });
+    return HttpResponse.json({ cases: theirs.length, services, filled });
   }),
 
   http.get(`${API}/cases/:id/`, ({ params }) => {
@@ -1759,8 +1924,9 @@ export const supervisorHandlers = [
       people: SCOPE_PEOPLE,
       scopes: mockScopes,
       kinds: [
-        { key: 'admission', name: 'پذیرش' },
-        { key: 'visa', name: 'ویزا' },
+        { key: 'admission', name: 'پذیرش', needs_country: true },
+        { key: 'visa', name: 'ویزا', needs_country: true },
+        { key: 'search', name: 'سرچ', needs_country: false },
       ],
       countries: SCOPE_COUNTRIES,
       differences: { count: results.length, results },
@@ -1788,12 +1954,30 @@ export const supervisorHandlers = [
     const scope = {
       id: newId(),
       staff: body.staff,
-      kind: body.kind ? { key: body.kind, name: body.kind === 'visa' ? 'ویزا' : 'پذیرش' } : null,
+      kind: body.kind ? { key: body.kind, name: SCOPE_KIND_NAMES[body.kind] ?? body.kind } : null,
       country: SCOPE_COUNTRIES.find((country) => country.id === body.country) ?? null,
       leads: body.leads ?? false,
     };
     mockScopes.push(scope);
     return HttpResponse.json(scope, { status: 201 });
+  }),
+
+  // Django's `access.scopes_from_countries`: an every-kind scope for each of a person's countries.
+  http.post(`${API}/scopes/from-countries/`, () => {
+    if (storage.get() !== SUPERVISOR) return forbidden();
+    let made = 0;
+    for (const person of SCOPE_PEOPLE)
+      for (const name of person.countries) {
+        const country = SCOPE_COUNTRIES.find((entry) => entry.name === name);
+        if (!country) continue;
+        const has = mockScopes.some(
+          (scope) => scope.staff === person.id && !scope.kind && scope.country?.id === country.id,
+        );
+        if (has) continue;
+        mockScopes.push({ id: newId(), staff: person.id, kind: null, country, leads: false });
+        made += 1;
+      }
+    return HttpResponse.json({ made });
   }),
 
   // A domain lead («سرپرست دامنه») chooses the owners of its services.
@@ -1811,67 +1995,63 @@ export const supervisorHandlers = [
     return new HttpResponse(null, { status: 204 });
   }),
 
-  // SVC6: how the services are answered, per team and owner.
+  // «وضعیت خدمت‌ها»: how the services are answered, per owner, per team and for everyone.
   http.get(`${API}/services/report/`, ({ request }) => {
     if (storage.get() !== SUPERVISOR) return forbidden();
     const period = new URL(request.url).searchParams.get('period') ?? 'month';
     const days = { week: 7, month: 30, quarter: 90 }[period];
     if (!days) return HttpResponse.json({ period: ['invalid'] }, { status: 400 });
     const scale = days / 30;
-    return HttpResponse.json({
-      days,
-      owners: [
-        {
-          id: 21,
-          name: 'نگار صادقی',
-          team: 'visa',
-          services: 6,
-          waiting: 2,
-          answered: Math.round(14 * scale),
-          median_minutes: 95,
-          slow: 1,
-        },
-        {
-          id: 7,
-          name: 'مریم کاظمی',
-          team: 'executive',
-          services: 18,
-          waiting: 0,
-          answered: Math.round(40 * scale),
-          median_minutes: 40,
-          slow: 0,
-        },
-        {
-          id: null,
-          name: null,
-          team: null,
-          services: 1,
-          waiting: 1,
-          answered: 0,
-          median_minutes: null,
-          slow: 0,
-        },
-      ],
-      teams: [
-        { team: null, services: 1, waiting: 1, answered: 0, median_minutes: null, slow: 0 },
-        {
-          team: 'executive',
-          services: 18,
-          waiting: 0,
-          answered: Math.round(40 * scale),
-          median_minutes: 40,
-          slow: 0,
-        },
-        {
-          team: 'visa',
-          services: 6,
-          waiting: 2,
-          answered: Math.round(14 * scale),
-          median_minutes: 95,
-          slow: 1,
-        },
-      ],
-    });
+    // [id, name, team, services, waiting (today's), answered a month, median minutes, slow a month]
+    const people: [
+      number | null,
+      string | null,
+      string | null,
+      number,
+      number,
+      number,
+      number | null,
+      number,
+    ][] = [
+      [21, 'نگار صادقی', 'visa', 6, 2, 14, 95, 1],
+      [7, 'مریم کاظمی', 'executive', 18, 0, 40, 40, 0],
+      [9, 'علی نوری', 'executive', 11, 1, 20, 420, 4],
+      [31, 'امید جعفری', 'search', 5, 0, 8, 200, 1],
+      [null, null, null, 3, 1, 0, null, 0],
+    ];
+    const owners = people
+      .map(([id, name, team, services, waiting, answered, median, slow]) => ({
+        id,
+        name,
+        team,
+        services,
+        waiting,
+        answered: Math.round(answered * scale),
+        median_minutes: median,
+        slow: Math.round(slow * scale),
+      }))
+      .sort((a, b) => b.waiting - a.waiting);
+    type Row = (typeof owners)[number];
+    const sum = (rows: Row[]) => {
+      const answered = rows.reduce((n, row) => n + row.answered, 0);
+      const timed = rows.filter((row) => row.median_minutes !== null && row.answered);
+      return {
+        services: rows.reduce((n, row) => n + row.services, 0),
+        waiting: rows.reduce((n, row) => n + row.waiting, 0),
+        answered,
+        // The mock weighs the medians; Django takes the median of every answer.
+        median_minutes: answered
+          ? Math.round(
+              timed.reduce((n, row) => n + (row.median_minutes ?? 0) * row.answered, 0) / answered,
+            )
+          : null,
+        slow: rows.reduce((n, row) => n + row.slow, 0),
+      };
+    };
+    const teams = [...new Set(owners.map((row) => row.team))]
+      .map((team) => ({ team, ...sum(owners.filter((row) => row.team === team)) }))
+      .sort((a, b) => (a.team ?? '').localeCompare(b.team ?? ''));
+    return HttpResponse.json({ days, total: sum(owners), owners, teams });
   }),
 
   http.get(`${API}/services/mine/`, () => {
@@ -2164,23 +2344,73 @@ export const supervisorHandlers = [
     });
   }),
 
-  // ── Tickets (one case's supervisors' thread, seen by staff) ──
+  // ── Tickets (one case's general thread and one per service, seen by staff) ──
   http.get(`${API}/cases/:id/tickets/`, ({ params }) => {
     const item = caseOr404(params);
     if (item instanceof Response) return item;
+    const team = item.data.supervisors.map((name) => ({ name, role: 'supervisor' as const }));
     return HttpResponse.json<TicketsOverview>({
       threads: [
-        {
-          id: 'supervisor',
-          department: 'supervisor',
+        { id: 'supervisor', department: 'supervisor', writing: null, unread: item.unread, team },
+        // Django's `service_ref`: a service's thread is answered by its owner, else the supervisors.
+        ...item.services.map((service) => ({
+          id: `service/${String(service.id)}`,
+          department: 'supervisor' as const,
           writing: null,
-          unread: item.unread,
-          team: item.data.supervisors.map((name) => ({ name, role: 'supervisor' as const })),
-        },
+          service: {
+            id: service.id,
+            kind: service.kind,
+            name: service.name,
+            country: service.country,
+            status: service.status,
+            owner: service.owner?.name ?? null,
+          },
+          unread: 0,
+          team: service.owner ? [{ name: service.owner.name, role: 'supervisor' as const }] : team,
+        })),
       ],
       faqs: [],
     });
   }),
+
+  http.get(`${API}/cases/:id/tickets/service/:service/messages/`, ({ params }) => {
+    const item = caseOr404(params);
+    if (item instanceof Response) return item;
+    if (!item.services.some((service) => service.id === Number(params['service'])))
+      return notFound();
+    const messages = serviceMessages.get(Number(params['service'])) ?? [];
+    return HttpResponse.json<MessagePage>({ messages, has_more: false });
+  }),
+
+  http.post(`${API}/cases/:id/tickets/service/:service/messages/`, async ({ params, request }) => {
+    const item = caseOr404(params);
+    if (item instanceof Response) return item;
+    const service = item.services.find((one) => one.id === Number(params['service']));
+    if (!service) return notFound();
+    const raw = (await request.formData()).get('message');
+    const text = typeof raw === 'string' ? raw.trim() : '';
+    if (!text) return HttpResponse.json({ message: ['required'] }, { status: 400 });
+    const message: TicketMessage = {
+      id: newId(),
+      mine: true,
+      author: SUPERVISOR_NAME,
+      role: 'supervisor',
+      sent_at: new Date().toISOString(),
+      text,
+      priority: 1,
+      attachment: null,
+      seen: false,
+      rating: null,
+      auto: false,
+    };
+    serviceMessages.set(service.id, [...(serviceMessages.get(service.id) ?? []), message]);
+    return HttpResponse.json(message, { status: 201 });
+  }),
+
+  http.post(
+    `${API}/cases/:id/tickets/service/:service/seen/`,
+    () => new HttpResponse(null, { status: 204 }),
+  ),
 
   http.get(`${API}/cases/:id/tickets/supervisor/messages/`, ({ params, request }) => {
     const item = caseOr404(params);
@@ -2356,6 +2586,7 @@ export const supervisorHandlers = [
 
 export function resetSupervisorMocks() {
   cases = null;
+  serviceMessages.clear();
   mockKinds = null;
   movedTo.clear();
   botSettings.clear();

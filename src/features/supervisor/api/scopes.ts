@@ -33,9 +33,16 @@ export interface Scope {
   leads: boolean;
 }
 
+/** A kind on the domain map; one not per country has its services in the «همه‌ی کشورها» row only. */
+export interface ScopeMapKind extends ScopeKind {
+  needs_country: boolean;
+}
+
 export interface ScopePerson {
   id: number;
   name: string;
+  /** Their team's key (executive, visa, search, …); null: none. */
+  team: string | null;
   /** Their countries under today's rule. */
   countries: string[];
 }
@@ -61,7 +68,7 @@ export interface ScopesData {
   applied: boolean;
   people: ScopePerson[];
   scopes: Scope[];
-  kinds: ScopeKind[];
+  kinds: ScopeMapKind[];
   countries: ScopeCountry[];
   differences: { count: number; results: ScopeDifference[] };
   /** The domain map's numbers; missing from an older Django (then the map shows no counts). */

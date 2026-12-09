@@ -1,4 +1,5 @@
 import { redirect, useMatch } from 'react-router';
+import { FinderHome } from '@/components/applicant/pathways/FinderHome';
 import { PathwayQuiz } from '@/components/applicant/pathways/PathwayQuiz';
 import { queryClient } from '@/lib/api/queryClient';
 import { finderOptionsQuery } from '@/lib/applicant/pathways';
@@ -12,7 +13,13 @@ import { prefetchQueries, type PageHandle } from '@/lib/router/lazyPage';
  * both, so they share one chunk.
  */
 export default function FinderPage() {
-  return <PathwayQuiz host={useMatch('/finder') ? 'page' : 'panel'} />;
+  return useMatch('/finder') ? (
+    <PathwayQuiz host="page" />
+  ) : (
+    <div className="mx-auto w-full max-w-6xl">
+      <FinderHome />
+    </div>
+  );
 }
 
 /**

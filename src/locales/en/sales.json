@@ -1394,7 +1394,7 @@
     "start": "Start date",
     "months": "Contract length",
     "monthsOption": "{{n}} months",
-    "languageScore": "Required language score",
+    "languageScore": "Language score",
     "languageDeadline": "Language score deadline",
     "countries": "Countries",
     "removeCountry": "Remove {{country}}",
@@ -1434,14 +1434,13 @@
     "submit": "Send for approval",
     "send": "Send the offer only",
     "save": "Save draft",
-    "incomplete": "Pick at least one service and one country.",
     "done": {
       "save": "Draft saved.",
       "send": "Offer sent to the customer."
     },
     "schedule": {
       "title": "Instalments (as agreed in the session)",
-      "hint": "Enter the amount, count and timing of each instalment as you agreed in the session. The first is the prepayment, paid at signing; the others on a date or after a step of the case.",
+      "hint": "Enter each instalment’s amount, count and time as agreed in the session. The first is the prepayment, paid at signing. An amount you type stays; what is left is split over the other instalments.",
       "prepayment": "Instalment 1 · prepayment",
       "row": "Instalment {{n}}",
       "when": "When it is paid",
@@ -1457,12 +1456,19 @@
       "amount": "Amount ({{unit}})",
       "remove": "Remove instalment {{n}}",
       "add": "Add an instalment",
-      "spread": "Spread the rest over the instalments",
       "total": "Instalments add up to {{sum}} of {{total}}",
       "left": "{{amount}} left",
       "over": "{{amount}} over the contract price",
       "mismatch": "To send it, the instalments must add up to the contract price.",
-      "incomplete": "Each instalment needs an amount, and a dated one its date."
+      "incomplete": "Each instalment needs an amount, and a dated one its date.",
+      "fixed": "Typed",
+      "auto": "Automatic",
+      "release": "Make instalment {{n}} automatic again",
+      "releaseAll": "Make all automatic",
+      "typedOver": "The amounts you typed are {{amount}} over the contract amount. Lower one.",
+      "allTyped": "Every instalment is typed and they are {{amount}} {{direction}}. Change one, or make it automatic.",
+      "short": "short",
+      "extra": "over"
     },
     "clauses": {
       "section": "4. Contract clauses",
@@ -1498,7 +1504,10 @@
     "variables": {
       "title": "Contract variables",
       "hint": "These values go into this customer's contract. The system fills the name, the amount and the rest of the customer's details itself.",
-      "incomplete": "Fill in every contract variable."
+      "missing": "Fill in “{{name}}”.",
+      "optional": "{{name}} (optional)",
+      "prefilled": "From the customer's record; you can change it.",
+      "nationalIdCheck": "This national code's check digit is wrong; check it again."
     },
     "steps": {
       "label": "Steps to build the contract",
@@ -1529,7 +1538,16 @@
       "optional": "Optional: for this customer",
       "price": "Contract price: {{price}}, whatever services are chosen",
       "noPrice": "The sales manager hasn't set this contract's price yet."
-    }
+    },
+    "issues": {
+      "title": "Finish these to go to the next step",
+      "features": "Choose a service.",
+      "countries": "Add at least one country.",
+      "server": "The server refused some fields; each is shown next to its field.",
+      "onStep": "{{step}}: {{text}}"
+    },
+    "languageScoreHint": "Only the score, such as 6.5 or 95.",
+    "sendHint": "“Only send the offer” shows the text in the customer’s panel to discuss; the contract is made only when the sales manager approves."
   },
   "manager": {
     "nav": "Sales management sections",
@@ -1755,6 +1773,23 @@
         "subtitle": "As it will print once approved; it has no number or file yet.",
         "print": "Print or save as PDF",
         "back": "{{name}}’s offer"
+      },
+      "blocking": {
+        "title": "This customer has an open contract",
+        "toast": "This one can’t be approved until the open contract is closed.",
+        "number": "Contract number",
+        "amount": "Amount",
+        "made": "Made",
+        "seller": "Seller",
+        "pendingText": "It hasn’t started. Closing it cancels its case and unpaid prepayment; a paid prepayment is refunded in the admin first.",
+        "activeText": "It has started. Closing it terminates it, and the reason stays in the case history.",
+        "close": "Close the contract",
+        "who": "Only a manager who assigns supervisors can close it; ask them.",
+        "dialogTitle": "Close contract {{n}}",
+        "reason": "Reason",
+        "reasonNeeded": "Write the reason; it stays in the history.",
+        "confirm": "Close and record the reason",
+        "closed": "The contract is closed; you can approve this offer now."
       }
     },
     "team": {
@@ -2259,7 +2294,15 @@
         "system": "The system fills these itself: {{names}}",
         "insert": "Add a variable to the text",
         "insertOne": "Add {{name}} to the text",
-        "unknown": "These variables aren't defined and stay blank in the contract: {{names}}"
+        "unknown": "These variables aren't defined and stay blank in the contract: {{names}}",
+        "kind": "Kind",
+        "kinds": {
+          "text": "Text",
+          "number": "Number",
+          "date": "Date"
+        },
+        "required": "Required",
+        "requiredText": "The offer can’t go to the customer or the manager until it is filled."
       },
       "settings": {
         "step1": "1. Services and price",
@@ -3229,7 +3272,11 @@
     "asked": "Sent to the seller.",
     "agree": "I agree with version {{n}}",
     "youAgreed": "Your agreement is saved.",
-    "stale": "The offer just changed. Read the new version."
+    "stale": "The offer just changed. Read the new version.",
+    "approved": {
+      "waiting": "The sales manager approved this version; it is open in the customer’s panel to read and agree.",
+      "agreed": "The sales manager approved it and the customer agreed to this version in their panel."
+    }
   },
   "chooser": {
     "title": "Which contract?",
@@ -3260,7 +3307,7 @@
       "sent": "Sent to the customer to read and agree; then send it for the manager's approval.",
       "submitted": "Sent to the sales manager. Once approved it opens in the customer's panel and prints to sign.",
       "returned": "The manager returned it. Fix it and send it again; the manager rereads only what you changed.",
-      "approved": "The contract is open in the customer's panel. Sign the printed copy and upload the scan so the case reaches a supervisor."
+      "approved": "The contract is approved and the same version is open in the customer’s panel to read and agree. Separately, the printed copy is signed and scanned and the customer pays the prepayment; then the executive manager assigns a supervisor."
     },
     "act": {
       "continue": "Continue building",
@@ -3283,7 +3330,55 @@
     "later": "Later",
     "amount": "Amount",
     "free": "Free",
-    "approvedTitle": "Approved contract"
+    "approvedTitle": "Approved contract",
+    "short": {
+      "saved": "A saved draft, not sent to anyone yet.",
+      "sent": "The customer is reading the text in their panel; then send it to the manager.",
+      "submitted": "Waiting for the sales manager.",
+      "returned": "The manager returned it to be fixed.",
+      "approved": "Every step is done; the case starts soon."
+    },
+    "next": {
+      "review": "Approved and open in the customer’s panel; waiting for the customer to agree to this version.",
+      "scan": "Have the printed copy signed and upload its scan.",
+      "pay": "Waiting for the customer’s prepayment.",
+      "case": "All set; waiting for a supervisor so the case starts."
+    },
+    "left": "What the contract still waits for",
+    "leftStep": {
+      "review": "Customer agrees",
+      "scan": "Signed scan",
+      "pay": "Prepayment",
+      "case": "Supervisor"
+    },
+    "leftText": {
+      "review": {
+        "done": "The customer read the approved version in their panel and agreed.",
+        "waiting": "The approved version is open in the customer’s panel; they haven’t agreed yet."
+      },
+      "scan": {
+        "done": "The signed contract’s scan is uploaded.",
+        "waiting": "Print the contract, have it signed and upload the scan."
+      },
+      "pay": {
+        "done": "The prepayment is paid (or this contract has none).",
+        "waiting": "The customer hasn’t paid the prepayment yet."
+      },
+      "case": {
+        "done": "The case started.",
+        "waiting": "After the signature and the prepayment, the executive manager assigns a supervisor."
+      }
+    },
+    "pay": {
+      "unpaid": "The customer hasn’t paid the prepayment yet.",
+      "review": "The prepayment’s receipt is in and being reviewed.",
+      "declined": "The prepayment’s receipt was declined; the customer pays again.",
+      "paid": "The prepayment is paid."
+    },
+    "done": "done",
+    "waiting": "waiting",
+    "more": "Details",
+    "less": "Hide details"
   },
   "phoneBreak": {
     "start": "Take a break",

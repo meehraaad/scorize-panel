@@ -36,7 +36,7 @@ import { prefetchTickets } from '@/features/tickets/config';
 import type { PanelDefinition } from '../types';
 import { CampaignFormRedirect, SessionRedirect } from './SessionRedirect';
 import { applicantTickets } from '@/lib/applicant/tickets';
-import { finderOptionsQuery } from '@/lib/applicant/pathways';
+import { finderOptionsQuery, lastCheckQuery } from '@/lib/applicant/pathways';
 
 /** Every account has this panel. Design: canvas V6/V7 "پنل متقاضی". */
 export const applicantPanel: PanelDefinition = {
@@ -120,6 +120,9 @@ export const applicantPanel: PanelDefinition = {
                   sessions && sessionSummariesQuery(),
                   opened !== null && consultationQuery(opened),
                   guest && startQuery,
+                  // The pathway finder's banner (its options and the last finished result).
+                  guest && ON_SERVER.pathwayFinder && finderOptionsQuery,
+                  guest && ON_SERVER.pathwayFinder && lastCheckQuery,
                   // The consultation card's first free time per mode (the booking page's first read).
                   guest &&
                     ON_SERVER.bookingCalendar &&
@@ -152,6 +155,9 @@ export const applicantPanel: PanelDefinition = {
                       // them too, as the documents tab does: a guest gets a 404 and nothing is shown.
                       documentsQuery,
                       guest && guestInterestsQuery,
+                      // The pathway finder's banner.
+                      guest && ON_SERVER.pathwayFinder && finderOptionsQuery,
+                      guest && ON_SERVER.pathwayFinder && lastCheckQuery,
                     ];
                   },
                   skeleton: 'list',
@@ -363,7 +369,7 @@ export const applicantPanel: PanelDefinition = {
               {
                 path: 'pathways',
                 ...lazyPage(() => import('@/features/pathways/FinderPage'), ['pathways'], {
-                  data: () => [finderOptionsQuery],
+                  data: () => [finderOptionsQuery, lastCheckQuery],
                   skeleton: 'form',
                 }),
               },

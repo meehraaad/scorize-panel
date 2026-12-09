@@ -21,9 +21,10 @@ import {
   approvalDocumentQuery,
   approvalsQuery,
   type ApprovalAction,
+  type BlockingContract,
   type ContractDraft,
 } from '../api';
-import { useDecideDraft } from '../api/managerMutations';
+import { useCloseContract, useDecideDraft } from '../api/managerMutations';
 import { ContractSheet } from '../components/ContractSheet';
 import { useSalesFormat } from '../format';
 import { approvalPrintPath, customerPath } from '../paths';
@@ -123,6 +124,9 @@ function DraftDetail({ draft }: { draft: ContractDraft }) {
   const [comment, setComment] = useState('');
   const [tried, setTried] = useState(false);
   const [reading, setReading] = useState(false);
+  // The contract that blocked approving (from the list, or from a 409 newer than the list).
+  const [blocked, setBlocked] = useState<BlockingContract | null>(null);
+  const blocking = blocked ?? draft.open_contract ?? null;
 
   const act = (action: ApprovalAction) => {
     setTried(true);
@@ -131,13 +135,27 @@ function DraftDetail({ draft }: { draft: ContractDraft }) {
     decide.mutate(
       { id: draft.id, action, comment: comment.trim() },
       {
-        // 409: the customer has an open contract, or a country is no longer offered.
-        onError: (error) =>
-          toast.error(
-            error instanceof ApiError && error.status === 409
-              ? t('manager.approvals.conflict')
-              : t('error'),
-          ),
+        // 409: the customer has an open contract (named), a case file from an earlier one, or a
+        // country no longer offered.
+        onError: (error) => {
+          if (!(error instanceof ApiError) || error.status !== 409) {
+            toast.error(t('error'));
+            return;
+          }
+          const body = (error.body ?? {}) as {
+            code?: string;
+            detail?: string;
+            contract?: BlockingContract;
+          };
+          if (body.code === 'has_contract' && body.contract) {
+            setBlocked(body.contract);
+            document
+              .getElementById('draft-blocking')
+              ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            toast.error(t('manager.approvals.blocking.toast'));
+          } else toast.error(body.detail ?? t('manager.approvals.conflict'));
+        },
+        onSuccess: () => setBlocked(null),
       },
     );
   };
@@ -173,6 +191,8 @@ function DraftDetail({ draft }: { draft: ContractDraft }) {
           </li>
         ))}
       </ul>
+
+      {blocking && <BlockingCard contract={blocking} onClosed={() => setBlocked(null)} />}
 
       <Figures draft={draft} />
 
@@ -348,5 +368,129 @@ function Figures({ draft }: { draft: ContractDraft }) {
         },
       ]}
     />
+  );
+}
+
+/**
+ * The customer's open contract that keeps this offer from being approved (one at a time): what it
+ * is, and for a manager who assigns supervisors, «بستن قرارداد» with a reason, after which the
+ * offer is approved. Others are told who can close it.
+ */
+function BlockingCard({
+  contract,
+  onClosed,
+}: {
+  contract: BlockingContract;
+  onClosed: () => void;
+}) {
+  const { t } = useTranslation('sales');
+  const f = useFormat();
+  const s = useSalesFormat();
+  const close = useCloseContract();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [tried, setTried] = useState(false);
+
+  const submit = () => {
+    setTried(true);
+    if (!reason.trim()) return;
+    close.mutate(
+      { id: contract.id, reason: reason.trim() },
+      {
+        onSuccess: () => {
+          setOpen(false);
+          setReason('');
+          toast.success(t('manager.approvals.blocking.closed'));
+          onClosed();
+        },
+        onError: (error) =>
+          toast.error(
+            error instanceof ApiError && error.status === 409
+              ? ((error.body as { detail?: string } | null)?.detail ?? t('error'))
+              : t('error'),
+          ),
+      },
+    );
+  };
+
+  return (
+    <section
+      id="draft-blocking"
+      aria-labelledby="draft-blocking-title"
+      className="flex flex-col gap-3 rounded-2xl bg-warn-tint p-4 text-text"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="draft-blocking-title" className="m-0 flex items-center gap-2 text-[15px] font-bold">
+          <Icon name="alert" size={18} className="text-warn" />
+          {t('manager.approvals.blocking.title')}
+        </h3>
+        <Chip tone={contract.status === 'active' ? 'good' : 'warn'} small>
+          {contract.status_label}
+        </Chip>
+      </div>
+      <dl className="m-0 grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2">
+        <div className="flex justify-between gap-2">
+          <dt className="text-text-2">{t('manager.approvals.blocking.number')}</dt>
+          <dd className="m-0 font-medium tabular-nums">{f.number(contract.id)}</dd>
+        </div>
+        <div className="flex justify-between gap-2">
+          <dt className="text-text-2">{t('manager.approvals.blocking.amount')}</dt>
+          <dd className="m-0 font-medium">{s.exact(contract.amount, contract.currency)}</dd>
+        </div>
+        <div className="flex justify-between gap-2">
+          <dt className="text-text-2">{t('manager.approvals.blocking.made')}</dt>
+          <dd className="m-0 font-medium">{f.date(contract.offer_date)}</dd>
+        </div>
+        {contract.seller && (
+          <div className="flex justify-between gap-2">
+            <dt className="text-text-2">{t('manager.approvals.blocking.seller')}</dt>
+            <dd className="m-0 font-medium">{contract.seller}</dd>
+          </div>
+        )}
+      </dl>
+      <p className="m-0 text-[13px] leading-6 text-text-2">
+        {t(
+          contract.status === 'active'
+            ? 'manager.approvals.blocking.activeText'
+            : 'manager.approvals.blocking.pendingText',
+        )}
+      </p>
+      {contract.can_close ? (
+        <Button variant="danger" className="self-start" onClick={() => setOpen(true)}>
+          {t('manager.approvals.blocking.close')}
+        </Button>
+      ) : (
+        <p className="m-0 text-[13px] font-medium">{t('manager.approvals.blocking.who')}</p>
+      )}
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t('manager.approvals.blocking.dialogTitle', { n: f.number(contract.id) })}
+        subtitle={t(
+          contract.status === 'active'
+            ? 'manager.approvals.blocking.activeText'
+            : 'manager.approvals.blocking.pendingText',
+        )}
+        closeLabel={t('close')}
+        footer={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="danger" disabled={close.isPending} onClick={submit}>
+              {t('manager.approvals.blocking.confirm')}
+            </Button>
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              {t('cancel')}
+            </Button>
+          </div>
+        }
+      >
+        <TextAreaField
+          label={t('manager.approvals.blocking.reason')}
+          rows={3}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          hint={tried && !reason.trim() ? t('manager.approvals.blocking.reasonNeeded') : undefined}
+        />
+      </Dialog>
+    </section>
   );
 }

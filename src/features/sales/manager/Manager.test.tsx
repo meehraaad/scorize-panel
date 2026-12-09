@@ -326,6 +326,99 @@ describe('sales manager section', () => {
     ).toBeInTheDocument();
   });
 
+  it('a blocked approval names the open contract; a manager who may closes it with a reason, then approves', async () => {
+    const user = userEvent.setup();
+    loginAs(REZA);
+    let open = true;
+    const closed: { reason: string }[] = [];
+    const blocking = {
+      id: 77,
+      status: 'active',
+      status_label: 'فعال',
+      start_date: '2026-06-01',
+      offer_date: '2026-05-20T10:00:00Z',
+      seller: 'نیما رستمی',
+      case: 12,
+      amount: 90_000_000,
+      currency: 'IRT',
+      can_close: true,
+    };
+    server.use(
+      http.post('*/api/sales/v1/manager/approvals/:id/', () =>
+        open
+          ? HttpResponse.json(
+              { detail: 'already has', code: 'has_contract', contract: blocking },
+              { status: 409 },
+            )
+          : undefined,
+      ),
+      http.post('*/api/supervisor/v1/manager/contracts/77/close/', async ({ request }) => {
+        closed.push((await request.json()) as { reason: string });
+        open = false;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderApp('/sales/manager/contracts/agreements');
+    await screen.findByRole('heading', { name: '۱ پیش‌نویس قرارداد منتظر شماست' });
+    await user.click(screen.getByRole('button', { name: 'تأیید و ارسال' }));
+    const card = await screen.findByRole('region', { name: 'این مشتری قرارداد باز دارد' });
+    expect(within(card).getByText('فعال')).toBeInTheDocument();
+    expect(within(card).getByText(/۹۰٬۰۰۰٬۰۰۰ تومان/)).toBeInTheDocument();
+
+    await user.click(within(card).getByRole('button', { name: 'بستن قرارداد' }));
+    const dialog = await screen.findByRole('dialog', { name: 'بستن قرارداد ۷۷' });
+    await user.click(within(dialog).getByRole('button', { name: 'بستن و ثبت علت' }));
+    expect(within(dialog).getByText('علت را بنویسید؛ در تاریخچه می‌ماند.')).toBeInTheDocument();
+    expect(closed).toEqual([]);
+    await user.type(within(dialog).getByLabelText('علت بستن'), 'مشتری قرارداد تازه می‌خواهد');
+    await user.click(within(dialog).getByRole('button', { name: 'بستن و ثبت علت' }));
+    await waitFor(() => expect(closed).toEqual([{ reason: 'مشتری قرارداد تازه می‌خواهد' }]));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('region', { name: 'این مشتری قرارداد باز دارد' }),
+      ).not.toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'تأیید و ارسال' }));
+    expect(
+      await screen.findByRole('heading', { name: 'پیش‌نویسی منتظر نیست' }),
+    ).toBeInTheDocument();
+  });
+
+  it('a sales manager who may not close it is told who can', async () => {
+    const user = userEvent.setup();
+    loginAs(REZA);
+    server.use(
+      http.post('*/api/sales/v1/manager/approvals/:id/', () =>
+        HttpResponse.json(
+          {
+            detail: 'already has',
+            code: 'has_contract',
+            contract: {
+              id: 78,
+              status: 'pending',
+              status_label: 'در حال بررسی',
+              start_date: '2026-12-01',
+              offer_date: '2026-11-20T10:00:00Z',
+              seller: '',
+              case: null,
+              amount: 1000,
+              currency: 'EUR',
+              can_close: false,
+            },
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderApp('/sales/manager/contracts/agreements');
+    await screen.findByRole('heading', { name: '۱ پیش‌نویس قرارداد منتظر شماست' });
+    await user.click(screen.getByRole('button', { name: 'تأیید و ارسال' }));
+    const card = await screen.findByRole('region', { name: 'این مشتری قرارداد باز دارد' });
+    expect(within(card).queryByRole('button', { name: 'بستن قرارداد' })).not.toBeInTheDocument();
+    expect(within(card).getByText(/فقط مدیری که سرپرست تعیین می‌کند/)).toBeInTheDocument();
+  });
+
   it('the manager reviews only the clauses the seller changed, and after a return only what changed since', async () => {
     const user = userEvent.setup();
     loginAs(NIMA);

@@ -6,7 +6,13 @@ import i18n from '@/lib/i18n';
 import { handlers } from '@/mocks/handlers';
 import { renderApp } from '@/test/renderApp';
 import type { CustomerData } from './api';
-import { scheduleComplete, scheduleTotal, spreadRest, suggestedSchedule } from './plan';
+import {
+  rebalance,
+  scheduleComplete,
+  scheduleProblem,
+  scheduleTotal,
+  suggestedSchedule,
+} from './plan';
 import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 import { saleWallet } from '@/mocks/salesCustomer';
@@ -720,15 +726,37 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const incomplete = 'هر قسط مبلغ می‌خواهد و قسطِ تاریخ‌دار، تاریخ.';
     expect(screen.getByText(/جمع اقساط ۷۰٬۰۰۰٬۰۰۰ تومان از ۷۰٬۰۰۰٬۰۰۰ تومان/)).toBeInTheDocument();
 
-    // The customer pays a bigger prepayment, and the last instalment after the visa.
-    const prepayment = screen.getAllByLabelText('مبلغ (تومان)')[0] as HTMLElement;
-    await user.clear(prepayment);
-    await user.type(prepayment, '40000000');
-    expect(screen.getByText(/۱۲٬۰۰۰٬۰۰۰ تومان بیشتر از مبلغ قرارداد/)).toBeInTheDocument();
+    // The customer pays a bigger prepayment (typed in Persian digits): the others share the rest.
+    const amounts = () => screen.getAllByLabelText<HTMLInputElement>('مبلغ (تومان)');
+    await user.clear(amounts()[0] as HTMLElement);
+    await user.type(amounts()[0] as HTMLElement, '۴۰۰۰۰۰۰۰');
+    expect(amounts().map((input) => input.value)).toEqual([
+      '40,000,000',
+      '15,000,000',
+      '15,000,000',
+    ]);
+    expect(screen.queryByText(mismatch)).not.toBeInTheDocument();
+    // The second typed too: the last takes what is left, its step kept.
+    await user.selectOptions(screen.getAllByLabelText('زمان پرداخت')[1] as HTMLElement, 'visa');
+    await user.clear(amounts()[1] as HTMLElement);
+    await user.type(amounts()[1] as HTMLElement, '10000000');
+    expect(amounts().map((input) => input.value)).toEqual([
+      '40,000,000',
+      '10,000,000',
+      '20,000,000',
+    ]);
+    expect(screen.getAllByLabelText('زمان پرداخت')[1]).toHaveValue('visa');
+    // Every row typed and passing the price: named on this step, and the offer can't go.
+    await user.clear(amounts()[2] as HTMLElement);
+    await user.type(amounts()[2] as HTMLElement, '25000000');
+    expect(screen.getByRole('alert')).toHaveTextContent(/۵٬۰۰۰٬۰۰۰ تومان از مبلغ قرارداد بیشتر/);
     expect(screen.getByText(mismatch)).toBeInTheDocument();
-    await user.selectOptions(screen.getAllByLabelText('زمان پرداخت')[2] as HTMLElement, 'visa');
-    await user.click(screen.getByRole('button', { name: 'تقسیم باقی‌مانده بین قسط‌ها' }));
-    expect(screen.getByText(/جمع اقساط ۷۰٬۰۰۰٬۰۰۰ تومان از/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'برگرداندن قسط ۳ به محاسبه‌ی خودکار' }));
+    expect(amounts().map((input) => input.value)).toEqual([
+      '40,000,000',
+      '10,000,000',
+      '20,000,000',
+    ]);
     expect(screen.queryByText(mismatch)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'افزودن قسط' }));
@@ -783,11 +811,130 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     expect(within(dialog).getByText('قرارداد استاندارد')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'بستن' }));
 
-    // Next step: both send buttons are disabled with the exact reason shown.
+    // «بعدی» stays on this step: the missing blank is named and its field focused.
     await user.click(screen.getByRole('button', { name: 'بعدی: پیش‌نمایش و ارسال' }));
+    const blank = screen.getByLabelText('دانشگاه مقصد');
+    await waitFor(() => expect(blank).toHaveFocus());
+    expect(blank).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getAllByText('«دانشگاه مقصد» را پر کنید.').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'ارسال برای تأیید مدیر' })).not.toBeInTheDocument();
+
+    // The step bar still opens the last step: both send buttons are disabled, the reason a link back.
+    await user.click(screen.getByRole('button', { name: 'رفتن به «پیش‌نمایش و ارسال»' }));
     expect(await screen.findByRole('button', { name: 'ارسال برای تأیید مدیر' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'فقط ارسال پیشنهاد' })).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent('همه‌ی متغیرهای قرارداد را پر کنید.');
+    await user.click(
+      screen.getByRole('button', { name: 'متن و متغیرها: «دانشگاه مقصد» را پر کنید.' }),
+    );
+    await waitFor(() => expect(screen.getByLabelText('دانشگاه مقصد')).toHaveFocus());
+    await user.type(screen.getByLabelText('دانشگاه مقصد'), 'TU Berlin');
+    await user.click(screen.getByRole('button', { name: 'بعدی: پیش‌نمایش و ارسال' }));
+    expect(await screen.findByRole('button', { name: 'ارسال برای تأیید مدیر' })).toBeEnabled();
+  });
+
+  it('offer: an optional blank may stay empty; a date blank is a date picker', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('*/api/sales/v1/customers/105/offer/', async ({ request }) => {
+        const res = await getResponse(handlers, request);
+        const body = (await res?.json()) as { options: Record<string, unknown> };
+        return HttpResponse.json({
+          ...body,
+          options: {
+            ...body.options,
+            variables: [
+              { name: 'توضیح', default: '', kind: 'text', required: false },
+              { name: 'مهلت تحویل مدارک', default: '2027-01-21', kind: 'date', required: true },
+              { name: 'نام پدر', default: '', kind: 'text', required: true },
+            ],
+            prefill: { 'نام پدر': 'رضا' },
+          },
+        });
+      }),
+    );
+    renderApp(`${ERFAN}/offer?step=3`);
+    await screen.findByRole('heading', { level: 1, name: 'قرارداد استاندارد' });
+    expect(screen.getByLabelText('توضیح (اختیاری)')).toHaveValue('');
+    expect(screen.getByLabelText('نام پدر')).toHaveValue('رضا');
+    expect(screen.getByText('از پرونده‌ی مشتری پر شد؛ می‌توانید تغییرش دهید.')).toBeInTheDocument();
+    // The date blank opens a calendar, not a text field.
+    expect(screen.getAllByRole('button', { name: /مهلت تحویل مدارک/ }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('textbox', { name: 'مهلت تحویل مدارک' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'بعدی: پیش‌نمایش و ارسال' }));
+    expect(await screen.findByRole('button', { name: 'ارسال برای تأیید مدیر' })).toBeEnabled();
+  });
+
+  it('offer: «کد ملی» takes ASCII digits typed, pasted or restored; its neighbour is untouched', async () => {
+    const user = userEvent.setup();
+    const NATIONAL = 'كد ملي'; // the manager typed it with Arabic letters
+    const sent: { variables: Record<string, string> }[] = [];
+    let stored: string | null = null;
+    server.use(
+      http.get('*/api/sales/v1/customers/105/offer/', async ({ request }) => {
+        const res = await getResponse(handlers, request);
+        const body = (await res?.json()) as {
+          options: Record<string, unknown>;
+          draft: { variables: Record<string, string> } | null;
+        };
+        return HttpResponse.json({
+          ...body,
+          options: {
+            ...body.options,
+            variables: [
+              { name: NATIONAL, default: '' },
+              { name: 'تعداد سرچ', default: '10' },
+            ],
+          },
+          // An older draft, saved before the field kept ASCII digits.
+          draft:
+            sent[0] && stored !== null
+              ? { ...sent[0], variables: { ...sent[0].variables, [NATIONAL]: stored } }
+              : body.draft,
+        });
+      }),
+      http.post('*/api/sales/v1/customers/105/offer/', async ({ request }) => {
+        const body = (await request.clone().json()) as { variables: Record<string, string> };
+        sent.push(body);
+        // The shared mock knows only the standard blanks: it saves the rest.
+        const { [NATIONAL]: _national, ...known } = body.variables;
+        const forwarded = new Request(request.url, {
+          method: 'POST',
+          headers: request.headers,
+          body: JSON.stringify({ ...body, variables: known }),
+        });
+        return getResponse(handlers, forwarded);
+      }),
+    );
+    renderApp(`${ERFAN}/offer?step=3`);
+    await screen.findByRole('heading', { level: 1, name: 'قرارداد استاندارد' });
+    const field = screen.getByLabelText(NATIONAL);
+    expect(field).toHaveAttribute('inputmode', 'numeric');
+    await user.type(field, '۰۰۱۲۳٤٥');
+    expect(field).toHaveValue('0012345');
+    await user.clear(field);
+    await user.click(field);
+    await user.paste('٠٠١٢٣٤٥٦٧٨');
+    expect(field).toHaveValue('0012345678');
+    const searches = screen.getByLabelText('تعداد سرچ');
+    await user.clear(searches);
+    await user.type(searches, '۱۵');
+    expect(searches).toHaveValue('۱۵');
+
+    await user.click(screen.getByRole('button', { name: 'ذخیره‌ی پیش‌نویس' }));
+    await waitFor(() => {
+      expect(sent.at(-1)?.variables).toEqual({ [NATIONAL]: '0012345678', 'تعداد سرچ': '۱۵' });
+    });
+
+    // Restored with Persian digits: shown, previewed and sent in ASCII.
+    stored = '۰۰۱۲۳۴۵۶۷۸';
+    cleanup();
+    renderApp(`${ERFAN}/offer?step=3`);
+    await screen.findByRole('heading', { level: 1, name: 'قرارداد استاندارد' });
+    expect(screen.getByLabelText(NATIONAL)).toHaveValue('0012345678');
+    await user.click(screen.getByRole('button', { name: 'ذخیره‌ی پیش‌نویس' }));
+    await waitFor(() => {
+      expect(sent.at(-1)?.variables[NATIONAL]).toBe('0012345678');
+    });
   });
 
   it('new contract: the seller picks a kind on the customer page, then builds it step by step (S71)', async () => {
@@ -849,10 +996,10 @@ describe('instalment schedule', () => {
     ]);
   });
 
-  it('spreads what is left after the prepayment, and checks the rows', () => {
-    const rows = spreadRest(
+  it('spreads what the typed rows leave over the others, and checks the rows', () => {
+    const rows = rebalance(
       [
-        { amount: 50_000_000, when: 'signing', date: null },
+        { amount: 50_000_000, when: 'signing', date: null, fixed: true },
         { amount: 0, when: 'admission', date: null },
         { amount: 0, when: 'visa', date: null },
       ],
@@ -862,5 +1009,74 @@ describe('instalment schedule', () => {
     expect(scheduleTotal(rows)).toBe(104_500_000);
     expect(scheduleComplete(rows)).toBe(true);
     expect(scheduleComplete([{ amount: 1, when: 'date', date: null }])).toBe(false);
+  });
+
+  it('keeps typed euro amounts and their dates: 1,680 as 1,000 + 340 + 340, then 1,000 + 200 + 480', () => {
+    const start: Parameters<typeof rebalance>[0] = [
+      { amount: 1000, when: 'signing', date: null, fixed: true },
+      { amount: 0, when: 'date', date: '2027-01-21' },
+      { amount: 0, when: 'admission', date: null },
+    ];
+    const first = rebalance(start, 1680, 'EUR');
+    expect(first.map((row) => row.amount)).toEqual([1000, 340, 340]);
+    const typed = first.map((row, index) =>
+      index === 1 ? { ...row, amount: 200, fixed: true } : row,
+    );
+    const second = rebalance(typed, 1680, 'EUR');
+    expect(second.map((row) => row.amount)).toEqual([1000, 200, 480]);
+    expect(second[1]?.date).toBe('2027-01-21');
+    expect(second.map((row) => row.when)).toEqual(['signing', 'date', 'admission']);
+    // Already adding up: nothing moves.
+    expect(rebalance(second, 1680, 'EUR')).toBe(second);
+    // A rounding remainder goes to the last automatic row.
+    expect(
+      rebalance(
+        [
+          { amount: 1000, when: 'signing', date: null, fixed: true },
+          { amount: 0, when: 'admission', date: null },
+          { amount: 0, when: 'visa', date: null },
+        ],
+        1681,
+        'EUR',
+      ).map((row) => row.amount),
+    ).toEqual([1000, 340, 341]);
+    // Toman parts are rounded to 1,000.
+    expect(
+      rebalance(
+        [
+          { amount: 10_000_000, when: 'signing', date: null, fixed: true },
+          { amount: 0, when: 'admission', date: null },
+          { amount: 0, when: 'visa', date: null },
+        ],
+        20_000_500,
+      ).map((row) => row.amount),
+    ).toEqual([10_000_000, 5_000_000, 5_000_500]);
+  });
+
+  it('names typed amounts that pass the price or never add up', () => {
+    const over = [
+      { amount: 1500, when: 'signing' as const, date: null, fixed: true },
+      { amount: 300, when: 'admission' as const, date: null, fixed: true },
+      { amount: 0, when: 'visa' as const, date: null },
+    ];
+    expect(scheduleProblem(rebalance(over, 1680, 'EUR'), 1680)).toEqual({ kind: 'over', gap: 120 });
+    const allTyped = [
+      { amount: 1000, when: 'signing' as const, date: null, fixed: true },
+      { amount: 200, when: 'admission' as const, date: null, fixed: true },
+      { amount: 400, when: 'visa' as const, date: null, fixed: true },
+    ];
+    expect(scheduleProblem(rebalance(allTyped, 1680, 'EUR'), 1680)).toEqual({
+      kind: 'mismatch',
+      gap: 80,
+    });
+    expect(
+      scheduleProblem(rebalance(over.slice(0, 1).concat(over[2] ?? []), 1680, 'EUR'), 1680),
+    ).toBeNull();
+  });
+
+  it('suggests a euro prepayment rounded to 10, not to 100,000 toman', () => {
+    expect(suggestedSchedule(1680, 3, '2026-11-22', 'EUR').map((row) => row.amount)).toEqual([
+      670, 505, 505,
+    ]);
   });
 });

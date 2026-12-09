@@ -40,8 +40,10 @@ export interface PlannedService {
 
 export interface ContractService extends CaseService {
   team: string | null;
-  /** For one nobody owns: the least busy person of its team who covers its country. */
+  /** For one nobody owns: the board's suggestion (domain, team, load ÷ capacity). */
   suggested: number | null;
+  /** For one nobody owns: since when. */
+  waiting_since: string | null;
 }
 
 export interface ContractRow {
@@ -53,6 +55,8 @@ export interface ContractRow {
   features: string[];
   /** Toman. */
   amount: number | null;
+  /** The customer's user id: their page (`/executive/customers/<user>`). */
+  user: number;
   supervisors: { id: number; name: string }[];
   /** A new contract: its signature and prepayment. */
   handoff: ContractHandoff | null;
@@ -62,15 +66,33 @@ export interface ContractRow {
   planned: PlannedService[] | null;
 }
 
+/** One domain of a person: a kind (null: every kind) in a country (null: every country). */
+export interface ContractScope {
+  kind: string | null;
+  kind_name: string | null;
+  country: string | null;
+  leads: boolean;
+}
+
 export interface ContractPerson {
   id: number;
   name: string;
   team: string | null;
-  /** Open services they own. */
+  /** Their load: open and paused services on live cases (the same number on every page). */
   services: number;
-  /** Active cases they supervise. */
+  /** Live cases they supervise. */
   cases: number;
+  /** How many open services they should carry; null: not set. */
+  capacity: number | null;
   countries: string[];
+  scopes: ContractScope[];
+}
+
+/** The board's tiles, over the filtered contracts. */
+export interface ContractStats {
+  unowned_services: number;
+  oldest_unowned_since: string | null;
+  ready: number;
 }
 
 export interface ContractsPage {
@@ -79,14 +101,33 @@ export interface ContractsPage {
   counts: Record<'all' | ContractLane, number>;
   /** Client services are on (owners, planned services). */
   enabled: boolean;
+  stats: ContractStats;
+  /** The active service kinds: the page's chips. */
+  kinds: { key: string; name: string }[];
   results: ContractRow[];
   people: ContractPerson[];
+  /** With `owner`: every service of theirs in the filtered cases, on any page (at most 500). */
+  owned: ContractOwned[] | null;
+  owned_truncated: boolean;
 }
+
+/** One of the chosen person's services, from any page. */
+export interface ContractOwned {
+  case: number;
+  name: string;
+  service: ContractService;
+}
+
+/** A supervisor's id, or `none`: started cases without one. */
+export type ContractSupervisor = number | 'none';
 
 export interface ContractsFilter {
   lane: ContractLane | null;
   search: string;
   owner: number | null;
+  supervisor: ContractSupervisor | null;
+  /** A service kind's key: cases with such a service, showing only those. */
+  kind: string | null;
   page: number;
 }
 
@@ -94,12 +135,21 @@ export interface ContractsFilter {
 export function contractsFilterOf(params: URLSearchParams): ContractsFilter {
   const lane = params.get('lane');
   const owner = Number(params.get('owner'));
+  const supervisor = params.get('supervisor');
+  const supervisorId = Number(supervisor);
   return {
     lane: (CONTRACT_LANES as readonly string[]).includes(lane ?? '')
       ? (lane as ContractLane)
       : null,
     search: params.get('search') ?? '',
     owner: Number.isInteger(owner) && owner > 0 ? owner : null,
+    supervisor:
+      supervisor === 'none'
+        ? 'none'
+        : Number.isInteger(supervisorId) && supervisorId > 0
+          ? supervisorId
+          : null,
+    kind: params.get('kind') || null,
     page: Math.max(1, Number(params.get('page')) || 1),
   };
 }
@@ -109,6 +159,8 @@ export const contractsQuery = (filter: ContractsFilter) => {
   if (filter.lane) query.set('lane', filter.lane);
   if (filter.search.trim()) query.set('search', filter.search.trim());
   if (filter.owner) query.set('owner', String(filter.owner));
+  if (filter.supervisor !== null) query.set('supervisor', String(filter.supervisor));
+  if (filter.kind) query.set('kind', filter.kind);
   if (filter.page > 1) query.set('page', String(filter.page));
   const search = query.toString();
   return queryOptions({
@@ -131,14 +183,44 @@ export interface OwnerChange {
   owner: number;
 }
 
-/** Several owners in one go, all or nothing (`services/owners/`). */
+/**
+ * What `services/owners/undo/` takes to put a change back (by the same person, within 10 minutes).
+ * Opaque and signed by the server: pass it back as it came.
+ */
+export interface OwnersUndo {
+  token: string;
+}
+
+export interface OwnersResult {
+  changed: number;
+  removed: number;
+  /** null when nothing changed. */
+  undo: OwnersUndo | null;
+}
+
+/** Several owners in one go, all or nothing (`services/owners/`); `notify` tells each new owner. */
 export function useBulkOwners() {
   return useSupervisorMutation(
-    ({ items, removePrevious }: { items: OwnerChange[]; removePrevious: boolean }) =>
-      api<{ changed: number; removed: number }>(`${SUPERVISOR_API}/services/owners/`, {
+    ({
+      items,
+      removePrevious,
+      notify = false,
+    }: {
+      items: OwnerChange[];
+      removePrevious: boolean;
+      notify?: boolean;
+    }) =>
+      api<OwnersResult>(`${SUPERVISOR_API}/services/owners/`, {
         method: 'POST',
-        body: { items, remove_previous: removePrevious },
+        body: { items, remove_previous: removePrevious, notify },
       }),
+  );
+}
+
+/** Puts a change back (409 `changed_since` once someone changed them again, or after 10 minutes). */
+export function useUndoOwners() {
+  return useSupervisorMutation((undo: OwnersUndo) =>
+    api(`${SUPERVISOR_API}/services/owners/undo/`, { method: 'POST', body: undo }),
   );
 }
 

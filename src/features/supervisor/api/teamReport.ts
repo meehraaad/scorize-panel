@@ -31,9 +31,8 @@ export interface TeamReportPersonNumbers {
   on_time: number | null;
 }
 
-export interface TeamReportPerson extends TeamPerson {
-  /** Open services this person should carry; null: not set. */
-  capacity: number | null;
+export interface TeamReportPerson extends Omit<TeamPerson, 'scopes'> {
+  /** The report's own shape: the kind's name, not its key. */
   scopes: { kind: string | null; country: string | null; leads: boolean }[];
   now: TeamReportPersonNumbers;
   against: TeamReportPersonNumbers;

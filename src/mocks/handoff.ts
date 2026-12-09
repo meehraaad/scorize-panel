@@ -129,7 +129,7 @@ export function payHandoff(customer: number) {
 export function pendingHandoffs() {
   return [...all().values()]
     .filter((item) => item.contract.state !== 'active')
-    .map(({ contract, row }) => ({ contract, row, supervisors: SUPERVISORS }));
+    .map(({ contract, customer, row }) => ({ contract, customer, row, supervisors: SUPERVISORS }));
 }
 
 const canAssign = () => storage.get() === SUPERVISOR;

@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import type { ContractState } from '@/panels/executive/customer/api';
 import { fetchInfo } from './legacy/info';
-import { mockCase } from './supervisor';
+import { mockCase, mockCaseOfUser } from './supervisor';
 import { storage } from './session';
 
 const api = '/api/executive/v1';
@@ -95,7 +95,8 @@ export const executiveHandlers = [
   http.post(`${api}/customers/import/`, () => forStaff({ updated: 1 })),
   http.get(`${api}/customers/:id/workspace/`, ({ params }) => {
     const id = Number(params.id);
-    const file = mockCase(id);
+    // Most mock pages use the case id here; the contracts page links by the user id, as Django.
+    const file = mockCase(id) ?? mockCaseOfUser(id);
     if (!file) return new HttpResponse(null, { status: 404 });
     const services = file.services ?? [];
     return forStaff({

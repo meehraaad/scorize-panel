@@ -36,6 +36,8 @@ export interface ToastData {
   onClose?: (() => void) | undefined;
   /** The close button's name when it does more than close ("Cancel upload"). */
   closeLabel?: string | undefined;
+  /** How long a toast that closes itself stays, in ms (an undo's window); default `AUTO_HIDE_MS`. */
+  duration?: number | undefined;
 }
 
 export type ToastInput = Omit<ToastData, 'id' | 'kind'>;
@@ -62,7 +64,7 @@ function schedule(id: number) {
   if (!item || !autoHides(item.kind) || held.has(id)) return;
   timers.set(
     id,
-    setTimeout(() => dismiss(id), AUTO_HIDE_MS),
+    setTimeout(() => dismiss(id), item.duration ?? AUTO_HIDE_MS),
   );
 }
 
