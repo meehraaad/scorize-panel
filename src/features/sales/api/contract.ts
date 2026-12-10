@@ -19,6 +19,17 @@ export const HANDOFF_STEPS: readonly HandoffState[] = [
   'active',
 ];
 
+/**
+ * What is done of a case's start, each on its own (lang `handoff_steps`): the customer agreed online
+ * to the approved version (shown, never required: it is signed in person), the signed scan is
+ * uploaded, the prepayment is paid (or there is none).
+ */
+export interface HandoffSteps {
+  agreed: boolean;
+  signed: boolean;
+  prepaid: boolean;
+}
+
 export interface ContractScan {
   id: number;
   url: string;
@@ -39,6 +50,8 @@ export interface HandoffContract {
   /** The applicant file. */
   case: number;
   state: HandoffState;
+  /** What is done of its start, each on its own; absent from a server older than plan 6. */
+  steps?: HandoffSteps;
   scans: ContractScan[];
   prepayment: Prepayment | null;
   instalments: number;

@@ -8,13 +8,25 @@ import type { ContractData } from '../api';
 
 type Prepayment = NonNullable<ApplicantAccess['prepayment']>;
 
-const STEPS = ['pay', 'supervisor', 'open'] as const;
+const STEPS = ['agree', 'sign', 'pay', 'supervisor', 'open'] as const;
+
+/**
+ * The first step not done yet. Agreeing, signing and paying don't wait for each other (one may pay
+ * before signing): the bar shows the earliest still open. Without `steps` (an older server) only
+ * the prepayment is known, and the two before it count as done.
+ */
+function currentStep(steps: ContractData['steps'], paid: boolean): number {
+  const done = [steps?.agreed ?? true, steps?.signed ?? true, steps ? steps.prepaid : paid];
+  const open = done.indexOf(false);
+  return open === -1 ? STEPS.indexOf('supervisor') : open;
+}
 
 /**
  * An approved contract whose case hasn't started (S46), on the luxe card: what the contract is, and
  * the prepayment right on the card (amount, state, the way to pay), then the steps to the case.
  * The headline, the actions and the gold step follow the prepayment's state. The home only points
- * here. Design: canvas "Scorize New User Dashboard v2", ContractStarting.
+ * here. The steps: agree to the approved version online, sign it at the office, pay the prepayment,
+ * then the supervisor and the case. Design: canvas "Scorize New User Dashboard v2", ContractStarting.
  */
 export function StartHero({
   prepayment,
@@ -103,7 +115,7 @@ export function StartHero({
           label: t(`start.step.${step}`),
           hint: t(`start.hint.${step}`),
         }))}
-        current={status === 'paid' ? 1 : 0}
+        current={currentStep(contract.steps, status === 'paid')}
         className="pt-5 shadow-[inset_0_1px_0_var(--luxe-line)]"
       />
     </section>

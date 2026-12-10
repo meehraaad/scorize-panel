@@ -1,9 +1,11 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { getResponse, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
-import '@/test/server';
+import { handlers } from '@/mocks/handlers';
+import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 
 // The old new-cases page, kept as the contracts page's fallback (ON_SERVER.contractsPage off).
@@ -40,6 +42,29 @@ describe('contract handoff', () => {
     await user.upload(within(card).getByLabelText('قرارداد امضاشده'), pdf('signed.pdf'));
     expect(await within(card).findByRole('link', { name: /اسکن ۱/ })).toBeInTheDocument();
     expect(within(card).getByText(/منتظر پیش‌پرداخت مشتری است/)).toBeInTheDocument();
+  });
+
+  it("shows the customer's agreement, the scan and the prepayment each on its own", async () => {
+    server.use(
+      http.get('/api/sales/v1/customers/:id/contract/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        const data = (await answer?.json()) as { contract: object | null };
+        return HttpResponse.json({
+          contract: data.contract && {
+            ...data.contract,
+            // Paid before the scan came: neither waits for the other.
+            steps: { agreed: true, signed: false, prepaid: true },
+          },
+        });
+      }),
+    );
+    loginAs(NIMA);
+    renderApp('/sales/customers/112/apply');
+    const card = await screen.findByRole('region', { name: 'قرارداد تا شروع پرونده' });
+    const checks = within(card).getByRole('list', { name: 'وضعیت شروع پرونده' });
+    expect(within(checks).getByText('مشتری متن را تأیید کرد')).toBeInTheDocument();
+    expect(within(checks).getByText('اسکن امضا نرسیده')).toBeInTheDocument();
+    expect(within(checks).getByText('پیش‌پرداخت تسویه شد')).toBeInTheDocument();
   });
 
   it('prints the approved contract to sign, with its clauses and instalments', async () => {
@@ -103,6 +128,41 @@ describe('contract handoff', () => {
     ).toBeInTheDocument();
     await screen.findByText(/۱ پرونده منتظر سوپروایزر/);
     expect(screen.queryByRole('region', { name: 'آرمان صادقی' })).not.toBeInTheDocument();
+  });
+
+  it("shows a euro case in euros, the customer's online agreement, and a case started meanwhile", async () => {
+    server.use(
+      http.get('/api/supervisor/v1/handoffs/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        const data = (await answer?.json()) as { results: { name: string }[] };
+        return HttpResponse.json({
+          ...data,
+          results: data.results.map((row) =>
+            row.name === 'آرمان صادقی'
+              ? {
+                  ...row,
+                  amount: 1680,
+                  currency: 'EUR',
+                  steps: { agreed: true, signed: true, prepaid: true },
+                }
+              : row,
+          ),
+        });
+      }),
+      // Another manager started it a moment ago.
+      http.post('/api/supervisor/v1/handoffs/:id/', () =>
+        HttpResponse.json({ detail: 'started', code: 'started' }, { status: 409 }),
+      ),
+    );
+    const user = userEvent.setup();
+    loginAs(MARYAM);
+    renderApp('/executive/manager');
+    const ready = await screen.findByRole('region', { name: 'آرمان صادقی' });
+    expect(ready).toHaveTextContent('€');
+    expect(ready).not.toHaveTextContent('تومان');
+    expect(within(ready).getByText('مشتری متن را تأیید کرد')).toBeInTheDocument();
+    await user.click(within(ready).getByRole('button', { name: 'سپردن و شروع پرونده' }));
+    expect(await toasts().findByText('این پرونده قبلاً شروع شده است.')).toBeInTheDocument();
   });
 
   it('cancels a case that will not start, with a reason; not once it is prepaid', async () => {

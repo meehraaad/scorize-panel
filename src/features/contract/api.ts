@@ -74,8 +74,14 @@ export interface ContractData {
   holder: string;
   /** `turkey`: the free Turkey programme (no instalments, a pledge signed by SMS code). */
   kind: 'standard' | 'turkey';
-  /** `pending`: approved, waiting for its prepayment and supervisor (set by the page, S46). */
+  /** `pending`: approved, waiting for its prepayment and supervisor (S46). */
   status: 'active' | 'ended' | 'pending';
+  /**
+   * While `pending`: what is done of its start, each on its own (lang `handoff_steps`): agreed
+   * online, signed in person (the scan is with the team), prepayment paid. Null otherwise; absent
+   * from a server older than plan 6.
+   */
+  steps?: { agreed: boolean; signed: boolean; prepaid: boolean } | null;
   features: ContractFeature[];
   /** Localized by the server (Accept-Language). */
   countries: string[];
@@ -273,15 +279,31 @@ export const contractQuery = queryOptions({
   staleTime: 60_000,
 });
 
-/** One invoice; null when it doesn't exist or isn't the applicant's. */
+/** A seller opening their customer's invoice by its page: the public link's token, to show its preview. */
+export interface StaffPreview {
+  preview: string;
+}
+
+const previewOf = (body: unknown): StaffPreview | null => {
+  if (typeof body !== 'object' || body === null) return null;
+  const { code, token } = body as { code?: unknown; token?: unknown };
+  return code === 'staff_preview' && typeof token === 'string' ? { preview: token } : null;
+};
+
+/**
+ * One invoice; null when it doesn't exist or isn't the applicant's (lang answers 404 either way).
+ * A seller opening their customer's gets its public token instead (403 `staff_preview`).
+ */
 export const paymentQuery = (id: number) =>
   queryOptions({
     queryKey: [...APPLICANT_KEY, 'payment', id],
-    queryFn: async ({ signal }): Promise<PaymentData | null> => {
+    queryFn: async ({ signal }): Promise<PaymentData | StaffPreview | null> => {
       try {
         return await api<PaymentData>(`${BASE}/payments/${String(id)}/`, { signal });
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return null;
+        const preview = error instanceof ApiError && error.status === 403 && previewOf(error.body);
+        if (preview) return preview;
         throw error;
       }
     },

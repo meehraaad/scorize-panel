@@ -586,6 +586,8 @@
     "toman": "{{amount}} toman",
     "signed": "Signed contract uploaded",
     "notSigned": "No signed contract yet",
+    "agreed": "Customer agreed online",
+    "notAgreed": "Customer has not agreed online",
     "payment": {
       "unpaid": "Prepayment not paid",
       "review": "Prepayment receipt in review",
@@ -600,6 +602,7 @@
     "assign": "Assign and start the case",
     "done": "{{name}}'s case went to {{supervisor}} and the contract is active.",
     "notReady": "The case isn't ready yet: the signed contract or the prepayment is missing.",
+    "started": "This case has already started.",
     "waiting": {
       "signing": "Waiting for the seller to upload the signed contract",
       "payment": "Waiting for the customer's prepayment"
