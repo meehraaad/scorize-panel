@@ -143,7 +143,17 @@
       "badge": "Free case review",
       "title": "Send your documents and an advisor will call you.",
       "text": "Your transcript and language test are enough.",
-      "private": "Only your advisor sees your files."
+      "private": "Only your advisor sees your files.",
+      "route": "Free review steps",
+      "stop": {
+        "upload": "Upload documents",
+        "review": "Advisor review",
+        "call": "Advisor call"
+      },
+      "hint": {
+        "review": "Free",
+        "call": "By phone"
+      }
     },
     "have": {
       "title": "Your documents",
@@ -186,10 +196,13 @@
       "button": "Call me"
     },
     "texts": {
-      "title": "Your texts",
+      "title": "We write your texts",
       "text": "Don't have them? We write them. Fill in the form now and pay when you submit it.",
       "write": "We write it · {{price}} toman",
-      "writeFor": "Order the writing of your {{name}}"
+      "writeFor": "Order the writing of your {{name}}",
+      "payLater": "Pay at the final submit",
+      "mine": "I have it",
+      "price": "{{price}} toman"
     },
     "turkey": {
       "badge": "Turkey contract · online",
@@ -259,6 +272,43 @@
         "title": "Your Turkey case has started.",
         "text": "A copy of the pledge is in Contract and payments. Your supervisor will call you soon and suggest universities.",
         "home": "Go to my case"
+      }
+    },
+    "cold": {
+      "eyebrow": "Documents and writing",
+      "title1": "One file, the first step",
+      "title2": "the rest of the way with us",
+      "line": "One document is enough for an expert to see your case. The texts that introduce you, we write too.",
+      "docs": {
+        "title": "Your documents",
+        "one": "One is enough",
+        "count": "{{n}} of {{total}} in",
+        "drop": "Put your first document here",
+        "dropNext": "Next document: {{name}}",
+        "dropHint": "A photo or PDF, up to 10 MB",
+        "private": "Only your expert sees the files."
+      },
+      "texts": {
+        "title": "The texts that introduce you",
+        "lead": "The case's most important text",
+        "sopPitch": "For the very program you want, with your own story. The writer talks with you, you read the draft, and it isn't delivered until you are happy.",
+        "sopShort": "The case's most important text, with your own story. Delivered only when you are happy.",
+        "discount": "Discount until {{date}}",
+        "write": "We write it",
+        "mine": "I have one",
+        "payLater": "Fill in the form now; pay at the final submit.",
+        "toman": "toman"
+      },
+      "went": {
+        "title": "They went with our texts",
+        "play": "Play {{name}}'s voice",
+        "pause": "Pause"
+      },
+      "bar": {
+        "upload": "Upload your first document",
+        "uploadNext": "Upload {{name}}",
+        "write": "Order writing",
+        "call": "Request a call"
       }
     }
   },

@@ -1,4 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
 import { Navigate, useParams } from 'react-router';
+import { accessQuery } from '@/lib/applicant/access';
 import { sessionHref } from '@/lib/applicant/consultations';
 import { idParam } from '@/lib/router/lazyPage';
 
@@ -17,4 +19,14 @@ export function CampaignFormRedirect() {
       replace
     />
   );
+}
+
+/**
+ * The «پرونده» tab opens its first part: the contract without one, the documents with one.
+ * Nothing renders until access is known (the panel's frame loads it first).
+ */
+export function CaseRedirect() {
+  const state = useQuery(accessQuery).data?.state;
+  if (!state) return null;
+  return <Navigate to={state === 'guest' ? '/contract' : '/documents'} replace />;
 }

@@ -68,6 +68,13 @@
   --luxe-gold: #d4a65c;
   --luxe-gold-light: #f3d79c;
   --on-luxe-gold: #2a1408;
+  /* The customer panel's main action (CTA): gold, so it stands apart from the plum used for
+     surfaces and backgrounds. Same in both themes. Used through bg-cta-gold. */
+  --cta-gold: #d9a84e;
+  --cta-gold-top: #ecc67c;
+  --cta-gold-bottom: #c4913c;
+  --on-cta-gold: #2a1408;
+  --cta-gold-glow: rgb(196 145 60 / 0.45);
   --on-luxe-2: #e4d6e0;
   --luxe-shadow:
     inset 0 0 0 1px rgb(232 196 128 / 0.35), inset 0 1px 0 rgb(255 236 200 / 0.35),
@@ -136,6 +143,39 @@
     0 4px 8px -2px rgb(27 16 32 / 0.16), 0 14px 28px -8px rgb(27 16 32 / 0.32),
     0 28px 48px -20px rgb(27 16 32 / 0.42);
 
+  /* The home's stories on phones (HomeSlider): a backdrop from the very top of the screen behind
+     each story, in its banner's colour: a deep base, a soft light from the top end corner and a
+     warm metal glint low on the start side. `-top` is the status bar's colour (theme-color); `-end` the colour
+     at its foot, which the page takes under Safari's bottom bar. */
+  --story-finder-top: #3d0a2b;
+  --story-finder-end: #951768;
+  --story-finder:
+    radial-gradient(70% 45% at 84% 14%, rgb(255 182 214 / 0.26), transparent 62%),
+    radial-gradient(70% 55% at 6% 78%, rgb(222 178 102 / 0.3), transparent 70%),
+    radial-gradient(120% 80% at 50% 120%, rgb(149 23 104 / 0.9), transparent 70%),
+    linear-gradient(180deg, #3d0a2b 0%, #6e1050 46%, #951768 100%);
+  --story-consult-top: #0b1c38;
+  --story-consult-end: #1f4e8c;
+  --story-consult:
+    radial-gradient(70% 45% at 84% 14%, rgb(178 208 255 / 0.26), transparent 62%),
+    radial-gradient(70% 55% at 6% 78%, rgb(200 196 255 / 0.26), transparent 70%),
+    radial-gradient(120% 80% at 50% 120%, rgb(31 78 140 / 0.9), transparent 70%),
+    linear-gradient(180deg, #0b1c38 0%, #173a6b 46%, #1f4e8c 100%);
+  --story-turkey-top: #3e0a0e;
+  --story-turkey-end: #b42318;
+  --story-turkey:
+    radial-gradient(70% 45% at 84% 14%, rgb(255 196 170 / 0.26), transparent 62%),
+    radial-gradient(70% 55% at 6% 78%, rgb(232 184 96 / 0.32), transparent 70%),
+    radial-gradient(120% 80% at 50% 120%, rgb(180 35 24 / 0.9), transparent 70%),
+    linear-gradient(180deg, #3e0a0e 0%, #7a1614 46%, #b42318 100%);
+  --story-selfapply-top: #04261e;
+  --story-selfapply-end: #10684f;
+  --story-selfapply:
+    radial-gradient(70% 45% at 84% 14%, rgb(178 236 214 / 0.22), transparent 62%),
+    radial-gradient(70% 55% at 6% 78%, rgb(222 178 102 / 0.32), transparent 70%),
+    radial-gradient(120% 80% at 50% 120%, rgb(16 104 80 / 0.9), transparent 70%),
+    linear-gradient(180deg, #04261e 0%, #0b4a3a 46%, #10684f 100%);
+
   /* Booking calendar: Google Calendar's event colours (ConsultationType.meeting_color_id 1–11); 0 = none set. */
   --cal-0: #951768;
   --cal-1: #7986cb;
@@ -173,6 +213,17 @@
   --brand-whatsapp: #1a9e54;
   --brand-telegram: #1f8fd0;
   /* A pill of icon-only quick actions on the customer hero (Dock): a light veil over it, soft lift. */
+  /* The phone's bottom tabs: frosted glass floating over the page (glass-bar), lifted by a layered
+     shadow (contact, near, far, around) so it reads above everything. It ends ~12px below the bar:
+     Safari 26 paints a solid band under its own toolbar that would cut a longer shadow off in a line. Solid: no blur in the
+     browser, or less transparency asked for. */
+  --glass: rgb(255 255 255 / 0.6);
+  --glass-solid: rgb(250 249 251 / 0.97);
+  --glass-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.75), inset 0 0 0 0.5px rgb(255 255 255 / 0.5),
+    inset 0 -1px 0 rgb(27 16 32 / 0.06), 0 0 0 0.5px rgb(27 16 32 / 0.08),
+    0 1px 2px rgb(27 16 32 / 0.12), 0 4px 10px -4px rgb(27 16 32 / 0.2),
+    0 10px 28px -14px rgb(27 16 32 / 0.4), 0 0 24px -6px rgb(27 16 32 / 0.14);
   --dock: rgb(255 255 255 / 0.66);
   --dock-shadow:
     inset 0 0 0 1px var(--line-2), 0 1px 2px rgb(27 16 32 / 0.05),
@@ -235,6 +286,13 @@
   --luxe-gold: #d4a65c;
   --luxe-gold-light: #f3d79c;
   --on-luxe-gold: #2a1408;
+  /* The customer panel's main action (CTA): gold, so it stands apart from the plum used for
+     surfaces and backgrounds. Same in both themes. Used through bg-cta-gold. */
+  --cta-gold: #d9a84e;
+  --cta-gold-top: #ecc67c;
+  --cta-gold-bottom: #c4913c;
+  --on-cta-gold: #2a1408;
+  --cta-gold-glow: rgb(196 145 60 / 0.45);
   --on-luxe-2: #e4d6e0;
   --luxe-shadow:
     inset 0 0 0 1px rgb(232 196 128 / 0.3), inset 0 1px 0 rgb(255 236 200 / 0.25),
@@ -286,6 +344,36 @@
     0 28px 48px -20px rgb(149 23 104 / 0.4);
   --banner-shadow-soft: inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 14px 28px -8px rgb(0 0 0 / 0.45);
   --banner-shadow-ink: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 14px 28px -8px rgb(0 0 0 / 0.55);
+
+  /* The home's stories: the same, a shade deeper so they sit in the dark canvas. */
+  --story-finder-top: #2a061d;
+  --story-finder-end: #8e1664;
+  --story-finder:
+    radial-gradient(70% 45% at 84% 14%, rgb(255 160 204 / 0.18), transparent 62%),
+    radial-gradient(70% 55% at 6% 78%, rgb(222 178 102 / 0.2), transparent 70%),
+    radial-gradient(120% 80% at 50% 120%, rgb(149 23 104 / 0.75), transparent 70%),
+    linear-gradient(180deg, #2a061d 0%, #520c3c 46%, #7a1356 100%);
+  --story-consult-top: #08142a;
+  --story-consult-end: #1e4b87;
+  --story-consult:
+    radial-gradient(70% 45% at 84% 14%, rgb(158 194 247 / 0.18), transparent 62%),
+    radial-gradient(70% 55% at 6% 78%, rgb(200 196 255 / 0.18), transparent 70%),
+    radial-gradient(120% 80% at 50% 120%, rgb(31 78 140 / 0.75), transparent 70%),
+    linear-gradient(180deg, #08142a 0%, #112c54 46%, #1a4277 100%);
+  --story-turkey-top: #2b0709;
+  --story-turkey-end: #aa2117;
+  --story-turkey:
+    radial-gradient(70% 45% at 84% 14%, rgb(255 176 150 / 0.18), transparent 62%),
+    radial-gradient(70% 55% at 6% 78%, rgb(232 184 96 / 0.22), transparent 70%),
+    radial-gradient(120% 80% at 50% 120%, rgb(180 35 24 / 0.75), transparent 70%),
+    linear-gradient(180deg, #2b0709 0%, #5c1110 46%, #8e1c14 100%);
+  --story-selfapply-top: #031a15;
+  --story-selfapply-end: #0f624c;
+  --story-selfapply:
+    radial-gradient(70% 45% at 84% 14%, rgb(178 236 214 / 0.16), transparent 62%),
+    radial-gradient(70% 55% at 6% 78%, rgb(222 178 102 / 0.22), transparent 70%),
+    radial-gradient(120% 80% at 50% 120%, rgb(16 104 80 / 0.75), transparent 70%),
+    linear-gradient(180deg, #031a15 0%, #08392d 46%, #0d5240 100%);
   --path-shadow: 0 16px 40px rgb(0 0 0 / 0.3);
 
   --cal-0: #c2408f;
@@ -320,6 +408,13 @@
   --hue-gray: #8a8494;
   --brand-whatsapp: #4fd68a;
   --brand-telegram: #5cbcf2;
+  --glass: rgb(44 40 48 / 0.55);
+  --glass-solid: rgb(32 29 35 / 0.97);
+  --glass-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 0.5px rgb(255 255 255 / 0.06),
+    inset 0 -1px 0 rgb(0 0 0 / 0.25), 0 0 0 0.5px rgb(0 0 0 / 0.4), 0 1px 2px rgb(0 0 0 / 0.3),
+    0 4px 10px -4px rgb(0 0 0 / 0.5), 0 10px 28px -14px rgb(0 0 0 / 0.8),
+    0 0 24px -6px rgb(0 0 0 / 0.35);
   --dock: rgb(255 255 255 / 0.05);
   --dock-shadow:
     inset 0 0 0 1px var(--line-2), inset 0 1px 0 rgb(255 255 255 / 0.05),

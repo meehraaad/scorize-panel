@@ -1,0 +1,72 @@
+/* The customer panel's coloured cards (the case and academy tabs without a contract): one per screen,
+   for its main step. A deep gradient with a soft light from the top start corner and a warm glint
+   low on the end side, under a fine film grain, as the home's stories draw them. White text. */
+.card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 28px;
+  color: #fff;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(70% 60% at 100% 0%, var(--hero-light), transparent 62%),
+    radial-gradient(60% 70% at 0% 100%, var(--hero-glint), transparent 70%),
+    linear-gradient(160deg, var(--hero-from) 0%, var(--hero-mid) 55%, var(--hero-to) 100%);
+  box-shadow: 0 18px 40px -22px var(--hero-shadow);
+}
+
+@media (min-width: 64rem) {
+  .card {
+    border-radius: 32px;
+  }
+}
+
+/* Scorize's plum: the free review, the full contract. */
+.plum {
+  --hero-from: #3d0a2b;
+  --hero-mid: #6e1050;
+  --hero-to: #951768;
+  --hero-light: rgb(255 182 214 / 0.3);
+  --hero-glint: rgb(222 178 102 / 0.28);
+  --hero-shadow: rgb(110 16 80 / 0.8);
+}
+
+/* Turkey's red. */
+.red {
+  --hero-from: #3e0a0e;
+  --hero-mid: #7a1614;
+  --hero-to: #b42318;
+  --hero-light: rgb(255 196 170 / 0.32);
+  --hero-glint: rgb(232 184 96 / 0.3);
+  --hero-shadow: rgb(122 22 20 / 0.8);
+}
+
+/* The academy's night: a webinar. */
+.indigo {
+  --hero-from: #0b1c38;
+  --hero-mid: #2a1f5c;
+  --hero-to: #5b1a6e;
+  --hero-light: rgb(178 208 255 / 0.3);
+  --hero-glint: rgb(255 160 200 / 0.28);
+  --hero-shadow: rgb(42 31 92 / 0.9);
+}
+
+/* A small glass label on the card (its kind, where it happens). */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 26px;
+  padding-inline: 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* A glass box on the card (a countdown's unit, a second action). */
+.glass {
+  background: rgb(255 255 255 / 0.12);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+}

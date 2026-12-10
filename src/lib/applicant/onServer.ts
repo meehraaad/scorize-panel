@@ -56,7 +56,8 @@ export type ServerFeature =
   | 'clientErrors'
   | 'siteHealth'
   | 'acquisition'
-  | 'salesReport';
+  | 'salesReport'
+  | 'customerBilling';
 
 const DEFAULTS: Record<ServerFeature, boolean> = {
   /** Voice messages in tickets: Django checks audio attachments (shamrad/lang `common/uploads.py`). */
@@ -76,6 +77,11 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
    * no tab and no menu item.
    */
   salesReport: true,
+  /**
+   * The customer's «مالی» page in «بیشتر» (`finance/`, `finance/history/`, `finance/instalments/<id>/pay/`,
+   * lang PR 494 `feat/applicant-finance-page`). Deploy Django first. Off: no menu item and no page.
+   */
+  customerBilling: true,
   /**
    * `GET /supervisor/v1/services/mine/`: the services a supervisor or visa expert owns (lang
    * `claude/ecstatic-edison-jzr50i`, docs/client-services.md phase 4), behind Django's

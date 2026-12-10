@@ -10,9 +10,10 @@
       "nav": {
         "label": "منوی پنل متقاضی",
         "home": "مسیر",
-        "applications": "اپلای‌ها و نتایج",
+        "applications": "درخواست‌ها و نتایج",
         "documents": "مدارک و نگارش",
         "tickets": "تیکت‌ها",
+        "billing": "مالی",
         "contract": "قرارداد و پرداخت",
         "services": "آکادمی",
         "pathways": "مسیر مهاجرت",
@@ -27,7 +28,7 @@
       "description": "پرونده‌ی خودتان به‌عنوان متقاضی",
       "caseTabs": {
         "documents": "مدارک و نگارش",
-        "applications": "اپلای‌ها",
+        "applications": "درخواست‌ها",
         "contract": "قرارداد"
       }
     },

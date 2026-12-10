@@ -467,15 +467,18 @@
       "title": "You make the decisions, we do the work.",
       "choose": {
         "name": "You choose",
-        "text": "You approve every university. Nothing is applied without your approval."
+        "text": "You approve every university. Nothing is applied without your approval.",
+        "short": "Nothing is applied for without your approval."
       },
       "installments": {
         "name": "Clear instalments",
-        "text": "See every instalment and its date here, and pay online."
+        "text": "See every instalment and its date here, and pay online.",
+        "short": "See each instalment here and pay online."
       },
       "together": {
         "name": "All in one place",
-        "text": "The contract, your receipts and your details, always at hand."
+        "text": "The contract, your receipts and your details, always at hand.",
+        "short": "Your contract, receipts and details."
       }
     },
     "choose": "Which contract?",
@@ -510,7 +513,9 @@
       "fee": "From $500",
       "prepayment": "When signing, the rest in instalments",
       "book": "Book a consultation",
-      "call": "Request a call"
+      "call": "Request a call",
+      "payLabel": "Payment",
+      "pay": "Instalments"
     },
     "both": "Want both? Start Turkey online and add the other countries' contract at your session.",
     "faq": {
@@ -531,6 +536,54 @@
         "q": "How much is a full contract?",
         "a": "From $500. The exact amount depends on the countries, degree, number of applications and services you choose; your consultant gives the offer with instalments in the session."
       }
+    },
+    "subtitleBoth": "Your case starts with one of these two.",
+    "bothShort": "Want both? Start Turkey online, add the rest in a session.",
+    "cold": {
+      "eyebrow": "Study · Work · Business",
+      "title1": "Your next chapter",
+      "title2": "is written in another country",
+      "line": "From your first document to the day you fly, one team beside you.",
+      "upload": "Upload documents",
+      "call": "Request a call",
+      "services": {
+        "title": "What we do",
+        "now": "Starts today",
+        "turkey": {
+          "name": "Study in Turkey",
+          "line": "Online, no service fee"
+        },
+        "study": {
+          "name": "Study in other countries",
+          "line": "From choosing a university to admission"
+        },
+        "startup": {
+          "name": "Startup visa",
+          "line": "Residence through your own business"
+        },
+        "nomad": {
+          "name": "Digital nomad",
+          "line": "Residence while working remotely"
+        }
+      },
+      "places": {
+        "title": "Destinations",
+        "tr": "Turkey",
+        "de": "Germany",
+        "ca": "Canada",
+        "it": "Italy",
+        "more": "and more"
+      },
+      "path": {
+        "title": "The way there",
+        "contract": "Contract",
+        "documents": "Documents",
+        "apply": "Apply",
+        "answer": "Answer",
+        "visa": "Visa",
+        "flight": "Flight"
+      },
+      "faqTitle": "Questions"
     }
   },
   "campaign": {

@@ -20,8 +20,11 @@ export type FinderBannerState =
 export function FinderBanner({
   state,
   onOpen,
+  bare = false,
 }: {
   state: FinderBannerState;
+  /** No banner colour of its own: it sits on a story's gradient (the home's slider). */
+  bare?: boolean;
   /** `begin`: the questions (from where they stopped); `results`: the last result again. */
   onOpen: (to: 'begin' | 'results') => void;
 }) {
@@ -32,6 +35,7 @@ export function FinderBanner({
     return (
       <Banner
         tone="primary"
+        bare={bare}
         eyebrow={<Eyebrow icon="compass">{t('banner.label')}</Eyebrow>}
         title={t('banner.start.title')}
         line={
@@ -46,18 +50,22 @@ export function FinderBanner({
             </span>
           </span>
         }
-        art={<FlagCluster countries={state.countries} />}
+        // On the home's story the picture behind it shows the way instead.
+        art={bare ? null : <FlagCluster countries={state.countries} />}
+        // On the home's story the button sits at the story's foot instead (FinderDetails).
         action={
-          <button
-            type="button"
-            onClick={() => {
-              onOpen('begin');
-            }}
-            className={buttonClass('light', BUTTON)}
-          >
-            {t('banner.start.action')}
-            <QuizIcon name="forward" size={18} />
-          </button>
+          bare ? null : (
+            <button
+              type="button"
+              onClick={() => {
+                onOpen('begin');
+              }}
+              className={buttonClass('cta', BUTTON)}
+            >
+              {t('banner.start.action')}
+              <QuizIcon name="forward" size={18} />
+            </button>
+          )
         }
       />
     );
@@ -67,10 +75,11 @@ export function FinderBanner({
     return (
       <Banner
         tone="tint"
+        bare={bare}
         eyebrow={<Eyebrow icon="compass">{t('banner.label')}</Eyebrow>}
         title={t('banner.partial.title')}
         line={
-          <span className="text-small text-text-2">
+          <span className={`text-small ${bare ? 'text-on-primary/80' : 'text-text-2'}`}>
             {route ? t('banner.partial.ready', { route }) : t('banner.partial.more')}
           </span>
         }
@@ -83,12 +92,14 @@ export function FinderBanner({
             />
             <span
               aria-hidden="true"
-              className="absolute inset-0 flex items-center justify-center text-title font-extrabold tracking-tight text-text"
+              className={`absolute inset-0 flex items-center justify-center text-title font-extrabold tracking-tight ${bare ? 'text-on-primary' : 'text-text'}`}
             >
               {t('banner.partial.percent', { n: f.number(state.percent) })}
             </span>
             {state.ready && (
-              <span className="absolute start-0 -top-1 block size-9 overflow-hidden rounded-full ring-4 ring-tint lg:size-11">
+              <span
+                className={`absolute start-0 -top-1 block size-9 overflow-hidden rounded-full ring-4 lg:size-11 ${bare ? 'ring-on-primary/20' : 'ring-tint'}`}
+              >
                 <Flag code={state.ready.country.code} name={state.ready.country.name} />
               </span>
             )}
@@ -100,7 +111,7 @@ export function FinderBanner({
             onClick={() => {
               onOpen('begin');
             }}
-            className={buttonClass('primary', BUTTON)}
+            className={buttonClass(bare ? 'cta' : 'primary', BUTTON)}
           >
             {t('banner.partial.action')}
             <QuizIcon name="forward" size={18} />
@@ -117,6 +128,7 @@ export function FinderBanner({
   return (
     <Banner
       tone="ink"
+      bare={bare}
       eyebrow={
         <Eyebrow icon="seal" className="text-live">
           {t('banner.done.eyebrow')}
@@ -155,7 +167,7 @@ export function FinderBanner({
             onClick={() => {
               onOpen('results');
             }}
-            className={buttonClass('light', BUTTON)}
+            className={buttonClass('cta', BUTTON)}
           >
             {t('banner.done.action')}
             <QuizIcon name="forward" size={18} />
@@ -188,6 +200,7 @@ const TONES = {
 
 function Banner({
   tone,
+  bare,
   eyebrow,
   title,
   line,
@@ -195,6 +208,7 @@ function Banner({
   action,
 }: {
   tone: keyof typeof TONES;
+  bare: boolean;
   eyebrow: ReactNode;
   title: string;
   line: ReactNode;
@@ -204,7 +218,7 @@ function Banner({
   return (
     <section
       aria-label={title}
-      className={`relative isolate flex min-h-[12.25rem] overflow-hidden rounded-[1.625rem] p-5 lg:min-h-[16.25rem] lg:rounded-[2rem] lg:px-11 lg:py-9 ${TONES[tone]}`}
+      className={`relative isolate flex min-h-[12.25rem] overflow-hidden rounded-[1.625rem] p-5 lg:min-h-[16.25rem] lg:rounded-[2rem] lg:px-11 lg:py-9 ${bare ? 'text-on-primary max-lg:px-0' : TONES[tone]}`}
     >
       <div className="relative z-[1] flex max-w-[62%] flex-1 flex-col justify-between gap-4 lg:max-w-[34rem]">
         <div className="flex flex-col gap-1.5 lg:gap-2.5">
@@ -214,11 +228,12 @@ function Banner({
           </h2>
           {line}
         </div>
-        <div className="flex flex-wrap items-center gap-2">{action}</div>
+        {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
       </div>
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-4 end-4 flex items-center justify-center lg:inset-y-6 lg:end-12"
+        // On a story with a picture behind it (the home), the picture takes this place.
+        className="pointer-events-none absolute inset-y-4 end-4 flex items-center justify-center in-data-pictured:hidden lg:inset-y-6 lg:end-12"
       >
         {art}
       </div>

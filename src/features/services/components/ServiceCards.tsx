@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { Pager } from '@/components/ui/Pager';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { sessionHref } from '@/lib/applicant/consultations';
@@ -13,6 +14,24 @@ import { safeHref } from '@/lib/url';
 import type { ServicesData } from '../api';
 
 const ROW = 'flex items-center gap-3 px-5 py-3.5 shadow-[inset_0_1px_0_var(--hair)] lg:px-7';
+
+/** An empty section in one quiet row: its icon, what will show up here, why it helps. */
+function EmptyRow({ icon, title, text }: { icon: IconName; title: string; text: string }) {
+  return (
+    <div className="flex items-center gap-3.5 px-5 pb-5 lg:px-7 lg:pb-6">
+      <span
+        aria-hidden="true"
+        className="flex size-11 flex-none items-center justify-center rounded-[14px] bg-tint text-primary-text"
+      >
+        <Icon name={icon} size={20} />
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-[15px] font-bold">{title}</span>
+        <span className="text-[13px] leading-6 text-text-2">{text}</span>
+      </span>
+    </div>
+  );
+}
 
 /** Rows per page in each list. The server sends them all (one user's purchases, bookings, events). */
 export const SERVICES_PAGE_SIZE = 5;
@@ -41,17 +60,14 @@ function usePaged<T>(all: readonly T[]) {
   return { rows, pager };
 }
 
-/** Courses and recordings the applicant bought, and the current offer. */
+/** Courses and recordings the applicant bought (the current offer has its own card). */
 export function PackagesCard({ data }: { data: ServicesData }) {
   const { t } = useTranslation('services');
-  const f = useFormat();
   const { rows, pager } = usePaged(data.packages);
   return (
     <SectionCard id="packages" title={t('packages.title')} size="md" className="scroll-mt-28">
       {data.packages.length === 0 ? (
-        <EmptyState title={t('packages.emptyTitle')} icon="play">
-          {t('packages.empty')}
-        </EmptyState>
+        <EmptyRow icon="play" title={t('packages.emptyTitle')} text={t('packages.empty')} />
       ) : (
         <ul className="m-0 list-none p-0">
           {rows.map((item) => (
@@ -91,25 +107,6 @@ export function PackagesCard({ data }: { data: ServicesData }) {
         </ul>
       )}
       {pager}
-      {data.offer && (
-        <div className="m-4 mt-2 flex flex-wrap items-center justify-between gap-3 rounded-[18px] bg-tint px-4 py-3.5 lg:mx-6 lg:mb-6">
-          <span className="flex flex-col gap-0.5">
-            <span className="text-xs font-semibold text-primary-text">{data.offer.label}</span>
-            <span className="text-[15px] font-semibold">{data.offer.name}</span>
-            <span className="text-sm">
-              <span className="font-bold">
-                {t('amount', { amount: f.number(data.offer.price) })}
-              </span>{' '}
-              {data.offer.old_price !== null && (
-                <del className="text-text-2">{f.number(data.offer.old_price)}</del>
-              )}
-            </span>
-          </span>
-          <a href={safeHref(data.offer.url)} className={buttonClass('outline')}>
-            {t('packages.offer')}
-          </a>
-        </div>
-      )}
     </SectionCard>
   );
 }
@@ -134,9 +131,11 @@ export function ConsultationsCard({ data }: { data: ServicesData }) {
     >
       {upcoming.length === 0 ? (
         data.consultations.total === 0 ? (
-          <EmptyState title={t('consultations.emptyTitle')} icon="calendar">
-            {t('consultations.noneYet')}
-          </EmptyState>
+          <EmptyRow
+            icon="chat"
+            title={t('consultations.emptyTitle')}
+            text={t('consultations.noneYet')}
+          />
         ) : (
           <EmptyState>{t('consultations.empty')}</EmptyState>
         )
@@ -198,9 +197,7 @@ export function EventsCard({ data }: { data: ServicesData }) {
       }
     >
       {data.events.length === 0 ? (
-        <EmptyState title={t('events.emptyTitle')} icon="calendar">
-          {t('events.empty')}
-        </EmptyState>
+        <EmptyRow icon="calendar" title={t('events.emptyTitle')} text={t('events.empty')} />
       ) : (
         <ul className="m-0 list-none p-0 pb-2">
           {rows.map((event) => {

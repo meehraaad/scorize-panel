@@ -1219,7 +1219,7 @@ const FAQS: Faq[] = [
     department: 'supervisor',
     question: 'تا الان چند ایمیل برای استادها فرستاده شده؟',
     answer:
-      'تعداد ایمیل‌ها و پاسخ استادها را در صفحه‌ی «اپلای‌ها و نتایج»، بخش ایمیل به استادها ببینید.',
+      'تعداد ایمیل‌ها و پاسخ استادها را در صفحه‌ی «درخواست‌ها و نتایج»، بخش ایمیل به استادها ببینید.',
   },
   {
     id: 2,
@@ -1509,6 +1509,12 @@ function caseOrError(): SaraState | Response {
 }
 
 const failed = (value: SaraState | Response): value is Response => value instanceof Response;
+
+/** Sara's contract and payments for the money page's fake (`billing.ts`), or a 403/404 response. */
+export function applicantMoney(): { contract: ContractData; payments: PaymentData[] } | Response {
+  const state = caseOrError();
+  return failed(state) ? state : { contract: state.contract, payments: state.payments };
+}
 
 /**
  * Dev knob for the locked previews (canvas V7): `localStorage['scorize.mock.access']` set to

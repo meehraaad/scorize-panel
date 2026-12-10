@@ -10,6 +10,7 @@ import { ResetPasswordStep } from './components/ResetPasswordStep';
 import { StepHeader } from './components/StepHeader';
 import { WelcomeStep } from './components/WelcomeStep';
 import { useAuthFlow } from './useAuthFlow';
+import { useKeepAboveKeyboard } from './useKeepAboveKeyboard';
 
 /** Login, sign-up and password reset in one page, for every role (panels are chosen after login). */
 export default function LoginPage() {
@@ -19,6 +20,7 @@ export default function LoginPage() {
     next: params.get('next'),
     resetToken: params.get('password_reset_token'),
   });
+  useKeepAboveKeyboard();
 
   const backToLogin = () => {
     // Drop the one-time reset token from the address bar, keep `next`.

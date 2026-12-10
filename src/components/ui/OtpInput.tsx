@@ -42,6 +42,9 @@ export function OtpInput({ length, value, onChange, invalid, className = '', ...
       <input
         type="text"
         inputMode="numeric"
+        // Older iOS shows the digit pad only with this pattern.
+        pattern="[0-9]*"
+        enterKeyHint="done"
         autoComplete="one-time-code"
         maxLength={length}
         aria-invalid={invalid || undefined}

@@ -1,5 +1,5 @@
 import { Logo } from '@/components/ui/Logo';
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { PageSkeleton } from '@/components/ui/Skeleton';
@@ -39,6 +39,7 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
   const hidden = useHidden();
   const HeaderAction = panel.headerAction;
   const skeleton = usePageSkeleton();
+  const away = useAwayOnScroll();
   // The next page is usually loading before the click (docs/performance.md, "Preload on intent").
   useIntentPreload();
   useIdlePreload(panel.navigation.map((item) => panelHref(panel, item.to)));
@@ -76,7 +77,10 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
   return (
     // --panel-top / --panel-bottom: the header's height and the room kept for the bottom tabs, so a
     // page can fill the screen between them (PageFill: the tickets chat on phones).
-    <div className="group/panel flex min-h-dvh flex-col pb-(--panel-bottom) [--panel-bottom:calc(72px+env(safe-area-inset-bottom))] [--panel-top:64px] has-[[data-workspace-fullscreen]]:pb-0 lg:[--panel-bottom:0px] lg:[--panel-top:92px] print:pb-0">
+    <div
+      data-panel={panel.id}
+      className="group/panel flex min-h-dvh flex-col pb-(--panel-bottom) [--panel-bottom:calc(92px+env(safe-area-inset-bottom))] [--panel-top:64px] has-[[data-workspace-fullscreen]]:pb-0 lg:[--panel-bottom:0px] lg:[--panel-top:92px] print:pb-0"
+    >
       <NavigationProgress />
       <a
         href="#main"
@@ -85,16 +89,22 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
         {t('app.skipToContent')}
       </a>
 
-      <header className="mx-auto flex h-(--panel-top) w-full max-w-page items-center px-4 group-has-[[data-page-workspace]]/panel:max-w-none group-has-[[data-workspace-fullscreen]]/panel:hidden lg:px-8 print:hidden">
+      {/* Phones: the bar stays at the top, slides away while the page scrolls down and comes back
+          as soon as it scrolls up, so its buttons are always one small scroll away. */}
+      <header
+        data-away={away || undefined}
+        className="mx-auto flex h-(--panel-top) w-full max-w-page items-center px-4 group-has-[[data-page-workspace]]/panel:max-w-none group-has-[[data-workspace-fullscreen]]/panel:hidden max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:transition-transform max-lg:duration-300 max-lg:data-away:-translate-y-full lg:px-8 print:hidden"
+      >
         {/* One floating capsule holds the whole bar: brand, menu and account. */}
-        <div className="flex h-12 w-full items-center justify-between gap-2 rounded-full bg-surface ps-4 pe-0.5 shadow-panel lg:h-16 lg:gap-3 lg:ps-6 lg:pe-2 xl:gap-4">
+        {/* Phones, over the home's stories: no capsule, light marks on their gradient. */}
+        <div className="flex h-12 w-full items-center justify-between gap-2 rounded-full bg-surface ps-4 pe-0.5 shadow-panel transition-[background-color,box-shadow] duration-500 group-has-[[data-stories-over]]/panel:max-lg:bg-transparent group-has-[[data-stories-over]]/panel:max-lg:shadow-none lg:h-16 lg:gap-3 lg:ps-6 lg:pe-2 xl:gap-4">
           <div className="flex min-w-0 items-center gap-3 xl:gap-4">
             <Link
               to={panelHref(panel)}
               aria-label={t('app.homeLink')}
               className="flex min-h-11 flex-none items-center"
             >
-              <Logo className="text-[15px] sm:text-xl" />
+              <Logo className="text-[15px] transition-colors duration-500 group-has-[[data-stories-over]]/panel:max-lg:text-on-primary group-has-[[data-stories-over]]/panel:max-lg:*:text-on-primary/60 sm:text-xl" />
             </Link>
             {/* Several panels: which one this is, and the way to the others. Phones: in the account menu. */}
             <div className="hidden min-w-0 lg:block">
@@ -159,4 +169,23 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
       <BottomTabs panel={visible} />
     </div>
   );
+}
+
+/** True while the page is scrolling down past the header's height; false again on the way up. */
+function useAwayOnScroll() {
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const now = window.scrollY;
+      if (Math.abs(now - last) < 8) return;
+      setAway(now > last && now > 64);
+      last = now;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
+  return away;
 }

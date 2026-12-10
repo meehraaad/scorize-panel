@@ -11,7 +11,7 @@ import { usePinToScreenBottom } from './usePinToScreenBottom';
 const MAX_TABS = 4; // + "More" = 5, the most a phone bar fits with readable labels
 
 const tabClass =
-  'relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-xs font-medium';
+  'relative flex flex-1 flex-col items-center justify-center gap-0.5 text-caption font-semibold';
 const sheetItemClass = 'flex min-h-12 items-center gap-3 rounded-2xl px-3 text-base font-medium';
 
 interface Props {
@@ -45,12 +45,12 @@ export function BottomTabs({ panel }: Props) {
     <>
       {/* Pinned while the browser's own toolbar slides in and out on scroll (iOS Safari, Android
           Chrome): usePinToScreenBottom moves the bar down to the screen's edge when the browser
-          leaves it short, and the ::after strip below it paints over any gap the toolbar animation
-          or an overscroll bounce opens under the bar. */}
+          leaves it short. */}
       <nav
         ref={bar}
         aria-label={t(panel.navLabel)}
-        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-hair bg-surface pb-[env(safe-area-inset-bottom)] group-has-[[data-workspace-fullscreen]]/panel:hidden after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-24 after:bg-surface lg:hidden print:hidden"
+        // A pill of frosted glass floating over the page, a little above the screen's bottom edge.
+        className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+1.125rem)] z-30 mx-auto flex h-16 max-w-lg items-stretch rounded-full glass-bar px-1.5 group-has-[[data-workspace-fullscreen]]/panel:hidden lg:hidden print:hidden"
       >
         {tabs.map((item) => (
           <NavLink
@@ -64,7 +64,7 @@ export function BottomTabs({ panel }: Props) {
             {({ isActive }) => (
               <>
                 <span
-                  className={`relative flex h-8 w-14 items-center justify-center rounded-full ${navActive(panel, item, pathname, isActive) ? 'bg-tint' : ''}`}
+                  className={`relative flex h-7 w-12 items-center justify-center rounded-full transition-colors ${navActive(panel, item, pathname, isActive) ? 'bg-tint' : ''}`}
                 >
                   <Icon name={item.icon} />
                   {item.useBadge && <NavBadge use={item.useBadge} corner />}
@@ -81,7 +81,7 @@ export function BottomTabs({ panel }: Props) {
           className={`${tabClass} ${moreActive ? 'text-primary-text' : 'text-text-2'}`}
         >
           <span
-            className={`flex h-8 w-14 items-center justify-center rounded-full ${moreActive ? 'bg-tint' : ''}`}
+            className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${moreActive ? 'bg-tint' : ''}`}
           >
             <Icon name="more" />
           </span>

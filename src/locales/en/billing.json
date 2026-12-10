@@ -1,0 +1,39 @@
+{
+  "title": "Payments",
+  "toman": "{{amount}} toman",
+  "hero": {
+    "left": "Remaining",
+    "done": "Every instalment is paid",
+    "progress": "{{percent}}% paid",
+    "paid": "Paid",
+    "count": "Instalments",
+    "ofCount": "{{paid}} of {{count}}",
+    "review": "In review"
+  },
+  "prepayment": "Prepayment",
+  "number": "Instalment {{n}}",
+  "next": {
+    "title": "Next payment",
+    "on": "Due {{date}}",
+    "overdue": "Overdue · {{date}}",
+    "pay": "Pay"
+  },
+  "payNamed": "Pay {{name}}",
+  "payError": "This instalment can't be paid right now. Please try again shortly.",
+  "open_one": "{{n}} open payment",
+  "open_other": "{{n}} open payments",
+  "instalments": "Instalments",
+  "history": {
+    "title": "Payments",
+    "empty": "No payments yet.",
+    "more": "Older payments",
+    "andMore": "{{first}} and {{n}} more",
+    "online": "Online",
+    "receipt": "Card transfer",
+    "status": {
+      "review": "In review",
+      "declined": "Declined"
+    }
+  },
+  "credit": "Wallet credit"
+}

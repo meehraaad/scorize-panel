@@ -1,7 +1,7 @@
 import type { ChangeEvent, ReactNode } from 'react';
 import { safeHref } from '@/lib/url';
-import { buttonClass, iconButtonClass } from './buttonStyles';
-import { Icon } from './Icon';
+import { buttonClass, iconButtonClass, type ButtonVariant } from './buttonStyles';
+import { Icon, type IconName } from './Icon';
 import { IconButton } from './IconButton';
 
 /**
@@ -9,7 +9,8 @@ import { IconButton } from './IconButton';
  * the picker (camera and gallery on phones) and a dropped file lands on it. The caller checks the
  * file (see lib/files.ts) and shows its own error, linked with `errorId`.
  * `compact`: an outline "Attach a file" button instead of the zone (message composers); on phones
- * only its paperclip shows (the label stays for screen readers), unless `keepLabel`.
+ * only its paperclip shows (the label stays for screen readers), unless `keepLabel`. `variant` and
+ * `icon` restyle the compact button (an upload on a coloured card, the next document's row).
  */
 export function FileDrop({
   id,
@@ -22,6 +23,9 @@ export function FileDrop({
   compact = false,
   iconOnly = false,
   keepLabel = false,
+  variant = 'outline',
+  icon = 'paperclip',
+  small = false,
   inputLabel,
   onFile,
 }: {
@@ -39,6 +43,11 @@ export function FileDrop({
   iconOnly?: boolean;
   /** `compact` with its label on phones too ("Add another page"). */
   keepLabel?: boolean;
+  /** The compact button's colours and icon. */
+  variant?: ButtonVariant;
+  icon?: IconName;
+  /** A 34px button in a dense list row (its whole row is the target around it). */
+  small?: boolean;
   /** The picker's full name when the visible label is short ("Upload" → "Upload Passport"). */
   inputLabel?: string;
   onFile: (file: File | undefined) => void;
@@ -63,9 +72,9 @@ export function FileDrop({
   if (compact)
     return (
       <span
-        className={`${iconOnly ? iconButtonClass() : buttonClass('outline', keepLabel ? 'px-4' : 'px-4 max-lg:size-11 max-lg:px-0')} relative has-[input:disabled]:opacity-50 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus`}
+        className={`${iconOnly ? iconButtonClass(variant) : buttonClass(variant, keepLabel ? 'px-4' : 'px-4 max-lg:size-11 max-lg:px-0')} ${small ? (iconOnly ? 'size-[34px]!' : 'h-[34px]! px-3.5! text-[13px]! font-extrabold') : ''} relative has-[input:disabled]:opacity-50 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus`}
       >
-        <Icon name="paperclip" size={18} />
+        <Icon name={icon} size={small ? 16 : 18} />
         <label
           htmlFor={id}
           className={iconOnly ? 'sr-only' : keepLabel ? undefined : 'max-lg:sr-only'}

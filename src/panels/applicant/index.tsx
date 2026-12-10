@@ -13,6 +13,7 @@ import {
   openPaymentsQuery,
   paymentQuery,
 } from '@/features/contract/api';
+import { billingQuery } from '@/features/contract/billing';
 import { eventQuery, packageQuery, servicesQuery } from '@/features/services/api';
 import { turkeyQuery } from '@/lib/applicant/turkey';
 import { documentsQuery } from '@/features/documents/api';
@@ -34,7 +35,7 @@ import { backgroundQuery, reviewDocumentsQuery, startQuery } from '@/lib/applica
 import { idParam, lazyPage } from '@/lib/router/lazyPage';
 import { prefetchTickets } from '@/features/tickets/config';
 import type { PanelDefinition } from '../types';
-import { CampaignFormRedirect, SessionRedirect } from './SessionRedirect';
+import { CampaignFormRedirect, CaseRedirect, SessionRedirect } from './SessionRedirect';
 import { applicantTickets } from '@/lib/applicant/tickets';
 import { finderOptionsQuery, lastCheckQuery } from '@/lib/applicant/pathways';
 
@@ -64,11 +65,12 @@ export const applicantPanel: PanelDefinition = {
     },
     {
       id: 'case',
-      to: 'documents',
+      // CaseRedirect: the contract without one, the documents with one.
+      to: 'case',
       label: 'panels.applicant.nav.case',
       tab: 'panels.applicant.tabs.case',
       icon: 'folder',
-      also: ['applications', 'contract', 'payments'],
+      also: ['documents', 'applications', 'contract', 'payments'],
     },
     {
       id: 'services',
@@ -84,6 +86,17 @@ export const applicantPanel: PanelDefinition = {
       label: 'panels.applicant.nav.tickets',
       icon: 'chat',
     },
+    // «مالی»: paid, left and the next instalment, and every payment. On phones in «بیشتر».
+    ...(ON_SERVER.customerBilling
+      ? [
+          {
+            id: 'billing',
+            to: 'billing',
+            label: 'panels.applicant.nav.billing',
+            icon: 'card',
+          } as const,
+        ]
+      : []),
   ],
   routes: [
     {
@@ -120,6 +133,8 @@ export const applicantPanel: PanelDefinition = {
                   sessions && sessionSummariesQuery(),
                   opened !== null && consultationQuery(opened),
                   guest && startQuery,
+                  // The Turkey story's state: files sent for the free review yet.
+                  guest && reviewDocumentsQuery,
                   // The pathway finder's banner (its options and the last finished result).
                   guest && ON_SERVER.pathwayFinder && finderOptionsQuery,
                   guest && ON_SERVER.pathwayFinder && lastCheckQuery,
@@ -289,6 +304,22 @@ export const applicantPanel: PanelDefinition = {
             skeleton: 'detail',
           }),
         },
+        // «مالی» (in «بیشتر»): what is paid and left, the next instalment, every payment.
+        ...(ON_SERVER.customerBilling
+          ? [
+              {
+                path: 'billing',
+                ...lazyPage(
+                  () => import('@/features/contract/BillingPage'),
+                  ['billing', 'contract'],
+                  {
+                    data: () => [billingQuery],
+                    skeleton: 'dashboard',
+                  },
+                ),
+              },
+            ]
+          : []),
         // The open payments (canvas A3).
         {
           path: 'payments',
@@ -306,6 +337,7 @@ export const applicantPanel: PanelDefinition = {
           }),
         },
         { path: 'campaigns/:slug/form', element: <CampaignFormRedirect /> },
+        { path: 'case', element: <CaseRedirect /> },
         // Design: canvas V6 section 9. Open with or without a contract.
         {
           path: 'services',

@@ -77,7 +77,8 @@ export function TextField({
           {labelAside}
         </div>
       )}
-      <div className="relative flex items-center">
+      {/* Same direction as the input, so `trailing` sits on the side its padding keeps free. */}
+      <div dir={props.dir} className="relative flex items-center">
         <input
           id={inputId}
           aria-invalid={error ? true : undefined}

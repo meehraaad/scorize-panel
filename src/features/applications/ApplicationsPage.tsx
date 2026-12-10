@@ -36,7 +36,10 @@ export default function ApplicationsPage() {
 
   return (
     <PageStack spacing="wide">
-      <PageHeader title={t('title')} subtitle={t('subtitle')} />
+      {/* Without a contract the switch above names the tab: the heading stays for screen readers. */}
+      <div className={lock === 'guest' ? 'sr-only' : undefined}>
+        <PageHeader title={t('title')} subtitle={t('subtitle')} />
+      </div>
       {!lock && data ? (
         <Case data={data} />
       ) : lock === 'guest' ? (

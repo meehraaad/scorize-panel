@@ -99,6 +99,7 @@ export function RegisterStep({ identifier, serverErrors, pending, onSubmit, onBa
           error={errorFor('first_name')}
           name="given-name"
           autoComplete="given-name"
+          enterKeyHint="next"
           autoFocus
           value={values.first_name}
           onChange={update('first_name')}
@@ -110,6 +111,7 @@ export function RegisterStep({ identifier, serverErrors, pending, onSubmit, onBa
           error={errorFor('last_name')}
           name="family-name"
           autoComplete="family-name"
+          enterKeyHint="next"
           value={values.last_name}
           onChange={update('last_name')}
           onBlur={blur('last_name')}
@@ -125,6 +127,7 @@ export function RegisterStep({ identifier, serverErrors, pending, onSubmit, onBa
           type="email"
           dir="ltr"
           autoComplete="email"
+          enterKeyHint="go"
           autoCapitalize="off"
           spellCheck={false}
           placeholder={t('register.emailPlaceholder')}
@@ -143,6 +146,7 @@ export function RegisterStep({ identifier, serverErrors, pending, onSubmit, onBa
           dir="ltr"
           inputMode="tel"
           autoComplete="tel-national"
+          enterKeyHint="go"
           placeholder={t('identify.placeholder')}
           value={values.phone_number}
           onChange={update('phone_number')}
