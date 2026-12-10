@@ -132,7 +132,7 @@ export function FinderDetails() {
           onClick={() => {
             setOpen('begin');
           }}
-          className="mt-auto inline-flex min-h-13 w-full flex-none items-center justify-center gap-2 rounded-full bg-cta-gold text-body font-extrabold transition-[filter] hover:brightness-105 lg:w-auto lg:self-start lg:px-10"
+          className="mt-auto inline-flex min-h-13 w-full flex-none items-center justify-center gap-2 rounded-full text-body font-extrabold bg-cta-gold transition-[filter] hover:brightness-105 lg:w-auto lg:self-start lg:px-10"
         >
           {t('banner.start.action')}
           <span className="rtl:-scale-x-100">
