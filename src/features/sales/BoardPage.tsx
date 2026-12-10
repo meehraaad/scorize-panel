@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
+import { useSearchParams } from '@/lib/router/searchParams';
 import { BoardSwitch } from '@/components/board/BoardSwitch';
 import { Button } from '@/components/ui/Button';
 import { SelectField } from '@/components/ui/Choices';

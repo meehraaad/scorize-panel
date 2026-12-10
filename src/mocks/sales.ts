@@ -1032,6 +1032,15 @@ export function sendInstalmentInvoice(data: SalesState, id: number) {
   return customerInstalments(data, Math.floor(id / 10)).find((item) => item.id === id) ?? 404;
 }
 
+/** The SMS of an instalment's invoice sent again (`payments/<id>/factor/`): false for no such invoice. */
+export function resendInstalmentInvoice(data: SalesState, id: number): boolean {
+  if (id <= 0) return false;
+  const rows = customerInstalments(data, Math.floor(id / 10));
+  if (!rows.some((item) => item.id === id && item.payment)) return false;
+  data.instalmentInvoices.set(id, new Date().toISOString());
+  return true;
+}
+
 /** A seller's receipt on an instalment: 404 for none, 409 when paid or one is in review. */
 export function recordInstalmentReceipt(
   data: SalesState,

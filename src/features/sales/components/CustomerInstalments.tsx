@@ -9,6 +9,7 @@ import { FileDrop, PickedFile } from '@/components/ui/Files';
 import { Notice } from '@/components/ui/Notice';
 import { checkFile, extensionOf, type FileProblem } from '@/lib/files';
 import { TOMAN, useFormat } from '@/lib/i18n/useFormat';
+import { useSearchParams } from '@/lib/router/searchParams';
 import { toast } from '@/lib/toast';
 import {
   MAX_RECEIPT_BYTES,
@@ -16,8 +17,12 @@ import {
   type CustomerInstalment,
   type PaymentsData,
 } from '../api';
-import { useInstalmentInvoice, useInstalmentReceipt } from '../api/paymentsMutations';
-import { useSalesFormat } from '../format';
+import {
+  useInstalmentInvoice,
+  useInstalmentReceipt,
+  usePaymentAction,
+} from '../api/paymentsMutations';
+import { inFlight, useSalesFormat } from '../format';
 import { useCustomerId } from '../useCustomerId';
 
 const RULE = { types: RECEIPT_TYPES, maxBytes: MAX_RECEIPT_BYTES };
@@ -117,21 +122,45 @@ export function CustomerInstalments({ data }: { data: PaymentsData }) {
 
 /**
  * The instalment's invoice for the customer (canvas "Finance phase 2", Contract: the seller's
- * view): made by the system when it falls due, then texted by the seller (toman) or its link
- * copied (another currency: the SMS says toman).
+ * view): made by the system when it falls due (the prepayment with the approval, texted then when
+ * in toman), then texted by the seller (toman) or its link copied (another currency: the SMS says
+ * toman). Making it opens the invoice in the money tab's invoice panel, with its link and SMS state.
+ * Sending again is the invoice's own SMS (one click, one SMS: refused while the last is on its way).
  */
 function InvoiceLink({ item }: { item: CustomerInstalment }) {
   const { t } = useTranslation('sales');
   const s = useSalesFormat();
-  const send = useInstalmentInvoice(useCustomerId());
+  const customer = useCustomerId();
+  const make = useInstalmentInvoice(customer);
+  const resend = usePaymentAction(customer);
+  const [, setParams] = useSearchParams();
   const { payment } = item;
   const sms = payment ? payment.sms : item.currency === TOMAN;
-  const go = () =>
-    send.mutate(item.id, {
-      onSuccess: ({ sent }) =>
-        toast.success(t(sent ? 'payments.instalments.sentDone' : 'payments.instalments.madeDone')),
+  const show = (id: number) =>
+    setParams(
+      (current) => {
+        current.set('payment', String(id));
+        current.set('focus', '1');
+        return current;
+      },
+      { replace: true },
+    );
+  const create = () =>
+    make.mutate(item.id, {
+      onSuccess: ({ sent, payment: made }) => {
+        toast.success(t(sent ? 'payments.instalments.sentDone' : 'payments.instalments.madeDone'));
+        show(made.id);
+      },
       onError: () => toast.error(t('error')),
     });
+  const sendAgain = (id: number) =>
+    resend.mutate(
+      { payment: id, action: { kind: 'factor' } },
+      {
+        onSuccess: () => toast.success(t('payments.instalments.sentDone')),
+        onError: (error) => toast.error(t(inFlight(error) ? 'payments.invoice.inFlight' : 'error')),
+      },
+    );
 
   return (
     <div className="flex flex-col gap-2 rounded-2xl bg-row-highlight px-4 py-3">
@@ -143,12 +172,13 @@ function InvoiceLink({ item }: { item: CustomerInstalment }) {
           sent={s.invoiceSms(payment.factor)}
           opened={payment.factor?.opened ? t('payments.invoice.opened') : null}
           notSent={t('payments.invoice.notSent')}
+          linkOnly={t('payments.invoice.linkOnly')}
           send={
             sms
               ? {
                   label: t('payments.instalments.sendFor', { title: item.title }),
-                  pending: send.isPending,
-                  onSend: go,
+                  pending: resend.isPending || s.smsInFlight(payment.factor),
+                  onSend: () => sendAgain(payment.id),
                 }
               : undefined
           }
@@ -165,11 +195,11 @@ function InvoiceLink({ item }: { item: CustomerInstalment }) {
         <Button
           variant="outline"
           className="self-start"
-          disabled={send.isPending}
+          disabled={make.isPending}
           aria-label={t(sms ? 'payments.instalments.sendFor' : 'payments.instalments.makeFor', {
             title: item.title,
           })}
-          onClick={go}
+          onClick={create}
         >
           {t(sms ? 'payments.instalments.send' : 'payments.instalments.make')}
         </Button>

@@ -18,6 +18,9 @@ versions V6/V7 for the applicant panel.
 
 ## Hard rules
 
+- **Tests don't race the clock** (docs/testing.md): wait for results, never for time; act only on
+  what is on screen; `settled()` before counting requests; no retries or longer timeouts to hide a
+  flake. Check new tests under load before pushing (docs/testing.md, section 6).
 - **No literal UI text.** Every string goes in `src/locales/fa/*.json` (source) and every other
   language, used via `t('key')`. ESLint (`i18next/no-literal-string`) and `pnpm i18n:check` enforce it.
 - **No raw colors.** Use token classes (`bg-surface`, `text-text-2`, `bg-primary`, …) from
@@ -29,7 +32,8 @@ versions V6/V7 for the applicant panel.
   Every page is lazy (`lazyPage`). Layers are enforced by ESLint (see docs/architecture.md).
 - **Fast pages** (docs/performance.md). Each route lists every query its page reads on first render
   and names its loading shape: `lazyPage(load, namespaces, { data, skeleton })`. Add each new page
-  to `src/app/pageData.test.tsx`. No spinners: loading shows `PageSkeleton` / `SkeletonRows`.
+  to `PAGES` in `src/app/pageData/pages.ts` (never to a part file; `coverage.test.ts` fails a route
+  without one). No spinners: loading shows `PageSkeleton` / `SkeletonRows`.
 - **API calls** go through `api()` in `src/lib/api/client.ts` and React Query, straight to Django's
   endpoints (table in docs/backend-integration.md; schema at `/api/schema/`): the app has no mock
   mode and no sample data. `src/mocks/` is the fake Django the **tests** run against: mirror each
@@ -123,5 +127,11 @@ versions V6/V7 for the applicant panel.
 **Small changes** (text, a style, one component, a fix in a file or two): run only `pnpm lint` and
 `pnpm typecheck` on your side, then push. CI runs the rest, so don't wait for it or re-run it locally.
 Put several small asks in one PR rather than one PR each.
+
+**CI** (docs/ci.md): the tests run in 6 parts (`test (n/6)`; reproduce one with
+`pnpm test --shard=n/6`), and `check` is the one gate: a new job goes in its `needs`. A PR's lint
+is cached; the full lint runs after a merge on `test`, so fix a red `test` lint at once. Quick
+check before pushing: `pnpm vitest run --changed origin/test`. A test that passes only on a re-run
+is flaky: fix it (docs/testing.md).
 
 - **Popups:** every modal `<dialog>` opens through `components/ui/useModal` (`Dialog`, `Sheet`, `StageDialog`, the date pickers, `CallRequest`, the agenda popup, the «بیشتر» sheet; `PanelSwitcher` is its own). The dim layer and the page's scroll lock are one CSS rule in `styles/index.css` (`::backdrop` loses custom properties on older iOS Safari, so never use `backdrop:bg-black/40`). The finance «اتصال گوشی و پیامک» popup (`features/finance/components/shortcutGuide/`: `SmsSetupDialog`, `SetupSamples`, `SetupTemplateMaker`) is the guide and the tool in one; opened without an account it asks which first.

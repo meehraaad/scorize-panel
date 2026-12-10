@@ -25,6 +25,7 @@ import { customerPath } from '../paths';
 const RULE = { types: SCAN_TYPES, maxBytes: MAX_SCAN_BYTES };
 const INPUT_ID = 'contract-scan';
 const ERROR_ID = `${INPUT_ID}-error`;
+const CHECKS = ['agreed', 'signed', 'prepaid'] as const;
 const PAYMENT_TONE: Record<Prepayment['status'], ChipTone> = {
   unpaid: 'warn',
   review: 'info',
@@ -78,6 +79,25 @@ function HandoffCard({ customer, contract }: { customer: number; contract: Hando
         current={HANDOFF_STEPS.indexOf(contract.state)}
         finished={active}
       />
+
+      {/* Each on its own: one may pay before signing, or sign without agreeing online. */}
+      {!active && contract.steps && (
+        <ul
+          aria-label={t('handoff.check.title')}
+          className="m-0 flex list-none flex-wrap gap-2 p-0"
+        >
+          {CHECKS.map((check) => {
+            const done = contract.steps?.[check] ?? false;
+            return (
+              <li key={check}>
+                <Chip tone={done ? 'good' : 'neutral'} small>
+                  {t(`handoff.check.${check}.${done ? 'yes' : 'no'}`)}
+                </Chip>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <Link
         to={`${customerPath(customer)}/contract`}

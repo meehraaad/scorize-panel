@@ -22,10 +22,14 @@ export interface HandoffCase {
   features: ('admission' | 'writing' | 'visa')[];
   countries: string[];
   degrees: Degree[];
-  /** Toman. */
+  /** In `currency`. */
   amount: number;
+  /** ISO 4217, IRT for the toman; absent from a server older than plan 6 (toman). */
+  currency?: string;
   /** Ready to assign at `supervisor`: signed and prepaid. */
   state: 'signing' | 'payment' | 'supervisor';
+  /** Each on its own; `agreed` is shown, never required (signed in person). Absent: older server. */
+  steps?: { agreed: boolean; signed: boolean; prepaid: boolean };
   scans: { id: number; url: string; uploaded_at: string }[];
   prepayment: {
     payment_id: number;

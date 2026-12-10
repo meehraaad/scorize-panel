@@ -1159,6 +1159,8 @@
       "sent": "SMS sent {{when}}",
       "opened": "Customer opened it",
       "notSent": "SMS not sent",
+      "linkOnly": "Foreign-currency invoice: copy the link",
+      "inFlight": "The last SMS of this invoice is still on its way.",
       "resend": "Send the invoice SMS again",
       "noSms": "Foreign-currency invoices don't go by SMS; copy the link and send it."
     }
@@ -1371,7 +1373,7 @@
       "credit": "Wallet credit",
       "paidByCredit": "No payment link or SMS is needed; the purchase is under Purchases.",
       "receiptFirst": "The customer sees card transfer first and can pay online too.",
-      "onlineFirst": "The customer sees online payment first. If they pick card transfer, they pay into {{bank}} •••• {{tail}}.",
+      "onlineFirst": "The customer sees online payment first. If they pick card transfer, they pay into the «{{name}}» account.",
       "onlineOnly": "No account is on sale, so the customer can only pay online.",
       "loadFailed": "Invoice {{id}} was made, but its details didn't load. Loading again makes nothing new.",
       "linesFailed": "The invoice lines didn't load.",
@@ -2887,7 +2889,22 @@
       "badType": "Only PDF, JPG or PNG.",
       "error": "The contract scan wasn't sent"
     },
-    "print": "Print the contract to sign"
+    "print": "Print the contract to sign",
+    "check": {
+      "title": "Case start status",
+      "agreed": {
+        "yes": "Customer agreed to the text",
+        "no": "Customer has not agreed yet"
+      },
+      "signed": {
+        "yes": "Signed scan received",
+        "no": "No signed scan yet"
+      },
+      "prepaid": {
+        "yes": "Prepayment settled",
+        "no": "Prepayment not settled"
+      }
+    }
   },
   "contactDraft": {
     "tray": "Unsaved calls and sessions",

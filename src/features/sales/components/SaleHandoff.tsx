@@ -17,7 +17,7 @@ import { safeHref } from '@/lib/url';
 import { type CustomerData, type PaymentStatus, type SaleResult } from '../api';
 import { saleDetailQuery } from '../api/sell';
 import { usePaymentAction } from '../api/paymentsMutations';
-import { useSalesFormat } from '../format';
+import { inFlight, useSalesFormat } from '../format';
 import { SaleCard } from './SaleCard';
 
 /** What the form knew when it sold: the agreed total and the standard one (gone after a reload). */
@@ -151,11 +151,11 @@ export function SaleHandoff({
       {status === 'pending' && currency === TOMAN && (
         <div className="flex items-center justify-between gap-2 rounded-[14px] py-1 ps-3.5 pe-1.5 text-sm shadow-[inset_0_0_0_1px_var(--hair)]">
           <span className="min-w-0 flex-1 py-2 leading-6 text-text-2">
-            {s.invoiceSms(row.factor) ?? t('sell.done.smsQueued')}
+            {s.invoiceSms(row.factor) ?? t('payments.invoice.notSent')}
           </span>
           <button
             type="button"
-            disabled={action.isPending}
+            disabled={action.isPending || s.smsInFlight(row.factor)}
             onClick={() =>
               action.mutate(
                 { payment: id, action: { kind: 'factor' } },
@@ -164,7 +164,8 @@ export function SaleHandoff({
                     toast.success(t('payments.done.factor'));
                     void client.invalidateQueries({ queryKey: detail.queryKey });
                   },
-                  onError: () => toast.error(t('error')),
+                  onError: (error) =>
+                    toast.error(t(inFlight(error) ? 'payments.invoice.inFlight' : 'error')),
                 },
               )
             }

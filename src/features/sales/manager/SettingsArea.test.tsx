@@ -80,6 +80,11 @@ describe('the settings area (round 3)', () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/sales/manager/settings/stages'),
     );
+    // Click on once the page has drawn, like a person would: clicked while its lazy code still
+    // loads, the menu is redrawn under the click and the click is lost (slow CI runners).
+    expect(
+      await screen.findByRole('heading', { name: 'مرحله‌ها و فعالیت‌ها', level: 1 }),
+    ).toBeInTheDocument();
     await user.click(within(await groups()).getByRole('link', { name: 'تلفن' }));
     await waitFor(() =>
       expect(router.state.location.pathname).toBe('/sales/manager/settings/phone/overview'),

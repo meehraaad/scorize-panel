@@ -14,6 +14,7 @@ import {
   suggestedSchedule,
 } from './plan';
 import { server } from '@/test/server';
+import { settled } from '@/test/settled';
 import { toasts } from '@/test/toasts';
 import { saleWallet } from '@/mocks/salesCustomer';
 
@@ -104,6 +105,59 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     await user.click(within(card).getByRole('button', { name: 'فرستادن لینک قسط دوم با پیامک' }));
     expect(await toasts().findByText('لینک قسط با پیامک فرستاده شد.')).toBeInTheDocument();
     expect(await within(card).findByText(/^پیامک .* فرستاده شد$/)).toBeInTheDocument();
+  });
+
+  it("payments: resending an instalment's SMS still on its way is refused, not sent twice", async () => {
+    let asked = 0;
+    server.use(
+      http.post('/api/sales/v1/payments/:id/factor/', () => {
+        asked += 1;
+        return HttpResponse.json(
+          { detail: 'still on its way', code: 'sms_in_flight' },
+          { status: 409 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${ERFAN}/money`);
+    const card = await screen.findByRole('region', { name: 'قسط‌های قرارداد' });
+    await user.click(
+      await within(card).findByRole('button', { name: 'فرستادن لینک قسط دوم با پیامک' }),
+    );
+    expect(await toasts().findByText('پیامک قبلی این فاکتور هنوز در راه است.')).toBeInTheDocument();
+    expect(asked).toBe(1);
+  });
+
+  it('payments: «ساختن لینک قسط» opens the made invoice in the invoice panel', async () => {
+    server.use(
+      http.get('/api/sales/v1/customers/:id/payments/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        const data = (await answer?.json()) as {
+          instalments: { id: number; payment: unknown; state: string }[];
+        };
+        // The second instalment not made yet: its button makes it.
+        return HttpResponse.json({
+          ...data,
+          instalments: data.instalments.map((row, index) =>
+            index === 1 ? { ...row, payment: null } : row,
+          ),
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    const router = renderApp(`${ERFAN}/money`);
+    const card = await screen.findByRole('region', { name: 'قسط‌های قرارداد' });
+    const make = await within(card).findByRole('button', {
+      name: /^(فرستادن لینک|ساختن لینک) قسط دوم/,
+    });
+    const made = waitFor(() => {
+      const payment = new URLSearchParams(router.state.location.search).get('payment');
+      if (!payment) throw new Error('not selected yet');
+      return payment;
+    });
+    await user.click(make);
+    // The mock's instalment invoice: 9000 + the instalment's id.
+    expect(Number(await made)).toBeGreaterThan(9000);
   });
 
   it('payments: a euro invoice shows euros and goes by its link, not by SMS', async () => {
@@ -248,9 +302,13 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     expect(within(done).getByText('منتظر پرداخت مشتری')).toBeInTheDocument();
     expect(within(done).getByText('مبلغ توافق‌شده (قیمت عادی ۳٬۵۰۰٬۰۰۰)')).toBeInTheDocument();
     expect(within(done).getByText('−۲۵۰٬۰۰۰')).toBeInTheDocument();
+    // The transfer account by its name, never raw `{{bank}} •••• {{tail}}` (meeting03 plan 6).
     expect(
-      await within(done).findByText(/^مشتری اول «پرداخت آنلاین» را می‌بیند/),
+      await within(done).findByText(
+        /^مشتری اول «پرداخت آنلاین» را می‌بیند.*به حساب «.+» واریز می‌کند\.$/,
+      ),
     ).toBeInTheDocument();
+    expect(done.textContent).not.toMatch(/\{\{|\}\}/);
     const sold = new URLSearchParams(router.state.location.search).get('sold');
     expect(sold).toMatch(/^\d+$/);
 
@@ -403,6 +461,9 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const user = userEvent.setup();
     renderApp(ERFAN);
     await screen.findByText('فروش تازه');
+    // The page's own requests are done (on a slow runner some still start after its first text),
+    // so the count below is only what the sale does.
+    await settled();
     // Everything on the page is stale by now: a revalidation would fetch it all again.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.now() + 10 * 60_000);
@@ -810,11 +871,14 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const dialog = await screen.findByRole('dialog', { name: 'پیش‌نمایش قرارداد' });
     expect(within(dialog).getByText('قرارداد استاندارد')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'بستن' }));
+    // Fully closed before the next click, like a person would wait.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     // «بعدی» stays on this step: the missing blank is named and its field focused.
     await user.click(screen.getByRole('button', { name: 'بعدی: پیش‌نمایش و ارسال' }));
+    // Looked up on each try: the field can be redrawn after the check.
+    await waitFor(() => expect(screen.getByLabelText('دانشگاه مقصد')).toHaveFocus());
     const blank = screen.getByLabelText('دانشگاه مقصد');
-    await waitFor(() => expect(blank).toHaveFocus());
     expect(blank).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getAllByText('«دانشگاه مقصد» را پر کنید.').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'ارسال برای تأیید مدیر' })).not.toBeInTheDocument();

@@ -12,6 +12,7 @@ export function SellerBar({
   sent,
   opened,
   notSent,
+  linkOnly,
   send,
   link,
 }: {
@@ -21,12 +22,19 @@ export function SellerBar({
   opened: string | null;
   /** «پیامک فرستاده نشده», shown while `sent` is null. */
   notSent: string;
+  /**
+   * Shown instead of `notSent` when it can't go by SMS (no `send`: another currency than toman),
+   * so the seller isn't told an SMS is missing that never goes: «فاکتور ارزی؛ لینک را کپی کنید».
+   */
+  linkOnly?: string | undefined;
+  /** `pending` also while the last SMS is still on its way: one click, one SMS. */
   send?: { label: string; pending: boolean; onSend: () => void } | undefined;
   link?: { url: string; label: string } | undefined;
 }) {
+  const unsent = !send && linkOnly ? linkOnly : notSent;
   return (
     <div className="flex flex-wrap items-center gap-2.5">
-      {sent ? <Chip tone="info">{sent}</Chip> : <Chip tone="neutral">{notSent}</Chip>}
+      {sent ? <Chip tone="info">{sent}</Chip> : <Chip tone="neutral">{unsent}</Chip>}
       {opened && <Chip tone="good">{opened}</Chip>}
       <span className="flex-1" />
       {send && (

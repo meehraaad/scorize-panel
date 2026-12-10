@@ -1,57 +1,22 @@
-import { waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { queryClient } from '@/lib/api/queryClient';
-import i18n from '@/lib/i18n';
-import { withoutExecutivePanel } from '@/mocks/handlers';
-import { renderApp } from '@/test/renderApp';
-import '@/test/server';
-
 /*
- * The page-data rule (docs/performance.md): opening a page starts every request its first screen
- * needs together with its code, in the route's loader (`lazyPage(…, data)`). A request the page
- * itself starts after it renders is a waterfall. This opens every panel page against the fake Django
- * and fails on any first load that started after the route had loaded. (Refetches, e.g. after the
- * page marks something seen, are not waterfalls.)
+ * Every panel page the page-data rule checks (docs/performance.md, "The guard"). One list: the
+ * part files (part1.test.ts, …) each open every PARTS-th page of it, so a page added here is
+ * checked in some part by itself. Add new pages here, never to a part file. coverage.test.ts fails
+ * when a page route has no entry here, or when a part file is missing.
  */
 
-// Turkey, the founders assistant, the mail page, customer tags and the
-// office line's phone settings and the client services page aren't on the server yet (onServer.ts): their pages are checked as they will be once they are.
-vi.mock('@/lib/applicant/onServer', async (original) => {
-  const { ON_SERVER } = await original<{ ON_SERVER: Record<string, boolean> }>();
-  return {
-    ON_SERVER: {
-      ...ON_SERVER,
-      turkey: true,
-      foundersAssistant: true,
-      siteHealth: true,
-      salesReport: true,
-      acquisition: true,
-      customerTags: true,
-      mailServers: true,
-      clientServices: true,
-      contractsPage: true,
-      officeHours: true,
-      phoneTeams: true,
-      phoneExtensions: true,
-      phoneMenus: true,
-      phoneVoices: true,
-      hrOnboarding: true,
-    },
-  };
-});
+export const SARA = 1; // applicant with a contract (src/mocks/applicant.ts)
+export const MARYAM = 2; // supervisor and writer (src/mocks/supervisor.ts, writer.ts)
+export const NIMA = 3; // seller
+export const REZA = 4; // sales manager
+export const BAHAR = 5; // a founder (src/mocks/assistant.ts)
+export const AMIR = 6; // a superuser: the messages section (src/mocks/messages.ts)
+export const ELHAM = 7; // the marketing team (src/mocks/marketing.ts)
+export const FATEMEH = 8; // finance reviewer (src/mocks/finance.ts)
+export const HIRE = 603; // a new hire with her personal details form open (src/mocks/hr.ts)
+export const ERFAN = 105; // a customer with history, purchases and payments (src/mocks/sales.ts)
 
-const SARA = 1; // applicant with a contract (src/mocks/applicant.ts)
-const MARYAM = 2; // supervisor and writer (src/mocks/supervisor.ts, writer.ts)
-const NIMA = 3; // seller
-const REZA = 4; // sales manager
-const BAHAR = 5; // a founder (src/mocks/assistant.ts)
-const AMIR = 6; // a superuser: the messages section (src/mocks/messages.ts)
-const ELHAM = 7; // the marketing team (src/mocks/marketing.ts)
-const FATEMEH = 8; // finance reviewer (src/mocks/finance.ts)
-const HIRE = 603; // a new hire with her personal details form open (src/mocks/hr.ts)
-const ERFAN = 105; // a customer with history, purchases and payments (src/mocks/sales.ts)
-
-interface PageCase {
+export interface PageCase {
   path: string;
   user: number;
   writerOnly?: boolean;
@@ -59,7 +24,7 @@ interface PageCase {
   later?: { key: string; why: string }[];
 }
 
-const PAGES: PageCase[] = [
+export const PAGES: PageCase[] = [
   { path: '/dev/assessments', user: REZA },
   { path: '/dev/assessment-calculators', user: SARA },
   { path: '/dev/assessment-calculators?session=11111111-1111-4111-8111-111111111111', user: SARA },
@@ -230,6 +195,7 @@ const PAGES: PageCase[] = [
   ...[
     '/founders/messages',
     '/founders/messages/ready',
+    '/founders/messages/tasks',
     '/founders/access',
     '/founders/access/groups',
     '/founders/access/keys',
@@ -256,6 +222,7 @@ const PAGES: PageCase[] = [
     '/hr/settings/access/groups',
     '/hr/settings/access/keys',
     '/hr/settings/access/history',
+    '/hr/settings/phone-hours',
   ].map((path) => ({ path, user: AMIR })),
   // Finance panel (src/mocks/finance.ts): Amir holds every key, Fatemeh reviews and reads reports.
   ...[
@@ -271,6 +238,7 @@ const PAGES: PageCase[] = [
     '/finance/accounts/1',
     '/finance/settings',
     '/finance/settings/templates',
+    '/finance/settings/partners',
   ].map((path) => ({ path, user: AMIR })),
   { path: '/finance/settings', user: FATEMEH },
   { path: '/finance', user: FATEMEH },
@@ -306,6 +274,7 @@ const PAGES: PageCase[] = [
   { path: '/account', user: SARA },
   { path: '/settings', user: SARA },
   { path: '/me', user: AMIR },
+  ...['/me/work', '/me/pay', '/me/info', '/me/settings'].map((path) => ({ path, user: AMIR })),
   // Staff's tasks and notifications (the bell's page): whose tasks follow the address.
   { path: '/tasks', user: MARYAM },
   { path: '/tasks?panel=sales', user: NIMA },
@@ -314,68 +283,13 @@ const PAGES: PageCase[] = [
   { path: '/me/call-ratings', user: NIMA },
 ];
 
-/** Queries first loaded while `path` opens, and whether the load began after the route had. */
-async function openAndRecord(path: string) {
-  const fetches: { key: string; late: boolean }[] = [];
-  let routed = false;
-  const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-    if (
-      event.type === 'updated' &&
-      event.action.type === 'fetch' &&
-      event.query.state.dataUpdateCount === 0
-    )
-      fetches.push({ key: event.query.queryHash, late: routed });
-  });
-  try {
-    const router = renderApp(path);
-    const update = () => {
-      routed ||= router.state.initialized && router.state.navigation.state === 'idle';
-    };
-    update();
-    const unsubscribeRouter = router.subscribe(update);
-    await waitFor(() => {
-      expect(routed).toBe(true);
-    });
-    unsubscribeRouter();
-    // Settled: nothing in flight for a while, so dependent requests have had their chance to start.
-    let quietSince = 0;
-    await waitFor(() => {
-      if (queryClient.isFetching() > 0) quietSince = 0;
-      else quietSince ||= Date.now();
-      expect(quietSince && Date.now() - quietSince).toBeGreaterThanOrEqual(300);
-    });
-    return { fetches, location: router.state.location.pathname + router.state.location.search };
-  } finally {
-    unsubscribe();
-  }
+/**
+ * How many part files open the pages, side by side (each is its own vitest file, so its own worker
+ * and CI part). Raising it needs a new partN.test.ts; coverage.test.ts checks they match.
+ */
+export const PARTS = 3;
+
+/** The pages part `part` (1…PARTS) opens: every PARTS-th page, so the parts stay even. */
+export function partOf(part: number): PageCase[] {
+  return PAGES.filter((_, index) => index % PARTS === part - 1);
 }
-
-describe('page data loads with the page, not after it', () => {
-  beforeEach(async () => {
-    localStorage.clear();
-    await i18n.changeLanguage('fa');
-  });
-
-  it.each(PAGES)('$path', async ({ path, user, writerOnly, later = [] }) => {
-    localStorage.setItem('scorize.mock.session', String(user));
-    if (writerOnly) withoutExecutivePanel(user);
-    const { fetches, location } = await openAndRecord(path);
-
-    // The page itself opened (no redirect to login or elsewhere).
-    expect(location).toBe(path);
-    // The global seller call listener starts after the page; it is background polling, not page data.
-    // (Amir is a superuser, so a seller too.)
-    const phoneCalls = [NIMA, REZA, AMIR].includes(user)
-      ? JSON.stringify(['sales', 'phone-calls', user])
-      : null;
-    const waterfalls = fetches
-      .filter(
-        ({ late, key }) =>
-          late && key !== phoneCalls && !later.some((allowed) => key.includes(allowed.key)),
-      )
-      .map(({ key }) => key);
-    expect(waterfalls, 'started by the page after it rendered: add them to its route data').toEqual(
-      [],
-    );
-  });
-});

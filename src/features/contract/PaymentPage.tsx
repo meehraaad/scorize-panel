@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
+import { useSearchParams } from '@/lib/router/searchParams';
 import { BackLink } from '@/components/ui/BackLink';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -32,6 +33,8 @@ function Payment({ id }: { id: number }) {
   const { data } = useSuspenseQuery(paymentQuery(id));
 
   if (!data) return <Missing />;
+  // A seller checking their customer's invoice: the read-only preview the customer's link shows.
+  if ('preview' in data) return <Navigate to={`/pay/${data.preview}`} replace />;
   return (
     <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 lg:gap-[18px]">
       <BackLink to={backOf(data)}>{t('payment.back')}</BackLink>
@@ -128,9 +131,15 @@ function Missing() {
         variant="card"
         title={t('payment.missing.title')}
         action={
-          <Link to="/payments" className={buttonClass('primary')}>
-            {t('payment.missing.open')}
-          </Link>
+          <span className="flex flex-wrap justify-center gap-2.5">
+            <Link to="/payments" className={buttonClass('primary')}>
+              {t('payment.missing.open')}
+            </Link>
+            {/* The text may have gone to another account of theirs (the invoice's owner). */}
+            <Link to="/account" className={buttonClass('outline')}>
+              {t('payment.missing.otherAccount')}
+            </Link>
+          </span>
         }
       >
         {t('payment.missing.text')}

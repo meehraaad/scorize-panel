@@ -409,11 +409,15 @@
     "title": "Starting your case",
     "steps": "Steps to start your case",
     "step": {
+      "agree": "Agree to the text",
+      "sign": "Sign at the office",
       "pay": "Prepayment",
       "supervisor": "Supervisor assigned",
       "open": "Case starts"
     },
     "hint": {
+      "agree": "On this page, above",
+      "sign": "In person, on paper",
       "pay": "Online or with a receipt",
       "supervisor": "After the payment is confirmed",
       "open": "Your supervisor calls and the panel opens"

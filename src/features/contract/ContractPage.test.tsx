@@ -160,6 +160,36 @@ describe('contract page', () => {
     expect(profile()).toBeInTheDocument();
   });
 
+  it('before the case starts, shows agreeing and signing as steps of their own', async () => {
+    loginAs(SARA);
+    localStorage.setItem('scorize.mock.access', 'pending');
+    server.use(
+      http.get('/api/applicant/v1/contract/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        const data = (await answer?.json()) as object;
+        // Paid already, but not yet agreed online nor signed at the office (they don't wait for each other).
+        return HttpResponse.json({
+          ...data,
+          status: 'pending',
+          steps: { agreed: false, signed: false, prepaid: true },
+        });
+      }),
+    );
+    renderApp('/contract');
+    const start = await screen.findByRole('region', { name: 'شروع پرونده' });
+    const steps = within(start).getAllByRole('listitem');
+    expect(steps.map((step) => step.textContent)).toEqual([
+      expect.stringContaining('تأیید متن قرارداد'),
+      expect.stringContaining('امضا در دفتر'),
+      expect.stringContaining('پیش‌پرداخت'),
+      expect.stringContaining('تعیین سوپروایزر'),
+      expect.stringContaining('شروع پرونده'),
+    ]);
+    expect(steps.find((step) => step.getAttribute('aria-current') === 'step')).toHaveTextContent(
+      'تأیید متن قرارداد',
+    );
+  });
+
   it("shows a euro contract's prepayment in euros", async () => {
     loginAs(SARA);
     localStorage.setItem('scorize.mock.access', 'pending');
