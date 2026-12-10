@@ -26,7 +26,7 @@ import {
 } from './api';
 import { usePaymentAction } from './api/paymentsMutations';
 import { useCustomerId } from './useCustomerId';
-import { useSalesFormat } from './format';
+import { inFlight, useSalesFormat } from './format';
 
 const TONE: Record<PaymentStatus, ChipTone> = {
   pending: 'neutral',
@@ -213,17 +213,21 @@ function PaymentDetail({
               sent={s.invoiceSms(payment.factor)}
               opened={payment.factor?.opened ? t('payments.invoice.opened') : null}
               notSent={t('payments.invoice.notSent')}
+              linkOnly={t('payments.invoice.linkOnly')}
               send={
                 toman
                   ? {
                       label: t(payment.factor ? 'payments.invoice.resend' : 'payments.sendFactor'),
-                      pending: action.isPending,
+                      pending: action.isPending || s.smsInFlight(payment.factor),
                       onSend: () =>
                         action.mutate(
                           { payment: payment.id, action: { kind: 'factor' } },
                           {
                             onSuccess: () => toast.success(t('payments.done.factor')),
-                            onError: () => toast.error(t('error')),
+                            onError: (error) =>
+                              toast.error(
+                                t(inFlight(error) ? 'payments.invoice.inFlight' : 'error'),
+                              ),
                           },
                         ),
                     }

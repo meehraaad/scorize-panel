@@ -448,6 +448,25 @@ describe('payment page', () => {
       'href',
       '/payments',
     );
+    // It may be another account's (lang answers 404 either way): the way to switch accounts.
+    expect(screen.getByRole('link', { name: 'خروج و ورود با حساب دیگر' })).toHaveAttribute(
+      'href',
+      '/account',
+    );
+  });
+
+  it("sends a seller opening their customer's payment to the invoice the customer sees", async () => {
+    server.use(
+      http.get('/api/applicant/v1/payments/:id/', () =>
+        HttpResponse.json(
+          { detail: 'preview', code: 'staff_preview', token: 'TOKEN501xxxxxxxxxxx' },
+          { status: 403 },
+        ),
+      ),
+    );
+    loginAs(SARA);
+    const router = renderApp('/payments/501');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/pay/TOKEN501xxxxxxxxxxx'));
   });
 });
 

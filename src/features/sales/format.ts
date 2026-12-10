@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '@/lib/api/client';
 import { TOMAN, useFormat } from '@/lib/i18n/useFormat';
 import { isSystemSource } from '@/lib/leads/api';
 import { scoreBand, type LeadStage } from '@/lib/sales/api';
@@ -18,6 +19,12 @@ export const daysOverdue = (value: string, now = Date.now()) =>
   Math.round((startOfDay(new Date(now)) - startOfDay(new Date(value))) / DAY);
 
 /** Wording shared by the sales pages: scores, follow-up dates, amounts, ages. */
+/** Django's 409 `sms_in_flight`: the invoice's last SMS is still on its way, so nothing was sent. */
+export function inFlight(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.status !== 409) return false;
+  return (error.body as { code?: string } | null)?.code === 'sms_in_flight';
+}
+
 export function useSalesFormat() {
   const { t } = useTranslation('sales');
   const f = useFormat();
@@ -29,6 +36,9 @@ export function useSalesFormat() {
   };
 
   return {
+    /** The invoice's last SMS is still on its way (asked for, queued): another click would send it twice. */
+    smsInFlight: (factor: PaymentRow['factor']) =>
+      factor?.state === 'requested' || factor?.state === 'submitted',
     invoiceSms: (factor: PaymentRow['factor']) => {
       if (!factor) return null;
       if (factor.state === 'failed') return t('sell.done.smsFailed');

@@ -16,7 +16,7 @@ import type {
 import { recordVersion } from './agreement';
 export { finalText, valuesOf } from './contractText';
 import { notFound, storage } from './session';
-import { ERFAN, failed, stateOrError, type SalesState } from './sales';
+import { ERFAN, failed, resendInstalmentInvoice, stateOrError, type SalesState } from './sales';
 import { addPayment, staffData } from './staff';
 
 /**
@@ -463,6 +463,9 @@ export const salesCustomerHandlers = [
   http.post(`${BASE}/payments/:id/factor/`, ({ params }) => {
     const data = stateOrError();
     if (failed(data)) return data;
+    // An instalment's invoice (9000 + its id, as `customerInstalments` makes it): its SMS goes now.
+    if (resendInstalmentInvoice(data, Number(params.id) - 9000))
+      return new HttpResponse(null, { status: 204 });
     return paymentExists(params.id) ? new HttpResponse(null, { status: 204 }) : notFound();
   }),
 

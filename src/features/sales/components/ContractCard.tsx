@@ -74,7 +74,10 @@ export function ContractCard({ customer }: { customer: number }) {
   if (!open && !approved) return null;
   const left =
     approved && handoff.contract
-      ? leftOf(handoff.contract, agreement ? agreedBy(agreement, 'customer') : null)
+      ? leftOf(
+          handoff.contract,
+          handoff.contract.steps?.agreed ?? (agreement ? agreedBy(agreement, 'customer') : null),
+        )
       : [];
   const next = left.find((row) => !row.done);
 

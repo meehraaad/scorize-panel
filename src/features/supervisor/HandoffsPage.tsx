@@ -159,7 +159,11 @@ function HandoffRow({
         onError: (error) =>
           toast.error(
             error instanceof ApiError && error.status === 409
-              ? t('handoffs.notReady')
+              ? t(
+                  (error.body as { code?: string } | null)?.code === 'started'
+                    ? 'handoffs.started'
+                    : 'handoffs.notReady',
+                )
               : t('saveError'),
           ),
       },
@@ -185,11 +189,18 @@ function HandoffRow({
             {t('handoffs.meta', {
               seller: item.seller || t('handoffs.noSeller'),
               when: item.approved_at ? f.timeAgo(item.approved_at) : '',
-              amount: t('handoffs.toman', { amount: f.number(item.amount) }),
+              amount: f.price(item.amount, item.currency ?? null, (amount) =>
+                t('handoffs.toman', { amount }),
+              ),
             })}
           </span>
         </div>
         <div className="flex flex-wrap gap-1.5">
+          {item.steps && (
+            <Chip tone={item.steps.agreed ? 'good' : 'neutral'} small>
+              {t(item.steps.agreed ? 'handoffs.agreed' : 'handoffs.notAgreed')}
+            </Chip>
+          )}
           <Chip tone={item.scans.length ? 'good' : 'warn'} small>
             {item.scans.length ? t('handoffs.signed') : t('handoffs.notSigned')}
           </Chip>
