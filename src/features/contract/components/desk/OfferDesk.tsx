@@ -12,6 +12,8 @@ import { useFormat } from '@/lib/i18n/useFormat';
 import { offerAgreementQuery } from '../../api';
 import { DeskActions } from './DeskActions';
 import { DetailsDialog, DetailsSection } from './Details';
+import { InstalmentsSection } from './Instalments';
+import { SigningSection } from './Signing';
 import { HeroSeals, SideSeals } from './Seals';
 import {
   articlesOf,
@@ -93,12 +95,23 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
     />
   );
 
-  // Sections are numbered in reading order on every screen; "your questions" only when there are some.
+  // Sections are numbered in reading order on every screen; the optional ones only when present.
   const asked = agreement.remarks.length > 0;
-  const number = (n: number) => n.toLocaleString(i18n.language, { minimumIntegerDigits: 2 });
-  // The details section, when the server sends it, comes second; the rest move down one.
-  const shift = details ? 1 : 0;
-  const after = (asked ? 5 : 4) + shift;
+  const plan = agreement.instalments?.length ? agreement.instalments : null;
+  const signing = agreement.signing?.options.length ? agreement.signing : null;
+  const order = [
+    'summary',
+    details && 'details',
+    plan && 'plan',
+    signing && 'signing',
+    'written',
+    asked && 'questions',
+    'whole',
+    'promises',
+    'after',
+  ].filter(Boolean);
+  const number = (section: string) =>
+    (order.indexOf(section) + 1).toLocaleString(i18n.language, { minimumIntegerDigits: 2 });
 
   return (
     <div className={`flex flex-col gap-7 lg:gap-10 ${pinned ? 'max-lg:pb-40' : ''}`}>
@@ -107,18 +120,32 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
 
       <div className="flex flex-wrap items-start gap-7 lg:gap-10">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-8 lg:gap-10">
-          <Summary agreement={agreement} number={number(1)} />
+          <Summary agreement={agreement} number={number('summary')} />
           {details && (
             <DetailsSection
               details={details}
-              number={number(2)}
+              number={number('details')}
               editable={stage !== 'mine' && stage !== 'done'}
               onEdit={() => setEditing(true)}
             />
           )}
-          <Written agreement={agreement} number={number(2 + shift)} />
-          {asked && <Questions agreement={agreement} number={number(3 + shift)} />}
-          <WholeContract agreement={agreement} number={number(after - 1)} />
+          {plan && (
+            <InstalmentsSection
+              instalments={plan}
+              currency={agreement.currency ?? null}
+              number={number('plan')}
+            />
+          )}
+          {signing && (
+            <SigningSection
+              signing={signing}
+              address={details?.address ?? ''}
+              number={number('signing')}
+            />
+          )}
+          <Written agreement={agreement} number={number('written')} />
+          {asked && <Questions agreement={agreement} number={number('questions')} />}
+          <WholeContract agreement={agreement} number={number('whole')} />
         </div>
 
         <aside
@@ -135,8 +162,8 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
             <SideSeals seals={seals} />
             {actions(true)}
           </div>
-          <Promises version={agreement.version} number={number(after)} />
-          <After stage={stage} number={number(after + 1)} />
+          <Promises version={agreement.version} number={number('promises')} />
+          <After stage={stage} number={number('after')} />
         </aside>
       </div>
 

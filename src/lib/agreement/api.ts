@@ -69,6 +69,37 @@ export type OfferDetails = Record<Exclude<OfferDetailField, 'language_deadline'>
   missing: OfferDetailField[];
 };
 
+/** How the customer signs (lang `api/applicant/v1/signing.py`): on paper in the office, by post, or with a texted code. */
+export type OfferSigningMethod = 'office' | 'post' | 'otp';
+
+export interface OfferSigning {
+  /** Empty when the kind is signed online: the customer's «موافقم» is the signature. */
+  options: OfferSigningMethod[];
+  method: OfferSigningMethod | null;
+  /** Where the paper goes, by post. */
+  address: string;
+  /** Signed with the code (ISO), else null. */
+  signed_at: string | null;
+  emailed_at: string | null;
+  /** The masked phone the code goes to. */
+  phone: string | null;
+  /** Where the signed contract is emailed (their account's, until they sign). */
+  email: string;
+  /** A code may be asked for now: the offer is approved and they agreed. */
+  can_sign: boolean;
+}
+
+/** One instalment of the offer; the first (`number` 0) is the prepayment. */
+export interface OfferInstalment {
+  id: number;
+  number: number;
+  amount: number;
+  /** ISO date, when it is due on a day. */
+  due_date: string | null;
+  /** When it is due on an event («پذیرش»…); both null: at signing. */
+  condition: string | null;
+}
+
 export interface Agreement {
   /** SalesOffer.State: `sent`, `submitted` (with the manager), `approved`… */
   state: string;
@@ -89,6 +120,11 @@ export interface Agreement {
   open_remarks: number;
   /** The customer's side only (servers before it send none). */
   details?: OfferDetails;
+  /** The customer's side only. */
+  signing?: OfferSigning;
+  instalments?: OfferInstalment[];
+  /** Django's currency code (`IRT`: toman). */
+  currency?: string;
 }
 
 export const agreedBy = (agreement: Agreement, party: AgreementParty) =>
