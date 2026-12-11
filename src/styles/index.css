@@ -271,6 +271,11 @@
     backdrop-filter: none;
   }
 }
+/* The bottom tabs' glass lens (src/vendor/liquid-glass): the rule its own inline <style> would add,
+   which the CSP doesn't allow. */
+[data-glass-host] {
+  -webkit-tap-highlight-color: transparent;
+}
 /* A story's picture: seen at the end side (its subject), fading out toward the start side (the words)
    and at the top and bottom, into the gradient. */
 @utility story-picture {
