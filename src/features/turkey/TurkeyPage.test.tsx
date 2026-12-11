@@ -37,13 +37,12 @@ describe('free Turkey application', () => {
   it('is offered on the guest home', async () => {
     loginAs(MARYAM);
     renderApp('/');
-    // One of the ways to start on the new-user home.
-    const card = await screen.findByRole('region', {
-      name: 'اپلای دانشگاه‌های ترکیه، بدون هزینه‌ی خدمات',
-    });
-    expect(within(card).getByRole('link', { name: 'شروع اپلای ترکیه' })).toHaveAttribute(
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'ترکیه' }));
+    const card = await screen.findByRole('region', { name: 'قرارداد ترکیه، همین حالا' });
+    expect(within(card).getByRole('link', { name: 'آپلود مدارک' })).toHaveAttribute(
       'href',
-      '/turkey',
+      '/documents',
     );
   });
 

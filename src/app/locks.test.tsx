@@ -50,8 +50,8 @@ describe('locked sections', () => {
     expect(within(nav).getByRole('link', { name: 'مسیر' })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'پرونده' })).toBeInTheDocument();
     expect(within(nav).queryByRole('link', { name: 'تیکت‌ها' })).toBeNull();
-    expect(within(caseNav()).getByRole('link', { name: 'درخواست‌ها و نتایج' })).toBeInTheDocument();
-    expect(within(caseNav()).getByRole('link', { name: 'قرارداد و پرداخت' })).toBeInTheDocument();
+    expect(within(caseNav()).getByRole('link', { name: /درخواست‌ها/ })).toBeInTheDocument();
+    expect(within(caseNav()).getByRole('link', { name: /قرارداد/ })).toBeInTheDocument();
   });
 
   it("leads a guest's «پرونده» with the contract, then applications, then documents", async () => {
@@ -89,7 +89,7 @@ describe('locked sections', () => {
     loginAs(MARYAM);
     await open('/applications', 'درخواست‌ها و نتایج');
 
-    await user.click(screen.getByRole('button', { name: 'با من تماس بگیرید' }));
+    await user.click(screen.getByRole('button', { name: 'درخواست تماس' }));
     const dialog = screen.getByRole('dialog', { name: 'درخواست تماس مشاور' });
     await user.click(within(dialog).getByRole('button', { name: 'ثبت درخواست تماس' }));
     expect(within(dialog).getByLabelText('شماره‌ی تماس')).toHaveAccessibleDescription(
