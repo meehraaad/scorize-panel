@@ -5,6 +5,7 @@ import { TextField } from '@/components/ui/TextField';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { formatPhone } from '@/lib/site';
 import type { Identifier as IdentifierValue, RegistrationDetails } from '../api';
+import { buildTestAccounts, isTestPhone, testEmail } from '../buildTest';
 import { normalizeEmail, normalizePhone } from '../identifier';
 import { StepHeader } from './StepHeader';
 import { BackButton, Identifier, SignupProgress, TermsNote } from './StepParts';
@@ -25,10 +26,18 @@ export function RegisterStep({ identifier, serverErrors, pending, onSubmit, onBa
   const format = useFormat();
   // The identifier the user started with is locked (Django keeps it from the first step anyway),
   // so it is shown in the subtitle and only the other one is asked for.
+  // A new test account (IdentifyStep's shortcut, 0900… number) comes with everything filled in.
+  const testAccount =
+    buildTestAccounts() && identifier.type === 'phone' && isTestPhone(identifier.value);
   const [values, setValues] = useState<RegistrationDetails>({
-    first_name: '',
-    last_name: '',
-    email: identifier.type === 'email' ? identifier.value : '',
+    first_name: testAccount ? t('register.testFirstName') : '',
+    last_name: testAccount ? t('register.testLastName') : '',
+    email:
+      identifier.type === 'email'
+        ? identifier.value
+        : testAccount
+          ? testEmail(identifier.value)
+          : '',
     phone_number: identifier.type === 'phone' ? identifier.value : '',
   });
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
