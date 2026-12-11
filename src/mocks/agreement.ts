@@ -3,6 +3,7 @@ import type { Offer, StandardClause } from '@/features/sales/api';
 import { fillText } from '@/lib/contractText';
 import { toLatinDigits } from '@/lib/text';
 import { mergedText, valuesOf } from './contractText';
+import type { ContractDocument } from '@/lib/sales/contractDocument';
 import type {
   Agreement,
   AgreementClause,
@@ -43,6 +44,7 @@ interface Desk {
   /** How the customer signs (`api/applicant/v1/signing.py`), without `can_sign` (worked out). */
   signing?: Omit<OfferSigning, 'can_sign'>;
   instalments?: OfferInstalment[];
+  contact?: Agreement['contact'];
 }
 
 /** The code the fake Django texts (and returns as `test_otp`, as build.scorize.com does). */
@@ -121,6 +123,7 @@ function seedMaryam(): Desk {
       phone: '0912•••4567',
       email: 'maryam@example.com',
     },
+    contact: { phone: '02191018457', seller: 'نیما رستمی', extension: '214' },
     instalments: [
       { id: 0, number: 0, amount: 26_500_000, due_date: null, condition: null },
       { id: 1, number: 1, amount: 20_000_000, due_date: '2027-02-20', condition: null },
@@ -196,6 +199,7 @@ function view(desk: Desk, you: AgreementParty | null, customerOnly: boolean): Ag
           signing: { ...desk.signing, can_sign: canSign(desk) },
           instalments: desk.instalments ?? [],
           currency: 'IRT',
+          ...(desk.contact ? { contact: desk.contact } : {}),
         }
       : {}),
   };
@@ -347,6 +351,43 @@ export const agreementHandlers = [
       return HttpResponse.json({ code: 'missing_details' }, { status: 409 });
     current.agreed.customer = new Date().toISOString();
     return new HttpResponse(null, { status: 204 });
+  }),
+  // Django's `OfferDocumentView`: the offer's contract as it prints.
+  http.get(`${APPLICANT}/offer/document/`, () => {
+    const desk = storage.get() === MARYAM ? all().get(MARYAM_DESK) : undefined;
+    if (!desk) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
+    const current = latest(desk);
+    const body: ContractDocument = {
+      number: null,
+      file_id: null,
+      approved_at: null,
+      draft: true,
+      currency: 'IRT',
+      template: '',
+      customer: {
+        name: desk.customer,
+        national_code: desk.details?.national_id || null,
+        phone: '09121234567',
+        email: desk.signing?.email ?? '',
+      },
+      seller: desk.seller,
+      features: ['admission'],
+      degrees: [2],
+      countries: ['کانادا', 'آلمان'],
+      applies: 8,
+      start_date: '2026-12-15',
+      end_date: '2027-12-15',
+      months: 12,
+      language_score: desk.details?.language_score ?? '',
+      language_deadline: desk.details?.language_deadline ?? null,
+      amount: current.amount,
+      installments: desk.instalments ?? [],
+      clauses: current.clauses
+        .filter((clause) => clause.change !== 'removed')
+        .map((clause, index) => ({ id: index + 1, title: clause.title, text: clause.text })),
+      agreement: null,
+    };
+    return HttpResponse.json(body);
   }),
   // Django's `api/applicant/v1/signing.py`.
   http.post(`${APPLICANT}/offer/signing/`, async ({ request }) => {

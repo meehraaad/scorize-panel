@@ -197,6 +197,12 @@
   }
 }
 
+/* The offer's desk (state 2 of the contract tab) paints its hero edge to edge (`inset-x` from the
+   middle by half the viewport); the window's scrollbar must not turn that into a sideways scroll. */
+html:has([data-offer-desk]) {
+  overflow-x: clip;
+}
+
 /* Step changes on the login page: content rises into place (off under reduced motion, see base). */
 @keyframes rise {
   from {

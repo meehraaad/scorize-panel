@@ -42,7 +42,7 @@ import {
 import { clausesComplete, offerText } from './clauses';
 import { ClauseEditor } from './components/ClauseEditor';
 import { ContractChooser } from './components/ContractChooser';
-import { ContractSheet } from './components/ContractSheet';
+import { ContractSheet } from '@/components/sales/ContractSheet';
 import type { ContractDocument } from './api';
 import { ScheduleEditor } from './components/ScheduleEditor';
 import { useSalesFormat } from './format';

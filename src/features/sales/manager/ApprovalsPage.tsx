@@ -26,7 +26,7 @@ import {
   type ContractDraft,
 } from '../api';
 import { useCloseContract, useDecideDraft } from '../api/managerMutations';
-import { ContractSheet } from '../components/ContractSheet';
+import { ContractSheet } from '@/components/sales/ContractSheet';
 import { useSalesFormat } from '../format';
 import { approvalPrintPath, customerPath } from '../paths';
 import { ClauseChanges } from './ClauseChanges';

@@ -93,7 +93,7 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
           as soon as it scrolls up, so its buttons are always one small scroll away. */}
       <header
         data-away={away || undefined}
-        className="mx-auto flex h-(--panel-top) w-full max-w-page items-center px-4 group-has-[[data-page-workspace]]/panel:max-w-none group-has-[[data-workspace-fullscreen]]/panel:hidden max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:transition-transform max-lg:duration-300 max-lg:group-has-[[data-stories]]/panel:pt-[env(safe-area-inset-top)] max-lg:data-away:-translate-y-full lg:px-8 print:hidden"
+        className="mx-auto flex h-(--panel-top) w-full max-w-page items-center px-4 group-has-[[data-offer-desk]]/panel:hidden group-has-[[data-page-workspace]]/panel:max-w-none group-has-[[data-workspace-fullscreen]]/panel:hidden max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:transition-transform max-lg:duration-300 max-lg:group-has-[[data-stories]]/panel:pt-[env(safe-area-inset-top)] max-lg:data-away:-translate-y-full lg:px-8 print:hidden"
       >
         {/* One floating capsule holds the whole bar: brand, menu and account. */}
         {/* Phones, over the home's stories: no capsule, light marks on their gradient. */}

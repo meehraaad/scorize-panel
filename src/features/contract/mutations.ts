@@ -166,11 +166,6 @@ export const useAgreeToOffer = () =>
     api(`${BASE}/offer/agree/`, { method: 'POST', body: { version } }),
   );
 
-export const useAskAboutOffer = () =>
-  useOfferChange((body: { version: number; clause: string; text: string }) =>
-    api(`${BASE}/offer/remarks/`, { method: 'POST', body }),
-  );
-
 /** The customer's details on the offer: only the fields sent change. */
 export const useSaveOfferDetails = () =>
   useOfferChange((body: Partial<Record<OfferDetailField, string>>) =>

@@ -9,9 +9,8 @@ import {
   type ClauseNumber,
   type TextClause,
 } from '@/lib/contractText';
-import { useFormat } from '@/lib/i18n/useFormat';
-import type { ContractDocument } from '../api';
-import { useSalesFormat } from '../format';
+import { TOMAN, useFormat } from '@/lib/i18n/useFormat';
+import type { ContractDocument } from '@/lib/sales/contractDocument';
 
 const PARTIES = ['first', 'second'] as const;
 
@@ -146,7 +145,8 @@ export function ContractSheet({
   const { t } = useTranslation('sales');
   const { t: tc } = useTranslation();
   const f = useFormat();
-  const s = useSalesFormat();
+  const exact = (value: number, currency: string) =>
+    currency === TOMAN ? t('toman', { amount: f.number(value) }) : f.moneyName(value, currency);
   const ids = useId();
   const focusRef = useRef<HTMLLIElement>(null);
   const dash = t('print.none');
@@ -273,7 +273,7 @@ export function ContractSheet({
         className="flex break-inside-avoid flex-col gap-2"
       >
         <h2 id={`${ids}-payments`} className="m-0 text-base font-extrabold">
-          {t('print.payments', { amount: s.exact(doc.amount, doc.currency ?? 'IRT') })}
+          {t('print.payments', { amount: exact(doc.amount, doc.currency ?? TOMAN) })}
         </h2>
         {doc.installments.length === 0 ? (
           <p className="m-0 text-sm">{t('print.free')}</p>
@@ -308,7 +308,7 @@ export function ContractSheet({
                         : (row.condition ?? dash)}
                   </td>
                   <td className="py-2.5 text-end font-semibold tabular-nums">
-                    {s.exact(row.amount, doc.currency ?? 'IRT')}
+                    {exact(row.amount, doc.currency ?? TOMAN)}
                   </td>
                 </tr>
               ))}

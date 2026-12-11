@@ -10,6 +10,7 @@ import {
   campaignQuery,
   contractQuery,
   offerAgreementQuery,
+  offerDocumentQuery,
   openPaymentsQuery,
   paymentQuery,
 } from '@/features/contract/api';
@@ -237,6 +238,14 @@ export const applicantPanel: PanelDefinition = {
               ),
             },
           ],
+        },
+        // The offer's contract to print or save as PDF (the offer screen's «دانلود PDF»).
+        {
+          path: 'contract/print',
+          ...lazyPage(() => import('@/features/contract/OfferPrintPage'), ['contract', 'sales'], {
+            data: () => [offerDocumentQuery],
+            skeleton: 'detail',
+          }),
         },
         // Writing information forms. Design: canvas V6 sections 4 (SOP) and 5 (CV).
         {

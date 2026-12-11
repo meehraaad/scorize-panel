@@ -130,6 +130,8 @@ export interface Agreement {
   instalments?: OfferInstalment[];
   /** Django's currency code (`IRT`: toman). */
   currency?: string;
+  /** Whom the customer calls with a question: the office's phone, their seller and extension. */
+  contact?: { phone: string; seller: string; extension: string | null };
 }
 
 export const agreedBy = (agreement: Agreement, party: AgreementParty) =>
