@@ -215,3 +215,97 @@ export const academyQuery = queryOptions({
 });
 
 // endregion
+
+// region One product's page (lang docs/academy.md, "One product's page")
+
+/** The site's rich text (CKEditor) as plain blocks: the panel renders no HTML. */
+export type RichBlock =
+  | { kind: 'heading' | 'paragraph'; text: string }
+  | { kind: 'list' | 'numbered'; items: string[] }
+  | { kind: 'image'; src: string };
+
+export interface ProductLesson {
+  id: number;
+  title: string;
+  minutes: number;
+  /** Open before buying. */
+  free: boolean;
+  /** A free lesson's file or stream; null otherwise. */
+  url: string | null;
+}
+
+export interface ProductComment {
+  id: number;
+  name: string;
+  body: string;
+  date: string;
+  /** Picked by the team («منتخب»). */
+  chosen: boolean;
+  replies: { name: string; team: boolean; body: string; date: string }[];
+}
+
+export interface ProductComments {
+  count: number;
+  page: number;
+  has_more: boolean;
+  results: ProductComment[];
+}
+
+export interface ProductPage {
+  id: number;
+  title: string;
+  kind: 'video' | 'course';
+  /** IELTS, TOEFL, GRE, or the kind. */
+  tag: string;
+  /** Its topics («آیلتس», «آشنایی با کشورها»). */
+  topics: string[];
+  summary: string | null;
+  picture: string | null;
+  cover: string | null;
+  /** On sale; false only for someone who already has an invoice of it. */
+  available: boolean;
+  /** Toman now (0: free), a running discount applied. */
+  price: number;
+  old_price: number | null;
+  discount_ends_at: string | null;
+  owned: boolean;
+  /** The person's open payment for it (pay it rather than buy again). */
+  payment_id: number | null;
+  buyers: number;
+  downloadable: boolean;
+  /** Watched in SpotPlayer: no lessons listed on the site. */
+  spot_player: boolean;
+  description: RichBlock[];
+  audiences: { title: string; description: string }[];
+  lessons: ProductLesson[];
+  teachers: { name: string; photo: string | null; bio: RichBlock[] }[];
+  faq: { question: string; answer: string }[];
+  comments: ProductComments;
+  related: AcademyProduct[];
+  /** Its page on the main site. */
+  url: string;
+}
+
+export const productQuery = (id: number) =>
+  queryOptions({
+    queryKey: [...APPLICANT_KEY, 'academy', 'product', id],
+    queryFn: ({ signal }) =>
+      orNull(() => api<ProductPage>(`${ACADEMY_BASE}/products/${String(id)}/`, { signal })),
+    staleTime: 60_000,
+  });
+
+/** A later page of a product's comments (the first comes with the product). */
+export const productCommentsQuery = (id: number, page: number) =>
+  queryOptions({
+    queryKey: [...APPLICANT_KEY, 'academy', 'product', id, 'comments', page],
+    queryFn: ({ signal }) =>
+      api<ProductComments>(
+        `${ACADEMY_BASE}/products/${String(id)}/comments/?page=${String(page)}`,
+        {
+          signal,
+        },
+      ),
+    staleTime: 60_000,
+  });
+
+// endregion
