@@ -18,12 +18,12 @@ Headless Chromium, Pixel 7 profile, the applicant home with the test mocks, a st
 scroll for 4 s; three runs, medians. GPU is software (SwiftShader), so GPU-side numbers are
 pessimistic; the DOM repaint is CPU and real.
 
-| Variant | CPU | Scroll fps | Main thread busy | Texture uploads/s |
-|---|---|---|---|---|
-| CSS frosted bar (today) | 6x slower | 57 | 21–25% | 0 |
-| Selected-tab lens (shipped) | 6x slower | 57 | 27% | 0 |
-| Whole bar of clear glass | 1x | 10 | 100% | 11 |
-| Whole bar of clear glass | 6x slower | 7.5 | 100% | 8 |
+| Variant                     | CPU       | Scroll fps | Main thread busy | Texture uploads/s |
+| --------------------------- | --------- | ---------- | ---------------- | ----------------- |
+| CSS frosted bar (today)     | 6x slower | 57         | 21–25%           | 0                 |
+| Selected-tab lens (shipped) | 6x slower | 57         | 27%              | 0                 |
+| Whole bar of clear glass    | 1x        | 10         | 100%             | 11                |
+| Whole bar of clear glass    | 6x slower | 7.5        | 100%             | 8                 |
 
 - The JS repaint of the page under the bar alone costs 0.8 ms (1x) to 5.6 ms median / 14 ms p90
   (6x) per frame, before the upload and shading. A fixed bar over a scrolling page needs it on
