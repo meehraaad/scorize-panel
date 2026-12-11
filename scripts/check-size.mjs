@@ -182,7 +182,8 @@ import { gzipSync } from 'node:zlib';
 // story and hero utilities (arbitrary shadows, gradients, guest-hero nav variants) land in the one
 // Tailwind sheet; pages stay lazy. 216.6 / 36.5 locally, CI (Node 24) measured 216.9 / 36.5. The
 // CSS should come back down by moving the hero shadows and gradients into named classes (2026-12-11).
-const BUDGET_KB = { js: 217.0, css: 36.6 };
+// CSS 36.7: the build test account link on the login step (#296), 36.6 locally (2026-12-11).
+const BUDGET_KB = { js: 217.0, css: 36.7 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

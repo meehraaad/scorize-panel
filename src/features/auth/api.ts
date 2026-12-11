@@ -1,4 +1,5 @@
 import { ApiError, request } from '@/lib/api/client';
+import { buildTestAccounts } from './buildTest';
 import { AuthCode, OTP_LENGTH } from './codes';
 
 /**
@@ -41,8 +42,7 @@ async function post(step: string, body?: object): Promise<AuthResult> {
       ? (payload.errors as FieldErrors)
       : undefined;
   const testOtp =
-    import.meta.env.DEV &&
-    import.meta.env.VITE_SCORIZE_BUILD_TEST_OTP === 'true' &&
+    buildTestAccounts() &&
     step === 'send-otp' &&
     payload.code === AuthCode.OTP_SENT &&
     typeof payload.test_otp === 'string' &&
