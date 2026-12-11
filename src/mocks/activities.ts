@@ -121,6 +121,9 @@ export const activityHandlers = [
     if (!user) return forbidden();
     const results = rowsOf(user)
       .filter((item) => item.status === 'open' && !item.snoozed)
+      .filter(
+        (item) => !(item.kind === 'pay' && item.due_at && Date.parse(item.due_at) <= Date.now()),
+      )
       .map(({ status: _status, snoozed: _snoozed, ...item }) => item);
     return HttpResponse.json({ results });
   }),
