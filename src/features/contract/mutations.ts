@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
+import type { OfferDetailField } from '@/lib/agreement/api';
 import { APPLICANT_KEY } from '@/lib/applicant/approval';
 import { uploadFile, type UploadMessages } from '@/lib/upload';
 import { safeHref } from '@/lib/url';
@@ -168,4 +169,10 @@ export const useAgreeToOffer = () =>
 export const useAskAboutOffer = () =>
   useOfferChange((body: { version: number; clause: string; text: string }) =>
     api(`${BASE}/offer/remarks/`, { method: 'POST', body }),
+  );
+
+/** The customer's details on the offer: only the fields sent change. */
+export const useSaveOfferDetails = () =>
+  useOfferChange((body: Partial<Record<OfferDetailField, string>>) =>
+    api(`${BASE}/offer/details/`, { method: 'PATCH', body }),
   );

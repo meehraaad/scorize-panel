@@ -678,7 +678,8 @@
       "turn": "{{n}} parties have agreed. Only yours is left.",
       "turnReading": "The {{who}} is still reading. You can read it and agree too.",
       "mine": "Waiting for the {{who}}.",
-      "done": "We'll call you to set a time to sign at the office."
+      "done": "We'll call you to set a time to sign at the office.",
+      "details": "To agree, first fill in your details."
     },
     "seal": {
       "agreed": "Agreed · {{date}}",
@@ -746,6 +747,42 @@
         "hint": "Supervisor assigned"
       }
     },
-    "subtitle": "Read the offered text, ask if anything is unclear, and agree."
+    "subtitle": "Read the offered text, ask if anything is unclear, and agree.",
+    "details": {
+      "title": "Your details",
+      "text": "These go into your contract's text.",
+      "missingText": "To agree, fill in the details your contract's text needs.",
+      "field": {
+        "name": "Full name",
+        "father_name": "Father's name",
+        "national_id": "National ID",
+        "address": "Address",
+        "language_score": "Language certificate"
+      },
+      "input": {
+        "first_name": "First name",
+        "last_name": "Last name",
+        "father_name": "Father's name",
+        "national_id": "National ID",
+        "address": "Address",
+        "language_score": "Language certificate and score",
+        "language_deadline": "Language certificate date"
+      },
+      "optional": "(optional)",
+      "optionalLabel": "{{name}} (optional)",
+      "needed": "Needed to agree",
+      "empty": "Not given",
+      "until": "by {{date}}",
+      "fill": "Fill in my details",
+      "edit": "Edit my details",
+      "save": "Save",
+      "dialogHint": "These go into the contract's text; the version stays the same.",
+      "required": "Fill this in.",
+      "tenDigits": "A national ID has 10 digits.",
+      "codeCheck": "This national ID's check digit looks wrong; check it once more.",
+      "scoreExample": "e.g. IELTS 6.5",
+      "saved": "Your details are saved."
+    },
+    "detailsNote": "Fill in your details first; then agreeing opens."
   }
 }

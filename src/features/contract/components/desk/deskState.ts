@@ -4,16 +4,18 @@ import { kindOf, numberClauses, type ClauseNumber } from '@/lib/contractText';
 /**
  * Where the customer stands on the desk (canvas «قرارداد روی میز (حالت ۲)», its «مرحله» tweak):
  * - `review`: their question on this version waits for an answer, so agreeing is locked
+ * - `details`: their details the contract needs (name, father's name…) aren't all filled yet
  * - `turn`: they can agree (the others may still be reading)
  * - `mine`: they agreed, someone else hasn't yet
  * - `done`: every party agreed on this version
  */
-export type DeskStage = 'review' | 'turn' | 'mine' | 'done';
+export type DeskStage = 'review' | 'details' | 'turn' | 'mine' | 'done';
 
 export function deskStage(agreement: Agreement): DeskStage {
   if (agreement.agreed) return 'done';
   if (agreedBy(agreement, 'customer')) return 'mine';
-  return agreement.open_remarks > 0 ? 'review' : 'turn';
+  if (agreement.open_remarks > 0) return 'review';
+  return agreement.details?.missing.length ? 'details' : 'turn';
 }
 
 /** One party's seal: agreed, still reading, or the customer's turn. */

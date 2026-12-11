@@ -156,6 +156,11 @@ export interface ContractVariable {
   kind?: VariableKind;
   /** Needed before the offer goes to the customer or the manager. Absent: required. */
   required?: boolean;
+  /**
+   * About the customer themselves (national code, father's name, address): the customer fills it
+   * on their side before agreeing, so the seller never has to.
+   */
+  customer?: boolean;
 }
 
 /** What the system fills in a clause itself (the customer's name, the amount…), with a sample. */

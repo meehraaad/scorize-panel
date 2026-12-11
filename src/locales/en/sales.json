@@ -1509,7 +1509,9 @@
       "missing": "Fill in “{{name}}”.",
       "optional": "{{name}} (optional)",
       "prefilled": "From the customer's record; you can change it.",
-      "nationalIdCheck": "This national code's check digit is wrong; check it again."
+      "nationalIdCheck": "This national code's check digit is wrong; check it again.",
+      "customer": "{{name}} (the customer fills it)",
+      "customerHint": "Left empty, the customer fills it in their panel before agreeing."
     },
     "steps": {
       "label": "Steps to build the contract",

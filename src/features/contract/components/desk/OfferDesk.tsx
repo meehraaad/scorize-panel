@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GuestHeading } from '@/components/applicant/guest/GuestHeading';
 import { Chip } from '@/components/ui/Chip';
@@ -11,6 +11,7 @@ import { keyOf, useClauseLabel, useClauseNames } from '@/lib/contractText';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { offerAgreementQuery } from '../../api';
 import { DeskActions } from './DeskActions';
+import { DetailsDialog, DetailsSection } from './Details';
 import { HeroSeals, SideSeals } from './Seals';
 import {
   articlesOf,
@@ -81,14 +82,23 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
         : stage === 'turn' && waiting === 1
           ? t('offer.asideTurn', { n: f.number(agreed) })
           : t('offer.asideReading', { n: f.number(waiting) });
+  const [editing, setEditing] = useState(false);
+  const { details } = agreement;
   const actions = (wide: boolean) => (
-    <DeskActions agreement={agreement} stage={stage} wide={wide} />
+    <DeskActions
+      agreement={agreement}
+      stage={stage}
+      wide={wide}
+      onDetails={() => setEditing(true)}
+    />
   );
 
   // Sections are numbered in reading order on every screen; "your questions" only when there are some.
   const asked = agreement.remarks.length > 0;
   const number = (n: number) => n.toLocaleString(i18n.language, { minimumIntegerDigits: 2 });
-  const after = asked ? 5 : 4;
+  // The details section, when the server sends it, comes second; the rest move down one.
+  const shift = details ? 1 : 0;
+  const after = (asked ? 5 : 4) + shift;
 
   return (
     <div className={`flex flex-col gap-7 lg:gap-10 ${pinned ? 'max-lg:pb-40' : ''}`}>
@@ -98,8 +108,16 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
       <div className="flex flex-wrap items-start gap-7 lg:gap-10">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-8 lg:gap-10">
           <Summary agreement={agreement} number={number(1)} />
-          <Written agreement={agreement} number={number(2)} />
-          {asked && <Questions agreement={agreement} number={number(3)} />}
+          {details && (
+            <DetailsSection
+              details={details}
+              number={number(2)}
+              editable={stage !== 'mine' && stage !== 'done'}
+              onEdit={() => setEditing(true)}
+            />
+          )}
+          <Written agreement={agreement} number={number(2 + shift)} />
+          {asked && <Questions agreement={agreement} number={number(3 + shift)} />}
           <WholeContract agreement={agreement} number={number(after - 1)} />
         </div>
 
@@ -123,6 +141,9 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
       </div>
 
       {pinned && <div className={BAR}>{actions(false)}</div>}
+      {details && (
+        <DetailsDialog details={details} open={editing} onClose={() => setEditing(false)} />
+      )}
     </div>
   );
 }
@@ -170,9 +191,11 @@ function Hero({
           ? who
             ? t('offer.text.reviewReading', { who })
             : t('offer.text.review')
-          : who
-            ? t('offer.text.turnReading', { who })
-            : t('offer.text.turn', { n: f.number(agreed) });
+          : stage === 'details'
+            ? t('offer.text.details')
+            : who
+              ? t('offer.text.turnReading', { who })
+              : t('offer.text.turn', { n: f.number(agreed) });
 
   return (
     <section

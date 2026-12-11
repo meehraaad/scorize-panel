@@ -47,6 +47,28 @@ export interface AgreementRemark {
   answered_at: string | null;
 }
 
+/** A detail the customer gives about themselves on the desk (lang `api/applicant/v1/agreement.py`). */
+export type OfferDetailField =
+  | 'first_name'
+  | 'last_name'
+  | 'father_name'
+  | 'national_id'
+  | 'address'
+  | 'language_score'
+  | 'language_deadline';
+
+/**
+ * The customer's details on their offer (the customer's side only): their name, father's name,
+ * national code and address fill the contract's blanks about them; the language score and its date
+ * are the offer's. `needed`: what agreeing waits for; `missing`: those still empty.
+ */
+export type OfferDetails = Record<Exclude<OfferDetailField, 'language_deadline'>, string> & {
+  /** ISO date; null when not set. */
+  language_deadline: string | null;
+  needed: OfferDetailField[];
+  missing: OfferDetailField[];
+};
+
 export interface Agreement {
   /** SalesOffer.State: `sent`, `submitted` (with the manager), `approved`… */
   state: string;
@@ -65,6 +87,8 @@ export interface Agreement {
   remarks: AgreementRemark[];
   /** Remarks on this version still without an answer. */
   open_remarks: number;
+  /** The customer's side only (servers before it send none). */
+  details?: OfferDetails;
 }
 
 export const agreedBy = (agreement: Agreement, party: AgreementParty) =>

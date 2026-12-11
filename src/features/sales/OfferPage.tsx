@@ -1120,8 +1120,16 @@ function BlankField({
 }) {
   const { t } = useTranslation('sales');
   const optional = !requiredOf(row);
-  const label = optional ? t('offer.variables.optional', { name: row.name }) : row.name;
-  const fromRecord = prefilled ? t('offer.variables.prefilled') : undefined;
+  const label = row.customer
+    ? t('offer.variables.customer', { name: row.name })
+    : optional
+      ? t('offer.variables.optional', { name: row.name })
+      : row.name;
+  const fromRecord = prefilled
+    ? t('offer.variables.prefilled')
+    : row.customer && !value
+      ? t('offer.variables.customerHint')
+      : undefined;
   if (kindOf(row) === 'date')
     return (
       <div id={id}>

@@ -1,12 +1,15 @@
 import { http, HttpResponse } from 'msw';
 import type { Offer, StandardClause } from '@/features/sales/api';
 import { fillText } from '@/lib/contractText';
+import { toLatinDigits } from '@/lib/text';
 import { mergedText, valuesOf } from './contractText';
 import type {
   Agreement,
   AgreementClause,
   AgreementParty,
   AgreementRemark,
+  OfferDetailField,
+  OfferDetails,
 } from '@/lib/agreement/api';
 import { storage } from './session';
 
@@ -32,6 +35,8 @@ interface Desk {
   customer: string;
   versions: Version[];
   remarks: AgreementRemark[];
+  /** The customer's own details (Django's `details_of`), on the customer's side only. */
+  details?: Omit<OfferDetails, 'missing'>;
 }
 
 let desks: Map<number, Desk> | null = null;
@@ -86,8 +91,22 @@ function seedMaryam(): Desk {
       },
     ],
     remarks: [],
+    // Her contract's text names her father and national code: agreeing waits for both.
+    details: {
+      first_name: 'مریم',
+      last_name: 'کاظمی',
+      father_name: '',
+      national_id: '',
+      address: '',
+      language_score: '',
+      language_deadline: null,
+      needed: ['first_name', 'last_name', 'national_id', 'father_name'],
+    },
   };
 }
+
+const missingOf = (details: Omit<OfferDetails, 'missing'>): OfferDetailField[] =>
+  details.needed.filter((field) => !details[field]);
 
 /** The version on the table; a desk always has one. */
 function latest(desk: Desk): Version {
@@ -145,6 +164,9 @@ function view(desk: Desk, you: AgreementParty | null, customerOnly: boolean): Ag
     }),
     remarks,
     open_remarks: remarks.filter((r) => r.version === current.number && !r.answered_at).length,
+    ...(customerOnly && desk.details
+      ? { details: { ...desk.details, missing: missingOf(desk.details) } }
+      : {}),
   };
 }
 
@@ -252,6 +274,25 @@ export const agreementHandlers = [
     if (!desk) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
     return addRemark(desk, 'customer', desk.customer, request);
   }),
+  // Django's `OfferDetailsView`: only the fields sent change; a national code has 10 digits.
+  http.patch(`${APPLICANT}/offer/details/`, async ({ request }) => {
+    const desk = storage.get() === MARYAM ? all().get(MARYAM_DESK) : undefined;
+    if (!desk?.details) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
+    if (latest(desk).agreed.customer) return HttpResponse.json({ code: 'agreed' }, { status: 409 });
+    const body = (await request.json()) as Partial<Record<OfferDetailField, string>>;
+    const code = toLatinDigits(body.national_id ?? '').replace(/\D/g, '');
+    if (body.national_id && code.length !== 10)
+      return HttpResponse.json({ national_id: ['کد ملی ۱۰ رقم است.'] }, { status: 400 });
+    desk.details = {
+      ...desk.details,
+      ...body,
+      ...(body.national_id === undefined ? {} : { national_id: code }),
+      ...(body.language_deadline === undefined
+        ? {}
+        : { language_deadline: body.language_deadline || null }),
+    };
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.post(`${APPLICANT}/offer/agree/`, async ({ request }) => {
     const desk = storage.get() === MARYAM ? all().get(MARYAM_DESK) : undefined;
     if (!desk) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
@@ -265,6 +306,8 @@ export const agreementHandlers = [
       )
     )
       return HttpResponse.json({ code: 'open_remarks' }, { status: 409 });
+    if (desk.details && missingOf(desk.details).length)
+      return HttpResponse.json({ code: 'missing_details' }, { status: 409 });
     current.agreed.customer = new Date().toISOString();
     return new HttpResponse(null, { status: 204 });
   }),
