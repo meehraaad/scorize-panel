@@ -99,11 +99,9 @@
       },
       "consult": {
         "label": "Consultation",
-        "length": "60",
-        "minutes": "minutes",
         "none": {
-          "title": "An expert session with a senior consultant",
-          "line": "60 minutes · online or in person",
+          "title": "Application consultations",
+          "line": "Choose a topic · online or in person",
           "action": "Book a time"
         },
         "booked": {

@@ -40,6 +40,7 @@ export type ServerFeature =
   | 'eventTimes'
   | 'offerAgreement'
   | 'officeHours'
+  | 'applicantPhoneStatus'
   | 'phoneTeams'
   | 'phoneExtensions'
   | 'phoneMenus'
@@ -146,6 +147,8 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
    * to the PBX by the office worker (lang `claude/office-hours`).
    */
   officeHours: true,
+  /** Applicant-safe status from the same PBX schedule. See docs/backend-changes.md. */
+  applicantPhoneStatus: false,
   /** `GET/POST/PUT /sales/v1/calls/teams/`: the office line's teams (lang `claude/phone-teams`). */
   phoneTeams: true,
   /**

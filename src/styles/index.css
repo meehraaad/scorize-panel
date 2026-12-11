@@ -288,8 +288,8 @@ html:has([data-offer-desk]) {
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     background-color: var(--liquid);
     background-image: linear-gradient(180deg, var(--liquid-sheen), transparent 55%);
-    -webkit-backdrop-filter: blur(6px) saturate(210%) brightness(1.04);
-    backdrop-filter: blur(6px) saturate(210%) brightness(1.04);
+    -webkit-backdrop-filter: blur(8px) saturate(210%) brightness(1.04);
+    backdrop-filter: blur(8px) saturate(210%) brightness(1.04);
   }
   @media (prefers-reduced-transparency: reduce) {
     background-color: var(--glass-solid);
@@ -300,11 +300,18 @@ html:has([data-offer-desk]) {
 }
 @utility liquid-bar-refract {
   @supports (backdrop-filter: blur(1px)) {
-    backdrop-filter: url(#nav-liquid) blur(6px) saturate(210%) brightness(1.04);
+    backdrop-filter: url(#nav-liquid) blur(8px) saturate(210%) brightness(1.04);
   }
   @media (prefers-reduced-transparency: reduce) {
     backdrop-filter: none;
   }
+}
+/* The selected tab on liquid glass: a small capsule of glass of its own. Its colour (--lens) stays
+   opaque, since the travelling lens takes its colour from it. */
+@utility liquid-pill {
+  background-color: var(--lens);
+  background-image: linear-gradient(180deg, var(--lens-sheen), transparent 60%);
+  box-shadow: var(--lens-shadow);
 }
 /* The bottom tabs' glass lens (src/vendor/liquid-glass): the rule its own inline <style> would add,
    which the CSP doesn't allow. */
@@ -642,8 +649,21 @@ html:has([data-offer-desk]) {
     --hue: var(--hue-gray);
   }
 
+  /* A solid top edge lets the browser extend the active screen into the safe area. */
+  @media (width < 64rem) {
+    body::before {
+      position: fixed;
+      z-index: 60;
+      inset: 0 0 auto;
+      height: max(1px, env(safe-area-inset-top));
+      background: var(--screen-chrome, var(--canvas));
+      pointer-events: none;
+      content: '';
+    }
+  }
+
   html {
-    background: var(--story-chrome, var(--canvas));
+    background: var(--screen-chrome, var(--canvas));
     color: var(--text);
     font-family: var(--family-body);
     -webkit-font-smoothing: antialiased;
@@ -710,4 +730,14 @@ body:has(dialog[open]) {
     padding: 1.5rem;
     background: white;
   }
+}
+
+/* A product's sheet on phones rises from the bottom to the full screen (off under reduced motion). */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@utility animate-sheet-up {
+  animation: sheet-up 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }

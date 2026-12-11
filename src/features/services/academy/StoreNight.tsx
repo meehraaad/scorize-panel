@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import coursesPicture from '@/assets/academy/story-cards/courses.webp?no-inline';
-import selfApplyPicture from '@/assets/academy/story-cards/self-apply.webp?no-inline';
-import writingPicture from '@/assets/academy/story-cards/writing.webp?no-inline';
-import coursesThumbnail from '@/assets/academy/stories/courses.webp?no-inline';
-import languageThumbnail from '@/assets/academy/stories/language.webp?no-inline';
-import selfApplyThumbnail from '@/assets/academy/stories/self-apply.webp?no-inline';
-import writingThumbnail from '@/assets/academy/stories/writing.webp?no-inline';
+import coursesPicture from '@/assets/academy/story-cards/courses-cutout.webp?no-inline';
+import selfApplyPicture from '@/assets/academy/story-cards/self-apply-cutout.webp?no-inline';
+import writingPicture from '@/assets/academy/story-cards/writing-cutout.webp?no-inline';
+import coursesThumbnail from '@/assets/academy/stories/courses-cutout.webp?no-inline';
+import languageThumbnail from '@/assets/academy/stories/language-cutout.webp?no-inline';
+import selfApplyThumbnail from '@/assets/academy/stories/self-apply-cutout.webp?no-inline';
+import writingThumbnail from '@/assets/academy/stories/writing-cutout.webp?no-inline';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { useBuy, useStore } from './useStore';
 
@@ -73,7 +73,7 @@ export function StoreNight({ header, onLanguage }: { header: ReactNode; onLangua
       to: writingFrom === null ? '/documents' : '/documents/sop',
     },
     {
-      key: 'shop',
+      key: 'learn',
       label: t('store.courses.ring'),
       thumbnail: coursesThumbnail,
       picture: coursesPicture,
@@ -144,6 +144,7 @@ export function StoreNight({ header, onLanguage }: { header: ReactNode; onLangua
     <div
       ref={night}
       data-stories-over={over || undefined}
+      data-mobile-chrome={over ? '--academy-night' : undefined}
       className="relative -mx-4 -mt-(--panel-top) flex flex-col gap-4 bg-academy-night px-5 pt-[calc(var(--panel-top)+12px)] pb-12 text-on-primary"
     >
       {header}
@@ -166,13 +167,13 @@ export function StoreNight({ header, onLanguage }: { header: ReactNode; onLangua
             <span
               className={`flex size-[66px] items-center justify-center rounded-full p-[2.5px] ${ring(position === at, seen.has(position))}`}
             >
-              <span className="flex size-[58px] items-center justify-center overflow-hidden rounded-full shadow-[0_0_0_2.5px_var(--academy-night)]">
+              <span className="flex size-[58px] items-center justify-center overflow-hidden rounded-full bg-academy-plum shadow-[0_0_0_2.5px_var(--academy-night)]">
                 <img
                   src={item.thumbnail}
                   alt=""
                   width={58}
                   height={58}
-                  className="block size-[58px] object-cover"
+                  className="block size-[58px] object-contain p-1"
                 />
               </span>
             </span>
@@ -196,7 +197,7 @@ export function StoreNight({ header, onLanguage }: { header: ReactNode; onLangua
               alt=""
               width={58}
               height={58}
-              className="block size-[58px] rounded-full object-cover"
+              className="block size-[58px] rounded-full bg-academy-plum object-contain p-1"
             />
           </span>
           <span className="text-caption whitespace-nowrap text-on-primary/60">
@@ -210,8 +211,16 @@ export function StoreNight({ header, onLanguage }: { header: ReactNode; onLangua
         role="tabpanel"
         aria-roledescription={t('store.slide')}
         aria-label={story.title}
-        className="relative flex h-[480px] flex-col overflow-hidden rounded-[28px] bg-academy-plum pt-16 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.9),inset_0_0_0_0.8px_rgb(255_255_255/0.12)]"
+        className="relative flex min-h-[380px] flex-col overflow-hidden rounded-[28px] bg-academy-plum pt-24 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.9),inset_0_0_0_0.8px_rgb(255_255_255/0.12)]"
       >
+        <img
+          src={story.picture}
+          alt=""
+          width={288}
+          height={288}
+          decoding="async"
+          className="pointer-events-none absolute -end-10 top-12 block w-[76%] max-w-72 opacity-70"
+        />
         <span aria-hidden="true" className="absolute inset-0 bg-academy-shade" />
         <div aria-hidden="true" className="absolute inset-x-3.5 top-3.5 flex gap-1">
           {stories.map((item, position) => (
@@ -241,30 +250,20 @@ export function StoreNight({ header, onLanguage }: { header: ReactNode; onLangua
           </span>
           {t('store.brand')}
         </span>
-        <div className="relative min-h-0 flex-1">
-          <img
-            src={story.picture}
-            alt=""
-            width={288}
-            height={288}
-            decoding="async"
-            className="absolute inset-0 m-auto block h-full max-h-48 w-full max-w-48 object-contain"
-          />
-          {/* Tap the start side for the story before, the end side for the next (RTL: left). */}
-          <button
-            type="button"
-            aria-label={t('store.prev')}
-            onClick={() => pick(at - 1)}
-            className="absolute inset-y-0 start-0 w-1/2"
-          />
-          <button
-            type="button"
-            aria-label={t('store.next')}
-            onClick={() => pick(at + 1)}
-            className="absolute inset-y-0 end-0 w-1/2"
-          />
-        </div>
-        <div className="relative flex flex-col gap-2 px-5 pb-5">
+        {/* Tap the start side for the story before, the end side for the next (RTL: left). */}
+        <button
+          type="button"
+          aria-label={t('store.prev')}
+          onClick={() => pick(at - 1)}
+          className="absolute start-0 top-16 bottom-0 w-1/2"
+        />
+        <button
+          type="button"
+          aria-label={t('store.next')}
+          onClick={() => pick(at + 1)}
+          className="absolute end-0 top-16 bottom-0 w-1/2"
+        />
+        <div className="relative mt-auto flex flex-col gap-2 px-5 pb-5">
           <span className="self-start rounded-full bg-luxe-gold-light px-2.5 py-0.5 text-caption font-bold text-academy-night">
             {story.tag}
           </span>

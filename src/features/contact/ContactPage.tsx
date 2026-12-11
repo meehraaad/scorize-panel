@@ -4,9 +4,12 @@ import { CopyButton } from '@/components/ui/CopyButton';
 import { Icon } from '@/components/ui/Icon';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PageStack } from '@/components/ui/PageColumns';
+import { ON_SERVER } from '@/lib/applicant/onServer';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { formatPhone, SUPPORT_PHONE } from '@/lib/site';
+import { ConsultationCard } from './ConsultationCard';
 import { PhoneArtwork } from './PhoneArtwork';
+import { PhoneLineStatus } from './PhoneLineStatus';
 
 export default function ContactPage() {
   const { t } = useTranslation('contact');
@@ -26,7 +29,8 @@ export default function ContactPage() {
               {t('line')}
             </h2>
             <p className="mt-2 max-w-sm text-lead text-on-luxe-2">{t('description')}</p>
-            <p className="mt-8 font-bold">
+            {ON_SERVER.applicantPhoneStatus && <PhoneLineStatus />}
+            <p className="mt-5 font-bold md:mt-7">
               <bdi dir="ltr" className="text-title leading-tight tabular-nums">
                 {format.digits(formatPhone(SUPPORT_PHONE))}
               </bdi>
@@ -52,6 +56,7 @@ export default function ContactPage() {
             </div>
           </div>
         </section>
+        <ConsultationCard />
       </PageStack>
     </div>
   );

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { useTranslation } from 'react-i18next';
 import i18n from '@/lib/i18n';
 import { DESKTOP_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
-import { useStoryChrome } from './useStoryChrome';
 import styles from './HomeSlider.module.css';
 import { Flag, QuizIcon, type QuizIconName } from '@/components/applicant/pathways/art';
 
@@ -15,8 +14,8 @@ export interface Slide {
   flag?: string;
   /** The backdrop behind it on phones, in its banner's colour. */
   tone: StoryTone;
-  /** A large picture on the gradient (its subject on the end side), fading into it. */
-  picture?: string;
+  /** Full-bleed photograph fading into the story gradient. */
+  picture: string;
   node: ReactNode;
   /** The story's other half, under the stories: more of what the banner offers (a calendar, a list). */
   more?: ReactNode;
@@ -72,8 +71,6 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
       observer.disconnect();
     };
   }, [count]);
-
-  useStoryChrome(!desktop && over ? tone : undefined);
 
   const go = (to: number) => {
     const element = track.current;
@@ -145,22 +142,19 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
               at === index ? 'opacity-100' : 'opacity-0'
             }`}
           >
-            {slide.picture && (
-              <Picture
-                src={slide.picture}
-                first={at === 0}
-                className="end-0 top-14 h-[22rem] w-[92%]"
-              />
-            )}
+            <StoryPicture
+              src={slide.picture}
+              first={at === 0}
+              className="end-0 top-14 h-[22rem] w-[92%]"
+            />
             <span className="absolute inset-0 bg-linear-to-b from-transparent from-35% to-hero/70" />
           </span>
         ))}
-        {/* Give Safari a solid color at the top edge, above the story's image and gradient. */}
-        <span className="absolute inset-x-0 top-0 h-[max(1px,env(safe-area-inset-top))] bg-(--story-chrome)" />
       </div>
       <section
         ref={section}
         data-stories-over={over || undefined}
+        data-mobile-chrome={over && tone ? `--story-${tone}-top` : undefined}
         aria-roledescription="carousel"
         aria-label={t('guest.story.label')}
         className="group/stories relative isolate flex flex-col gap-(--story-gap)"
@@ -224,8 +218,7 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
                 key={slide.key}
                 role="tabpanel"
                 aria-label={slide.label}
-                // With a picture behind it, the banner's own small picture steps aside (PhoneBanners).
-                data-pictured={slide.picture ? true : undefined}
+                data-pictured
                 style={
                   {
                     '--x': `${(rtl ? -1 : 1) * away * 88}%`,
@@ -244,13 +237,11 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
                     aria-hidden="true"
                     className={`absolute inset-0 -z-10 hidden story-backdrop [mask-image:none] lg:block ${BACKDROP[slide.tone]}`}
                   >
-                    {slide.picture && (
-                      <Picture
-                        src={slide.picture}
-                        first={at === 0}
-                        className={slide.more ? 'inset-x-0 top-0 h-[17rem]' : 'inset-0'}
-                      />
-                    )}
+                    <StoryPicture
+                      src={slide.picture}
+                      first={at === 0}
+                      className={slide.more ? 'inset-x-0 top-0 h-[17rem]' : 'inset-0'}
+                    />
                     {slide.more && (
                       <span className="absolute inset-0 bg-linear-to-b from-transparent from-30% to-hero/70" />
                     )}
@@ -306,11 +297,16 @@ function offset(at: number, index: number, count: number) {
   return away;
 }
 
-/**
- * A story's picture: covering its place from the end side (its subject), fading out toward the words
- * and the edges (story-picture). Mirrored left to right in LTR, where the words are on the left.
- */
-function Picture({ src, first, className }: { src: string; first: boolean; className: string }) {
+/** Keeps the focal point opposite the copy in both reading directions. */
+function StoryPicture({
+  src,
+  first,
+  className,
+}: {
+  src: string;
+  first: boolean;
+  className: string;
+}) {
   return (
     <span className={`absolute story-picture ltr:-scale-x-100 ${className}`}>
       <img

@@ -1,4 +1,5 @@
 import { http, HttpResponse } from 'msw';
+import type { PhoneStatus } from '@/lib/applicant/phoneStatus';
 import type {
   MenuKey,
   OfficeHoursInput,
@@ -386,6 +387,11 @@ export const phoneCallHandlers = [
     };
     return HttpResponse.json(teams);
   }),
+  http.get('/api/applicant/v1/phone-status/', () =>
+    storage.get()
+      ? HttpResponse.json({ open_now: hours.open_now, changes_at: null } satisfies PhoneStatus)
+      : forbidden(),
+  ),
   // Office hours: the sales manager (Reza, user 4), like IsPhoneManager, or HR (user 6) with the
   // hours key (CanEditOfficeHours).
   http.get('/api/sales/v1/calls/hours/', () =>

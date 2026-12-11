@@ -14,6 +14,13 @@ import { toast } from '@/lib/toast';
 export type ConsultationMode = 'online' | 'in_person';
 export const CONSULTATION_MODES: readonly ConsultationMode[] = ['online', 'in_person'];
 
+/** An optional starting choice for a booking popup. */
+export interface BookingInitial {
+  mode?: string | null | undefined;
+  type?: number | undefined;
+  at?: string | undefined;
+}
+
 export interface BookableType {
   id: number;
   title: string;

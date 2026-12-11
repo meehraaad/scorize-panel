@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { preloadBooking } from '@/components/applicant/booking/preload';
+import { SITE } from '@/lib/site';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { reviewDocumentsQuery } from '@/lib/applicant/journey';
@@ -20,9 +22,6 @@ const FRAME = {
   free: 'absolute end-0 top-1/2 h-40 w-36 -translate-y-1/2 lg:end-11',
 } as const;
 
-/** The consultation card's id further down the home (the book-a-time banner scrolls to it). */
-const BOOK_ANCHOR = 'journey-call';
-
 /**
  * One banner of the home's slider (canvas «بنر مسیریاب / مشاوره / ترکیه»): one message, one button.
  * No colour of its own: it sits on its story's gradient (HomeSlider).
@@ -36,6 +35,7 @@ function PhoneBanner({
   frame = 'round',
   action,
   to,
+  href,
   onClick,
 }: {
   icon: QuizIconName;
@@ -47,6 +47,7 @@ function PhoneBanner({
   frame?: 'round' | 'tile' | 'free';
   action: string;
   to?: string;
+  href?: string;
   onClick?: () => void;
 }) {
   const cls = buttonClass(
@@ -80,8 +81,19 @@ function PhoneBanner({
         <Link to={to} className={cls}>
           {inside}
         </Link>
+      ) : href ? (
+        <a href={href} className={cls}>
+          {inside}
+        </a>
       ) : (
-        <button type="button" onClick={onClick} className={cls}>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={onClick}
+          onPointerEnter={preloadBooking}
+          onFocus={preloadBooking}
+          className={cls}
+        >
           {inside}
         </button>
       )}
@@ -112,15 +124,17 @@ function Figure({ value, unit }: { value: string; unit: string }) {
 }
 
 /**
- * The consultation: nothing booked (book a time: the card below), booked (its time and details), or
+ * The consultation: nothing booked (open the calendar), booked (its time and details), or
  * held (its summary).
  */
 export function ConsultBanner({
   next,
   held,
+  onBook,
 }: {
   next: Consultation | undefined;
   held: Consultation | undefined;
+  onBook?: (() => void) | undefined;
 }) {
   const { t } = useTranslation('home');
   const f = useFormat();
@@ -137,25 +151,14 @@ export function ConsultBanner({
         date: session ? f.dateShort(session.starts_at) : '',
       })}
       art={
-        day ? (
-          <Figure value={day.day} unit={day.month} />
-        ) : (
-          <Figure
-            value={t('guest.banner.consult.length')}
-            unit={t('guest.banner.consult.minutes')}
-          />
-        )
+        day ? <Figure value={day.day} unit={day.month} /> : <QuizIcon name="calendar" size={40} />
       }
       action={t(`guest.banner.consult.${state}.action`)}
       {...(session
         ? { to: sessionHref(session.id) }
-        : {
-            onClick: () => {
-              document
-                .getElementById(BOOK_ANCHOR)
-                ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            },
-          })}
+        : onBook
+          ? { onClick: onBook }
+          : { href: SITE.consultation })}
     />
   );
 }

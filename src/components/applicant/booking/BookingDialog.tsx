@@ -3,7 +3,7 @@ import { Suspense, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '@/components/ui/Dialog';
 import { QuerySection } from '@/components/ui/QuerySection';
-import { firstCalendarQuery } from '@/lib/applicant/booking';
+import { firstCalendarQuery, type BookingInitial } from '@/lib/applicant/booking';
 import { weekStart } from '@/lib/calendar';
 import { useCalendar } from '@/lib/i18n/useCalendar';
 
@@ -21,7 +21,7 @@ export function BookingDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  initial?: { mode?: string | null; type?: number } | undefined;
+  initial?: BookingInitial | undefined;
 }) {
   const { t } = useTranslation('booking');
   return (
@@ -31,7 +31,7 @@ export function BookingDialog({
   );
 }
 
-function Body({ initial }: { initial?: { mode?: string | null; type?: number } | undefined }) {
+function Body({ initial }: { initial?: BookingInitial | undefined }) {
   const cal = useCalendar();
   const query = useQuery(firstCalendarQuery(weekStart(cal.kind)));
   const bones = <Bones />;

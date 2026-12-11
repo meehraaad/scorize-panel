@@ -7,7 +7,6 @@ import { buttonClass } from '@/components/ui/buttonStyles';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Icon } from '@/components/ui/Icon';
-import { IconButton } from '@/components/ui/IconButton';
 import { MiniMonth } from '@/components/ui/MiniMonth';
 import { WeekCalendar } from '@/components/ui/WeekCalendar';
 import {
@@ -16,14 +15,15 @@ import {
   calendarQuery,
   firstCalendarQuery,
   typeColor,
-  useBookSlot,
   type BookableType,
+  type BookingInitial,
   type CalendarSlot,
   type ConsultationMode,
 } from '@/lib/applicant/booking';
 import { addDays, sameDay, toValue, weekOf, weekStart } from '@/lib/calendar';
 import { useCalendar } from '@/lib/i18n/useCalendar';
 import { useFormat } from '@/lib/i18n/useFormat';
+import { SlotCard } from './SlotCard';
 
 /** How far ahead one may look, in weeks after this one. */
 const WEEKS_AHEAD = 11;
@@ -35,11 +35,7 @@ const WEEKS_AHEAD = 11;
  * full times show too. Picking a time opens its card with the price and "book and pay". The
  * booking page and the booking dialog both show it; `initial` opens it on a choice.
  */
-export function BookingFlow({
-  initial,
-}: {
-  initial?: { mode?: string | null | undefined; type?: number | undefined } | undefined;
-}) {
+export function BookingFlow({ initial }: { initial?: BookingInitial | undefined }) {
   const { t } = useTranslation('booking');
   const cal = useCalendar();
   const startDay = weekStart(cal.kind);
@@ -47,7 +43,20 @@ export function BookingFlow({
   const firstWeek = weekOf(now, startDay);
   const lastWeek = addDays(firstWeek, WEEKS_AHEAD * 7);
   const { data } = useSuspenseQuery(firstCalendarQuery(startDay, now));
-  const [week, setWeek] = useState(firstWeek);
+  const [initialSlot] = useState(() =>
+    initial?.at
+      ? data.slots.find(
+          (slot) =>
+            slot.type === initial.type &&
+            slot.at === initial.at &&
+            slot.left > 0 &&
+            Date.parse(slot.at) > now.getTime(),
+        )
+      : undefined,
+  );
+  const [week, setWeek] = useState(() =>
+    initialSlot ? weekOf(new Date(initialSlot.at), startDay) : firstWeek,
+  );
   // Weeks past the first read come with their own.
   const beyond = addDays(week, 6) > addDays(firstWeek, CALENDAR_READ_DAYS);
   const later = useQuery({ ...calendarQuery(toValue(week, false)), enabled: beyond });
@@ -56,7 +65,7 @@ export function BookingFlow({
     mode: initial?.mode ?? null,
     type: initial?.type ?? 0,
   }));
-  const [pick, setPick] = useState<string | null>(null);
+  const [pick, setPick] = useState<string | null>(initialSlot?.at ?? null);
 
   const { types } = data;
   const slots = mergeSlots(data.slots, beyond ? (later.data?.slots ?? []) : []);
@@ -144,7 +153,7 @@ export function BookingFlow({
         </Card>
       </div>
 
-      <Card className="min-w-0 flex-[999_1_560px] p-4 lg:p-5">
+      <Card className="min-w-0 flex-[999_1_560px] p-4 max-lg:[--schedule-details-position:static] lg:p-5">
         <WeekCalendar
           label={t('calendar', { title: type.title })}
           week={week}
@@ -317,81 +326,6 @@ function Step({ n }: { n: number }) {
     >
       {f.number(n)}
     </span>
-  );
-}
-
-/** The chosen time's card, beside it on the calendar: what, when, how, the price, "book and pay". */
-function SlotCard({
-  type,
-  slot,
-  onClose,
-}: {
-  type: BookableType;
-  slot: CalendarSlot;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation('booking');
-  const f = useFormat();
-  const book = useBookSlot({
-    booked: t('booked'),
-    taken: t('taken'),
-    error: t('error'),
-  });
-  const start = new Date(slot.at);
-  const end = new Date(start.getTime() + type.minutes * 60_000);
-  const toman = (amount: number) => t('toman', { amount: f.number(amount) });
-  return (
-    <section
-      role="dialog"
-      aria-label={t('card', { title: type.title })}
-      className="flex flex-col gap-4 rounded-card-sm bg-surface p-5 shadow-[0_0_0_1px_var(--hair),0_24px_48px_rgb(27_16_32/0.22)]"
-    >
-      <div className="flex items-start gap-3">
-        <span
-          aria-hidden="true"
-          className="mt-1.5 size-4 flex-none rounded-[5px]"
-          style={{ background: typeColor(type) }}
-        />
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-base leading-7 font-bold">{type.title}</span>
-          <span className="text-sm">
-            {t('when', { day: f.weekday(start), from: f.time(start), to: f.time(end) })}
-          </span>
-          {f.gregorian(start) && (
-            // The same day in the Gregorian calendar, kept left to right.
-            <span className="text-xs text-text-2">{`\u2066${f.gregorian(start) ?? ''}\u2069`}</span>
-          )}
-        </span>
-        <IconButton icon="close" aria-label={t('close')} onClick={onClose} />
-      </div>
-      <ul className="m-0 flex list-none flex-col gap-2.5 p-0 text-[13px] text-text-2">
-        <li className="flex items-center gap-2.5">
-          <Icon name={type.mode === 'online' ? 'video' : 'building'} size={18} />
-          {t(`modes.${type.mode}.detail`, { minutes: f.number(type.minutes) })}
-        </li>
-        <li className="flex items-center gap-2.5">
-          <Icon name="card" size={18} />
-          <span className="font-bold text-text">{toman(type.price)}</span>
-          {type.full_price !== null && <s>{toman(type.full_price)}</s>}
-        </li>
-        {slot.capacity > 1 && slot.left < slot.capacity && (
-          <li className="flex items-center gap-2.5 font-bold text-warn">
-            <Icon name="user" size={18} />
-            {slot.left === 1
-              ? t('lastSeat')
-              : t('seatsLeft', { n: f.number(slot.left), of: f.number(slot.capacity) })}
-          </li>
-        )}
-      </ul>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={onClose}>
-          {t('another')}
-        </Button>
-        <Button disabled={book.pending} onClick={() => book.submit(type.id, slot.at)}>
-          {t('pay')}
-        </Button>
-      </div>
-    </section>
   );
 }
 

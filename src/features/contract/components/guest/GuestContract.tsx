@@ -5,7 +5,8 @@ import { useHeroBackdrop } from '@/components/applicant/guest/useHeroBackdrop';
 import { FaqList } from '@/components/tickets/FaqList';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import type { ApplicantAccess } from '@/lib/applicant/access';
-import { DawnArch } from './DawnArch';
+import dawnArchMobile from './dawn-arch-mobile.webp';
+import dawnArch from './dawn-arch.webp';
 
 /** What Scorize does, one entry per contract: a new contract is one more line here. */
 const SERVICES = [
@@ -45,12 +46,13 @@ export function GuestContract({ access }: { access: ApplicantAccess }) {
         ref={hero}
         aria-labelledby="contract-cold-title"
         data-stories-over={over || undefined}
+        data-mobile-chrome={over ? '--guest-hero-top' : undefined}
         style={heroStyle}
         className="relative text-on-hero"
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 bg-[radial-gradient(60%_40%_at_50%_80%,rgb(233_150_190/0.32),transparent_70%),radial-gradient(70%_55%_at_6%_90%,rgb(222_178_102/0.22),transparent_70%),linear-gradient(180deg,#2a061d_0%,#4f0b39_45%,#7d1458_100%)] max-lg:top-(--hero-top) max-lg:left-1/2 max-lg:w-screen max-lg:-translate-x-1/2 lg:inset-x-0 lg:top-0 lg:rounded-[32px] lg:bg-[radial-gradient(40%_60%_at_22%_85%,rgb(233_150_190/0.32),transparent_70%),radial-gradient(50%_60%_at_95%_100%,rgb(222_178_102/0.18),transparent_70%),linear-gradient(180deg,#2a061d_0%,#4f0b39_50%,#7d1458_100%)]"
+          className="pointer-events-none absolute bottom-0 bg-[radial-gradient(60%_40%_at_50%_80%,rgb(233_150_190/0.32),transparent_70%),radial-gradient(70%_55%_at_6%_90%,rgb(222_178_102/0.22),transparent_70%),linear-gradient(180deg,var(--guest-hero-top)_0%,#4f0b39_45%,#7d1458_100%)] max-lg:top-(--hero-top) max-lg:left-1/2 max-lg:w-screen max-lg:-translate-x-1/2 lg:inset-x-0 lg:top-0 lg:rounded-[32px] lg:bg-[radial-gradient(40%_60%_at_22%_85%,rgb(233_150_190/0.32),transparent_70%),radial-gradient(50%_60%_at_95%_100%,rgb(222_178_102/0.18),transparent_70%),linear-gradient(180deg,var(--guest-hero-top)_0%,#4f0b39_50%,#7d1458_100%)]"
         />
         <div className="relative flex flex-col items-center lg:flex-row lg:items-end lg:gap-10 lg:px-14">
           <div className="flex flex-col items-center gap-2 pt-7 text-center lg:flex-1 lg:items-start lg:gap-4 lg:pt-20 lg:pb-24 lg:text-start">
@@ -70,7 +72,16 @@ export function GuestContract({ access }: { access: ApplicantAccess }) {
               {t('guest.cold.line')}
             </p>
           </div>
-          <DawnArch className="mt-3 -mb-px block w-[220px] max-w-full lg:mt-0 lg:w-[420px] lg:flex-none" />
+          <picture className="mt-3 -mb-px block w-[220px] max-w-full lg:mt-0 lg:w-[420px] lg:flex-none">
+            <source media="(min-width: 64rem)" srcSet={dawnArch} />
+            <img
+              src={dawnArchMobile}
+              alt=""
+              width={420}
+              height={460}
+              className="block h-auto w-full"
+            />
+          </picture>
         </div>
       </section>
 
