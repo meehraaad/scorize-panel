@@ -31,6 +31,17 @@ pessimistic; the DOM repaint is CPU and real.
 - The lens refracts only the bar's own icons, which don't move while the page scrolls: it does no
   work at all during a scroll, and about half a second of drawing when the tab changes.
 
+## The bar itself (2026-12-12)
+
+On capable devices the whole bar is Apple-style glass in CSS (`liquid-bar`: a light 6px blur, much
+more saturation, a faint tint, a sheen and light along the rim) and, in Chromium, a lens edge:
+`liquid-bar-refract` adds `backdrop-filter: url(#nav-liquid)`, an SVG `feDisplacementMap` whose map
+(`lib/glass/refraction.ts`) is drawn once per bar size and pushes the page inwards along the rim. The
+browser's compositor does this, not JavaScript: scrolling measured the same as the frosted bar (55–57
+fps at 6x CPU, no extra GPU-process time). Safari and Firefox get the CSS glass without the edge.
+The selected tab's pill now covers the whole tab (icon and label), and the WebGL lens carries it
+between tabs; its colour is the opaque `--lens` token, since the lens reads its colour from it.
+
 ## Gate and fallback
 
 `lib/glass/capable.ts`: WebGL2, no reduced motion or transparency, no Data Saver, at least 4 GB

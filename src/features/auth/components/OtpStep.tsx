@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { OtpInput } from '@/components/ui/OtpInput';
 import { useFormat } from '@/lib/i18n/useFormat';
@@ -8,7 +7,7 @@ import { formatPhone } from '@/lib/site';
 import { OTP_LENGTH, OTP_LIFETIME_SECONDS } from '../codes';
 import { toLatinDigits } from '../identifier';
 import { StepHeader } from './StepHeader';
-import { BackButton, Identifier, SignupProgress, StepNote } from './StepParts';
+import { BackButton, Identifier, MainButton, SignupProgress, StepNote } from './StepParts';
 
 interface Props {
   phone: string;
@@ -187,9 +186,9 @@ export function OtpStep({
           </button>
         )}
       </div>
-      <Button type="submit" size="lg" disabled={pending} aria-busy={pending} className="w-full">
+      <MainButton pending={pending}>
         {t(purpose === 'register' ? 'otp.submitRegister' : 'otp.submit')}
-      </Button>
+      </MainButton>
       <StepNote icon="shield" tone="warn">
         {t('otp.neverShare')}
       </StepNote>

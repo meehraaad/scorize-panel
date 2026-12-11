@@ -5,13 +5,13 @@ import { Logo } from '@/components/ui/Logo';
 import { LOCALES, type Locale } from '@/lib/i18n/config';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { SITE, SUPPORT_PHONE, formatPhone } from '@/lib/site';
-import { TrustHeader, TrustWall } from './TrustWall';
+import { TrustWall } from './TrustWall';
 
 /**
  * Frame for pages outside the panels: login, sign-up, password reset, and later the
- * "accept terms" / "panel inactive" screens.
- * Desktop: the form column beside the trust wall. Mobile: a dark trust header, the form on a
- * sheet that overlaps it, support below.
+ * "accept terms" / "panel inactive" screens (design: "Scorize login and register" canvas).
+ * The whole page sits on a soft ground of faint colour light (bg-auth). Wide screens: the form
+ * column beside the luxe trust card. Phones: the logo, the form, support below.
  */
 export function AuthLayout() {
   const { t } = useTranslation();
@@ -23,27 +23,26 @@ export function AuthLayout() {
   );
 
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas lg:flex-row">
-      <TrustHeader />
-      <div className="relative -mt-7 flex flex-1 flex-col gap-8 rounded-t-[28px] bg-canvas px-5 pt-7 pb-6 lg:mt-0 lg:rounded-none lg:px-14 lg:py-9">
-        <header className="hidden items-center justify-between lg:flex">
+    <div className="flex min-h-dvh flex-col bg-auth lg:flex-row">
+      <div className="flex flex-1 flex-col gap-8 px-6 pt-4 pb-6 lg:px-14 lg:py-9">
+        <header className="flex items-center justify-between">
           <a
             href={SITE.home}
             aria-label={t('auth.homeLink')}
             className="flex min-h-11 items-center"
           >
-            <Logo className="text-[22px]" />
+            <Logo className="text-lg lg:text-[22px]" />
           </a>
           <a
             href={SITE.home}
-            className="inline-flex min-h-11 items-center text-sm text-text-2 hover:text-text"
+            className="inline-flex min-h-11 items-center text-[13px] text-text-2 hover:text-text lg:text-sm"
           >
             {t('auth.backToSite')}
           </a>
         </header>
 
-        <main className="flex flex-1 justify-center lg:items-center lg:py-6">
-          <div className="w-full max-w-[420px]">
+        <main className="flex flex-1 justify-center pt-4 lg:items-center lg:py-6">
+          <div className="w-full max-w-[400px]">
             <Suspense fallback={null}>
               <Outlet />
             </Suspense>

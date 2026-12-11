@@ -32,6 +32,8 @@
   --on-primary: #ffffff;
   --primary-text: #951768; /* links, active nav */
   --tint: #f8e9f2;
+  /* The phone tabs' selected pill under the glass lens: opaque, since the lens takes its colour. */
+  --lens: #f8e9f2;
   --focus: #951768;
 
   --hero: #1b1020;
@@ -101,6 +103,13 @@
   --orb-top: #c03a8f;
   --orb-bottom: #5c0b3e;
   --cta-glow: rgb(149 23 104 / 0.35);
+
+  /* The login page's ground (bg-auth, design "Scorize login and register"): ivory with soft rose,
+     lilac and apricot light, kept very faint. */
+  --auth-ground: #fbf8f7;
+  --auth-rose: rgb(236 150 200 / 0.3);
+  --auth-lilac: rgb(168 150 235 / 0.2);
+  --auth-apricot: rgb(246 196 140 / 0.34);
 
   --danger: #b42318;
   --danger-tint: #fdecea;
@@ -234,6 +243,14 @@
     inset 0 -1px 0 rgb(27 16 32 / 0.06), 0 0 0 0.5px rgb(27 16 32 / 0.08),
     0 1px 2px rgb(27 16 32 / 0.12), 0 4px 10px -4px rgb(27 16 32 / 0.2),
     0 10px 28px -14px rgb(27 16 32 / 0.4), 0 0 24px -6px rgb(27 16 32 / 0.14);
+  /* Apple-style liquid glass on capable phones (liquid-bar): barely tinted, lit along its rim. */
+  --liquid: rgb(255 255 255 / 0.22);
+  --liquid-sheen: rgb(255 255 255 / 0.32);
+  --liquid-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.95), inset 0 -1px 1px rgb(255 255 255 / 0.45),
+    inset 1px 0 1px rgb(255 255 255 / 0.35), inset -1px 0 1px rgb(255 255 255 / 0.35),
+    inset 0 0 12px rgb(255 255 255 / 0.25), 0 0 0 0.5px rgb(27 16 32 / 0.08),
+    0 4px 10px -4px rgb(27 16 32 / 0.18), 0 10px 28px -14px rgb(27 16 32 / 0.35);
   --dock: rgb(255 255 255 / 0.66);
   --dock-shadow:
     inset 0 0 0 1px var(--line-2), 0 1px 2px rgb(27 16 32 / 0.05),
@@ -264,6 +281,7 @@
   --on-primary: #ffffff;
   --primary-text: #ffffff; /* the brand is too dark to read as text here, so links and active nav are white */
   --tint: rgb(255 255 255 / 0.09);
+  --lens: #3b3741;
   --focus: #ffffff;
 
   --hero: #232328;
@@ -316,6 +334,10 @@
   --forest-gold: rgb(212 166 92 / 0.14);
   --on-forest-2: #d6efe0;
 
+  --auth-ground: #111113;
+  --auth-rose: rgb(190 60 140 / 0.16);
+  --auth-lilac: rgb(120 100 220 / 0.11);
+  --auth-apricot: rgb(212 150 80 / 0.09);
   --aurora-strength: 30%;
   --aurora-rim-strength: 16%;
   --aurora-plum: rgb(110 60 190 / 0.16);
@@ -435,6 +457,13 @@
     inset 0 -1px 0 rgb(0 0 0 / 0.25), 0 0 0 0.5px rgb(0 0 0 / 0.4), 0 1px 2px rgb(0 0 0 / 0.3),
     0 4px 10px -4px rgb(0 0 0 / 0.5), 0 10px 28px -14px rgb(0 0 0 / 0.8),
     0 0 24px -6px rgb(0 0 0 / 0.35);
+  --liquid: rgb(36 32 40 / 0.3);
+  --liquid-sheen: rgb(255 255 255 / 0.08);
+  --liquid-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.3), inset 0 -1px 1px rgb(255 255 255 / 0.1),
+    inset 1px 0 1px rgb(255 255 255 / 0.1), inset -1px 0 1px rgb(255 255 255 / 0.1),
+    inset 0 0 12px rgb(255 255 255 / 0.05), 0 0 0 0.5px rgb(0 0 0 / 0.4),
+    0 4px 10px -4px rgb(0 0 0 / 0.5), 0 10px 28px -14px rgb(0 0 0 / 0.8);
   --dock: rgb(255 255 255 / 0.05);
   --dock-shadow:
     inset 0 0 0 1px var(--line-2), inset 0 1px 0 rgb(255 255 255 / 0.05),
