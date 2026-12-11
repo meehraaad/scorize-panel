@@ -102,6 +102,13 @@
   --orb-bottom: #5c0b3e;
   --cta-glow: rgb(149 23 104 / 0.35);
 
+  /* The login page's ground (bg-auth, design "Scorize login and register"): ivory with soft rose,
+     lilac and apricot light, kept very faint. */
+  --auth-ground: #fbf8f7;
+  --auth-rose: rgb(236 150 200 / 0.3);
+  --auth-lilac: rgb(168 150 235 / 0.2);
+  --auth-apricot: rgb(246 196 140 / 0.34);
+
   --danger: #b42318;
   --danger-tint: #fdecea;
   --warn: #8a5a00;
@@ -316,6 +323,10 @@
   --forest-gold: rgb(212 166 92 / 0.14);
   --on-forest-2: #d6efe0;
 
+  --auth-ground: #111113;
+  --auth-rose: rgb(190 60 140 / 0.16);
+  --auth-lilac: rgb(120 100 220 / 0.11);
+  --auth-apricot: rgb(212 150 80 / 0.09);
   --aurora-strength: 30%;
   --aurora-rim-strength: 16%;
   --aurora-plum: rgb(110 60 190 / 0.16);

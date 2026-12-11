@@ -1,8 +1,8 @@
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { StepHeader } from './StepHeader';
+import { MainButton } from './StepParts';
 
 interface Props {
   pending: boolean;
@@ -58,9 +58,7 @@ export function ResetPasswordStep({ pending, onSubmit }: Props) {
           setError(null);
         }}
       />
-      <Button type="submit" size="lg" disabled={pending} aria-busy={pending} className="w-full">
-        {t('reset.submit')}
-      </Button>
+      <MainButton pending={pending}>{t('reset.submit')}</MainButton>
     </form>
   );
 }

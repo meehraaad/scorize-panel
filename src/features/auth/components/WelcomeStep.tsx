@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
-import { useFormat } from '@/lib/i18n/useFormat';
 import { SITE } from '@/lib/site';
 import { StepHeader } from './StepHeader';
+import { MainButton } from './StepParts';
 
 interface Props {
   firstName: string;
@@ -12,56 +11,45 @@ interface Props {
 }
 
 const NEXT_STEPS = [
-  { id: 'estimate', href: SITE.estimateAdmission, tile: 'bg-tint text-primary-text' },
-  { id: 'consultation', href: SITE.consultation, tile: 'bg-good-tint text-good' },
-  { id: 'samples', href: SITE.admissionSamples, tile: 'bg-warn-tint text-warn' },
+  { id: 'estimate', href: SITE.estimateAdmission },
+  { id: 'consultation', href: SITE.consultation },
+  { id: 'samples', href: SITE.admissionSamples },
 ] as const;
 
 /** Right after sign-up: what to do first on Scorize, then into the panel. */
 export function WelcomeStep({ firstName, pending, onContinue }: Props) {
   const { t } = useTranslation('auth');
-  const format = useFormat();
 
   return (
-    <div className="flex flex-col gap-6">
-      <span className="flex size-[72px] items-center justify-center rounded-3xl bg-good-tint text-good">
-        <Icon name="check" size={34} />
+    <div className="flex flex-col gap-7">
+      {/* A small luxe seal: plum with a gold rim and a gold check. */}
+      <span className="flex size-[68px] items-center justify-center rounded-full bg-luxe-soft text-luxe-gold-light shadow-luxe">
+        <Icon name="check" size={28} />
       </span>
       <StepHeader title={t('welcome.title', { name: firstName })}>{t('welcome.body')}</StepHeader>
-      <nav aria-labelledby="welcome-next" className="flex flex-col gap-2.5">
-        <h2 id="welcome-next" className="m-0 text-sm font-semibold">
+      <nav aria-labelledby="welcome-next" className="flex flex-col">
+        <h2 id="welcome-next" className="m-0 pb-1.5 text-[13px] font-medium text-text-2">
           {t('welcome.startHere')}
         </h2>
-        {NEXT_STEPS.map((item, index) => (
+        {NEXT_STEPS.map((item) => (
           <a
             key={item.id}
             href={item.href}
-            className="flex items-center gap-3.5 rounded-[20px] bg-surface px-4 py-3.5 text-text shadow-panel hover:shadow-[inset_0_0_0_1px_var(--line-3)]"
+            className="group flex min-h-14 items-center gap-3 py-2 text-text shadow-[inset_0_1px_0_var(--hair)] last:shadow-[inset_0_1px_0_var(--hair),inset_0_-1px_0_var(--hair)]"
           >
-            <span
-              className={`flex size-11 flex-none items-center justify-center rounded-[14px] font-bold ${item.tile}`}
-            >
-              {format.number(index + 1)}
-            </span>
-            <span className="flex flex-1 flex-col gap-0.5">
+            <span className="flex flex-1 flex-col">
               <span className="text-[15px] font-semibold">
                 {t(`welcome.next.${item.id}.title`)}
               </span>
               <span className="text-[13px] text-text-2">{t(`welcome.next.${item.id}.text`)}</span>
             </span>
-            <Icon name="chevronEnd" size={18} className="text-text-2" />
+            <Icon name="chevronEnd" size={16} className="text-text-2 group-hover:text-text" />
           </a>
         ))}
       </nav>
-      <Button
-        size="lg"
-        onClick={onContinue}
-        disabled={pending}
-        aria-busy={pending}
-        className="w-full"
-      >
+      <MainButton type="button" pending={pending} onClick={onContinue}>
         {t('welcome.enterPanel')}
-      </Button>
+      </MainButton>
     </div>
   );
 }

@@ -1,13 +1,12 @@
 import { useState, type SubmitEvent } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { formatPhone } from '@/lib/site';
 import type { Identifier as IdentifierValue, RegistrationDetails } from '../api';
 import { normalizeEmail, normalizePhone } from '../identifier';
 import { StepHeader } from './StepHeader';
-import { BackButton, Identifier, SignupProgress, TermsNote } from './StepParts';
+import { BackButton, Identifier, MainButton, SignupProgress, TermsNote } from './StepParts';
 
 interface Props {
   identifier: IdentifierValue;
@@ -159,9 +158,7 @@ export function RegisterStep({ identifier, serverErrors, pending, onSubmit, onBa
           {t(isPhone ? 'register.serverErrors.phone_number' : 'register.serverErrors.email')}
         </p>
       )}
-      <Button type="submit" size="lg" disabled={pending} aria-busy={pending} className="w-full">
-        {t('register.submit')}
-      </Button>
+      <MainButton pending={pending}>{t('register.submit')}</MainButton>
       <TermsNote i18nKey="register.terms" />
     </form>
   );

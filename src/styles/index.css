@@ -329,6 +329,22 @@
     var(--academy-night) 100%
   );
 }
+/* The login page's ground: soft rose light from the top corner, lilac at the side, apricot rising
+   from the bottom (auth tokens). On wide screens the apricot sits under the form column. */
+@utility bg-auth {
+  background:
+    radial-gradient(380px 320px at 100% 0%, var(--auth-rose), transparent 70%),
+    radial-gradient(320px 300px at 0% 38%, var(--auth-lilac), transparent 70%),
+    radial-gradient(440px 360px at 10% 102%, var(--auth-apricot), transparent 70%),
+    var(--auth-ground);
+  @media (width >= 64rem) {
+    background:
+      radial-gradient(560px 460px at 94% 0%, var(--auth-rose), transparent 70%),
+      radial-gradient(520px 420px at 100% 78%, var(--auth-lilac), transparent 70%),
+      radial-gradient(640px 480px at 72% 104%, var(--auth-apricot), transparent 70%),
+      var(--auth-ground);
+  }
+}
 /* The quieter luxe: one wine light and a little gold, for a card beside another dark card. */
 @utility bg-luxe-soft {
   background:

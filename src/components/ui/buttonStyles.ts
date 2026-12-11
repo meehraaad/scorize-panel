@@ -10,6 +10,8 @@ const VARIANTS = {
   /** A calm action in a profile's header: a grey fill, no frame. */
   soft: 'bg-track text-text font-semibold hover:brightness-95 transition-[filter]',
   /** A strong action next to a primary one (an offer card that isn't the featured one). */
+  /** The login page's main action: ink with a soft lift (light on ink in the dark theme). */
+  ink: 'bg-text text-canvas font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_14px_30px_-14px_rgb(27_16_32/0.55)] hover:brightness-125 transition-[filter]',
   dark: 'bg-hero text-on-hero hover:brightness-125 font-semibold transition-[filter]',
   /** A second or third action under the main one (in a sheet): text only, no frame. */
   quiet: 'bg-transparent text-text font-semibold hover:bg-canvas',
@@ -36,7 +38,9 @@ const SIZES = {
   lg: 'h-12 px-5 text-button lg:h-14 lg:px-6',
 } as const;
 
-export type ButtonShape = 'pill' | 'rounded';
+/** `soft`: the login page's corners, the same as its large fields. */
+export type ButtonShape = 'pill' | 'rounded' | 'soft';
+const SHAPES = { pill: 'rounded-full', rounded: 'rounded-xl', soft: 'rounded-[18px]' } as const;
 export type ButtonVariant = keyof typeof VARIANTS;
 export type ButtonSize = keyof typeof SIZES;
 
@@ -47,7 +51,7 @@ export function buttonClass(
   size: ButtonSize = 'md',
   shape: ButtonShape = 'pill',
 ) {
-  return `inline-flex items-center justify-center gap-2 whitespace-nowrap ${shape === 'pill' ? 'rounded-full' : 'rounded-xl'} transition-colors disabled:opacity-50 ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
+  return `inline-flex items-center justify-center gap-2 whitespace-nowrap ${SHAPES[shape]} transition-colors disabled:opacity-50 ${SIZES[size]} ${VARIANTS[variant]} ${className}`;
 }
 
 /** A round 44px button with only an icon (a call), in a button variant's colours. */

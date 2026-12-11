@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
 import { StepHeader } from './StepHeader';
-import { BackButton, Identifier } from './StepParts';
+import { BackButton, Identifier, MainButton } from './StepParts';
 
 interface Props {
   email: string;
@@ -91,10 +91,8 @@ export function PasswordStep({
           </button>
         }
       />
-      <Button type="submit" size="lg" disabled={pending} aria-busy={pending} className="w-full">
-        {t('password.submit')}
-      </Button>
-      <Button variant="outline" size="lg" onClick={onUseSms} className="w-full">
+      <MainButton pending={pending}>{t('password.submit')}</MainButton>
+      <Button variant="outline" size="lg" shape="soft" onClick={onUseSms} className="w-full">
         {t('password.useSms')}
       </Button>
     </form>
