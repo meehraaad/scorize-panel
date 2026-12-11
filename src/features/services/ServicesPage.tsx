@@ -1,7 +1,10 @@
+import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Navigate } from 'react-router';
 import { FilterTabs } from '@/components/ui/Filters';
 import { Icon } from '@/components/ui/Icon';
 import { useFormat } from '@/lib/i18n/useFormat';
+import { idParam } from '@/lib/router/lazyPage';
 import { useSearchParams } from '@/lib/router/searchParams';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { DESKTOP_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
@@ -10,6 +13,11 @@ import { mineCount, mineOf, shelfOf } from './academy/model';
 import { StoreNight } from './academy/StoreNight';
 import { StoreTab } from './academy/StoreTab';
 import { useStore } from './academy/useStore';
+
+/** A product over the academy on phones (its code comes with the product page's). */
+const ProductSheet = lazy(() =>
+  import('./ProductPage').then((module) => ({ default: module.ProductSheet })),
+);
 
 const TABS = ['store', 'mine'] as const;
 type Tab = (typeof TABS)[number];
@@ -30,6 +38,16 @@ export default function ServicesPage() {
   const count = mineCount(mineOf(store.services, store.offers));
   const night = !wide && tab === 'store' && shelfOf(search.get('shelf')) === 'all';
   useDocumentTitle(t('title'));
+  const product = idParam(search.get('product') ?? undefined);
+  // Wide, a product has its own page; phones open it over the academy.
+  const sheet =
+    product === null ? null : wide ? (
+      <Navigate to={`/services/products/${String(product)}`} replace />
+    ) : (
+      <Suspense fallback={null}>
+        <ProductSheet id={product} />
+      </Suspense>
+    );
 
   const pick = (next: Tab) =>
     setSearch(next === 'mine' ? { tab: 'mine' } : {}, { replace: true, preventScrollReset: true });
@@ -72,6 +90,7 @@ export default function ServicesPage() {
           }
         />
         <StoreTab wide={false} />
+        {sheet}
       </div>
     );
 
@@ -100,6 +119,7 @@ export default function ServicesPage() {
         </div>
       </div>
       {tab === 'mine' ? <MineTab wide={wide} /> : <StoreTab wide={wide} />}
+      {sheet}
     </div>
   );
 }

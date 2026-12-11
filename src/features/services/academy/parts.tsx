@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useFormat } from '@/lib/i18n/useFormat';
+import type { ProductLink } from './paths';
 
 /** A white card of the academy (design: 20px corners on phones, 22px wide, a soft shadow). */
 export const CARD =
@@ -156,13 +157,13 @@ export function ShelfCard({
   meta,
   price,
   action,
-  to,
+  link,
 }: {
   cover: Cover;
   kind: string;
   title: string;
   /** Its own page: the cover and title open it. */
-  to?: string | undefined;
+  link?: ProductLink | undefined;
   meta?: string | null | undefined;
   price: ReactNode;
   action: ReactNode;
@@ -171,8 +172,8 @@ export function ShelfCard({
     <li
       className={`${CARD} flex flex-none snap-start flex-col gap-2.5 p-2 pb-3 shadow-[0_1px_2px_rgb(36_22_31/0.06),0_12px_28px_-22px_rgb(36_22_31/0.3)] max-lg:w-[220px] lg:gap-3 lg:p-2.5 lg:pb-3.5`}
     >
-      {to ? (
-        <Link to={to} tabIndex={-1} aria-hidden="true" className="block">
+      {link ? (
+        <Link {...link} tabIndex={-1} aria-hidden="true" className="block">
           <CoverArt cover={cover} />
         </Link>
       ) : (
@@ -180,9 +181,9 @@ export function ShelfCard({
       )}
       <div className="flex flex-col gap-1 px-1.5">
         <span className="text-caption font-semibold text-academy-bronze">{kind}</span>
-        {to ? (
+        {link ? (
           <Link
-            to={to}
+            {...link}
             className="line-clamp-2 min-h-12 text-[15px] leading-[1.6] font-bold hover:text-primary-text lg:min-h-[51px] lg:text-base"
           >
             {title}

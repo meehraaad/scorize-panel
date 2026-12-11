@@ -1,11 +1,14 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { Suspense, useEffect, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { BackLink } from '@/components/ui/BackLink';
 import { Icon } from '@/components/ui/Icon';
+import { PageSkeleton } from '@/components/ui/Skeleton';
+import { useModal } from '@/components/ui/useModal';
 import { TextAreaField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api/client';
+import { useSearchParams } from '@/lib/router/searchParams';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useNow } from '@/lib/useNow';
@@ -18,7 +21,7 @@ import {
   type ProductPage as Product,
   type RichBlock,
 } from './api';
-import { productPath } from './academy/paths';
+import { openedSheet, useProductLink } from './academy/paths';
 import { ProductAction } from './academy/ProductAction';
 import { useKind } from './academy/useKind';
 import { CARD, Rail, ShelfCard, Price } from './academy/parts';
@@ -35,6 +38,55 @@ export default function ProductPage() {
   const id = Number(useParams().id);
   if (!Number.isInteger(id) || id <= 0) return <NotFound />;
   return <ProductView id={id} key={id} />;
+}
+
+/**
+ * Phones and tablets: a product opens over the academy (`?product=<id>`) as a sheet that rises from
+ * the bottom to the full screen, closed by its × (or Esc, or back). Its own scroll: the tabs and the
+ * buy bar stick to the sheet (`--panel-top` is its header, `--panel-bottom` none).
+ */
+export function ProductSheet({ id }: { id: number }) {
+  const { t } = useTranslation('services');
+  const navigate = useNavigate();
+  const state: unknown = useLocation().state;
+  const [, setSearch] = useSearchParams();
+  const close = () => {
+    // Opened from a link here: going back keeps history clean (back won't open it again).
+    if (openedSheet(state)) void navigate(-1);
+    else
+      setSearch(
+        (current) => {
+          current.delete('product');
+          return current;
+        },
+        { replace: true, preventScrollReset: true },
+      );
+  };
+  const modal = useModal({ open: true, onClose: close, focusSelf: true });
+  return (
+    <dialog
+      aria-label={t('product.sheet')}
+      tabIndex={-1}
+      {...modal.props}
+      className="m-0 h-dvh max-h-none w-full max-w-none animate-sheet-up overflow-y-auto overscroll-contain bg-canvas p-0 text-text outline-none [--panel-bottom:env(safe-area-inset-bottom)] [--panel-top:3.5rem]"
+    >
+      <div className="sticky top-0 z-30 flex h-14 items-center justify-end bg-canvas/95 px-2 backdrop-blur-[10px]">
+        <button
+          type="button"
+          onClick={modal.close}
+          aria-label={t('product.close')}
+          className="inline-flex size-11 items-center justify-center rounded-full bg-surface text-text shadow-[0_1px_2px_rgb(36_22_31/0.08)]"
+        >
+          <Icon name="close" />
+        </button>
+      </div>
+      <div className="px-4 pb-6">
+        <Suspense fallback={<PageSkeleton kind="detail" />}>
+          <ProductView id={id} key={id} inSheet />
+        </Suspense>
+      </div>
+    </dialog>
+  );
 }
 
 /** The page's sections in order; each is left out (with its tab) when the product has none. */
@@ -60,10 +112,11 @@ const TITLE = 'm-0 font-display text-section font-bold';
 const DIVIDED =
   'flex scroll-mt-[calc(var(--panel-top)+72px)] flex-col gap-4 border-t border-hair pt-10 lg:pt-14';
 
-function ProductView({ id }: { id: number }) {
+function ProductView({ id, inSheet = false }: { id: number; inSheet?: boolean }) {
   const { t } = useTranslation('services');
   const { data } = useSuspenseQuery(productQuery(id));
-  useDocumentTitle(data?.title ?? t('title'));
+  // Over the academy, the tab keeps the academy's title (it isn't set again when the sheet closes).
+  useDocumentTitle(inSheet ? t('title') : (data?.title ?? t('title')));
   if (!data) return <NotFound />;
 
   const has: Record<Section, boolean> = {
@@ -81,7 +134,7 @@ function ProductView({ id }: { id: number }) {
 
   return (
     <div className="flex flex-col gap-8 lg:gap-12">
-      <BackLink to="/services">{t('product.back')}</BackLink>
+      {!inSheet && <BackLink to="/services">{t('product.back')}</BackLink>}
       {cover && (
         <img
           src={cover}
@@ -951,6 +1004,7 @@ function CommentForm({ id }: { id: number }) {
 function Related({ data }: { data: Product }) {
   const { t } = useTranslation('services');
   const kindOf = useKind();
+  const productLink = useProductLink();
   return (
     <section
       aria-labelledby="product-related-title"
@@ -972,7 +1026,7 @@ function Related({ data }: { data: Product }) {
             meta={item.summary}
             price={<Price price={item.price} old={item.old_price} />}
             action={<ProductAction product={item} />}
-            to={productPath(item.id)}
+            link={productLink(item.id)}
           />
         ))}
       </Rail>

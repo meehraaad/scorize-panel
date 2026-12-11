@@ -386,6 +386,8 @@
       "loading": "Loading…",
       "none": "No comments yet. Be the first."
     },
-    "related": "Similar courses"
+    "related": "Similar courses",
+    "close": "Close",
+    "sheet": "Course details"
   }
 }

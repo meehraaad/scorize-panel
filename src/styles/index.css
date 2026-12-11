@@ -725,3 +725,13 @@ body:has(dialog[open]) {
     background: white;
   }
 }
+
+/* A product's sheet on phones rises from the bottom to the full screen (off under reduced motion). */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@utility animate-sheet-up {
+  animation: sheet-up 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
