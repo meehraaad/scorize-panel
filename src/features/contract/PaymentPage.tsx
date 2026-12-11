@@ -1,10 +1,10 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { useSearchParams } from '@/lib/router/searchParams';
-import { BackLink } from '@/components/ui/BackLink';
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Icon } from '@/components/ui/Icon';
 import { PageStack } from '@/components/ui/PageColumns';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { InstalmentList } from '@/components/invoice/InstalmentList';
@@ -29,17 +29,42 @@ export default function PaymentPage() {
 }
 
 function Payment({ id }: { id: number }) {
-  const { t } = useTranslation('contract');
   const { data } = useSuspenseQuery(paymentQuery(id));
 
   if (!data) return <Missing />;
   // A seller checking their customer's invoice: the read-only preview the customer's link shows.
   if ('preview' in data) return <Navigate to={`/pay/${data.preview}`} replace />;
   return (
-    <div className="mx-auto flex w-full max-w-[760px] flex-col gap-4 lg:gap-[18px]">
-      <BackLink to={backOf(data)}>{t('payment.back')}</BackLink>
+    // No panel menus here (`data-workspace-fullscreen` hides the header, the bottom tabs and the
+    // tasks dock): paying is one task, closed by its ×. Phones: it rises like a sheet.
+    <div
+      data-workspace-fullscreen
+      className="mx-auto flex w-full max-w-[760px] flex-col gap-4 [--panel-bottom:env(safe-area-inset-bottom)] [--panel-top:4rem] max-lg:animate-sheet-up lg:gap-[18px]"
+    >
+      <CloseBar fallback={backOf(data)} />
       <State payment={data} />
       {data.contract && <ContractInstalments payment={data} contract={data.contract} />}
+    </div>
+  );
+}
+
+/** The ×: back where the person came from, or (opened from a link) the payment's own list. */
+function CloseBar({ fallback }: { fallback: string }) {
+  const { t } = useTranslation('contract');
+  const navigate = useNavigate();
+  const { key } = useLocation();
+  // `default`: the panel opened on this page (a link from an SMS); there is nothing to go back to.
+  const close = () => void (key === 'default' ? navigate(fallback) : navigate(-1));
+  return (
+    <div className="sticky top-0 z-30 -mx-4 flex h-16 items-center justify-end bg-canvas/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-[10px] lg:mx-0 lg:px-0">
+      <button
+        type="button"
+        onClick={close}
+        aria-label={t('payment.close')}
+        className="inline-flex size-11 items-center justify-center rounded-full bg-surface text-text shadow-[0_1px_2px_rgb(36_22_31/0.08)]"
+      >
+        <Icon name="close" />
+      </button>
     </div>
   );
 }

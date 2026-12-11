@@ -15,11 +15,11 @@ const loginAs = (id: number) => {
   localStorage.setItem('scorize.mock.session', String(id));
 };
 
-/** Opens a payment page as Sara, once its back link shows (every state has one). */
+/** Opens a payment page as Sara, once its × shows (every state has one). */
 const openPayment = async (path: string) => {
   loginAs(SARA);
   const router = renderApp(path);
-  await screen.findByRole('link', { name: 'بازگشت' });
+  await screen.findByRole('button', { name: 'بستن' });
   return router;
 };
 
@@ -68,7 +68,7 @@ describe('payment page', () => {
     expect(await screen.findByRole('heading', { name: 'رسید شما دریافت شد' })).toBeInTheDocument();
     expect(screen.getByText('رسید آپلود شد')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('link', { name: 'بازگشت' }));
+    await user.click(screen.getByRole('button', { name: 'بستن' }));
     await screen.findByRole('heading', { name: 'قرارداد و پرداخت', level: 1 });
   });
 
@@ -399,7 +399,9 @@ describe('payment page', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('مبلغ رسید با فاکتور یکی نبود.');
     expect(screen.getByRole('link', { name: 'مشاهده‌ی رسید قبلی' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'پرداخت با رسید' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'بازگشت' })).toHaveAttribute('href', '/payments');
+    // No panel menus on a payment: its × goes back to the open payments.
+    await userEvent.setup().click(screen.getByRole('button', { name: 'بستن' }));
+    expect(await screen.findByRole('region', { name: 'فاکتورها' })).toBeInTheDocument();
   });
 
   it('shows a receipt in review without payment actions', async () => {

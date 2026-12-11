@@ -394,7 +394,8 @@
       "receipt": "Transferred and it isn't recorded? Send the receipt",
       "error": "Automatic card transfer isn't available now. Pay with a receipt or online.",
       "backError": "Couldn't go back. Try again."
-    }
+    },
+    "close": "Close"
   },
   "preview": {
     "holder": "Your name",
