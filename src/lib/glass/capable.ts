@@ -29,3 +29,8 @@ export function glassNavCapable(): boolean {
   if (nav.deviceMemory !== undefined && nav.deviceMemory < 4) return false;
   return (nav.hardwareConcurrency || 0) >= 4;
 }
+
+/** Whether `backdrop-filter: url(#…)` draws here: Chromium only (Safari and Firefox would show no glass). */
+export function svgBackdropSupported(): boolean {
+  return typeof navigator !== 'undefined' && 'userAgentData' in navigator;
+}

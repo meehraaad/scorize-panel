@@ -150,7 +150,7 @@ export function TrustWall() {
   return (
     <aside
       aria-label={t('trust.label')}
-      className="relative m-4 hidden w-[min(620px,44%)] flex-none flex-col justify-between gap-8 overflow-hidden rounded-[28px] bg-luxe-soft p-14 text-on-hero shadow-luxe lg:flex"
+      className="relative m-4 hidden w-[min(620px,44%)] flex-none flex-col justify-between gap-8 overflow-hidden rounded-[28px] p-14 text-on-hero shadow-luxe bg-luxe-soft lg:flex"
     >
       <Globe />
       <Eyebrow />
