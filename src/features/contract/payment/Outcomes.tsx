@@ -304,13 +304,20 @@ function TodoRow({ todo, primary }: { todo: Activity; primary: boolean }) {
 /** Buys it again: a new invoice here, a request to the seller, or its own page. */
 function useRenew(payment: PaymentData) {
   const { t } = useTranslation('contract');
+  const f = useFormat();
   const navigate = useNavigate();
   const renew = useRenewPayment();
   const go = (method?: 'receipt') =>
     renew.mutate(payment.id, {
-      onSuccess: ({ payment_id }) => {
-        if (payment_id === null) toast.success(t('payment.renew.asked'));
-        else void navigate(`/payments/${String(payment_id)}${method ? '?method=receipt' : ''}`);
+      onSuccess: ({ payment_id, left_out: leftOut = [] }) => {
+        if (payment_id === null) {
+          toast.success(t('payment.renew.asked'));
+          return;
+        }
+        // A session or a campaign whose time or seat went meanwhile is booked again on its page.
+        if (leftOut.length > 0)
+          toast.info(t('payment.renew.leftOut', { items: f.list(leftOut), count: leftOut.length }));
+        void navigate(`/payments/${String(payment_id)}${method ? '?method=receipt' : ''}`);
       },
       onError: () => toast.error(t('payment.renew.error')),
     });
