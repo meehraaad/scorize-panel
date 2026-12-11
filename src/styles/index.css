@@ -64,6 +64,7 @@
   --color-on-primary: var(--on-primary);
   --color-primary-text: var(--primary-text);
   --color-tint: var(--tint);
+  --color-lens: var(--lens);
   --color-face-plum: var(--face-plum);
   --color-face-rose: var(--face-rose);
   --color-face-orange: var(--face-orange);
@@ -271,7 +272,41 @@
     backdrop-filter: none;
   }
 }
-/* Feather story photos into the gradient beside the headline. */
+/* Apple-style liquid glass (the phone's bottom tabs on capable devices, lib/glass/capable.ts): the
+   page only lightly blurred and much more saturated behind a faint tint, a sheen on top and light
+   along the rim. liquid-bar-refract adds the lens edge (#nav-liquid, Chromium only). Solid where
+   the browser can't blur or less transparency is asked for, as glass-bar. */
+@utility liquid-bar {
+  background-color: var(--glass-solid);
+  box-shadow: var(--liquid-shadow);
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    background-color: var(--liquid);
+    background-image: linear-gradient(180deg, var(--liquid-sheen), transparent 55%);
+    -webkit-backdrop-filter: blur(6px) saturate(210%) brightness(1.04);
+    backdrop-filter: blur(6px) saturate(210%) brightness(1.04);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-solid);
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@utility liquid-bar-refract {
+  @supports (backdrop-filter: blur(1px)) {
+    backdrop-filter: url(#nav-liquid) blur(6px) saturate(210%) brightness(1.04);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    backdrop-filter: none;
+  }
+}
+/* The bottom tabs' glass lens (src/vendor/liquid-glass): the rule its own inline <style> would add,
+   which the CSP doesn't allow. */
+[data-glass-host] {
+  -webkit-tap-highlight-color: transparent;
+}
+/* A story's picture: seen at the end side (its subject), fading out toward the start side (the words)
+   and at the top and bottom, into the gradient. */
 @utility story-picture {
   mask-image:
     linear-gradient(to left, transparent 18%, #000 72%),
@@ -327,6 +362,22 @@
     color-mix(in srgb, var(--academy-night) 88%, transparent) 72%,
     var(--academy-night) 100%
   );
+}
+/* The login page's ground: soft rose light from the top corner, lilac at the side, apricot rising
+   from the bottom (auth tokens). On wide screens the apricot sits under the form column. */
+@utility bg-auth {
+  background:
+    radial-gradient(380px 320px at 100% 0%, var(--auth-rose), transparent 70%),
+    radial-gradient(320px 300px at 0% 38%, var(--auth-lilac), transparent 70%),
+    radial-gradient(440px 360px at 10% 102%, var(--auth-apricot), transparent 70%),
+    var(--auth-ground);
+  @media (width >= 64rem) {
+    background:
+      radial-gradient(560px 460px at 94% 0%, var(--auth-rose), transparent 70%),
+      radial-gradient(520px 420px at 100% 78%, var(--auth-lilac), transparent 70%),
+      radial-gradient(640px 480px at 72% 104%, var(--auth-apricot), transparent 70%),
+      var(--auth-ground);
+  }
 }
 /* The quieter luxe: one wine light and a little gold, for a card beside another dark card. */
 @utility bg-luxe-soft {

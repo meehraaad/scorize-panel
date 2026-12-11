@@ -433,6 +433,13 @@ function OfferForm({
   const issueOf = (field: string) =>
     allIssues.find((issue) => issue.field === field && shows(issue.step))?.text;
   const valid = blockers.length === 0;
+  // The customer's details left empty: the seller asks the customer to fill them.
+  const forCustomer = options.variables
+    .filter((row) => row.customer && (offer.variables[row.name] ?? '').trim() === '')
+    .map((row) => row.name);
+  const askCustomer = forCustomer.length > 0 && (
+    <Notice tone="info">{t('offer.variables.askCustomer', { names: f.list(forCustomer) })}</Notice>
+  );
   const names = listed
     ? f.list(
         listed.services.filter((row) => chosenServices.includes(row.key)).map((row) => row.name),
@@ -541,8 +548,8 @@ function OfferForm({
     );
 
   const doc = offerDocument(offer, options, customer, schedule, total, kind);
-  // The agreement goes to the manager; «فقط ارسال پیشنهاد» shows the customer the text first (the
-  // desk) and still needs the manager before it becomes a contract.
+  // «ارسال برای مشتری و مدیر» opens the text on the customer's desk and puts it in the manager's
+  // queue at once; «ارسال فقط برای مدیر» stays hidden from the customer until the manager approves.
   const sendButtons = (
     <>
       <Button
@@ -853,6 +860,7 @@ function OfferForm({
                           />
                         ))}
                       </div>
+                      {askCustomer}
                     </fieldset>
                   )}
                   <ClauseEditor
@@ -891,6 +899,7 @@ function OfferForm({
                     onChange={(event) => set('manager_note', event.target.value)}
                   />
                 </SectionCard>
+                {askCustomer}
                 {!valid ? (
                   <IssueList
                     issues={allIssues}
@@ -1120,8 +1129,16 @@ function BlankField({
 }) {
   const { t } = useTranslation('sales');
   const optional = !requiredOf(row);
-  const label = optional ? t('offer.variables.optional', { name: row.name }) : row.name;
-  const fromRecord = prefilled ? t('offer.variables.prefilled') : undefined;
+  const label = row.customer
+    ? t('offer.variables.customer', { name: row.name })
+    : optional
+      ? t('offer.variables.optional', { name: row.name })
+      : row.name;
+  const fromRecord = prefilled
+    ? t('offer.variables.prefilled')
+    : row.customer && !value
+      ? t('offer.variables.customerHint')
+      : undefined;
   if (kindOf(row) === 'date')
     return (
       <div id={id}>

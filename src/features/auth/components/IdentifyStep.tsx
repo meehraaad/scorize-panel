@@ -1,12 +1,11 @@
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
 import type { Identifier } from '../api';
 import { parseIdentifier } from '../identifier';
 import { StepHeader } from './StepHeader';
-import { StepNote, TermsNote } from './StepParts';
+import { MainButton, StepNote, TermsNote } from './StepParts';
 
 interface Props {
   initial: string;
@@ -55,10 +54,10 @@ export function IdentifyStep({ initial, pending, onSubmit }: Props) {
         }}
         className="text-start"
       />
-      <Button type="submit" size="lg" disabled={pending} aria-busy={pending} className="w-full">
+      <MainButton pending={pending}>
         {t('identify.submit')}
-        <Icon name="chevronEnd" size={18} />
-      </Button>
+        <Icon name="chevronEnd" size={18} className="text-luxe-gold-light dark:text-current" />
+      </MainButton>
       <StepNote icon="lock" tone="good">
         {t('identify.privacy')}
       </StepNote>

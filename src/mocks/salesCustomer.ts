@@ -611,7 +611,12 @@ export const salesCustomerHandlers = [
     const body: OfferData = {
       options: optionsOf(template),
       draft,
-      state: item.lead?.stage === 'draft' ? 'submitted' : draft ? 'saved' : 'none',
+      state:
+        status?.state === 'submitted' || item.lead?.stage === 'draft'
+          ? 'submitted'
+          : draft
+            ? 'saved'
+            : 'none',
       comment: status?.state === 'returned' ? (data.returnComments.get(item.id) ?? '') : '',
       status,
     };
@@ -707,13 +712,15 @@ export const salesCustomerHandlers = [
     const now = new Date().toISOString();
     const was = data.offerStates.get(item.id);
     data.offerStates.set(item.id, {
-      state: action === 'submit' ? 'submitted' : action === 'send' ? 'sent' : 'saved',
+      // Django: «ارسال برای مشتری و مدیر» (send) goes to the manager too; «فقط برای مدیر» (submit)
+      // keeps it from the customer (`sent_at` null) until approved.
+      state: action === 'save' ? 'saved' : 'submitted',
       template: offer.template,
       name: OFFER_TEMPLATES.find((kind) => kind.id === offer.template)?.name ?? '',
       amount,
       updated_at: now,
-      sent_at: action === 'send' ? now : (was?.sent_at ?? null),
-      submitted_at: action === 'submit' ? now : (was?.submitted_at ?? null),
+      sent_at: action === 'send' ? now : action === 'submit' ? null : (was?.sent_at ?? null),
+      submitted_at: action === 'save' ? (was?.submitted_at ?? null) : now,
       reviewed_at: was?.reviewed_at ?? null,
       reviewer: '',
     });
@@ -722,7 +729,7 @@ export const salesCustomerHandlers = [
         { id: item.id, name: item.name },
         { ...offer, clauses, variables },
         amount,
-        action === 'submit' ? 'submitted' : 'sent',
+        'submitted',
         options.clauses,
       );
       item.lead.stage = action === 'submit' ? 'draft' : 'offer';

@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/Button';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { SITE } from '@/lib/site';
@@ -28,7 +29,7 @@ export function SignupProgress({ current }: { current: 1 | 2 }) {
         <span
           key={n}
           aria-hidden="true"
-          className={`h-1 w-6 rounded-sm ${n <= current ? 'bg-primary' : 'bg-line-2'}`}
+          className={`h-1 w-6 rounded-sm ${n <= current ? 'bg-text' : 'bg-line-2'}`}
         />
       ))}
       {t('register.progress', { current: format.number(current), total: format.number(2) })}
@@ -36,7 +37,46 @@ export function SignupProgress({ current }: { current: 1 | 2 }) {
   );
 }
 
-/** Tinted note under a form: privacy promise, "never share this code", … */
+/**
+ * A step's main action: ink, with the large fields' corners. While the server answers, three soft
+ * dots take the label's place (the label stays for screen readers). Submits unless `type` says not.
+ */
+export function MainButton({
+  pending = false,
+  children,
+  ...props
+}: Omit<ComponentProps<typeof Button>, 'variant' | 'size' | 'shape'> & { pending?: boolean }) {
+  return (
+    <Button
+      type="submit"
+      variant="ink"
+      size="lg"
+      shape="soft"
+      disabled={pending}
+      aria-busy={pending}
+      className="w-full"
+      {...props}
+    >
+      {pending ? (
+        <>
+          <span className="sr-only">{children}</span>
+          {[0, 150, 300].map((delay) => (
+            <span
+              key={delay}
+              aria-hidden="true"
+              className="size-1.5 animate-pulse rounded-full bg-current motion-reduce:animate-none"
+              style={{ animationDelay: `${delay}ms` }}
+            />
+          ))}
+        </>
+      ) : (
+        children
+      )}
+    </Button>
+  );
+}
+
+/** A quiet line under a form: the privacy promise, "never share this code", … */
 export function StepNote({
   icon,
   tone,
@@ -46,25 +86,22 @@ export function StepNote({
   tone: 'good' | 'warn';
   children: ReactNode;
 }) {
-  const tile = tone === 'good' ? 'bg-good-tint text-good' : 'text-warn';
   return (
-    <div
-      className={`flex items-start gap-3 rounded-[20px] px-[18px] py-4 ${tone === 'good' ? 'bg-surface shadow-panel' : 'bg-warn-tint'}`}
-    >
-      <span className={`flex size-9 flex-none items-center justify-center rounded-xl ${tile}`}>
-        <Icon name={icon} size={18} />
-      </span>
-      <p className={`m-0 text-sm leading-[1.8] ${tone === 'good' ? 'text-neutral' : 'text-warn'}`}>
-        {children}
-      </p>
-    </div>
+    <p className="m-0 flex items-start gap-2.5 pt-4 text-[13px] leading-[1.8] text-text-2 shadow-[inset_0_1px_0_var(--hair)]">
+      <Icon
+        name={icon}
+        size={16}
+        className={`mt-1 flex-none ${tone === 'good' ? 'text-good' : 'text-warn'}`}
+      />
+      {children}
+    </p>
   );
 }
 
 /** "By continuing you accept Scorize's terms." `i18nKey` holds a <terms> tag around the link text. */
 export function TermsNote({ i18nKey }: { i18nKey: 'identify.terms' | 'register.terms' }) {
   return (
-    <p className="m-0 text-[13px] leading-[1.8] text-text-2">
+    <p className="m-0 text-center text-[13px] leading-[1.8] text-text-2">
       <Trans
         ns="auth"
         i18nKey={i18nKey}
@@ -75,7 +112,7 @@ export function TermsNote({ i18nKey }: { i18nKey: 'identify.terms' | 'register.t
               href={SITE.terms}
               target="_blank"
               rel="noopener"
-              className="text-primary-text hover:underline"
+              className="text-text underline decoration-line-3 underline-offset-4 hover:decoration-current"
             />
           ),
         }}

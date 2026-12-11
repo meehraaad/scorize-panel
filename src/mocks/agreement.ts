@@ -1,12 +1,18 @@
 import { http, HttpResponse } from 'msw';
 import type { Offer, StandardClause } from '@/features/sales/api';
 import { fillText } from '@/lib/contractText';
+import { toLatinDigits } from '@/lib/text';
 import { mergedText, valuesOf } from './contractText';
 import type {
   Agreement,
   AgreementClause,
   AgreementParty,
   AgreementRemark,
+  OfferDetailField,
+  OfferDetails,
+  OfferInstalment,
+  OfferSigning,
+  OfferSigningMethod,
 } from '@/lib/agreement/api';
 import { storage } from './session';
 
@@ -32,7 +38,15 @@ interface Desk {
   customer: string;
   versions: Version[];
   remarks: AgreementRemark[];
+  /** The customer's own details (Django's `details_of`), on the customer's side only. */
+  details?: Omit<OfferDetails, 'missing'>;
+  /** How the customer signs (`api/applicant/v1/signing.py`), without `can_sign` (worked out). */
+  signing?: Omit<OfferSigning, 'can_sign'>;
+  instalments?: OfferInstalment[];
 }
+
+/** The code the fake Django texts (and returns as `test_otp`, as build.scorize.com does). */
+export const SIGN_CODE = '123456';
 
 let desks: Map<number, Desk> | null = null;
 let nextRemark = 700;
@@ -60,7 +74,7 @@ function seedMaryam(): Desk {
     { key: 'services', value: 'خدمات پذیرش' },
     { key: 'countries', value: 'کانادا، آلمان' },
     { key: 'applies', value: '8' },
-    { key: 'amount', value: '۶۶٬۵۰۰٬۰۰۰ تومان' },
+    { key: 'amount', value: '66,500,000 تومان' },
   ];
   return {
     state: 'sent',
@@ -86,8 +100,37 @@ function seedMaryam(): Desk {
       },
     ],
     remarks: [],
+    // Her contract's text names her father and national code: agreeing waits for both.
+    details: {
+      first_name: 'مریم',
+      last_name: 'کاظمی',
+      father_name: '',
+      national_id: '',
+      address: '',
+      language_score: '',
+      language_deadline: null,
+      needed: ['first_name', 'last_name', 'national_id', 'father_name'],
+    },
+    // A paper kind: she may sign in the office, by post, or with a texted code.
+    signing: {
+      options: ['office', 'post', 'otp'],
+      method: null,
+      address: '',
+      signed_at: null,
+      emailed_at: null,
+      phone: '0912•••4567',
+      email: 'maryam@example.com',
+    },
+    instalments: [
+      { id: 0, number: 0, amount: 26_500_000, due_date: null, condition: null },
+      { id: 1, number: 1, amount: 20_000_000, due_date: '2027-02-20', condition: null },
+      { id: 2, number: 2, amount: 20_000_000, due_date: null, condition: 'بعد از پذیرش' },
+    ],
   };
 }
+
+const missingOf = (details: Omit<OfferDetails, 'missing'>): OfferDetailField[] =>
+  details.needed.filter((field) => !details[field]);
 
 /** The version on the table; a desk always has one. */
 function latest(desk: Desk): Version {
@@ -145,8 +188,24 @@ function view(desk: Desk, you: AgreementParty | null, customerOnly: boolean): Ag
     }),
     remarks,
     open_remarks: remarks.filter((r) => r.version === current.number && !r.answered_at).length,
+    ...(customerOnly && desk.details
+      ? { details: { ...desk.details, missing: missingOf(desk.details) } }
+      : {}),
+    ...(customerOnly && desk.signing
+      ? {
+          signing: { ...desk.signing, can_sign: canSign(desk) },
+          instalments: desk.instalments ?? [],
+          currency: 'IRT',
+        }
+      : {}),
   };
 }
+
+/** Django's `can_sign`: chose the code, not signed yet, and agreed (the mock has no approval step). */
+const canSign = (desk: Desk) =>
+  desk.signing?.method === 'otp' &&
+  desk.signing.signed_at === null &&
+  Boolean(latest(desk).agreed.customer);
 
 /** The sales mock calls this when the seller sends or submits an offer. */
 export function recordVersion(
@@ -252,6 +311,25 @@ export const agreementHandlers = [
     if (!desk) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
     return addRemark(desk, 'customer', desk.customer, request);
   }),
+  // Django's `OfferDetailsView`: only the fields sent change; a national code has 10 digits.
+  http.patch(`${APPLICANT}/offer/details/`, async ({ request }) => {
+    const desk = storage.get() === MARYAM ? all().get(MARYAM_DESK) : undefined;
+    if (!desk?.details) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
+    if (latest(desk).agreed.customer) return HttpResponse.json({ code: 'agreed' }, { status: 409 });
+    const body = (await request.json()) as Partial<Record<OfferDetailField, string>>;
+    const code = toLatinDigits(body.national_id ?? '').replace(/\D/g, '');
+    if (body.national_id && code.length !== 10)
+      return HttpResponse.json({ national_id: ['کد ملی ۱۰ رقم است.'] }, { status: 400 });
+    desk.details = {
+      ...desk.details,
+      ...body,
+      ...(body.national_id === undefined ? {} : { national_id: code }),
+      ...(body.language_deadline === undefined
+        ? {}
+        : { language_deadline: body.language_deadline || null }),
+    };
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.post(`${APPLICANT}/offer/agree/`, async ({ request }) => {
     const desk = storage.get() === MARYAM ? all().get(MARYAM_DESK) : undefined;
     if (!desk) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
@@ -265,7 +343,47 @@ export const agreementHandlers = [
       )
     )
       return HttpResponse.json({ code: 'open_remarks' }, { status: 409 });
+    if (desk.details && missingOf(desk.details).length)
+      return HttpResponse.json({ code: 'missing_details' }, { status: 409 });
     current.agreed.customer = new Date().toISOString();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // Django's `api/applicant/v1/signing.py`.
+  http.post(`${APPLICANT}/offer/signing/`, async ({ request }) => {
+    const desk = storage.get() === MARYAM ? all().get(MARYAM_DESK) : undefined;
+    if (!desk?.signing) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
+    if (desk.signing.signed_at) return HttpResponse.json({ code: 'signed' }, { status: 409 });
+    const body = (await request.json()) as { method: OfferSigningMethod; address?: string };
+    if (body.method === 'post' && !body.address?.trim())
+      return HttpResponse.json(
+        { address: ['نشانی را بنویسید تا قرارداد به آن پست شود.'] },
+        { status: 400 },
+      );
+    desk.signing = {
+      ...desk.signing,
+      method: body.method,
+      address: body.method === 'post' ? (body.address ?? '').trim() : '',
+    };
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(`${APPLICANT}/offer/sign/code/`, () => {
+    const desk = storage.get() === MARYAM ? all().get(MARYAM_DESK) : undefined;
+    if (!desk?.signing || !canSign(desk))
+      return HttpResponse.json({ code: 'cannot_sign' }, { status: 409 });
+    return HttpResponse.json(
+      { phone: desk.signing.phone, seconds: 300, resend: 90, test_otp: SIGN_CODE },
+      { status: 201 },
+    );
+  }),
+  http.post(`${APPLICANT}/offer/sign/`, async ({ request }) => {
+    const desk = storage.get() === MARYAM ? all().get(MARYAM_DESK) : undefined;
+    if (!desk?.signing || !canSign(desk))
+      return HttpResponse.json({ code: 'cannot_sign' }, { status: 409 });
+    const body = (await request.json()) as { code: string; email: string };
+    if (body.code !== SIGN_CODE)
+      return HttpResponse.json({ code: ['کد درست نیست.'] }, { status: 400 });
+    const now = new Date().toISOString();
+    desk.signing = { ...desk.signing, signed_at: now, emailed_at: now, email: body.email };
     return new HttpResponse(null, { status: 204 });
   }),
 ];

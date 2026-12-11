@@ -9,8 +9,8 @@ import { contractQuery, type ContractData } from './api';
 import { ClausesCard } from './components/ClausesCard';
 import { ContractAside } from './components/ContractAside';
 import { ContractHero } from './components/ContractHero';
+import { OfferDesk } from './components/desk/OfferDesk';
 import { GuestContract } from './components/guest/GuestContract';
-import { OfferAgreement } from './components/OfferAgreement';
 import { InstallmentsCard } from './components/InstallmentsCard';
 import { ProfileCard } from './components/ProfileCard';
 import { StartHero } from './components/StartHero';
@@ -24,9 +24,11 @@ import { previewContract } from './preview';
  *   documents beside them, then their details
  * - approved and waiting for its prepayment (S46): the approved version to read and agree to (it
  *   stays open until the case starts), the prepayment on the luxe card, then the plan
- * - no contract: the offer a seller sent, to agree to (S62), then what the tab holds after one, the two contracts as tickets (Turkey online, the
- *   full contract at the office), research interests and the questions before one (canvas
- *   "قرارداد و پرداخت: بدون قرارداد"
+ * - an offer on the table (state 2, S62): the desk the seller, the sales manager and the customer
+ *   agree on (canvas «قرارداد روی میز (حالت ۲)», `OfferDesk`)
+ * - no contract and no offer: what the tab holds after one, the two contracts as tickets (Turkey
+ *   online, the full contract at the office) and the questions before one (canvas
+ *   "قرارداد و پرداخت: بدون قرارداد")
  * - ended, or in review without a prepayment: the lock banner over the contract (or a sample)
  */
 export default function ContractPage() {
@@ -56,23 +58,33 @@ export default function ContractPage() {
     </>
   );
 
-  if (lock === 'guest')
-    return (
+  if (lock === 'guest') {
+    const guest = (
       <PageStack spacing="wide">
         {/* The switch above names the tab; the guest view says its line itself. */}
         <div className="sr-only">
           <PageHeader title={t('title')} subtitle={t('guest.subtitle')} />
         </div>
-        {ON_SERVER.offerAgreement && <OfferAgreement />}
         <GuestContract access={access} />
       </PageStack>
     );
+    // State 2: an offer on the table replaces the guest's pitch until the case starts.
+    return ON_SERVER.offerAgreement ? (
+      <OfferDesk
+        pinned
+        fallback={guest}
+        header={<PageHeader title={t('title')} subtitle={t('offer.subtitle')} />}
+      />
+    ) : (
+      guest
+    );
+  }
 
   return (
     <PageStack spacing="wide">
       <PageHeader title={t('title')} subtitle={t('subtitle')} />
       {/* Approved and not started: the version the sales manager approved, to read and agree to. */}
-      {lock === 'pending' && ON_SERVER.offerAgreement && <OfferAgreement />}
+      {lock === 'pending' && ON_SERVER.offerAgreement && <OfferDesk />}
       {starting ? (
         <>
           <StartHero prepayment={prepayment} contract={data} />

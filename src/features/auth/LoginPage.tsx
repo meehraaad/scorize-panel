@@ -106,7 +106,7 @@ export default function LoginPage() {
           <button
             type="button"
             onClick={backToLogin}
-            className={buttonClass('outline', 'w-full', 'lg')}
+            className={buttonClass('outline', 'w-full', 'lg', 'soft')}
           >
             {t('resetSent.back')}
           </button>
@@ -118,7 +118,7 @@ export default function LoginPage() {
           <button
             type="button"
             onClick={backToLogin}
-            className={buttonClass('primary', 'w-full', 'lg')}
+            className={buttonClass('ink', 'w-full', 'lg', 'soft')}
           >
             {t('reset.login')}
           </button>

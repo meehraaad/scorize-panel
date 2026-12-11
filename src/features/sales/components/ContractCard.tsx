@@ -15,7 +15,8 @@ import { agreementQuery } from '../api/agreement';
 import { useSalesFormat } from '../format';
 import { customerPath } from '../paths';
 
-type CardState = OfferStatus['state'] | 'approved';
+/** `shared`: submitted to the manager and sent to the customer at once (`sent_at` set). */
+type CardState = OfferStatus['state'] | 'shared' | 'approved';
 type Step = 'made' | 'customer' | 'manager' | 'returned' | 'resend' | 'sign' | 'case';
 /** What an approved contract still waits for, each on its own (they don't wait for each other). */
 type Left = 'review' | 'scan' | 'pay' | 'case';
@@ -25,6 +26,7 @@ const TONE: Record<CardState, ChipTone> = {
   saved: 'neutral',
   sent: 'info',
   submitted: 'warn',
+  shared: 'warn',
   returned: 'danger',
   approved: 'good',
 };
@@ -34,6 +36,7 @@ const WAY: Record<CardState, { steps: Step[]; current: number }> = {
   saved: { steps: ['made', 'manager', 'sign'], current: 0 },
   sent: { steps: ['made', 'customer', 'manager', 'sign'], current: 1 },
   submitted: { steps: ['made', 'manager', 'sign'], current: 1 },
+  shared: { steps: ['made', 'customer', 'manager', 'sign'], current: 2 },
   returned: { steps: ['made', 'returned', 'resend', 'sign'], current: 1 },
   approved: { steps: ['made', 'manager', 'sign', 'case'], current: 2 },
 };
@@ -81,7 +84,11 @@ export function ContractCard({ customer }: { customer: number }) {
       : [];
   const next = left.find((row) => !row.done);
 
-  const state: CardState = open ? open.state : 'approved';
+  const state: CardState = !open
+    ? 'approved'
+    : open.state === 'submitted' && open.sent_at
+      ? 'shared'
+      : open.state;
   const base = customerPath(customer);
   const edit = `${base}/offer`;
   const preview = `${base}/offer?step=4`;
@@ -97,7 +104,7 @@ export function ContractCard({ customer }: { customer: number }) {
             ['edit', edit],
           ]
         : [
-            [state === 'returned' ? 'fix' : state === 'sent' ? 'edit' : 'continue', edit],
+            [state === 'returned' ? 'fix' : state === 'sent' || state === 'shared' ? 'edit' : 'continue', edit],
             ['preview', preview],
           ];
   const way = WAY[state];
