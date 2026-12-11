@@ -579,7 +579,7 @@ export function GlassLens({ value, orientation, disabled = false }: GlassLensPro
     const onDown = (e: PointerEvent) => {
       byKey = false
       if (e.button !== 0 || finger !== -1 || reduced.matches || !target || !view.visible) return
-      const option = e.target instanceof Element ? e.target.closest('[role="radio"], [role="tab"], [data-glass-option]' /* PANEL: nav links are options too */) : null
+      const option = e.target instanceof Element ? e.target.closest('[role="radio"], [role="tab"]' /* PANEL: nav links aren't pressed as options: a tap navigates, the lens follows the value */) : null
       if (!option) return
       clearTimeout(holdTimer)
       clearTimeout(graceTimer)
