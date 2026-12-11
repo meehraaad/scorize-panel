@@ -210,7 +210,7 @@ describe('contract page', () => {
     expect(within(start).queryByText('تومان')).toBeNull();
   });
 
-  it('an offer on the table: asks, waits for the answer, then agrees (state 2, S62)', async () => {
+  it('an offer on the table: fills her details, asks, waits for the answer, then agrees (state 2, S62)', async () => {
     loginAs(MARYAM);
     const user = userEvent.setup();
     renderApp('/contract');
@@ -219,7 +219,6 @@ describe('contract page', () => {
     expect(within(hero).getAllByText('۲ از ۴ امضا').length).toBeGreaterThan(0);
     expect(within(hero).getByText('۶۶٬۵۰۰٬۰۰۰')).toBeInTheDocument();
     expect(within(hero).getByText('تومان')).toBeInTheDocument();
-    expect(within(hero).getByText(/مدیر فروش هنوز در حال خواندن است/)).toBeInTheDocument();
     // The guest's pitch gives way to the offer.
     expect(screen.queryByRole('heading', { name: /فصل بعدی زندگی‌تان/ })).toBeNull();
 
@@ -229,9 +228,16 @@ describe('contract page', () => {
     const whole = screen.getByRole('region', { name: 'متن کامل قرارداد' });
     expect(within(whole).getByText('۲ ماده')).toBeInTheDocument();
 
+    // Her contract names her father and national code: agreeing waits for them.
+    expect(
+      within(hero).getByText('برای موافقت، اول اطلاعات‌تان را کامل کنید.'),
+    ).toBeInTheDocument();
+    const details = screen.getByRole('region', { name: 'اطلاعات شما' });
+    expect(within(details).getByText('مریم کاظمی')).toBeInTheDocument();
+    expect(within(details).getAllByText('لازم برای موافقت')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'موافقم با نسخه‌ی ۲' })).toBeNull();
+
     // The side card (wide screens) and the bar (phones) hold the same action; jsdom shows both.
-    const [agree] = screen.getAllByRole('button', { name: 'موافقم با نسخه‌ی ۲' });
-    expect(agree).toBeEnabled();
     const [ask] = screen.getAllByRole('button', { name: 'سؤال یا درخواست تغییر' });
     if (!ask) throw new Error('No ask button');
     await user.click(ask);
@@ -245,6 +251,16 @@ describe('contract page', () => {
     for (const button of screen.getAllByRole('button', { name: 'موافقم' }))
       expect(button).toBeDisabled();
 
+    await user.click(within(details).getByRole('button', { name: 'تکمیل اطلاعات' }));
+    const form = await screen.findByRole('dialog', { name: 'اطلاعات شما' });
+    await user.type(within(form).getByLabelText('نام پدر'), 'رضا');
+    await user.type(within(form).getByLabelText('کد ملی'), '0012345678');
+    await user.type(within(form).getByLabelText('آدرس (اختیاری)'), 'تهران');
+    await user.click(within(form).getByRole('button', { name: 'ذخیره' }));
+    expect(await toasts().findByText('اطلاعات شما ذخیره شد.')).toBeInTheDocument();
+    expect(await within(details).findByText('رضا')).toBeInTheDocument();
+    expect(within(details).queryByText('لازم برای موافقت')).toBeNull();
+
     answerCustomerRemarks('بله');
     await queryClient.invalidateQueries();
     const [open] = await screen.findAllByRole('button', { name: 'موافقم با نسخه‌ی ۲' });
@@ -253,6 +269,78 @@ describe('contract page', () => {
     expect(await toasts().findByText('موافقت شما ثبت شد.')).toBeInTheDocument();
     expect(
       await within(hero).findByRole('heading', { name: 'موافقت شما ثبت شد' }),
+    ).toBeInTheDocument();
+    // Agreed: her details stay as they are.
+    expect(within(details).queryByRole('button', { name: 'ویرایش اطلاعات' })).toBeNull();
+  });
+
+  it('an offer on the table: lists the instalments and signs with a texted code', async () => {
+    loginAs(MARYAM);
+    const user = userEvent.setup();
+    renderApp('/contract');
+    const plan = await screen.findByRole('region', { name: 'اقساط' });
+    expect(
+      within(plan).getByText('قرارداد فقط بعد از پرداخت قسط اول (پیش‌پرداخت) فعال می‌شود.'),
+    ).toBeInTheDocument();
+    const rows = within(plan).getAllByRole('listitem');
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent('قسط اول · پیش‌پرداخت');
+    expect(rows[0]).toHaveTextContent('۲۶٬۵۰۰٬۰۰۰ تومان');
+    expect(rows[2]).toHaveTextContent('بعد از پذیرش');
+
+    const signing = screen.getByRole('region', { name: 'امضای قرارداد' });
+    // By post needs the address to post it to.
+    await user.click(within(signing).getByRole('radio', { name: /امضای کاغذی با پست/ }));
+    await user.click(within(signing).getByRole('button', { name: 'ثبت نشانی' }));
+    expect(
+      within(signing).getByText('نشانی را بنویسید تا قرارداد به آن پست شود.'),
+    ).toBeInTheDocument();
+    await user.type(within(signing).getByLabelText('نشانی پستی'), 'تهران، خیابان آزادی');
+    await user.click(within(signing).getByRole('button', { name: 'ثبت نشانی' }));
+    expect(await toasts().findByText('نشانی پستی ثبت شد.')).toBeInTheDocument();
+
+    await user.click(within(signing).getByRole('radio', { name: /امضا با کد پیامکی/ }));
+    expect(await toasts().findByText('امضا با کد پیامکی انتخاب شد.')).toBeInTheDocument();
+    expect(
+      await within(signing).findByText(
+        'بعد از موافقت شما و تأیید نهایی قرارداد، کد امضا را از همین‌جا می‌گیرید.',
+      ),
+    ).toBeInTheDocument();
+
+    // She fills her details and agrees; then the code signs it.
+    await user.click(
+      within(screen.getByRole('region', { name: 'اطلاعات شما' })).getByRole('button', {
+        name: 'تکمیل اطلاعات',
+      }),
+    );
+    const form = await screen.findByRole('dialog', { name: 'اطلاعات شما' });
+    await user.type(within(form).getByLabelText('نام پدر'), 'رضا');
+    await user.type(within(form).getByLabelText('کد ملی'), '0012345678');
+    await user.click(within(form).getByRole('button', { name: 'ذخیره' }));
+    expect(await toasts().findByText('اطلاعات شما ذخیره شد.')).toBeInTheDocument();
+    const [agree] = await screen.findAllByRole('button', { name: 'موافقم با نسخه‌ی ۲' });
+    if (!agree) throw new Error('No agree button');
+    await user.click(agree);
+    expect(await toasts().findByText('موافقت شما ثبت شد.')).toBeInTheDocument();
+
+    await user.click(await within(signing).findByRole('button', { name: 'امضا با کد' }));
+    const dialog = await screen.findByRole('dialog', { name: 'امضای قرارداد با کد' });
+    expect(within(dialog).getByLabelText('ایمیل برای دریافت قرارداد')).toHaveValue(
+      'maryam@example.com',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'فرستادن کد به 0912•••4567' }));
+    const code = await within(dialog).findByLabelText('کد فرستاده‌شده به 0912•••4567');
+    await user.type(code, '111111');
+    await user.click(within(dialog).getByRole('button', { name: 'امضای قرارداد' }));
+    expect(await within(dialog).findByText('کد درست نیست.')).toBeInTheDocument();
+    await user.clear(code);
+    await user.type(code, '123456');
+    await user.click(within(dialog).getByRole('button', { name: 'امضای قرارداد' }));
+    expect(
+      await toasts().findByText('قرارداد امضا شد. نسخه‌اش به ایمیل شما فرستاده می‌شود.'),
+    ).toBeInTheDocument();
+    expect(
+      await within(signing).findByText('نسخه‌ی امضاشده به maryam@example.com فرستاده شد.'),
     ).toBeInTheDocument();
   });
 

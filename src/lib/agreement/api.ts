@@ -47,6 +47,59 @@ export interface AgreementRemark {
   answered_at: string | null;
 }
 
+/** A detail the customer gives about themselves on the desk (lang `api/applicant/v1/agreement.py`). */
+export type OfferDetailField =
+  | 'first_name'
+  | 'last_name'
+  | 'father_name'
+  | 'national_id'
+  | 'address'
+  | 'language_score'
+  | 'language_deadline';
+
+/**
+ * The customer's details on their offer (the customer's side only): their name, father's name,
+ * national code and address fill the contract's blanks about them; the language score and its date
+ * are the offer's. `needed`: what agreeing waits for; `missing`: those still empty.
+ */
+export type OfferDetails = Record<Exclude<OfferDetailField, 'language_deadline'>, string> & {
+  /** ISO date; null when not set. */
+  language_deadline: string | null;
+  needed: OfferDetailField[];
+  missing: OfferDetailField[];
+};
+
+/** How the customer signs (lang `api/applicant/v1/signing.py`): on paper in the office, by post, or with a texted code. */
+export type OfferSigningMethod = 'office' | 'post' | 'otp';
+
+export interface OfferSigning {
+  /** Empty when the kind is signed online: the customer's «موافقم» is the signature. */
+  options: OfferSigningMethod[];
+  method: OfferSigningMethod | null;
+  /** Where the paper goes, by post. */
+  address: string;
+  /** Signed with the code (ISO), else null. */
+  signed_at: string | null;
+  emailed_at: string | null;
+  /** The masked phone the code goes to. */
+  phone: string | null;
+  /** Where the signed contract is emailed (their account's, until they sign). */
+  email: string;
+  /** A code may be asked for now: the offer is approved and they agreed. */
+  can_sign: boolean;
+}
+
+/** One instalment of the offer; the first (`number` 0) is the prepayment. */
+export interface OfferInstalment {
+  id: number;
+  number: number;
+  amount: number;
+  /** ISO date, when it is due on a day. */
+  due_date: string | null;
+  /** When it is due on an event («پذیرش»…); both null: at signing. */
+  condition: string | null;
+}
+
 export interface Agreement {
   /** SalesOffer.State: `sent`, `submitted` (with the manager), `approved`… */
   state: string;
@@ -65,6 +118,18 @@ export interface Agreement {
   remarks: AgreementRemark[];
   /** Remarks on this version still without an answer. */
   open_remarks: number;
+  /**
+   * The blanks about the customer (names) the seller left empty: the customer fills them in their
+   * panel, and the seller asks them to. Absent from an older server.
+   */
+  customer_missing?: string[];
+  /** The customer's side only (servers before it send none). */
+  details?: OfferDetails;
+  /** The customer's side only. */
+  signing?: OfferSigning;
+  instalments?: OfferInstalment[];
+  /** Django's currency code (`IRT`: toman). */
+  currency?: string;
 }
 
 export const agreedBy = (agreement: Agreement, party: AgreementParty) =>

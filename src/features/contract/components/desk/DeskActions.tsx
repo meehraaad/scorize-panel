@@ -28,10 +28,13 @@ export function DeskActions({
   agreement,
   stage,
   wide,
+  onDetails,
 }: {
   agreement: Agreement;
   stage: DeskStage;
   wide: boolean;
+  /** Opens the customer's details (agreeing waits for them). */
+  onDetails: () => void;
 }) {
   const { t } = useTranslation('contract');
   const f = useFormat();
@@ -69,6 +72,24 @@ export function DeskActions({
   }
 
   const locked = stage === 'review';
+  if (stage === 'details')
+    return (
+      <>
+        <div className={`flex gap-2 ${wide ? 'flex-col' : ''}`}>
+          <button type="button" className={`${MAIN} ${wide ? '' : 'flex-1'}`} onClick={onDetails}>
+            <Icon name="user" size={17} />
+            {t('offer.details.fill')}
+          </button>
+          <button type="button" className={SECOND} onClick={() => setAsking(true)}>
+            {wide ? t('offer.ask') : t('offer.askShort')}
+          </button>
+        </div>
+        <span className="text-center text-caption leading-6 text-text-2">
+          {t('offer.detailsNote')}
+        </span>
+        <AskDialog agreement={agreement} open={asking} onClose={() => setAsking(false)} />
+      </>
+    );
   return (
     <>
       <div className={`flex gap-2 ${wide ? 'flex-col' : ''}`}>

@@ -678,7 +678,8 @@
       "turn": "{{n}} parties have agreed. Only yours is left.",
       "turnReading": "The {{who}} is still reading. You can read it and agree too.",
       "mine": "Waiting for the {{who}}.",
-      "done": "We'll call you to set a time to sign at the office."
+      "done": "We'll call you to set a time to sign at the office.",
+      "details": "To agree, first fill in your details."
     },
     "seal": {
       "agreed": "Agreed · {{date}}",
@@ -734,18 +735,107 @@
         "done": "Done"
       },
       "sign": {
-        "name": "Sign at the office",
-        "hint": "Printed copy"
+        "name": "Signing",
+        "hint": "Office, post or text code"
       },
       "pay": {
-        "name": "Prepayment",
-        "hint": "Online or receipt"
+        "name": "First instalment",
+        "hint": "It activates the contract"
       },
       "start": {
         "name": "Case starts",
         "hint": "Supervisor assigned"
       }
     },
-    "subtitle": "Read the offered text, ask if anything is unclear, and agree."
+    "subtitle": "Read the offered text, ask if anything is unclear, and agree.",
+    "details": {
+      "title": "Your details",
+      "text": "These go into your contract's text.",
+      "missingText": "To agree, fill in the details your contract's text needs.",
+      "field": {
+        "name": "Full name",
+        "father_name": "Father's name",
+        "national_id": "National ID",
+        "address": "Address",
+        "language_score": "Language certificate"
+      },
+      "input": {
+        "first_name": "First name",
+        "last_name": "Last name",
+        "father_name": "Father's name",
+        "national_id": "National ID",
+        "address": "Address",
+        "language_score": "Language certificate and score",
+        "language_deadline": "Language certificate date"
+      },
+      "optional": "(optional)",
+      "optionalLabel": "{{name}} (optional)",
+      "needed": "Needed to agree",
+      "empty": "Not given",
+      "until": "by {{date}}",
+      "fill": "Fill in my details",
+      "edit": "Edit my details",
+      "save": "Save",
+      "dialogHint": "These go into the contract's text; the version stays the same.",
+      "required": "Fill this in.",
+      "tenDigits": "A national ID has 10 digits.",
+      "codeCheck": "This national ID's check digit looks wrong; check it once more.",
+      "scoreExample": "e.g. IELTS 6.5",
+      "saved": "Your details are saved."
+    },
+    "detailsNote": "Fill in your details first; then agreeing opens.",
+    "plan": {
+      "title": "Instalments",
+      "activates": "The contract becomes active only after the first instalment (the prepayment) is paid.",
+      "first": "First instalment · prepayment",
+      "nth": "Instalment {{n}}",
+      "atSigning": "At signing",
+      "toman": "{{amount}} toman"
+    },
+    "sign": {
+      "title": "Signing the contract",
+      "text": "Choose how you want to sign. You can change it until you sign.",
+      "method": {
+        "office": "Sign on paper at the office",
+        "post": "Sign on paper by post",
+        "otp": "Sign with a text code"
+      },
+      "hint": {
+        "office": "You sign the printed copy at Scorize's office.",
+        "post": "We post the contract to you; you sign it and send it back.",
+        "otp": "You sign here with a code sent to {{phone}}, and the contract is emailed to you."
+      },
+      "chosen": {
+        "office": "Once the contract is final, we will arrange a time for you to sign at the office.",
+        "post": "Once the contract is final, it is posted to this address."
+      },
+      "saved": {
+        "office": "Signing at the office chosen.",
+        "post": "Postal address saved.",
+        "otp": "Signing with a text code chosen."
+      },
+      "address": "Postal address",
+      "addressNeeded": "Write the address to post the contract to.",
+      "saveAddress": "Save address",
+      "ready": "The contract is final. Get the code and sign; the signed copy comes to your email.",
+      "later": "Once you agree and the contract is final, you get the signing code here.",
+      "start": "Sign with a code",
+      "dialogTitle": "Sign the contract with a code",
+      "dialogHint": "The text code is your signature. The signed contract is sent to this email.",
+      "email": "Email for the contract",
+      "emailNeeded": "Write a valid email.",
+      "send": "Send the code to {{phone}}",
+      "code": "Code sent to {{phone}}",
+      "codeIncomplete": "Enter the whole six-digit code.",
+      "testCode": "The test server sends no SMS. Code: {{code}}",
+      "submit": "Sign the contract",
+      "resend": "Send the code again",
+      "resendIn": "Send again in {{n}} seconds",
+      "tooSoon": "Wait a little, then ask for a code again.",
+      "askAgain": "This code is no longer valid. Ask for a new one.",
+      "done": "Contract signed. A copy is on its way to your email.",
+      "signed": "Signed with a text code · {{when}}",
+      "emailed": "The signed copy was sent to {{email}}."
+    }
   }
 }

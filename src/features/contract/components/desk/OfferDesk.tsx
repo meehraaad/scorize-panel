@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GuestHeading } from '@/components/applicant/guest/GuestHeading';
 import { Chip } from '@/components/ui/Chip';
@@ -11,6 +11,9 @@ import { keyOf, useClauseLabel, useClauseNames } from '@/lib/contractText';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { offerAgreementQuery } from '../../api';
 import { DeskActions } from './DeskActions';
+import { DetailsDialog, DetailsSection } from './Details';
+import { InstalmentsSection } from './Instalments';
+import { SigningSection } from './Signing';
 import { HeroSeals, SideSeals } from './Seals';
 import {
   articlesOf,
@@ -81,14 +84,34 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
         : stage === 'turn' && waiting === 1
           ? t('offer.asideTurn', { n: f.number(agreed) })
           : t('offer.asideReading', { n: f.number(waiting) });
+  const [editing, setEditing] = useState(false);
+  const { details } = agreement;
   const actions = (wide: boolean) => (
-    <DeskActions agreement={agreement} stage={stage} wide={wide} />
+    <DeskActions
+      agreement={agreement}
+      stage={stage}
+      wide={wide}
+      onDetails={() => setEditing(true)}
+    />
   );
 
-  // Sections are numbered in reading order on every screen; "your questions" only when there are some.
+  // Sections are numbered in reading order on every screen; the optional ones only when present.
   const asked = agreement.remarks.length > 0;
-  const number = (n: number) => n.toLocaleString(i18n.language, { minimumIntegerDigits: 2 });
-  const after = asked ? 5 : 4;
+  const plan = agreement.instalments?.length ? agreement.instalments : null;
+  const signing = agreement.signing?.options.length ? agreement.signing : null;
+  const order = [
+    'summary',
+    details && 'details',
+    plan && 'plan',
+    signing && 'signing',
+    'written',
+    asked && 'questions',
+    'whole',
+    'promises',
+    'after',
+  ].filter(Boolean);
+  const number = (section: string) =>
+    (order.indexOf(section) + 1).toLocaleString(i18n.language, { minimumIntegerDigits: 2 });
 
   return (
     <div className={`flex flex-col gap-7 lg:gap-10 ${pinned ? 'max-lg:pb-40' : ''}`}>
@@ -97,10 +120,32 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
 
       <div className="flex flex-wrap items-start gap-7 lg:gap-10">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-8 lg:gap-10">
-          <Summary agreement={agreement} number={number(1)} />
-          <Written agreement={agreement} number={number(2)} />
-          {asked && <Questions agreement={agreement} number={number(3)} />}
-          <WholeContract agreement={agreement} number={number(after - 1)} />
+          <Summary agreement={agreement} number={number('summary')} />
+          {details && (
+            <DetailsSection
+              details={details}
+              number={number('details')}
+              editable={stage !== 'mine' && stage !== 'done'}
+              onEdit={() => setEditing(true)}
+            />
+          )}
+          {plan && (
+            <InstalmentsSection
+              instalments={plan}
+              currency={agreement.currency ?? null}
+              number={number('plan')}
+            />
+          )}
+          {signing && (
+            <SigningSection
+              signing={signing}
+              address={details?.address ?? ''}
+              number={number('signing')}
+            />
+          )}
+          <Written agreement={agreement} number={number('written')} />
+          {asked && <Questions agreement={agreement} number={number('questions')} />}
+          <WholeContract agreement={agreement} number={number('whole')} />
         </div>
 
         <aside
@@ -117,12 +162,15 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
             <SideSeals seals={seals} />
             {actions(true)}
           </div>
-          <Promises version={agreement.version} number={number(after)} />
-          <After stage={stage} number={number(after + 1)} />
+          <Promises version={agreement.version} number={number('promises')} />
+          <After stage={stage} number={number('after')} />
         </aside>
       </div>
 
       {pinned && <div className={BAR}>{actions(false)}</div>}
+      {details && (
+        <DetailsDialog details={details} open={editing} onClose={() => setEditing(false)} />
+      )}
     </div>
   );
 }
@@ -170,9 +218,11 @@ function Hero({
           ? who
             ? t('offer.text.reviewReading', { who })
             : t('offer.text.review')
-          : who
-            ? t('offer.text.turnReading', { who })
-            : t('offer.text.turn', { n: f.number(agreed) });
+          : stage === 'details'
+            ? t('offer.text.details')
+            : who
+              ? t('offer.text.turnReading', { who })
+              : t('offer.text.turn', { n: f.number(agreed) });
 
   return (
     <section

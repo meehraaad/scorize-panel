@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
+import type { OfferDetailField, OfferSigningMethod } from '@/lib/agreement/api';
 import { APPLICANT_KEY } from '@/lib/applicant/approval';
 import { uploadFile, type UploadMessages } from '@/lib/upload';
 import { safeHref } from '@/lib/url';
@@ -169,3 +170,37 @@ export const useAskAboutOffer = () =>
   useOfferChange((body: { version: number; clause: string; text: string }) =>
     api(`${BASE}/offer/remarks/`, { method: 'POST', body }),
   );
+
+/** The customer's details on the offer: only the fields sent change. */
+export const useSaveOfferDetails = () =>
+  useOfferChange((body: Partial<Record<OfferDetailField, string>>) =>
+    api(`${BASE}/offer/details/`, { method: 'PATCH', body }),
+  );
+
+/** How the customer signs: on paper (in the office, or by post to `address`) or with a texted code. */
+export const useChooseSigning = () =>
+  useOfferChange((body: { method: OfferSigningMethod; address?: string }) =>
+    api(`${BASE}/offer/signing/`, { method: 'POST', body }),
+  );
+
+/** Texts the signing code; `test_otp` only on the test server, which sends no SMS. */
+export function useSendSignCode() {
+  return useMutation({
+    mutationFn: () =>
+      api<{ phone: string; seconds: number; resend: number; test_otp?: string }>(
+        `${BASE}/offer/sign/code/`,
+        { method: 'POST' },
+      ),
+  });
+}
+
+/** Signs with the code; the contract goes to `email`. The contract tab reads it again. */
+export function useSignOffer() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { code: string; email: string }) =>
+      api(`${BASE}/offer/sign/`, { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: APPLICANT_KEY }),
+    onSettled: () => client.invalidateQueries({ queryKey: offerAgreementQuery.queryKey }),
+  });
+}
