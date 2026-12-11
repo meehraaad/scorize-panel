@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/lib/i18n';
@@ -6,6 +6,8 @@ import { renderApp } from '@/test/renderApp';
 import '@/test/server';
 import { patchMockActivity } from '@/mocks/activities';
 import { MOCK_GATE_KEY } from '@/mocks/applicant';
+import { activitiesQuery } from '@/lib/applicant/activities';
+import { queryClient } from '@/lib/api/queryClient';
 
 // Django doesn't serve activities yet (src/lib/applicant/onServer.ts): switch them on.
 vi.mock('@/lib/applicant/onServer', async (original) => {
@@ -100,6 +102,38 @@ describe('the to-do box', () => {
     renderApp('/');
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('button', { name: /کارهای شما/ })).not.toBeInTheDocument();
+  });
+
+  it('refreshes at the invoice deadline and follows a server-side extension', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    try {
+      loginAs(SARA);
+      const firstDeadline = new Date(Date.now() + 10_000).toISOString();
+      const extendedDeadline = new Date(Date.now() + 20_000).toISOString();
+      patchMockActivity(SARA, 904, {
+        kind: 'pay',
+        due_at: firstDeadline,
+        payload: { href: '/payments/7' },
+      });
+
+      renderApp('/');
+      expect(await screen.findByRole('button', { name: /کارهای شما: ۴/ })).toBeVisible();
+      patchMockActivity(SARA, 904, { due_at: extendedDeadline });
+
+      await act(() => vi.advanceTimersByTimeAsync(10_001));
+      await waitFor(() =>
+        expect(queryClient.getQueryData(activitiesQuery.queryKey)?.results).toEqual(
+          expect.arrayContaining([expect.objectContaining({ id: 904, due_at: extendedDeadline })]),
+        ),
+      );
+      expect(screen.getByRole('button', { name: /کارهای شما: ۴/ })).toBeVisible();
+
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+      expect(await screen.findByRole('button', { name: /کارهای شما: ۳/ })).toBeVisible();
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
   });
 
   it("links a page of the old site, such as a campaign's form after payment", async () => {
