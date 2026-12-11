@@ -60,7 +60,7 @@ function seedMaryam(): Desk {
     { key: 'services', value: 'خدمات پذیرش' },
     { key: 'countries', value: 'کانادا، آلمان' },
     { key: 'applies', value: '8' },
-    { key: 'amount', value: '۶۶٬۵۰۰٬۰۰۰ تومان' },
+    { key: 'amount', value: '66,500,000 تومان' },
   ];
   return {
     state: 'sent',

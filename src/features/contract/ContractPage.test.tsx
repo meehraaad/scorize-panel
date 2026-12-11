@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { getResponse, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -210,33 +210,55 @@ describe('contract page', () => {
     expect(within(start).queryByText('تومان')).toBeNull();
   });
 
-  it('without a contract: agrees to the offer once the question is answered (S62)', async () => {
+  it('an offer on the table: asks, waits for the answer, then agrees (state 2, S62)', async () => {
     loginAs(MARYAM);
     const user = userEvent.setup();
     renderApp('/contract');
-    const hero = await screen.findByRole('region', { name: 'پیشنهاد قرارداد شما' });
-    expect(within(hero).getByText('نسخه‌ی ۲')).toBeInTheDocument();
-    const clauses = screen.getByRole('region', { name: 'بندهای قرارداد' });
-    // Only the clause written for her is open; the standard ones are under "all clauses".
-    expect(within(clauses).getByText('تغییر کرده')).toBeInTheDocument();
+    const hero = await screen.findByRole('region', { name: 'قرارداد شما روی میز است' });
+    expect(within(hero).getAllByText(/نسخه‌ی ۲/).length).toBeGreaterThan(0);
+    expect(within(hero).getAllByText('۲ از ۴ امضا').length).toBeGreaterThan(0);
+    expect(within(hero).getByText('۶۶٬۵۰۰٬۰۰۰')).toBeInTheDocument();
+    expect(within(hero).getByText('تومان')).toBeInTheDocument();
+    expect(within(hero).getByText(/مدیر فروش هنوز در حال خواندن است/)).toBeInTheDocument();
+    // The guest's pitch gives way to the offer.
+    expect(screen.queryByRole('heading', { name: /فصل بعدی زندگی‌تان/ })).toBeNull();
 
-    await user.click(within(clauses).getByRole('button', { name: 'سؤال یا درخواست تغییر' }));
-    await user.click(within(clauses).getByRole('radio', { name: 'ماده ۱: تعهدات اسکورایز' }));
-    await user.type(within(clauses).getByLabelText('سؤال یا درخواست تغییر'), 'هلند هم می‌شود؟');
-    await user.click(within(clauses).getByRole('button', { name: 'ارسال' }));
+    const mine = screen.getByRole('region', { name: 'آنچه برای شما نوشته شده' });
+    expect(within(mine).getByText('تغییر کرده')).toBeInTheDocument();
+    expect(within(mine).getByText('۲ تغییر نسبت به نسخه‌ی ۱')).toBeInTheDocument();
+    const whole = screen.getByRole('region', { name: 'متن کامل قرارداد' });
+    expect(within(whole).getByText('۲ ماده')).toBeInTheDocument();
+
+    // The side card (wide screens) and the bar (phones) hold the same action; jsdom shows both.
+    const [agree] = screen.getAllByRole('button', { name: 'موافقم با نسخه‌ی ۲' });
+    expect(agree).toBeEnabled();
+    const [ask] = screen.getAllByRole('button', { name: 'سؤال یا درخواست تغییر' });
+    if (!ask) throw new Error('No ask button');
+    await user.click(ask);
+    const dialog = await screen.findByRole('dialog', { name: 'سؤال یا درخواست تغییر' });
+    await user.click(within(dialog).getByRole('radio', { name: 'ماده ۱: تعهدات اسکورایز' }));
+    await user.type(within(dialog).getByLabelText('سؤال یا درخواست تغییر'), 'هلند هم می‌شود؟');
+    await user.click(within(dialog).getByRole('button', { name: 'ارسال' }));
     expect(await toasts().findByText('برای کارشناس فروش رفت.')).toBeInTheDocument();
-    expect(await within(clauses).findByText('منتظر پاسخ')).toBeInTheDocument();
-    expect(within(hero).getByRole('button', { name: 'موافقم' })).toBeDisabled();
+    const questions = await screen.findByRole('region', { name: 'سؤال‌های شما' });
+    expect(within(questions).getByText('منتظر پاسخ')).toBeInTheDocument();
+    for (const button of screen.getAllByRole('button', { name: 'موافقم' }))
+      expect(button).toBeDisabled();
 
     answerCustomerRemarks('بله');
     await queryClient.invalidateQueries();
-    await waitFor(() => expect(within(hero).getByRole('button', { name: 'موافقم' })).toBeEnabled());
-    await user.click(within(hero).getByRole('button', { name: 'موافقم' }));
-    expect(await within(hero).findByText(/موافقت شما ثبت شد/)).toBeInTheDocument();
+    const [open] = await screen.findAllByRole('button', { name: 'موافقم با نسخه‌ی ۲' });
+    if (!open) throw new Error('No agree button');
+    await user.click(open);
+    expect(await toasts().findByText('موافقت شما ثبت شد.')).toBeInTheDocument();
+    expect(
+      await within(hero).findByRole('heading', { name: 'موافقت شما ثبت شد' }),
+    ).toBeInTheDocument();
   });
 
   it('without a contract, explains the available services and how to start', async () => {
     loginAs(MARYAM);
+    server.use(http.get('/api/applicant/v1/offer/', () => HttpResponse.json({ agreement: null })));
     renderApp('/contract');
     await screen.findByRole('heading', { name: /فصل بعدی زندگی‌تان/ });
     const services = screen.getByRole('region', { name: 'آنچه انجام می‌دهیم' });
