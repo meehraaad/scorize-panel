@@ -433,6 +433,13 @@ function OfferForm({
   const issueOf = (field: string) =>
     allIssues.find((issue) => issue.field === field && shows(issue.step))?.text;
   const valid = blockers.length === 0;
+  // The customer's details left empty: the seller asks the customer to fill them.
+  const forCustomer = options.variables
+    .filter((row) => row.customer && (offer.variables[row.name] ?? '').trim() === '')
+    .map((row) => row.name);
+  const askCustomer = forCustomer.length > 0 && (
+    <Notice tone="info">{t('offer.variables.askCustomer', { names: f.list(forCustomer) })}</Notice>
+  );
   const names = listed
     ? f.list(
         listed.services.filter((row) => chosenServices.includes(row.key)).map((row) => row.name),
@@ -853,6 +860,7 @@ function OfferForm({
                           />
                         ))}
                       </div>
+                      {askCustomer}
                     </fieldset>
                   )}
                   <ClauseEditor
@@ -891,6 +899,7 @@ function OfferForm({
                     onChange={(event) => set('manager_note', event.target.value)}
                   />
                 </SectionCard>
+                {askCustomer}
                 {!valid ? (
                   <IssueList
                     issues={allIssues}
