@@ -62,6 +62,7 @@ import {
   Question,
 } from './answers';
 import { Flag, QuizIcon, type QuizIconName } from './art';
+import { answeredOf, loadDraft, writeDraft, type Part } from './finderDraft';
 import { key } from './keys';
 import { BarContext } from './pinned';
 import { FoundRoutes, Rail } from './rail';
@@ -75,17 +76,6 @@ import { FirstResult, Results } from './routes';
 export type QuizHost = 'panel' | 'page' | 'dialog';
 
 type Stage = 'intro' | 'ask' | 'first' | 'results';
-/** One answered question: what it sets for every route, and for each country's own routes. */
-interface Part {
-  id: string;
-  set: Answers;
-  byCountry?: CountryAnswers | undefined;
-  /** Questions this answer made pointless: counted as answered. */
-  skips?: readonly string[] | undefined;
-}
-/** The questions answered, or skipped by an answer; `never`: questions this server can't take. */
-const answeredOf = (parts: readonly Part[], never: readonly string[] = []) =>
-  new Set([...never, ...parts.flatMap((part) => [part.id, ...(part.skips ?? [])])]);
 /** Everything answered, as Django takes it. */
 interface Given {
   answers: Answers;
@@ -129,59 +119,6 @@ const GOALS: readonly Goal[] = ['work', 'study', 'any'];
 const GOAL_ICONS: Record<Goal, QuizIconName> = { work: 'briefcase', study: 'cap', any: 'compass' };
 
 /**
- * The answers so far, kept on this device (the close sheet promises it): a person who leaves comes
- * back to the same question. Forgotten after two weeks, on "start again" and once nothing is left.
- */
-const SAVED_KEY = 'scorize.finder';
-const SAVED_DAYS = 14;
-interface Saved {
-  goal: Goal;
-  parts: Part[];
-  /** The option picked for each options question, shown again after going back. */
-  memory: Record<string, string>;
-  at: number;
-}
-function loadSaved(): Saved | null {
-  try {
-    const raw = localStorage.getItem(SAVED_KEY);
-    if (!raw) return null;
-    const saved = JSON.parse(raw) as Partial<Saved>;
-    if (
-      !saved.goal ||
-      !GOALS.includes(saved.goal) ||
-      !Array.isArray(saved.parts) ||
-      typeof saved.at !== 'number' ||
-      Date.now() - saved.at > SAVED_DAYS * 86_400_000
-    )
-      return null;
-    return { goal: saved.goal, parts: saved.parts, memory: saved.memory ?? {}, at: saved.at };
-  } catch {
-    return null;
-  }
-}
-function save(saved: Omit<Saved, 'at'> | null) {
-  try {
-    if (saved) localStorage.setItem(SAVED_KEY, JSON.stringify({ ...saved, at: Date.now() }));
-    else localStorage.removeItem(SAVED_KEY);
-  } catch {
-    // Private mode or storage off: the quiz works, it just won't remember.
-  }
-}
-
-/** How far the answers kept on this device got: null when none are kept or nothing is left to ask. */
-export function savedProgress(pathways: readonly FinderPathway[], never: readonly string[] = []) {
-  const kept = loadSaved();
-  if (!kept) return null;
-  const answered = answeredOf(kept.parts, never);
-  if (!nextAsk(pathways, kept.goal, answered)) return null;
-  const total = 2 + kept.parts.length + asksLeft(pathways, kept.goal, answered);
-  return {
-    percent: Math.round(((kept.parts.length + 1) / total) * 100),
-    ready: answeredPathways(pathways, kept.goal, answered),
-  };
-}
-
-/**
  * The pathway finder (any account), one calm question per screen, the same wherever it is shown
  * (`host`). The person says what they want, then answers: first the fewest questions that answer
  * one route fully. When that route is ready it opens quietly beside the questions (it never takes
@@ -211,9 +148,10 @@ export function PathwayQuiz({
   const never = useMemo(() => (hasGroups ? [] : [FIELD_OCCUPATION]), [hasGroups]);
   // Answers kept from an earlier visit: carry on at the next question.
   const [saved] = useState(() => {
-    const kept = loadSaved();
+    const kept = loadDraft();
     // A result shown again keeps its answers even when nothing is left to ask (for «what if»).
-    return kept && (shown || nextAsk(options.pathways, kept.goal, answeredOf(kept.parts, never)))
+    return kept &&
+      (!kept.goal || shown || nextAsk(options.pathways, kept.goal, answeredOf(kept.parts, never)))
       ? kept
       : null;
   });
@@ -225,8 +163,8 @@ export function PathwayQuiz({
   const [parts, setParts] = useState<Part[]>(saved?.parts ?? []);
   const [memory, setMemory] = useState<Record<string, string>>(saved?.memory ?? {});
   useEffect(() => {
-    save(goal ? { goal, parts, memory } : null);
-  }, [goal, parts, memory]);
+    if (stage !== 'results') writeDraft(stage === 'intro' ? null : { goal, parts, memory });
+  }, [goal, parts, memory, stage]);
   const [results, setResults] = useState<PathwayResult[]>(shown?.results ?? []);
   // The routes answered so far, in the order they were found (shown newest first as they arrive).
   const [foundIds, setFoundIds] = useState<number[]>([]);

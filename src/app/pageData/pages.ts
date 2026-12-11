@@ -43,6 +43,7 @@ export const PAGES: PageCase[] = [
     '/documents/ps',
     '/documents/ds',
     '/contract',
+    '/contact',
     '/billing',
     '/payments',
     '/payments/501',
@@ -50,6 +51,8 @@ export const PAGES: PageCase[] = [
     '/payments/510',
     '/campaigns/apply-week',
     '/services',
+    // «خریدهای من»: the same page data as the store.
+    '/services?tab=mine',
     '/services/packages/1',
     '/services/events/31',
     // A session's details over the home (old /consultations/41 links land here).
@@ -66,6 +69,8 @@ export const PAGES: PageCase[] = [
   { path: '/documents', user: MARYAM },
   // No contract: the two contracts as tickets, with the research interests.
   { path: '/contract', user: MARYAM },
+  // No contract: the academy's writing shelf (Sara's contract has writing in it).
+  { path: '/services?shelf=writing', user: MARYAM },
   // No contract: the money page lists purchases only.
   { path: '/billing', user: MARYAM },
   // No contract: the free Turkey application.

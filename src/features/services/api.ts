@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { ApiError, api } from '@/lib/api/client';
 import { APPLICANT_KEY } from '@/lib/applicant/approval';
+import { ON_SERVER } from '@/lib/applicant/onServer';
 
 /**
  * "Other services" (canvas V6 section 9): the wallet, the next webinar, the applicant's packages,
@@ -149,3 +150,68 @@ export const eventQuery = (id: number) =>
       orNull(() => api<EventDetail>(`${BASE}/events/${String(id)}/`, { signal })),
     staleTime: 60_000,
   });
+
+// region The academy's store (lang docs/academy.md)
+
+export interface AcademyProduct {
+  id: number;
+  title: string;
+  /** `video`: one film; `course`: lessons. */
+  kind: 'video' | 'course';
+  summary: string | null;
+  /** The cover (absolute URL), or null. */
+  image: string | null;
+  /** Toman now (0: free), with a running discount applied. */
+  price: number;
+  old_price: number | null;
+  discount_ends_at: string | null;
+  /** Its lessons on the site (0 for a SpotPlayer course). */
+  lessons: number;
+  owned: boolean;
+  /** The most bought lately («پرفروش‌ترین»). */
+  bestseller: boolean;
+  /** Its page on the main site. */
+  url: string;
+}
+
+export interface AcademyEvent {
+  id: number;
+  title: string;
+  starts_at: string;
+  online: boolean;
+  location: string | null;
+  /** null: no limit. */
+  seats_left: number | null;
+  price: number;
+  old_price: number | null;
+  discount_ends_at: string | null;
+  registered: boolean;
+}
+
+export const NOTIFY_TOPICS = ['language'] as const;
+export type NotifyTopic = (typeof NOTIFY_TOPICS)[number];
+
+export interface AcademyData {
+  /** Wallet credit, toman. */
+  credit: number;
+  products: AcademyProduct[];
+  events: AcademyEvent[];
+  /** The topics the person asked to hear about («خبرم کن»). */
+  notify: NotifyTopic[];
+}
+
+export const ACADEMY_BASE = '/applicant/v1/academy';
+
+const NO_STORE: AcademyData = { credit: 0, products: [], events: [], notify: [] };
+
+/** The store; an empty one while Django doesn't serve it (`ON_SERVER.academyStore`). */
+export const academyQuery = queryOptions({
+  queryKey: [...APPLICANT_KEY, 'academy'],
+  queryFn: ({ signal }) =>
+    ON_SERVER.academyStore
+      ? api<AcademyData>(`${ACADEMY_BASE}/`, { signal })
+      : Promise.resolve(NO_STORE),
+  staleTime: 60_000,
+});
+
+// endregion

@@ -677,9 +677,7 @@
       "talk": "Review with a consultant"
     },
     "partial": {
-      "title": "So far",
-      "line": "These routes have their result",
-      "ready": "Ready"
+      "title": "Quiz in progress"
     },
     "done": {
       "title": "Your routes",

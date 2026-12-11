@@ -8,7 +8,7 @@ import { useFormat } from '@/lib/i18n/useFormat';
 import { REVIEW_TYPES, type ReviewDocument, type ReviewKind } from '@/lib/applicant/journey';
 import type { TurkeyCase } from '@/lib/applicant/turkey';
 import { toast } from '@/lib/toast';
-import { OFFERED_KINDS, useStartWriting, type OfferedKind, type WritingOffer } from '../../offers';
+import { OFFERED_KINDS, useStartWriting, type OfferedKind, type WritingOffer } from '@/lib/applicant/writingOffers';
 import { ReviewFile } from './ReviewFile';
 import { UPLOAD_KINDS } from './tray';
 import { useReviewUpload } from './useReviewUpload';

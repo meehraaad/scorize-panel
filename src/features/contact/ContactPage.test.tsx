@@ -1,0 +1,29 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it, vi } from 'vitest';
+import i18n from '@/lib/i18n';
+import { SUPPORT_PHONE } from '@/lib/site';
+import { renderApp } from '@/test/renderApp';
+import '@/test/server';
+
+it('opens Call us from the mobile More menu and offers the support number', async () => {
+  await i18n.changeLanguage('fa');
+  localStorage.setItem('scorize.mock.session', '1');
+  const user = userEvent.setup();
+  renderApp('/');
+
+  await user.click(await screen.findByRole('button', { name: 'بیشتر' }));
+  const menu = await screen.findByRole('dialog', { name: 'بیشتر' });
+  await user.click(within(menu).getByRole('link', { name: 'تماس با ما' }));
+
+  expect(await screen.findByRole('heading', { name: 'تماس با ما', level: 1 })).toBeVisible();
+  expect(screen.queryByRole('dialog', { name: 'بیشتر' })).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'تماس بگیرید' })).toHaveAttribute(
+    'href',
+    `tel:${SUPPORT_PHONE}`,
+  );
+
+  const write = vi.spyOn(navigator.clipboard, 'writeText');
+  await user.click(screen.getByRole('button', { name: 'کپی شماره تماس' }));
+  expect(write).toHaveBeenCalledWith(SUPPORT_PHONE);
+});

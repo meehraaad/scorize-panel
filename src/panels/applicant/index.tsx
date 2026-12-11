@@ -14,10 +14,10 @@ import {
   paymentQuery,
 } from '@/features/contract/api';
 import { billingQuery } from '@/features/contract/billing';
-import { eventQuery, packageQuery, servicesQuery } from '@/features/services/api';
+import { academyQuery, eventQuery, packageQuery, servicesQuery } from '@/features/services/api';
 import { turkeyQuery } from '@/lib/applicant/turkey';
 import { documentsQuery } from '@/features/documents/api';
-import { writingOffersQuery } from '@/features/documents/offers';
+import { writingOffersQuery } from '@/lib/applicant/writingOffers';
 import { overviewQuery } from '@/features/home/api';
 import { writingQuery } from '@/features/writing/api';
 import { queryClient } from '@/lib/api/queryClient';
@@ -32,7 +32,7 @@ import { calendarKind } from '@/lib/i18n/useCalendar';
 import { activitiesQuery } from '@/lib/applicant/activities';
 import { gatesQuery } from '@/lib/applicant/gates';
 import { backgroundQuery, reviewDocumentsQuery, startQuery } from '@/lib/applicant/journey';
-import { idParam, lazyPage } from '@/lib/router/lazyPage';
+import { idParam, keepOnSearchChange, lazyPage } from '@/lib/router/lazyPage';
 import { prefetchTickets } from '@/features/tickets/config';
 import type { PanelDefinition } from '../types';
 import { CampaignFormRedirect, CaseRedirect, SessionRedirect } from './SessionRedirect';
@@ -97,6 +97,12 @@ export const applicantPanel: PanelDefinition = {
           } as const,
         ]
       : []),
+    {
+      id: 'contact',
+      to: 'contact',
+      label: 'panels.applicant.nav.contact',
+      icon: 'phone',
+    },
   ],
   routes: [
     {
@@ -281,6 +287,12 @@ export const applicantPanel: PanelDefinition = {
           path: 'documents/:writing',
           element: <ComingSoonPage title="panels.applicant.nav.documents" />,
         },
+        {
+          path: 'contact',
+          ...lazyPage(() => import('@/features/contact/ContactPage'), ['contact'], {
+            skeleton: 'detail',
+          }),
+        },
         // Supervisor and writing tickets. Design: canvas V6 "تیکت‌ها" / "تیکت نگارش" (AppTickets).
         {
           path: 'tickets/*',
@@ -342,9 +354,18 @@ export const applicantPanel: PanelDefinition = {
         {
           path: 'services',
           ...lazyPage(() => import('@/features/services/ServicesPage'), ['services'], {
-            data: () => [servicesQuery],
+            data: () => [
+              servicesQuery,
+              academyQuery,
+              writingOffersQuery,
+              // The consultations shelf (a plain read on the page).
+              ON_SERVER.bookingCalendar &&
+                firstCalendarQuery(weekStart(calendarKind(i18n.language))),
+            ],
             skeleton: 'dashboard',
           }),
+          // The tab and shelf live in the search: switching them reads nothing again.
+          shouldRevalidate: keepOnSearchChange,
         },
         // A bought package, an event. Design: canvas V6 section 13 (reached from services).
         {
@@ -352,7 +373,8 @@ export const applicantPanel: PanelDefinition = {
           ...lazyPage(() => import('@/features/services/PackagePage'), ['services'], {
             data: ({ params }) => {
               const id = idParam(params.id);
-              return [id !== null && packageQuery(id)];
+              // The store's list gives the course its cover.
+              return [id !== null && packageQuery(id), academyQuery];
             },
             skeleton: 'detail',
           }),

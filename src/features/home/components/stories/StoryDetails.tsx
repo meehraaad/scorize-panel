@@ -22,7 +22,7 @@ const DAYS = 7;
 const TIMES = 8;
 
 // On the story's own gradient, under its banner: light words, no card (as the finder's).
-const PANEL = 'flex flex-col gap-4 overflow-hidden pt-2 text-on-primary lg:mx-11 lg:mb-9 lg:gap-5';
+const PANEL = 'flex flex-col gap-(--story-gap) text-on-primary lg:mx-11 lg:mb-(--story-banner-pad)';
 /** A thin outline on the gradient: no fill, no card. */
 const OUTLINE = 'ring-1 ring-on-primary/16 ring-inset';
 /** The small grey label over a story's half. */
@@ -147,7 +147,7 @@ export function ConsultDetails() {
                     setDay(at);
                     setPick(null);
                   }}
-                  className="group/day flex w-full flex-col items-center gap-1.5 py-1 disabled:opacity-30"
+                  className="group/day flex w-full flex-col items-center gap-1.5 py-1 disabled:opacity-30 max-lg:[@media(max-height:740px)]:gap-1 max-lg:[@media(max-height:740px)]:py-0.5"
                 >
                   <span className="text-caption text-on-primary/60">{f.weekdayNarrow(date)}</span>
                   <b
@@ -171,7 +171,7 @@ export function ConsultDetails() {
       )}
 
       {times.length > 0 ? (
-        <ul className="grid grid-cols-4 gap-2 lg:grid-cols-8 [@container(max-height:22rem)]:[&>li:nth-child(n+5)]:hidden">
+        <ul className="grid grid-cols-4 gap-2 lg:grid-cols-8 max-lg:[@media(max-height:740px)]:gap-1">
           {times.map((slot) => {
             const on = slot.at === chosen?.at;
             return (
@@ -291,12 +291,12 @@ export function SelfApplyDetails() {
       <h2 id="story-selfapply" className="sr-only">
         {t('guest.details.selfApply.title')}
       </h2>
-      <div className="flex items-center gap-4 [@container(max-height:18rem)]:hidden">
+      <div className="flex items-center gap-4">
         <Figure value={f.number(MONTHS)} unit={t('guest.details.selfApply.monthsUnit')} />
         <span aria-hidden="true" className="h-7 w-px bg-on-primary/18" />
         <Figure small value={f.number(10)} unit={t('guest.details.selfApply.sessionsUnit')} />
       </div>
-      <div className="relative flex flex-col gap-3.5">
+      <div className="relative flex flex-col gap-(--story-gap)">
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute inset-x-0 top-6 bottom-0 ${grid}`}
@@ -312,12 +312,12 @@ export function SelfApplyDetails() {
             </span>
           ))}
         </div>
-        <ol className="relative flex flex-col gap-3.5">
+        <ol className="relative flex flex-col gap-(--story-gap)">
           {SELF_APPLY.map((step, at) => {
             const first = at === 0;
             const [from, to] = step.months;
             return (
-              <li key={step.key} className="flex flex-col gap-2">
+              <li key={step.key} className="flex flex-col gap-1">
                 <span
                   className={`flex items-center gap-2 text-label ${first ? 'font-bold' : 'font-medium text-on-primary/80'}`}
                 >
@@ -404,7 +404,7 @@ export function TurkeyDetails() {
           </span>
         </div>
       )}
-      <ol className="mt-auto flex border-t border-on-primary/12 pt-5 [@container(max-height:17rem)]:hidden">
+      <ol className="mt-auto flex border-t border-on-primary/12 pt-(--story-gap)">
         {TURKEY.map((step, index) => {
           const state = stateOf(index);
           if (state === 'now') return null;

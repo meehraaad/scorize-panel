@@ -64,12 +64,12 @@ function PhoneBanner({
   return (
     <section
       aria-label={title}
-      className="relative isolate flex min-h-[12.25rem] flex-col justify-between py-5 text-on-primary lg:min-h-[16.25rem] lg:px-11 lg:py-9"
+      className="relative isolate flex min-h-(--story-banner-height) flex-col justify-between gap-(--story-gap) py-(--story-banner-pad) text-on-primary lg:px-11"
     >
       <span aria-hidden="true" className={`${FRAME[frame]} in-data-pictured:hidden`}>
         {art}
       </span>
-      <div className="relative flex max-w-[58%] flex-col gap-2 self-start lg:max-w-[60%]">
+      <div className="relative flex max-w-[58%] flex-col gap-2 self-start lg:max-w-[60%] max-lg:[@media(max-height:740px)]:max-w-[72%]">
         <Eyebrow icon={icon}>{label}</Eyebrow>
         <h2 className="m-0 font-display text-title leading-[1.3] font-extrabold tracking-tight text-balance">
           {title}

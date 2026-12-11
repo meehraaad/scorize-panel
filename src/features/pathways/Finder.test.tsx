@@ -166,23 +166,51 @@ describe('pathway finder', () => {
     expect(whatIfs.at(-1)).not.toHaveProperty('contact');
   });
 
-  it('opens from the banner on the home, and closes back to it', async () => {
+  it('opens from an immigration path and shows that the quiz has started at 0%', async () => {
     loginAs(MARYAM);
     const user = userEvent.setup();
     renderApp('/');
-    // Drawn for phones and for wide screens (one of them hidden by CSS).
-    await screen.findByRole('region', { name: 'کدام کشور، با کدام راه؟' });
-    const [start] = await screen.findAllByRole('button', { name: 'شروع کن' });
-    await user.click(start as HTMLElement);
+    // The story details are rendered for both viewport sizes.
+    const [routes] = await screen.findAllByRole('list', { name: 'راه‌هایی که می‌سنجیم' });
+    if (!routes) throw new Error('Missing immigration paths');
+    await user.click(within(routes).getByRole('button', { name: /کارت فرصت/ }));
     const quiz = await screen.findByRole('dialog', { name: 'مسیریاب مهاجرت' });
     expect(
       await within(quiz).findByRole('heading', { name: 'برای چه می‌خواهی بروی؟' }),
     ).toBeInTheDocument();
-    // Phones: close asks first (carry on, start again or leave).
+
     await user.click(within(quiz).getByRole('button', { name: 'بستن' }));
     await user.click(await screen.findByRole('button', { name: 'بیرون برو' }));
     expect(screen.queryByRole('dialog', { name: 'مسیریاب مهاجرت' })).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'کدام کشور، با کدام راه؟' })).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'راه‌هایی که می‌سنجیم' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'آزمون در حال انجام است' })).toBeInTheDocument();
+    const [progress] = screen.getAllByRole('progressbar');
+    expect(progress).toHaveAttribute('aria-valuenow', '0');
+  });
+
+  it('replaces the paths with saved progress and resumes the next question', async () => {
+    localStorage.setItem(
+      'scorize.finder',
+      JSON.stringify({
+        goal: 'work',
+        parts: [{ id: 'education', set: { education: 'bachelor' } }],
+        at: Date.now(),
+      }),
+    );
+    loginAs(MARYAM);
+    const user = userEvent.setup();
+    renderApp('/');
+    const [resume] = await screen.findAllByRole('button', { name: 'ادامه بده' });
+    expect(screen.queryByRole('list', { name: 'راه‌هایی که می‌سنجیم' })).not.toBeInTheDocument();
+    const [progress] = screen.getAllByRole('progressbar');
+    expect(Number(progress?.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
+    const [countries] = screen.getAllByRole('list', { name: 'در حال بررسی برای تو' });
+    expect(countries).toHaveTextContent('آلمان · ۱ سؤال مانده');
+    if (!resume) throw new Error('Missing quiz resume action');
+    await user.click(resume);
+    expect(
+      await screen.findByRole('heading', { name: 'انگلیسی‌ات چطور است؟' }),
+    ).toBeInTheDocument();
   });
 
   it('opens alone, without the panel menus', async () => {

@@ -29,20 +29,27 @@ describe('package and event pages', () => {
     renderApp('/services/packages/1');
     await screen.findByRole('heading', { name: 'آمادگی تافل ۱۲۰', level: 1 });
 
-    // Where the user left off.
-    expect(screen.getByRole('link', { name: 'پخش Speaking Task 2' })).toBeInTheDocument();
-    const lessons = screen.getByRole('complementary', { name: 'محتوای بسته' });
+    // Where the user left off: lesson 7, marked in the list.
+    expect(screen.getByRole('link', { name: /ادامه از جلسه‌ی ۷/ })).toBeInTheDocument();
+    const lessons = screen.getByRole('region', { name: 'محتوای دوره' });
     expect(within(lessons).getAllByRole('listitem')).toHaveLength(10);
-    await user.click(within(lessons).getByRole('button', { name: /Reading: Inference/ }));
-    expect(screen.getByText(/جلسه‌ی ۳ · .Reading: Inference/)).toBeInTheDocument();
+    expect(within(lessons).getByRole('listitem', { current: 'step' })).toHaveTextContent(
+      'Speaking Task 2',
+    );
+    expect(
+      within(lessons).getByRole('link', { name: 'پخش Reading: Inference' }),
+    ).toBeInTheDocument();
 
-    const review = screen.getByRole('region', { name: 'نظر شما درباره‌ی این بسته' });
+    const review = screen.getByRole('region', { name: 'نظر شما درباره‌ی این دوره' });
     expect(within(review).getByText('با ثبت نظر، ۵۰٬۰۰۰ تومان اعتبار بگیرید')).toBeInTheDocument();
     await user.click(within(review).getByRole('button', { name: 'ثبت نظر' }));
-    expect(within(review).getByLabelText('متن نظر')).toHaveAccessibleDescription(
-      'چند کلمه بنویسید.',
+    expect(
+      within(review).getByLabelText('این دوره چقدر به شما کمک کرد؟'),
+    ).toHaveAccessibleDescription('چند کلمه بنویسید.');
+    await user.type(
+      within(review).getByLabelText('این دوره چقدر به شما کمک کرد؟'),
+      'خیلی کمک کرد.',
     );
-    await user.type(within(review).getByLabelText('متن نظر'), 'خیلی کمک کرد.');
     await user.click(within(review).getByRole('button', { name: 'ثبت نظر' }));
     // Saved: the review shows in place of the form.
     expect(await within(review).findByText('خیلی کمک کرد.', { selector: 'p' })).toBeInTheDocument();
@@ -57,25 +64,6 @@ describe('package and event pages', () => {
     expect(screen.getByRole('button', { name: 'دانلود فیلم · بعد از برگزاری' })).toBeDisabled();
     expect(screen.getByRole('complementary', { name: 'فاکتور ثبت‌نام' })).toHaveTextContent(
       '۲۹۰٬۰۰۰ تومان',
-    );
-  });
-
-  it('offers the recording of a past event, and is linked from services', async () => {
-    loginAs(SARA);
-    renderApp('/services');
-    const events = await screen.findByRole('region', { name: 'رویدادهای من' });
-    expect(within(events).getByRole('link', { name: 'نوشتن SOP بدون اشتباه' })).toHaveAttribute(
-      'href',
-      '/services/events/32',
-    );
-    expect(within(events).getByRole('link', { name: 'جزئیات' })).toHaveAttribute(
-      'href',
-      '/services/events/33',
-    );
-    const packages = screen.getByRole('region', { name: 'بسته‌های من' });
-    expect(within(packages).getByRole('link', { name: /آمادگی تافل ۱۲۰/ })).toHaveAttribute(
-      'href',
-      '/services/packages/1',
     );
   });
 

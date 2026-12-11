@@ -126,6 +126,26 @@
 
   /* The home's start paths and consultation card: colours of their pictures (src/assets/journey). */
   --path-sand: #fdf3ea; /* Turkey's steps strip */
+  /* The academy (canvas «آکادمی v2»): its night top, plum cards, sand and cream tiles, bronze
+     labels, and the coming-soon band's paper and rim. Night and plum stay dark in both themes. */
+  --academy-night: #16030f;
+  --academy-plum-top: #2a061d;
+  --academy-plum-mid: #4f0b39;
+  --academy-plum-end: #7d1458;
+  --academy-plum-fill: #6e1050;
+  --academy-glow-wine: rgb(149 23 104 / 0.55);
+  --academy-glow-gold: rgb(201 164 106 / 0.18);
+  --academy-night-gradient:
+    radial-gradient(80% 50% at 85% 0%, var(--academy-glow-wine), transparent 70%),
+    radial-gradient(60% 40% at 0% 60%, var(--academy-glow-gold), transparent 70%),
+    linear-gradient(var(--academy-night), var(--academy-night));
+  --academy-wine: #6e1050;
+  --academy-bronze: #7a5a20;
+  --academy-sand: #f3e6d0;
+  --academy-cream: #f7efe6;
+  --academy-paper: #fffdf9;
+  --academy-rim: #d9c19a;
+  --academy-live: #d64575;
   --path-sun: #c2560c;
   --path-sea: #2e6a8a;
   --path-shadow: 0 16px 40px rgb(91 30 68 / 0.1);
@@ -144,32 +164,22 @@
     0 28px 48px -20px rgb(27 16 32 / 0.42);
 
   /* The home's stories on phones (HomeSlider): a backdrop from the very top of the screen behind
-     each story, in its banner's colour: a deep base, a soft light from the top end corner and a
-     warm metal glint low on the start side. `-top` is the status bar's colour (theme-color); `-end` the colour
-     at its foot, which the page takes under Safari's bottom bar. */
-  --story-finder-top: #3d0a2b;
-  --story-finder-end: #951768;
-  --story-finder:
-    radial-gradient(70% 45% at 84% 14%, rgb(255 182 214 / 0.26), transparent 62%),
-    radial-gradient(70% 55% at 6% 78%, rgb(222 178 102 / 0.3), transparent 70%),
-    radial-gradient(120% 80% at 50% 120%, rgb(149 23 104 / 0.9), transparent 70%),
-    linear-gradient(180deg, #3d0a2b 0%, #6e1050 46%, #951768 100%);
+     each story, in its banner's colour. `-top` colors the browser chrome and top safe area. */
+  --on-finder: #f7f1ee;
+  --story-finder-top: var(--academy-night);
   --story-consult-top: #0b1c38;
-  --story-consult-end: #1f4e8c;
   --story-consult:
     radial-gradient(70% 45% at 84% 14%, rgb(178 208 255 / 0.26), transparent 62%),
     radial-gradient(70% 55% at 6% 78%, rgb(200 196 255 / 0.26), transparent 70%),
     radial-gradient(120% 80% at 50% 120%, rgb(31 78 140 / 0.9), transparent 70%),
     linear-gradient(180deg, #0b1c38 0%, #173a6b 46%, #1f4e8c 100%);
   --story-turkey-top: #3e0a0e;
-  --story-turkey-end: #b42318;
   --story-turkey:
     radial-gradient(70% 45% at 84% 14%, rgb(255 196 170 / 0.26), transparent 62%),
     radial-gradient(70% 55% at 6% 78%, rgb(232 184 96 / 0.32), transparent 70%),
     radial-gradient(120% 80% at 50% 120%, rgb(180 35 24 / 0.9), transparent 70%),
     linear-gradient(180deg, #3e0a0e 0%, #7a1614 46%, #b42318 100%);
   --story-selfapply-top: #04261e;
-  --story-selfapply-end: #10684f;
   --story-selfapply:
     radial-gradient(70% 45% at 84% 14%, rgb(178 236 214 / 0.22), transparent 62%),
     radial-gradient(70% 55% at 6% 78%, rgb(222 178 102 / 0.32), transparent 70%),
@@ -337,6 +347,24 @@
     0 32px 90px rgb(149 23 104 / 0.22);
 
   --path-sand: rgb(246 160 77 / 0.1);
+  --academy-night: #16030f;
+  --academy-plum-top: #2a061d;
+  --academy-plum-mid: #4f0b39;
+  --academy-plum-end: #7d1458;
+  --academy-plum-fill: #6e1050;
+  --academy-glow-wine: rgb(149 23 104 / 0.55);
+  --academy-glow-gold: rgb(201 164 106 / 0.18);
+  --academy-night-gradient:
+    radial-gradient(80% 50% at 85% 0%, var(--academy-glow-wine), transparent 70%),
+    radial-gradient(60% 40% at 0% 60%, var(--academy-glow-gold), transparent 70%),
+    linear-gradient(var(--academy-night), var(--academy-night));
+  --academy-wine: #f0a8d4;
+  --academy-bronze: #e2bd78;
+  --academy-sand: #2e2416;
+  --academy-cream: #26201a;
+  --academy-paper: #1d1a16;
+  --academy-rim: #5c4a2c;
+  --academy-live: #ff7aa2;
   --path-sun: #f6b06b;
   --path-sea: #8fc3dc;
   --banner-shadow:
@@ -346,29 +374,21 @@
   --banner-shadow-ink: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 14px 28px -8px rgb(0 0 0 / 0.55);
 
   /* The home's stories: the same, a shade deeper so they sit in the dark canvas. */
-  --story-finder-top: #2a061d;
-  --story-finder-end: #8e1664;
-  --story-finder:
-    radial-gradient(70% 45% at 84% 14%, rgb(255 160 204 / 0.18), transparent 62%),
-    radial-gradient(70% 55% at 6% 78%, rgb(222 178 102 / 0.2), transparent 70%),
-    radial-gradient(120% 80% at 50% 120%, rgb(149 23 104 / 0.75), transparent 70%),
-    linear-gradient(180deg, #2a061d 0%, #520c3c 46%, #7a1356 100%);
+  --on-finder: #f7f1ee;
+  --story-finder-top: var(--academy-night);
   --story-consult-top: #08142a;
-  --story-consult-end: #1e4b87;
   --story-consult:
     radial-gradient(70% 45% at 84% 14%, rgb(158 194 247 / 0.18), transparent 62%),
     radial-gradient(70% 55% at 6% 78%, rgb(200 196 255 / 0.18), transparent 70%),
     radial-gradient(120% 80% at 50% 120%, rgb(31 78 140 / 0.75), transparent 70%),
     linear-gradient(180deg, #08142a 0%, #112c54 46%, #1a4277 100%);
   --story-turkey-top: #2b0709;
-  --story-turkey-end: #aa2117;
   --story-turkey:
     radial-gradient(70% 45% at 84% 14%, rgb(255 176 150 / 0.18), transparent 62%),
     radial-gradient(70% 55% at 6% 78%, rgb(232 184 96 / 0.22), transparent 70%),
     radial-gradient(120% 80% at 50% 120%, rgb(180 35 24 / 0.75), transparent 70%),
     linear-gradient(180deg, #2b0709 0%, #5c1110 46%, #8e1c14 100%);
   --story-selfapply-top: #031a15;
-  --story-selfapply-end: #0f624c;
   --story-selfapply:
     radial-gradient(70% 45% at 84% 14%, rgb(178 236 214 / 0.16), transparent 62%),
     radial-gradient(70% 55% at 6% 78%, rgb(222 178 102 / 0.22), transparent 70%),

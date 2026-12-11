@@ -5,7 +5,7 @@ import type { ApplicantAccess } from '@/lib/applicant/access';
 import { reviewDocumentsQuery } from '@/lib/applicant/journey';
 import { ON_SERVER } from '@/lib/applicant/onServer';
 import { turkeyQuery } from '@/lib/applicant/turkey';
-import { writingOffersQuery } from '../../offers';
+import { writingOffersQuery } from '@/lib/applicant/writingOffers';
 import { CallLine } from './CallLine';
 import { GuestDocuments } from './GuestDocuments';
 import { DocumentList } from './DocumentList';

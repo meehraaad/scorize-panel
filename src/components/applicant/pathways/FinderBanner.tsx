@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProgressRing } from '@/components/ui/Progress';
 import { buttonClass } from '@/components/ui/buttonStyles';
+import type { countryProgress } from './plan';
 import { Flag, QuizIcon, type QuizIconName } from '@/components/applicant/pathways/art';
 import type { FinderPathway, PathwayLastCheck } from '@/lib/applicant/pathways';
 import { useFormat } from '@/lib/i18n/useFormat';
@@ -9,7 +10,12 @@ import { useFormat } from '@/lib/i18n/useFormat';
 /** What the banner says: not started, answers kept on this device, or the last finished result. */
 export type FinderBannerState =
   | { kind: 'start'; countries: FinderPathway['country'][] }
-  | { kind: 'partial'; percent: number; ready: FinderPathway | undefined }
+  | {
+      kind: 'partial';
+      percent: number;
+      ready: FinderPathway | undefined;
+      countries: ReturnType<typeof countryProgress>;
+    }
   | { kind: 'done'; check: PathwayLastCheck };
 
 /**
@@ -34,12 +40,11 @@ export function FinderBanner({
   if (state.kind === 'start')
     return (
       <Banner
-        tone="primary"
         bare={bare}
         eyebrow={<Eyebrow icon="compass">{t('banner.label')}</Eyebrow>}
         title={t('banner.start.title')}
         line={
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-label text-on-primary/80">
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-label text-on-finder/80">
             <span className="flex items-center gap-1.5">
               <QuizIcon name="clock" size={15} />
               {t('banner.start.time')}
@@ -74,48 +79,48 @@ export function FinderBanner({
     const route = state.ready ? `${state.ready.country.name} · ${state.ready.name}` : null;
     return (
       <Banner
-        tone="tint"
         bare={bare}
         eyebrow={<Eyebrow icon="compass">{t('banner.label')}</Eyebrow>}
-        title={t('banner.partial.title')}
+        title={bare ? t('story.partial.title') : t('banner.partial.title')}
         line={
-          <span className={`text-small ${bare ? 'text-on-primary/80' : 'text-text-2'}`}>
-            {route ? t('banner.partial.ready', { route }) : t('banner.partial.more')}
+          <span className="text-small text-on-finder/80">
+            {!bare && route ? t('banner.partial.ready', { route }) : t('banner.partial.more')}
           </span>
         }
         art={
           <span className="relative block size-28 lg:size-40">
             <ProgressRing
+              tone="onHero"
               value={state.percent}
               size={160}
               label={t('banner.partial.progress', { percent: f.number(state.percent) })}
             />
             <span
               aria-hidden="true"
-              className={`absolute inset-0 flex items-center justify-center text-title font-extrabold tracking-tight ${bare ? 'text-on-primary' : 'text-text'}`}
+              className="absolute inset-0 flex items-center justify-center text-title font-extrabold tracking-tight"
             >
               {t('banner.partial.percent', { n: f.number(state.percent) })}
             </span>
             {state.ready && (
-              <span
-                className={`absolute start-0 -top-1 block size-9 overflow-hidden rounded-full ring-4 lg:size-11 ${bare ? 'ring-on-primary/20' : 'ring-tint'}`}
-              >
+              <span className="absolute start-0 -top-1 block size-9 overflow-hidden rounded-full ring-4 ring-on-finder/20 lg:size-11">
                 <Flag code={state.ready.country.code} name={state.ready.country.name} />
               </span>
             )}
           </span>
         }
         action={
-          <button
-            type="button"
-            onClick={() => {
-              onOpen('begin');
-            }}
-            className={buttonClass(bare ? 'cta' : 'primary', BUTTON)}
-          >
-            {t('banner.partial.action')}
-            <QuizIcon name="forward" size={18} />
-          </button>
+          bare ? null : (
+            <button
+              type="button"
+              onClick={() => {
+                onOpen('begin');
+              }}
+              className={buttonClass('cta', BUTTON)}
+            >
+              {t('banner.partial.action')}
+              <QuizIcon name="forward" size={18} />
+            </button>
+          )
         }
       />
     );
@@ -127,7 +132,6 @@ export function FinderBanner({
   const route = best ? `${best.pathway.country.name} · ${best.pathway.name}` : '';
   return (
     <Banner
-      tone="ink"
       bare={bare}
       eyebrow={
         <Eyebrow icon="seal" className="text-live">
@@ -140,14 +144,14 @@ export function FinderBanner({
           : t('banner.done.none')
       }
       line={
-        <span className="flex flex-col gap-0.5 text-small text-on-hero-2">
+        <span className="flex flex-col gap-0.5 text-small text-on-finder/80">
           {best && (
             <span className="flex items-center gap-2">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-live" />
               {fits.length ? t('banner.done.best', { route }) : t('banner.done.close', { route })}
             </span>
           )}
-          <span className="text-caption text-on-hero-3">
+          <span className="text-caption text-on-finder/65">
             {t('banner.done.on', { date: f.dateShort(state.check.created_at) })}
           </span>
         </span>
@@ -192,14 +196,7 @@ export function FinderBanner({
 const BUTTON =
   'h-10 gap-1.5 ps-5 pe-4 shadow-[0_1px_2px_rgb(0_0_0/0.12),0_6px_14px_-4px_rgb(0_0_0/0.22)] after:absolute after:inset-0 after:rounded-[inherit] after:content-[""] lg:h-12 lg:px-6';
 
-const TONES = {
-  primary: 'bg-primary text-on-primary shadow-banner',
-  tint: 'bg-tint text-text shadow-banner-soft',
-  ink: 'bg-hero text-on-hero shadow-banner-ink',
-} as const;
-
 function Banner({
-  tone,
   bare,
   eyebrow,
   title,
@@ -207,7 +204,6 @@ function Banner({
   art,
   action,
 }: {
-  tone: keyof typeof TONES;
   bare: boolean;
   eyebrow: ReactNode;
   title: string;
@@ -218,7 +214,7 @@ function Banner({
   return (
     <section
       aria-label={title}
-      className={`relative isolate flex min-h-[12.25rem] overflow-hidden rounded-[1.625rem] p-5 lg:min-h-[16.25rem] lg:rounded-[2rem] lg:px-11 lg:py-9 ${bare ? 'text-on-primary max-lg:px-0' : TONES[tone]}`}
+      className={`relative isolate flex overflow-hidden rounded-[1.625rem] text-on-finder lg:rounded-[2rem] lg:px-11 ${bare ? 'min-h-(--story-banner-height) py-(--story-banner-pad)' : 'min-h-[12.25rem] bg-academy-night p-5 shadow-banner-ink lg:min-h-[16.25rem] lg:py-9'}`}
     >
       <div className="relative z-[1] flex max-w-[62%] flex-1 flex-col justify-between gap-4 lg:max-w-[34rem]">
         <div className="flex flex-col gap-1.5 lg:gap-2.5">
@@ -270,7 +266,7 @@ function FlagCluster({ countries }: { countries: FinderPathway['country'][] }) {
       {countries.slice(0, 3).map((country, index) => (
         <span
           key={country.id}
-          className={`absolute block overflow-hidden rounded-full ring-[5px] ring-primary ${spots[index] ?? ''}`}
+          className={`absolute block overflow-hidden rounded-full ring-[5px] ring-academy-night ${spots[index] ?? ''}`}
         >
           <Flag code={country.code} name={country.name} />
         </span>
@@ -285,7 +281,7 @@ function FlagRow({ countries }: { countries: FinderPathway['country'][] }) {
       {countries.map((country, index) => (
         <span
           key={`${String(country.id)}-${String(index)}`}
-          className="-ms-2 block size-7 overflow-hidden rounded-full ring-2 ring-hero first:ms-0 lg:size-8"
+          className="-ms-2 block size-7 overflow-hidden rounded-full ring-2 ring-academy-night first:ms-0 lg:size-8"
         >
           <Flag code={country.code} name={country.name} />
         </span>

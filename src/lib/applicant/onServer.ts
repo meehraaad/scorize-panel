@@ -9,6 +9,7 @@ export type ServerFeature =
   | 'turkey'
   | 'professorEmails'
   | 'webinarRegistration'
+  | 'academyStore'
   | 'gpaSave'
   | 'consultationInfo'
   | 'packages'
@@ -206,6 +207,13 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
   professorEmails: true,
   /** H37 `POST services/webinars/<id>/register/`. */
   webinarRegistration: true,
+  /**
+   * The academy's store: `GET /applicant/v1/academy/` (products, coming events, «خبرم کن»),
+   * `academy/products/<id>/buy/` and `academy/notify/<topic>/` (lang PR 502, docs/academy.md;
+   * needs `makemigrations product` + `migrate`). Off: the store shows consultations, writing and
+   * the GPA calculator only.
+   */
+  academyStore: true,
   /** H38 `PUT services/gpa/`. */
   gpaSave: true,
   /** H41 `PUT consultations/<id>/info/`. */

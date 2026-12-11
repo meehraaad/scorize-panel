@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import type { WritingOffer, WritingOffers } from '@/features/documents/offers';
+import type { WritingOffer, WritingOffers } from '@/lib/applicant/writingOffers';
 import type { WritingForm } from '@/features/writing/api';
 import { cvForm } from '@/features/writing/cvForm';
 import { missingInForm, type Answers, type FormSpec } from '@/features/writing/formSpec';

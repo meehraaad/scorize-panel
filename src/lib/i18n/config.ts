@@ -31,6 +31,7 @@ export const NAMESPACES = [
   'consultations',
   'booking',
   'account',
+  'contact',
   'gates',
   'sales',
   'tasks',

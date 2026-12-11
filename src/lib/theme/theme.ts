@@ -32,12 +32,19 @@ export function resolveTheme(mode: ThemeMode): ResolvedTheme {
 // Browser chrome / installed-PWA title bar colour; matches --canvas in tokens.css.
 const THEME_COLOR: Record<ResolvedTheme, string> = { light: '#F6F4F7', dark: '#111113' };
 
-export function applyTheme(theme: ResolvedTheme) {
-  document.documentElement.dataset.theme = theme;
+export function syncBrowserThemeColor() {
+  const root = document.documentElement;
+  const theme = root.dataset.theme === 'dark' ? 'dark' : 'light';
+  const color = root.style.getPropertyValue('--story-chrome') || THEME_COLOR[theme];
   document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-    meta.setAttribute('content', THEME_COLOR[theme]);
+    meta.setAttribute('content', color);
     meta.removeAttribute('media');
   });
+}
+
+export function applyTheme(theme: ResolvedTheme) {
+  document.documentElement.dataset.theme = theme;
+  syncBrowserThemeColor();
 }
 
 export function subscribeToSystemTheme(onChange: () => void) {

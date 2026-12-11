@@ -9,6 +9,7 @@ import type common from '@/locales/fa/common.json';
 import type booking from '@/locales/fa/booking.json';
 import type consultations from '@/locales/fa/consultations.json';
 import type billing from '@/locales/fa/billing.json';
+import type contact from '@/locales/fa/contact.json';
 import type contract from '@/locales/fa/contract.json';
 import type documents from '@/locales/fa/documents.json';
 import type journey from '@/locales/fa/journey.json';
@@ -58,6 +59,7 @@ declare module 'i18next' {
       writing: typeof writing;
       tickets: typeof tickets;
       billing: typeof billing;
+      contact: typeof contact;
       contract: typeof contract;
       turkey: typeof turkey;
       journey: typeof journey;

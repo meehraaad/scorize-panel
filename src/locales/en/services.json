@@ -1,80 +1,252 @@
 {
   "title": "Academy",
-  "subtitle": "Watch your videos and learning packages here; webinars, consultations and the GPA calculator are here too.",
   "amount": "{{amount}} toman",
   "credit": "Wallet credit",
-  "pager": "{{from}}–{{to}} of {{total}}",
-  "sections": "Sections of this page",
-  "tile": {
-    "packages": {
-      "title": "My packages",
-      "none": "No packages yet",
-      "count": "{{n}} packages"
+  "tabs": "Academy sections",
+  "tab": {
+    "store": "Store",
+    "mine": "My purchases"
+  },
+  "store": {
+    "shelves": "Show section",
+    "shelf": {
+      "all": "All",
+      "consult": "Consultation",
+      "self": "Self Apply",
+      "writing": "Writing",
+      "courses": "Courses",
+      "events": "Events",
+      "language": "Language & tests"
+    },
+    "soon": "Soon",
+    "bento": "Main offers",
+    "free": "Free",
+    "from": "from {{amount}}",
+    "toman": "toman",
+    "or": " or ",
+    "owned": "Owned",
+    "bestseller": "Bestseller",
+    "open": "Open",
+    "watch": "Watch",
+    "watchNamed": "Watch {{title}}",
+    "view": "View",
+    "viewNamed": "View {{title}}",
+    "buyError": "Couldn't buy it. Try again.",
+    "bought": "“{{title}}” was added to your purchases.",
+    "all": "All ›",
+    "allOf": "All of {{title}}",
+    "more": "›",
+    "stories": "Academy picks",
+    "slide": "slide",
+    "brand": "Scorize Academy",
+    "brandMark": "S",
+    "prev": "Previous slide",
+    "next": "Next slide",
+    "self": {
+      "badge": "New service",
+      "title": "Apply yourself, with your own coach",
+      "text": "Six months step by step: learning videos, 10 coach sessions, and writing or professor search when you need it.",
+      "proof": "6 months of support · 10 coach sessions",
+      "cta": "Start applying yourself",
+      "start": "Get started",
+      "how": "How does it work?"
+    },
+    "consult": {
+      "title": "Consultation",
+      "text": "One session, all your questions",
+      "lengths": "{{minutes}} minutes · online",
+      "book": "Book a time",
+      "bookNamed": "Book {{title}}",
+      "minuteWord": "minutes",
+      "mode": {
+        "online": "Online",
+        "in_person": "In person"
+      }
+    },
+    "writing": {
+      "title": "Writing",
+      "ring": "Writings",
+      "text": "Texts that show who you are",
+      "tags": "SOP · CV · LOR",
+      "word": "SOP",
+      "order": "Order",
+      "orderNamed": "Order {{title}}",
+      "openNamed": "Open the {{title}} order",
+      "kind": {
+        "sop": "Statement of purpose (SOP)",
+        "cv": "Academic résumé (CV)",
+        "recommendation": "Recommendation (LOR)"
+      },
+      "about": {
+        "sop": "The most important text in your file, by a professional writer.",
+        "cv": "Your résumé is your next step. The writing team can write it.",
+        "recommendation": "In your professor’s words, precise and credible."
+      },
+      "step": {
+        "form": "Fill in the form",
+        "writing": "Being written",
+        "ready": "Final version ready",
+        "unpaid": "Awaiting payment"
+      },
+      "big": {
+        "sop": "SOP",
+        "cv": "CV",
+        "lor": "LOR"
+      },
+      "sub": {
+        "sop": "Statement",
+        "cv": "Résumé",
+        "recommendation": "Recommendation"
+      }
+    },
+    "courses": {
+      "title": "Courses",
+      "titleAll": "Courses and videos",
+      "ring": "Shop",
+      "buy": "Buy the workshop",
+      "lessons": "{{n}} lessons"
+    },
+    "kind": {
+      "video": "Video",
+      "course": "Course",
+      "lessons": "Workshop · {{n}} lessons"
     },
     "events": {
-      "title": "Events",
-      "none": "No upcoming events",
-      "count": "{{n}} upcoming"
-    },
-    "consultations": {
-      "title": "Consultations",
-      "none": "No sessions booked",
-      "count": "{{n}} booked"
+      "title": "Events, free videos and tools",
+      "titleShort": "Events",
+      "online": "Live webinar",
+      "seats": "{{n}} seats left",
+      "when": "{{day}} · {{time}} · {{place}}",
+      "place": "Online",
+      "registered": "Registered",
+      "register": "Register",
+      "done": "You’re registered. The join link is in “My purchases”."
     },
     "gpa": {
-      "title": "GPA calculator",
-      "none": "Turn your grades into a GPA",
-      "result": "Last result: {{gpa}}"
+      "kicker": "Free tool",
+      "word": "GPA",
+      "outOf": "out of 4",
+      "last": "Your last result · out of 4",
+      "keep": "Your last result stays here.",
+      "open": "Calculate ›"
+    },
+    "language": {
+      "title": "Language & tests",
+      "text": "International test prep and private language classes, alongside the rest of your apply path.",
+      "item": {
+        "toefl": "TOEFL",
+        "ielts": "IELTS",
+        "tutor": "Private language tutor"
+      },
+      "notify": "Notify me",
+      "done": "We’ll let you know when it’s ready",
+      "error": "Couldn't save. Try again.",
+      "ring": "Language · soon"
+    },
+    "match": {
+      "title": "Where are you now?",
+      "subtitle": "One pick, one suggestion",
+      "stages": "Your stage",
+      "for": "Our pick for you",
+      "stage": {
+        "start": "Just starting",
+        "know": "I know my country and field",
+        "docs": "Preparing documents",
+        "admit": "I have an admission"
+      },
+      "why": {
+        "start": "Set the path right first: country, field and budget.",
+        "know": "Apply yourself; a coach is beside you at every step.",
+        "docs": "Leave the most important text in your file to a professional writer.",
+        "admit": "Practise for the interview and go over the visa documents."
+      },
+      "minutes": "{{n}}′",
+      "consultWord": "Talk",
+      "selfWord": "6 mo",
+      "selfTitle": "Apply yourself, with a coach",
+      "visaWord": "Visa",
+      "visaTitle": "Visa and embassy interview prep",
+      "altFree": "Or watch for free: {{title}} ›",
+      "altCourses": "Or learn on your own: courses ›",
+      "altContract": "Or leave it all to us: the full contract ›",
+      "altCourse": "Or write it yourself: {{title}} ›",
+      "altEvent": "Live webinar: {{title}} ›",
+      "altEvents": "Coming events ›"
+    },
+    "paths": {
+      "title": "Where do I start?",
+      "subtitle": "Depending on how much support you want",
+      "contract": {
+        "title": "All of it with us",
+        "text": "The full contract: from choosing universities to the visa, our team is beside you.",
+        "cta": "See the contract ›"
+      },
+      "self": {
+        "title": "Yourself, with a coach",
+        "text": "Apply yourself: 6 months, step-by-step videos and 10 coach sessions.",
+        "cta": "Start applying yourself ›"
+      },
+      "learn": {
+        "title": "Learn on your own",
+        "text": "Courses, workshops and free videos, always available.",
+        "cta": "See the courses ›"
+      }
+    }
+  },
+  "mine": {
+    "aside": "Finished and wallet",
+    "going": "In progress",
+    "continue": "Continue ›",
+    "continueNamed": "Continue {{title}}",
+    "writingSteps": "{{kind}} steps",
+    "writingOpen": "See the order",
+    "step": {
+      "placed": "Ordered",
+      "form": "Form",
+      "writing": "Writing",
+      "ready": "Final version"
+    },
+    "event": "Webinar",
+    "eventWhen": "{{time}} · online",
+    "done": "Finished",
+    "writtenLine": "Writing · final version ready",
+    "heldVideo": "Webinar · {{date}} · the video is ready",
+    "heldSoon": "Webinar · {{date}} · video soon",
+    "walletNote": "Taken off your next purchase automatically.",
+    "receipts": "Receipts and invoices",
+    "next": {
+      "kicker": "Next session",
+      "kind": "Consultation · online",
+      "when": "{{day}} {{date}} · {{time}}",
+      "open": "Join the session",
+      "calendar": "Add to calendar"
+    },
+    "suggest": {
+      "kicker": "A next step",
+      "consult": "Make your path and next step clear in one session.",
+      "courses": "With video courses, move ahead whenever you like.",
+      "action": "See the courses"
+    },
+    "empty": {
+      "title": "Nothing here yet",
+      "text": "Whatever you buy, from a consultation to a course, stays here and you continue it from here.",
+      "action": "Go to the store",
+      "start": "To start",
+      "freeLine": "Video · free",
+      "book": "Book"
     }
   },
   "webinar": {
-    "kicker": "Upcoming webinar",
     "when": "{{date}} · {{time}}",
-    "seats": "Seats left: {{n}}",
-    "countdown": "Time left on the early price",
-    "countdownText": "until the early price ends",
-    "unit": {
-      "days": "days",
-      "hours": "hours",
-      "minutes": "minutes",
-      "seconds": "seconds"
-    },
-    "register": "Register for the webinar",
-    "registerPrice": "Register · {{amount}} toman",
     "registering": "Registering…",
-    "registered": "You're registered. The join link is under “My events”.",
-    "error": "Registration didn't go through. Try again.",
-    "until": "Starts in",
-    "details": "Webinar details",
-    "detailsShort": "Details"
-  },
-  "packages": {
-    "title": "My packages",
-    "empty": "Language-test and application course packages you buy show up here.",
-    "offer": "View",
-    "emptyTitle": "No packages yet"
+    "error": "Registration didn't go through. Try again."
   },
   "consultations": {
-    "title": "My consultations",
-    "book": "Book a consultation",
-    "empty": "No upcoming consultation sessions.",
-    "when": "{{date}} · {{time}}",
-    "all": "All bookings ({{n}})",
-    "emptyTitle": "You haven't booked a consultation",
-    "noneYet": "Applying gets easier! Clear up every question in a consultation session."
+    "when": "{{date}} · {{time}}"
   },
   "events": {
-    "title": "My events",
-    "count": "{{n}} events",
-    "empty": "Don't miss Scorize's free and special webinars.",
-    "upcoming": "{{date}} · {{time}}",
-    "online": "Online",
-    "held": "Held · {{date}}",
-    "videoSoon": "video coming soon",
-    "join": "Join link",
-    "video": "Download the video",
     "details": "Details",
-    "emptyTitle": "You haven't joined any events"
+    "videoSoon": "video coming soon"
   },
   "gpa": {
     "title": "Online GPA calculator",
@@ -101,23 +273,30 @@
     "toServices": "Go to the Academy"
   },
   "package": {
-    "lessons": "Package content",
-    "lessonN": "Lesson {{n}}",
+    "lessons": "Course content",
     "minutes": "{{n}} min",
-    "current": "Lesson {{n}} · {{title}}",
     "start": "Start from the first lesson",
     "play": "Play {{title}}",
     "player": "Secure playback with SpotPlayer · your licence is active",
-    "review": "Your review of this package",
+    "review": "Your review of this course",
     "credit": "Review it and get {{amount}} toman of credit",
-    "reviewLabel": "Your review",
-    "reviewHint": "How much did this package help you?",
+    "reviewHint": "How much did this course help you?",
     "submit": "Submit review",
     "sending": "Sending…",
     "empty": "Write a few words.",
     "thanks": "Your review is in. Thank you!",
     "yours": "Your review ({{date}})",
-    "error": "Not sent. Try again."
+    "error": "Not sent. Try again.",
+    "back": "Academy · My purchases",
+    "meta": "{{n}} lessons · {{minutes}} minutes",
+    "resume": "Continue from lesson {{n}}",
+    "about": "About the course",
+    "kind": "{{tag}} · {{n}} lessons",
+    "at": "Lesson {{n}} of {{of}}",
+    "seen": "Watched",
+    "progress": "Your progress",
+    "backTo": "Back to my purchases",
+    "thanksCredit": "Your review is saved and {{amount}} toman was added to your wallet. Thank you!"
   },
   "event": {
     "kind": {
@@ -145,28 +324,5 @@
     "invAmount": "Amount paid",
     "free": "Free",
     "online": "Online"
-  },
-  "shortcut": {
-    "consultations": {
-      "title": "Advice",
-      "sub": "Book"
-    },
-    "events": {
-      "title": "Events",
-      "sub": "Webinars"
-    },
-    "gpa": {
-      "title": "GPA",
-      "sub": "Calculate"
-    },
-    "packages": {
-      "title": "Packages",
-      "sub": "Videos"
-    }
-  },
-  "offer": {
-    "title": "This week’s offer",
-    "text": "Video lessons, always available",
-    "buy": "Buy"
   }
 }

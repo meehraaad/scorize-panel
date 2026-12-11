@@ -46,7 +46,17 @@
   --color-line-3: var(--line-3);
   --color-track: var(--track);
   --color-row-highlight: var(--row-highlight);
+  --color-on-finder: var(--on-finder);
   --color-path-sand: var(--path-sand);
+  --color-academy-night: var(--academy-night);
+  --color-academy-plum: var(--academy-plum-top);
+  --color-academy-wine: var(--academy-wine);
+  --color-academy-bronze: var(--academy-bronze);
+  --color-academy-sand: var(--academy-sand);
+  --color-academy-cream: var(--academy-cream);
+  --color-academy-paper: var(--academy-paper);
+  --color-academy-rim: var(--academy-rim);
+  --color-academy-live: var(--academy-live);
   --color-path-sun: var(--path-sun);
   --color-path-sea: var(--path-sea);
   --color-primary: var(--primary);
@@ -290,6 +300,34 @@
     radial-gradient(75% 95% at 100% 0%, var(--luxe-wine) 0%, transparent 62%),
     radial-gradient(55% 70% at 0% 100%, var(--luxe-glow) 0%, transparent 65%),
     radial-gradient(45% 55% at 60% 55%, var(--luxe-plum) 0%, transparent 70%), var(--luxe);
+}
+/* The academy's dark cards (canvas «آکادمی v2»): the next session and the self-apply hero. */
+@utility bg-academy-hero {
+  background: linear-gradient(
+    170deg,
+    var(--academy-plum-top) 0%,
+    var(--academy-plum-mid) 55%,
+    var(--academy-plum-end) 100%
+  );
+}
+/* Its smaller dark tiles (a consultation's minutes). */
+@utility bg-academy-plum {
+  background: linear-gradient(160deg, var(--academy-plum-top), var(--academy-plum-fill));
+}
+/* The store's night top on phones: a wine light at the top corner, a little gold below. */
+@utility bg-academy-night {
+  background: var(--academy-night-gradient);
+}
+/* A story's picture fading into the night at the bottom, a little dark at the top for its bars. */
+@utility bg-academy-shade {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--academy-night) 55%, transparent) 0%,
+    transparent 22%,
+    color-mix(in srgb, var(--academy-night) 10%, transparent) 42%,
+    color-mix(in srgb, var(--academy-night) 88%, transparent) 72%,
+    var(--academy-night) 100%
+  );
 }
 /* The quieter luxe: one wine light and a little gold, for a card beside another dark card. */
 @utility bg-luxe-soft {
@@ -545,7 +583,7 @@
   }
 
   html {
-    background: var(--canvas);
+    background: var(--story-chrome, var(--canvas));
     color: var(--text);
     font-family: var(--family-body);
     -webkit-font-smoothing: antialiased;

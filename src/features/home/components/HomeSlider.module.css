@@ -1,0 +1,22 @@
+.stories {
+  --story-gap: clamp(0.5rem, 1.2dvh, 1.25rem);
+  --story-banner-pad: clamp(0.5rem, calc(4dvh - 1.25rem), 1.25rem);
+  --story-banner-height: clamp(8.5rem, 22dvh, 12.25rem);
+  --story-wheel-height: clamp(6.75rem, calc(48dvh - 13rem), 14rem);
+
+  padding-block-end: var(--story-gap);
+}
+
+/* Leave space for the pinned tabs without limiting the height of longer stories. */
+@media (width < 64rem) {
+  .stories {
+    min-block-size: calc(100dvh - var(--panel-top) - var(--panel-bottom));
+  }
+}
+
+@media (width >= 64rem) {
+  .stories {
+    --story-banner-pad: clamp(0.875rem, 2.8dvh, 2.25rem);
+    --story-banner-height: clamp(10rem, 24dvh, 16.25rem);
+  }
+}

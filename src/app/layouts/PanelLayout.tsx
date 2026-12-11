@@ -79,7 +79,7 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
     // page can fill the screen between them (PageFill: the tickets chat on phones).
     <div
       data-panel={panel.id}
-      className="group/panel flex min-h-dvh flex-col pb-(--panel-bottom) [--panel-bottom:calc(92px+env(safe-area-inset-bottom))] [--panel-top:64px] has-[[data-workspace-fullscreen]]:pb-0 lg:[--panel-bottom:0px] lg:[--panel-top:92px] print:pb-0"
+      className="group/panel flex min-h-dvh flex-col pb-(--panel-bottom) [--panel-bottom:calc(92px+env(safe-area-inset-bottom))] [--panel-top:64px] has-[[data-workspace-fullscreen]]:pb-0 max-lg:has-[[data-stories]]:[--panel-top:calc(64px+env(safe-area-inset-top))] lg:[--panel-bottom:0px] lg:[--panel-top:92px] print:pb-0"
     >
       <NavigationProgress />
       <a
@@ -93,7 +93,7 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
           as soon as it scrolls up, so its buttons are always one small scroll away. */}
       <header
         data-away={away || undefined}
-        className="mx-auto flex h-(--panel-top) w-full max-w-page items-center px-4 group-has-[[data-page-workspace]]/panel:max-w-none group-has-[[data-workspace-fullscreen]]/panel:hidden max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:transition-transform max-lg:duration-300 max-lg:data-away:-translate-y-full lg:px-8 print:hidden"
+        className="mx-auto flex h-(--panel-top) w-full max-w-page items-center px-4 group-has-[[data-page-workspace]]/panel:max-w-none group-has-[[data-workspace-fullscreen]]/panel:hidden max-lg:sticky max-lg:top-0 max-lg:z-30 max-lg:transition-transform max-lg:duration-300 max-lg:group-has-[[data-stories]]/panel:pt-[env(safe-area-inset-top)] max-lg:data-away:-translate-y-full lg:px-8 print:hidden"
       >
         {/* One floating capsule holds the whole bar: brand, menu and account. */}
         {/* Phones, over the home's stories: no capsule, light marks on their gradient. */}
@@ -155,7 +155,7 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
 
       <main
         id="main"
-        className="mx-auto w-full max-w-page flex-1 px-4 pb-10 has-[[data-page-workspace]]:max-w-none has-[[data-page-workspace]]:px-0 has-[[data-page-workspace]]:pb-0 lg:px-8 print:max-w-none print:p-0"
+        className="mx-auto w-full max-w-page flex-1 px-4 pb-10 has-[[data-page-workspace]]:max-w-none has-[[data-page-workspace]]:px-0 has-[[data-page-workspace]]:pb-0 has-[[data-stories]]:pb-0 lg:px-8 print:max-w-none print:p-0"
       >
         {/* A new page must show its loading state rather than retain the previous page
             during React Router's transition. Search-only changes keep the current form. */}

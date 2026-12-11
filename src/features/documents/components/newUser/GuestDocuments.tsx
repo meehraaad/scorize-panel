@@ -23,7 +23,7 @@ import {
   type AdmissionSample,
   type OfferedKind,
   type WritingOffer,
-} from '../../offers';
+} from '@/lib/applicant/writingOffers';
 import { PaperSeal } from './PaperSeal';
 import { ReviewFile } from './ReviewFile';
 import { UPLOAD_KINDS } from './tray';

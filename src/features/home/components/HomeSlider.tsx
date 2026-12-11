@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/lib/i18n';
+import { DESKTOP_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
+import { useStoryChrome } from './useStoryChrome';
+import styles from './HomeSlider.module.css';
 import { Flag, QuizIcon, type QuizIconName } from '@/components/applicant/pathways/art';
 
 export interface Slide {
@@ -23,7 +26,7 @@ export type StoryTone = 'finder' | 'consult' | 'selfapply' | 'turkey';
 
 // Whole class names, so Tailwind sees them (tokens.css: --story-*).
 const BACKDROP: Record<StoryTone, string> = {
-  finder: '[--story:var(--story-finder)]',
+  finder: '[--story:var(--academy-night-gradient)]',
   consult: '[--story:var(--story-consult)]',
   selfapply: '[--story:var(--story-selfapply)]',
   turkey: '[--story:var(--story-turkey)]',
@@ -41,6 +44,7 @@ const BACKDROP: Record<StoryTone, string> = {
  */
 export function HomeSlider({ slides }: { slides: Slide[] }) {
   const { t } = useTranslation('home');
+  const desktop = useMediaQuery(DESKTOP_QUERY);
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   // Reduced motion: no turning by itself. Any touch or pick stops it for good.
@@ -69,45 +73,29 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
     };
   }, [count]);
 
-  // The status bar takes the gradient's top colour while it shows; back on leaving. Older Safari and
-  // Chrome read theme-color; Safari 26 ignores it and tints its bars from the page's background (below).
-  useEffect(() => {
-    if (!over || !tone || !window.matchMedia('(max-width: 1023.98px)').matches) return;
-    const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
-    const before = metas.map((meta) => meta.content);
-    const top = getComputedStyle(document.documentElement)
-      .getPropertyValue(`--story-${tone}-top`)
-      .trim();
-    const root = document.documentElement;
-    const rootBefore = root.style.backgroundColor;
-    if (top) {
-      metas.forEach((meta) => {
-        meta.content = top;
-      });
-      // Safari 26 fills the band under its bottom bar with the page's background, so the page takes
-      // the backdrop's foot (its end colour under the ink veil), not the top. Eased like the
-      // backdrop's own fade, so the colour doesn't jump at a story change.
-      root.style.transition = 'background-color 700ms ease';
-      root.style.backgroundColor = `color-mix(in srgb, var(--hero) 70%, var(--story-${tone}-end))`;
-    }
-    return () => {
-      root.style.backgroundColor = rootBefore;
-      metas.forEach((meta, at) => {
-        meta.content = before[at] ?? meta.content;
-      });
-    };
-  }, [over, tone]);
+  useStoryChrome(!desktop && over ? tone : undefined);
 
   const go = (to: number) => {
-    setIndex(to);
     const element = track.current;
-    // Phones scroll the track to it; wide screens just show it (the track doesn't scroll there).
-    if (element && element.scrollWidth > element.clientWidth + 1)
-      element.children[to]?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'nearest',
-        inline: 'start',
+    const first = element?.children[0];
+    const target = element?.children[to];
+    // On phones, scrolling drives the active story so its colors follow the visible banner.
+    if (
+      element &&
+      !desktop &&
+      element.scrollWidth > element.clientWidth + 1 &&
+      first instanceof HTMLElement &&
+      target instanceof HTMLElement
+    ) {
+      element.scrollTo({
+        left: target.offsetLeft - first.offsetLeft,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth',
       });
+    } else {
+      setIndex(to);
+    }
   };
   const stop = () => {
     setStopped(true);
@@ -142,11 +130,10 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
     // off), the banner on top and the rest for its other half. The footer steps aside (data-stories).
     <div
       data-stories
-      className="relative isolate flex flex-col gap-3 max-lg:h-[calc(100svh-var(--panel-top)-var(--panel-bottom)-2.5rem)] max-lg:min-h-[34rem] lg:gap-5"
+      onFocus={stop}
+      className={`relative isolate flex flex-col gap-(--story-gap) ${styles.stories}`}
     >
-      {/* Phones: fixed to the screen, its whole height with the browser's bars hidden (lvh), so it also
-          runs under Safari's bottom bar: one gradient for the banner and its other half. Its foot deepens to ink, so light
-          words read on it. */}
+      {/* The active story fills the viewport behind both the header and the bottom tabs. */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh lg:hidden"
@@ -168,13 +155,15 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
             <span className="absolute inset-0 bg-linear-to-b from-transparent from-35% to-hero/70" />
           </span>
         ))}
+        {/* Give Safari a solid color at the top edge, above the story's image and gradient. */}
+        <span className="absolute inset-x-0 top-0 h-[max(1px,env(safe-area-inset-top))] bg-(--story-chrome)" />
       </div>
       <section
         ref={section}
         data-stories-over={over || undefined}
         aria-roledescription="carousel"
         aria-label={t('guest.story.label')}
-        className="group/stories relative isolate flex flex-col gap-3 lg:gap-6"
+        className="group/stories relative isolate flex flex-col gap-(--story-gap)"
       >
         <div
           role="tablist"
@@ -223,9 +212,9 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
           ref={track}
           onPointerDown={stop}
           onScroll={(event) => {
-            if (!playing) setIndex(Math.round(position(event.currentTarget)));
+            if (!desktop) setIndex(visibleStory(event.currentTarget));
           }}
-          className="flex snap-x snap-mandatory [scrollbar-width:none] gap-12 overflow-x-auto overscroll-x-contain max-lg:-mx-4 max-lg:-mt-2 max-lg:-mb-8 max-lg:scroll-px-4 max-lg:px-4 max-lg:pt-2 max-lg:pb-8 lg:-mx-8 lg:grid lg:overflow-x-clip lg:[mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)] lg:py-6 [&::-webkit-scrollbar]:hidden"
+          className="relative flex snap-x snap-mandatory [scrollbar-width:none] gap-12 overflow-x-auto overscroll-x-contain max-lg:-mx-4 max-lg:-my-1 max-lg:scroll-px-4 max-lg:px-4 max-lg:py-1 lg:-mx-8 lg:grid lg:overflow-clip lg:[mask-image:linear-gradient(90deg,transparent,#000_12%,#000_88%,transparent)] lg:py-(--story-gap) [&::-webkit-scrollbar]:hidden"
         >
           {slides.map((slide, at) => {
             const away = offset(at, index, count);
@@ -244,7 +233,9 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
                   } as CSSProperties
                 }
                 className={`relative w-full flex-none snap-start lg:w-[min(64%,52rem)] lg:[transform:translateX(var(--x))_scale(var(--s))] lg:justify-self-center lg:transition-[transform,opacity] lg:duration-500 lg:[grid-area:1/1] ${
-                  away ? 'lg:z-0 lg:opacity-40' : 'lg:z-10'
+                  away
+                    ? 'lg:absolute lg:inset-x-0 lg:top-(--story-gap) lg:z-0 lg:mx-auto lg:opacity-40'
+                    : 'lg:z-10'
                 } ${shown ? '' : 'lg:invisible lg:opacity-0'}`}
               >
                 {/* Wide screens: each story's gradient is its banner's own card. */}
@@ -265,7 +256,9 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
                     )}
                   </span>
                   {slide.node}
-                  {slide.more && <div className="hidden lg:block">{slide.more}</div>}
+                  {slide.more && (
+                    <div className={away === 0 ? 'hidden lg:block' : 'hidden'}>{slide.more}</div>
+                  )}
                 </div>
                 {away !== 0 && (
                   // A side story is one button: it comes to the middle.
@@ -285,17 +278,15 @@ export function HomeSlider({ slides }: { slides: Slide[] }) {
           })}
         </div>
       </section>
-      {/* Phones: the current story's other half fills the rest of the screen (a size container: on a
-          short screen it shows less, FinderDetails). Every one is drawn in
-          one place, so the area keeps its height on a swipe; wide screens show it in each story. */}
+      {/* The active details set the page's minimum height, including when they need to scroll. */}
       {more && (
-        <div onPointerDown={stop} className="grid min-h-0 flex-1 lg:hidden">
+        <div onPointerDown={stop} className="flex flex-1 flex-col lg:hidden">
           {slides.map((slide, at) =>
             slide.more ? (
               <div
                 key={slide.key}
                 inert={at !== index}
-                className={`[container-type:size] flex min-h-0 flex-col transition-opacity duration-500 [grid-area:1/1] *:flex-1 ${at === index ? '' : 'invisible opacity-0'}`}
+                className={at === index ? 'flex flex-1 flex-col *:flex-1' : 'hidden'}
               >
                 {slide.more}
               </div>
@@ -334,11 +325,19 @@ function Picture({ src, first, className }: { src: string; first: boolean; class
   );
 }
 
-/** Which slide is at the start edge, as a fraction (scrollLeft runs negative in RTL). */
-function position(element: HTMLElement) {
-  const first = element.children[0] as HTMLElement | undefined;
-  const second = element.children[1] as HTMLElement | undefined;
-  if (!first || !second) return 0;
-  const step = Math.abs(second.offsetLeft - first.offsetLeft);
-  return step ? Math.abs(element.scrollLeft) / step : 0;
+/** The nearest snap position, using signed offsets so RTL and LTR follow the same rule. */
+function visibleStory(element: HTMLElement) {
+  const first = element.children[0];
+  if (!(first instanceof HTMLElement)) return 0;
+  let nearest = 0;
+  let distance = Number.POSITIVE_INFINITY;
+  Array.from(element.children).forEach((child, index) => {
+    if (!(child instanceof HTMLElement)) return;
+    const delta = Math.abs(child.offsetLeft - first.offsetLeft - element.scrollLeft);
+    if (delta < distance) {
+      nearest = index;
+      distance = delta;
+    }
+  });
+  return nearest;
 }

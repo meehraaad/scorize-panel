@@ -19,7 +19,15 @@ import type { CaseFile, DocumentsData, RequiredDocument } from '@/features/docum
 import type { AccessState, ApplicantAccess, CallRequest } from '@/lib/applicant/access';
 import type { Gates } from '@/lib/applicant/gates';
 import type { ConsultationDetail } from '@/features/consultations/api';
-import type { EventDetail, GpaCourse, PackageDetail, ServicesData } from '@/features/services/api';
+import type {
+  AcademyData,
+  AcademyProduct,
+  EventDetail,
+  GpaCourse,
+  NotifyTopic,
+  PackageDetail,
+  ServicesData,
+} from '@/features/services/api';
 import type { TurkeyAnswers, TurkeyCase, TurkeyDocument } from '@/lib/applicant/turkey';
 import type { ApplicantOverview, ApplicationSummary } from '@/features/home/api';
 import type { WritingForm } from '@/features/writing/api';
@@ -2129,7 +2137,172 @@ const servicesHandlers = [
     data.gpa = { courses, result: gpaOf(courses) };
     return HttpResponse.json({ result: data.gpa.result });
   }),
+  ...academyHandlers(),
 ];
+
+// endregion
+
+// region The academy's store (lang docs/academy.md)
+
+type StoreProduct = Omit<AcademyProduct, 'owned'>;
+
+const product = (
+  fields: Partial<StoreProduct> & Pick<StoreProduct, 'id' | 'title'>,
+): StoreProduct => ({
+  kind: 'course',
+  summary: null,
+  image: null,
+  price: 599_000,
+  old_price: null,
+  discount_ends_at: null,
+  lessons: 0,
+  bestseller: false,
+  url: '#',
+  ...fields,
+});
+
+/** What Django's store lists. Sara owns 1 and 2 (her packages on the services page). */
+const STORE_PRODUCTS: StoreProduct[] = [
+  product({ id: 1, title: 'آمادگی تافل ۱۲۰', price: 1_900_000, lessons: 10 }),
+  product({ id: 2, title: 'فیلم وبینار اپلای کانادا', kind: 'video', price: 290_000, lessons: 1 }),
+  product({
+    id: 3,
+    title: 'کارگاه جامع نگارش انگیزه‌نامه و استادی‌پلن',
+    summary: 'دسترسی همیشگی',
+    price: 980_000,
+    lessons: 4,
+    bestseller: true,
+  }),
+  product({
+    id: 4,
+    title: 'صفر تا صد اپلای به کشورهای انگلیسی زبان',
+    summary: 'آمریکا، کانادا، استرالیا و انگلستان',
+    lessons: 12,
+  }),
+  product({
+    id: 5,
+    title: 'راهنمای جامع اپلای به اتریش و آلمان',
+    summary: 'تحصیل ارزان در اروپا',
+    price: 499_000,
+    old_price: 599_000,
+    discount_ends_at: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+    lessons: 9,
+  }),
+  product({ id: 6, title: 'قدم‌های اول مهاجرت', kind: 'video', price: 0, lessons: 1 }),
+];
+
+/** Each user's bought products and «خبرم کن» topics. */
+const ownedOf = new Map<number, Set<number>>();
+const notifyOf = new Map<number, Set<NotifyTopic>>();
+
+const ownedFor = (user: number) => {
+  let found = ownedOf.get(user);
+  if (!found) {
+    found = new Set(user === SARA ? [1, 2] : []);
+    ownedOf.set(user, found);
+  }
+  return found;
+};
+const notifyFor = (user: number) => {
+  let found = notifyOf.get(user);
+  if (!found) {
+    found = new Set();
+    notifyOf.set(user, found);
+  }
+  return found;
+};
+
+function academyFor(user: number): AcademyData {
+  const services = servicesFor(user);
+  const owned = ownedFor(user);
+  const soon = new Date(Date.now() + 9 * 86_400_000);
+  soon.setHours(20, 0, 0, 0);
+  return {
+    credit: services.credit,
+    products: STORE_PRODUCTS.map((item) => ({ ...item, owned: owned.has(item.id) })),
+    events: [
+      ...(services.webinar
+        ? [
+            {
+              id: services.webinar.id,
+              title: services.webinar.title,
+              starts_at: services.webinar.starts_at,
+              online: true,
+              location: null,
+              seats_left: services.webinar.seats_left,
+              price: services.webinar.price,
+              old_price: null,
+              discount_ends_at: null,
+              registered: services.webinar.registered,
+            },
+          ]
+        : []),
+      {
+        id: 34,
+        title: 'ویزای استارتاپ کانادا، از ایده تا اقامت',
+        starts_at: soon.toISOString(),
+        online: true,
+        location: null,
+        seats_left: 42,
+        price: 490_000,
+        old_price: null,
+        discount_ends_at: null,
+        registered: false,
+      },
+    ],
+    notify: [...notifyFor(user)],
+  };
+}
+
+function academyHandlers() {
+  return [
+    http.get(`${BASE}/academy/`, () => {
+      const user = storage.get();
+      if (!user) return forbidden();
+      return HttpResponse.json(academyFor(user));
+    }),
+    // Free (or covered by credit): owned at once. Paid: the services purchase waiting to be paid.
+    http.post(`${BASE}/academy/products/:id/buy/`, ({ params }) => {
+      const user = storage.get();
+      if (!user) return forbidden();
+      const found = STORE_PRODUCTS.find((item) => item.id === Number(params.id));
+      if (!found) return notFound();
+      const owned = ownedFor(user);
+      if (owned.has(found.id))
+        return HttpResponse.json(
+          { detail: 'You already have this product.', code: 'owned' },
+          { status: 409 },
+        );
+      if (found.price > servicesFor(user).credit)
+        return HttpResponse.json({ payment_id: 502 }, { status: 201 });
+      owned.add(found.id);
+      servicesFor(user).packages.unshift({
+        id: found.id,
+        tag: found.kind === 'video' ? 'WEB' : 'COURSE',
+        name: found.title,
+        meta: '',
+        url: '#',
+      });
+      return HttpResponse.json({ payment_id: null }, { status: 201 });
+    }),
+    http.post(`${BASE}/academy/notify/:topic/`, ({ params }) => {
+      const user = storage.get();
+      if (!user) return forbidden();
+      if (params.topic !== 'language') return notFound();
+      const topics = notifyFor(user);
+      const created = !topics.has('language');
+      topics.add('language');
+      return new HttpResponse(null, { status: created ? 201 : 200 });
+    }),
+    http.delete(`${BASE}/academy/notify/:topic/`, ({ params }) => {
+      const user = storage.get();
+      if (!user) return forbidden();
+      if (params.topic !== 'language') return notFound();
+      notifyFor(user).delete('language');
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ];
+}
 
 // endregion
 
@@ -2853,6 +3026,8 @@ export function resetApplicantMocks() {
   turkeyCases.clear();
   servicesOf.clear();
   packageReviews.clear();
+  ownedOf.clear();
+  notifyOf.clear();
   consultationsOf.clear();
   feedbackSent.length = 0;
   transcriptReturned.clear();

@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/lib/i18n';
-import type { ServicesData } from './api';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
+import { onDesktop } from '@/test/viewport';
 
 // Also covers features Django doesn't serve yet (src/lib/applicant/onServer.ts): switch them on.
 vi.mock('@/lib/applicant/onServer', async (original) => {
@@ -13,64 +13,141 @@ vi.mock('@/lib/applicant/onServer', async (original) => {
   return { ON_SERVER: Object.fromEntries(Object.keys(ON_SERVER).map((key) => [key, true])) };
 });
 
-const SARA = 1; // bought packages, a booked consultation, events, saved GPA (src/mocks/applicant.ts)
+const SARA = 1; // owns products 1–2, a booked consultation, events, saved GPA (src/mocks/applicant.ts)
 const MARYAM = 2; // no contract, nothing bought: the page is open to her too
 
-const loginAs = (id: number) => {
+const open = async (id: number, path = '/services') => {
   localStorage.setItem('scorize.mock.session', String(id));
-};
-
-const open = async (id: number) => {
-  loginAs(id);
-  renderApp('/services');
+  renderApp(path);
   await screen.findByRole('heading', { name: 'آکادمی', level: 1 });
 };
 
-describe('other services', () => {
+const tab = (name: RegExp) =>
+  within(screen.getByRole('group', { name: 'بخش‌های آکادمی' })).getByRole('button', { name });
+
+describe('the academy', () => {
   beforeEach(async () => {
     localStorage.clear();
     await i18n.changeLanguage('fa');
   });
 
-  it('shows the wallet, sections, packages, consultations and events', async () => {
+  it('opens on phones at night: stories, a stage pick and the shelves', async () => {
+    const user = userEvent.setup();
     await open(SARA);
-    expect(screen.getByText('۵٬۰۰۰ تومان')).toBeInTheDocument();
+    expect(tab(/^ویترین/)).toHaveAttribute('aria-pressed', 'true');
+    const stories = screen.getByRole('tablist', { name: 'پیشنهادهای آکادمی' });
+    const storyTabs = within(stories).getAllByRole('tab');
+    expect(storyTabs).toHaveLength(3);
+    expect(storyTabs[0]).toHaveAccessibleName('اپلای دکترا');
+    expect(storyTabs[1]).toHaveAccessibleName('نگارش');
+    expect(storyTabs[2]).toHaveAccessibleName('فروشگاه');
+    expect(within(stories).getByRole('button', { name: 'زبان · به‌زودی' })).toBeVisible();
+    expect(storyTabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('خودتان اپلای کنید، با مربی خودتان');
 
-    const sections = screen.getByRole('navigation', { name: 'بخش‌های این صفحه' });
-    expect(within(sections).getByRole('link', { name: /بسته‌های من/ })).toHaveAttribute(
-      'href',
-      '#packages',
-    );
-    expect(within(sections).getByRole('link', { name: /آخرین نتیجه: ۳٫۵/ })).toBeInTheDocument();
-
-    const webinar = screen.getByRole('region', { name: 'اپلای کارشناسی ارشد کانادا ۲۰۲۷' });
-    expect(within(webinar).getByRole('timer')).toBeInTheDocument();
-    expect(within(webinar).getByText(/ثبت‌نام کرده‌اید/)).toBeInTheDocument();
-
-    const packages = screen.getByRole('region', { name: 'بسته‌های من' });
-    expect(within(packages).getByText('آمادگی تافل ۱۲۰')).toBeInTheDocument();
+    const match = screen.getByRole('region', { name: 'الان کجای مسیرید؟' });
+    await user.click(within(match).getByRole('button', { name: 'دارم مدارک را آماده می‌کنم' }));
     expect(
-      within(screen.getByRole('region', { name: 'پیشنهاد این هفته' })).getByText(
-        'بسته‌ی آمادگی آیلتس ۷ قدم',
-      ),
-    ).toBeInTheDocument();
+      within(match).getByRole('button', { name: 'دارم مدارک را آماده می‌کنم' }),
+    ).toHaveAttribute('aria-pressed', 'true');
 
-    const consultations = screen.getByRole('region', { name: 'مشاوره‌های من' });
-    expect(within(consultations).getByText('مشاوره‌ی تخصصی اپلای دکترا')).toBeInTheDocument();
-    expect(within(consultations).getByRole('link', { name: 'رزرو مشاوره' })).toHaveAttribute(
+    const courses = screen.getByRole('region', { name: 'دوره‌ها و ویدیوها' });
+    // Owned: watched in the panel.
+    expect(within(courses).getByRole('link', { name: 'تماشای آمادگی تافل ۱۲۰' })).toHaveAttribute(
       'href',
-      '/consultation/',
+      '/services/packages/1',
+    );
+    expect(screen.getByRole('region', { name: 'زبان و آزمون' })).toBeInTheDocument();
+  });
+
+  it('opens wide on the title row: wallet, self-apply, shelves and the coming soon band', async () => {
+    onDesktop();
+    await open(SARA);
+    expect(screen.getByRole('button', { name: /اعتبار کیف پول/ })).toHaveTextContent('۵٬۰۰۰');
+    expect(screen.queryByRole('tablist', { name: 'پیشنهادهای آکادمی' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'شروع کنید' })[0]).toHaveAttribute(
+      'href',
+      '/contract',
     );
 
-    const events = screen.getByRole('region', { name: 'رویدادهای من' });
-    expect(within(events).getByRole('link', { name: 'لینک ورود' })).toBeInTheDocument();
-    expect(within(events).getByRole('link', { name: 'دانلود فیلم' })).toBeInTheDocument();
-    expect(within(events).getByText(/فیلم به‌زودی/)).toBeInTheDocument();
+    const courses = screen.getByRole('region', { name: 'دوره‌ها' });
+    expect(within(courses).getByText('پرفروش‌ترین')).toBeInTheDocument();
+    expect(
+      within(courses)
+        .getAllByRole('link', { name: /^تماشای/ })
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/services/packages/1', '/services/packages/2']);
+
+    const events = screen.getByRole('region', { name: 'رویدادها، رایگان‌ها و ابزارها' });
+    expect(within(events).getByRole('article', { name: /ویزای استارتاپ/ })).toHaveTextContent(
+      '۴۲ جای خالی',
+    );
+    expect(within(events).getByText('۳٫۵')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'زبان و آزمون' })).toBeInTheDocument();
+  });
+
+  it('shows one shelf from its chip, in the address', async () => {
+    const user = userEvent.setup();
+    // Sara's contract has writing in it: the shelf is Maryam's.
+    await open(MARYAM, '/services?shelf=courses');
+    const chips = screen.getByRole('group', { name: 'نمایش بخش' });
+    await user.click(within(chips).getByRole('button', { name: 'نگارش' }));
+    expect(await screen.findByRole('region', { name: 'نگارش' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'دوره‌ها و ویدیوها' })).not.toBeInTheDocument();
+    // Back to all: the night top again.
+    await user.click(within(chips).getByRole('button', { name: 'همه' }));
+    expect(await screen.findByRole('tablist', { name: 'پیشنهادهای آکادمی' })).toBeInTheDocument();
+  });
+
+  it('buys a free film and opens it', async () => {
+    const user = userEvent.setup();
+    await open(MARYAM, '/services?shelf=courses');
+    await user.click(screen.getByRole('button', { name: 'تماشای قدم‌های اول مهاجرت' }));
+    expect(
+      await screen.findByRole('heading', { name: 'قدم‌های اول مهاجرت', level: 1 }),
+    ).toBeInTheDocument();
+  });
+
+  it('sends a paid course from its story to the payment page', async () => {
+    const user = userEvent.setup();
+    await open(MARYAM);
+    await user.click(screen.getByRole('tab', { name: 'فروشگاه' }));
+    const story = screen.getByRole('tabpanel', {
+      name: 'کارگاه جامع نگارش انگیزه‌نامه و استادی‌پلن',
+    });
+    await user.click(within(story).getByRole('button', { name: /خرید کارگاه/ }));
+    // Maryam has no invoices in the fake: the payment page says so, at the right address.
+    expect(await screen.findByText('این پرداخت پیدا نشد')).toBeInTheDocument();
+  });
+
+  it('signs up for a free webinar', async () => {
+    const user = userEvent.setup();
+    await open(MARYAM, '/services?shelf=events');
+    const webinar = screen.getByRole('article', { name: 'اپلای کارشناسی ارشد کانادا ۲۰۲۷' });
+    await user.click(within(webinar).getByRole('button', { name: 'ثبت‌نام' }));
+    expect(await within(webinar).findByRole('link', { name: 'ثبت‌نام کرده‌اید' })).toHaveAttribute(
+      'href',
+      '/services/events/31',
+    );
+  });
+
+  it('asks to hear about language classes, and takes it back', async () => {
+    const user = userEvent.setup();
+    await open(MARYAM, '/services?shelf=language');
+    await user.click(screen.getByRole('button', { name: 'خبرم کن' }));
+    const on = await screen.findByRole('button', { name: 'وقتی آماده شد خبرتان می‌کنیم' });
+    expect(on).toHaveAttribute('aria-pressed', 'true');
+    await user.click(on);
+    expect(await screen.findByRole('button', { name: 'خبرم کن' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 
   it('calculates GPA from the courses', async () => {
     const user = userEvent.setup();
-    await open(SARA);
+    await open(SARA, '/services?shelf=events');
+    await user.click(screen.getByRole('button', { name: /محاسبه‌ی آنلاین GPA/ }));
     const gpa = screen.getByRole('region', { name: 'محاسبه‌ی آنلاین GPA' });
     expect(within(gpa).getByText('۱۱')).toBeInTheDocument(); // credits
 
@@ -85,96 +162,58 @@ describe('other services', () => {
     await user.click(within(gpa).getByRole('button', { name: 'ثبت و محاسبه' }));
     // Django's table: 18.5, 19, 17, 20 → 4 and 15.25 → 3, so (4×3 + 4×3 + 3×3 + 4×2 + 4×3) / 14.
     expect(await within(gpa).findByText('۳٫۷۹')).toBeInTheDocument();
-
-    await user.click(within(gpa).getByRole('button', { name: 'حذف درس ۵' }));
-    expect(within(gpa).queryByLabelText('نام درس ۵')).toBeNull();
   });
 
-  it('signs someone up for a free webinar', async () => {
+  it('lists what Sara bought: the next session, courses, events and what is finished', async () => {
     const user = userEvent.setup();
-    await open(MARYAM);
-    expect(screen.getByRole('region', { name: 'رویدادهای من' })).toHaveTextContent(
-      'در هیچ رویدادی شرکت نکرده‌اید',
+    await open(SARA);
+    await user.click(tab(/^خریدهای من/));
+    const next = await screen.findByRole('region', { name: 'جلسه‌ی بعدی' });
+    expect(within(next).getByText('مشاوره‌ی تخصصی اپلای دکترا')).toBeInTheDocument();
+    expect(within(next).getByRole('link', { name: 'ورود به جلسه' })).toHaveAttribute(
+      'href',
+      '/?session=41',
     );
-    await user.click(screen.getByRole('button', { name: 'ثبت‌نام در وبینار' }));
-    expect(await screen.findByText(/ثبت‌نام کرده‌اید/)).toBeInTheDocument();
-    expect(
-      within(screen.getByRole('region', { name: 'رویدادهای من' })).getByRole('link', {
-        name: 'لینک ورود',
-      }),
-    ).toBeInTheDocument();
+    expect(within(next).getByRole('button', { name: 'افزودن به تقویم' })).toBeInTheDocument();
+    const going = screen.getByRole('region', { name: 'در جریان' });
+    expect(within(going).getByRole('link', { name: 'ادامه‌ی آمادگی تافل ۱۲۰' })).toHaveAttribute(
+      'href',
+      '/services/packages/1',
+    );
+    expect(within(going).getByText('اپلای کارشناسی ارشد کانادا ۲۰۲۷')).toBeInTheDocument();
+
+    const done = screen.getByRole('region', { name: 'تمام‌شده' });
+    expect(within(done).getByRole('link', { name: 'نوشتن SOP بدون اشتباه' })).toHaveAttribute(
+      'href',
+      '/services/events/32',
+    );
+    expect(within(done).getByRole('link', { name: 'تماشا' })).toBeInTheDocument();
+    expect(within(done).getByText(/فیلم به‌زودی/)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'اعتبار کیف پول' })).toHaveTextContent('۵٬۰۰۰');
+    expect(screen.getByRole('link', { name: 'رسیدها و فاکتورها' })).toHaveAttribute(
+      'href',
+      '/payments',
+    );
   });
 
-  it('sends a paid webinar to the payment page', async () => {
+  it('says so when nothing is bought yet, with the way to the store', async () => {
     const user = userEvent.setup();
     server.use(
-      http.post('/api/applicant/v1/services/webinars/:id/register/', () =>
-        HttpResponse.json({ payment_id: 502 }),
+      http.get('/api/applicant/v1/services/', () =>
+        HttpResponse.json({
+          credit: 0,
+          webinar: null,
+          packages: [],
+          offer: null,
+          consultations: { upcoming: [], total: 0 },
+          events: [],
+          gpa: { courses: [], result: null },
+        }),
       ),
     );
-    await open(MARYAM);
-    await user.click(screen.getByRole('button', { name: 'ثبت‌نام در وبینار' }));
-    // Maryam has no invoices in the fake: the payment page says so, at the right address.
-    expect(await screen.findByText('این پرداخت پیدا نشد')).toBeInTheDocument();
-  });
-  it('shows long lists a page at a time', async () => {
-    const user = userEvent.setup();
-    const soon = new Date(Date.now() + 7 * 86_400_000).toISOString();
-    const many = (n: number, title: string) =>
-      Array.from({ length: n }, (_, i) => ({ id: i + 1, title: `${title} ${String(i + 1)}` }));
-    const data: ServicesData = {
-      credit: 0,
-      webinar: null,
-      packages: many(12, 'Package').map(({ id, title }) => ({
-        id,
-        tag: 'WEB',
-        name: title,
-        meta: '',
-        url: '#',
-      })),
-      offer: null,
-      consultations: {
-        upcoming: many(6, 'Session').map((item) => ({ ...item, starts_at: soon })),
-        total: 6,
-      },
-      events: many(7, 'Event').map((item) => ({
-        ...item,
-        starts_at: soon,
-        online: true,
-        status: 'upcoming',
-        join_url: null,
-        video_url: null,
-        url: '#',
-      })),
-      gpa: { courses: [], result: null },
-    };
-    server.use(http.get('/api/applicant/v1/services/', () => HttpResponse.json(data)));
-    await open(MARYAM);
-
-    const packages = screen.getByRole('region', { name: 'بسته‌های من' });
-    expect(within(packages).getByText('Package 5')).toBeInTheDocument();
-    expect(within(packages).queryByText('Package 6')).not.toBeInTheDocument();
-    expect(within(packages).getByText('۱ تا ۵ از ۱۲')).toBeInTheDocument();
-    await user.click(within(packages).getByRole('button', { name: 'بعدی' }));
-    expect(within(packages).getByText('Package 6')).toBeInTheDocument();
-    expect(within(packages).queryByText('Package 1')).not.toBeInTheDocument();
-    await user.click(within(packages).getByRole('button', { name: 'بعدی' }));
-    expect(within(packages).getByText('۱۱ تا ۱۲ از ۱۲')).toBeInTheDocument();
-    expect(within(packages).getByRole('button', { name: 'بعدی' })).toBeDisabled();
-
-    const consultations = screen.getByRole('region', { name: 'مشاوره‌های من' });
-    expect(within(consultations).queryByText('Session 6')).not.toBeInTheDocument();
-    await user.click(within(consultations).getByRole('button', { name: 'بعدی' }));
-    expect(within(consultations).getByText('Session 6')).toBeInTheDocument();
-
-    const events = screen.getByRole('region', { name: 'رویدادهای من' });
-    expect(within(events).getByText('۱ تا ۵ از ۷')).toBeInTheDocument();
-    await user.click(within(events).getByRole('button', { name: 'بعدی' }));
-    expect(within(events).getByText('Event 7')).toBeInTheDocument();
-  });
-
-  it('has no pager for short lists', async () => {
-    await open(SARA);
-    expect(screen.queryByRole('button', { name: 'بعدی' })).not.toBeInTheDocument();
+    await open(MARYAM, '/services?tab=mine');
+    expect(screen.getByText('هنوز چیزی اینجا نیست')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'رفتن به ویترین' }));
+    expect(await screen.findByRole('region', { name: 'دوره‌ها و ویدیوها' })).toBeInTheDocument();
   });
 });

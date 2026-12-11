@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
 import { toasts } from '@/test/toasts';
@@ -117,6 +117,48 @@ describe('applicant home', () => {
     // Drawn for phones and for wide screens (one of them hidden by CSS).
     const [routes] = await screen.findAllByRole('list', { name: 'راه‌هایی که می‌سنجیم' });
     expect(routes).toBeInTheDocument();
+  });
+
+  it('matches the phone browser color to the selected story and clears it on leave', async () => {
+    const root = document.documentElement;
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    document.head.append(meta);
+    root.style.setProperty('--story-finder-top', '#16030f');
+    root.style.setProperty('--story-consult-top', '#0b1c38');
+    root.style.setProperty('--story-turkey-top', '#3e0a0e');
+    onTestFinished(() => {
+      meta.remove();
+      root.style.removeProperty('--story-finder-top');
+      root.style.removeProperty('--story-consult-top');
+      root.style.removeProperty('--story-turkey-top');
+    });
+    const color = () => meta.content;
+    const user = userEvent.setup();
+    loginAs(MARYAM);
+    renderApp('/');
+    const tabs = await screen.findByRole('tablist', { name: 'اسلایدهای خانه' });
+    expect(color()).toBe('#16030f');
+    await user.click(within(tabs).getByRole('tab', { name: 'مشاوره' }));
+    expect(color()).toBe('#0b1c38');
+    expect(root.style.getPropertyValue('--story-chrome')).toBe('#0b1c38');
+    const panels = screen.getAllByRole('tabpanel');
+    const track = panels[0]?.parentElement;
+    if (!track) throw new Error('Missing story track');
+    panels.forEach((panel, index) => {
+      Object.defineProperty(panel, 'offsetLeft', { value: -index * 360 });
+    });
+    track.scrollLeft = -1080;
+    fireEvent.scroll(track);
+    expect(color()).toBe('#3e0a0e');
+
+    const [academy] = screen.getAllByRole('link', { name: 'آکادمی' });
+    if (!academy) throw new Error('Missing Academy navigation');
+    await user.click(academy);
+    await waitFor(() => {
+      expect(color()).toBe('#F6F4F7');
+    });
+    expect(root.style.getPropertyValue('--story-chrome')).toBe('');
   });
 
   it('saves the tablet form', async () => {

@@ -9,24 +9,43 @@ export function FilterTabs<T extends string>({
   onChange,
   look = 'tabs',
   compact = false,
+  tone = 'plain',
+  stretch = false,
 }: {
   label: string;
-  /** `count` already formatted for the locale. */
-  options: readonly { value: T; label: string; count?: string }[];
+  /**
+   * `count` already formatted for the locale. `badge`: a short mark after the label instead (a
+   * filled count on a segmented tab, «به‌زودی» on a pill).
+   */
+  options: readonly { value: T; label: string; count?: string; badge?: string }[];
   value: T;
   onChange: (value: T) => void;
   /** `segmented`: one grey track, the chosen tab raised in it (a page's own places). */
   look?: 'tabs' | 'pills' | 'segmented';
   /** Smaller tabs for a narrow column. */
   compact?: boolean;
+  /** `night`: a segmented track on a dark top (the academy's store on phones). */
+  tone?: 'plain' | 'night';
+  /** Segmented: the tabs share the whole width equally (their own place on a phone). */
+  stretch?: boolean;
 }) {
   if (look === 'segmented')
     return (
-      <div className="-mx-4 flex [scrollbar-width:none] overflow-x-auto px-4 lg:mx-0 lg:justify-center lg:px-0">
+      <div
+        className={
+          stretch
+            ? 'flex'
+            : '-mx-4 flex [scrollbar-width:none] overflow-x-auto px-4 lg:mx-0 lg:justify-center lg:px-0'
+        }
+      >
         <div
           role="group"
           aria-label={label}
-          className="flex flex-none gap-1 rounded-[14px] bg-track p-1"
+          className={`gap-1 rounded-[14px] p-1 ${stretch ? 'grid flex-1 auto-cols-fr grid-flow-col' : 'flex flex-none'} ${
+            tone === 'night'
+              ? 'bg-white/10 shadow-[inset_0_0_0_0.8px_rgb(255_255_255/0.14)]'
+              : 'bg-track'
+          }`}
         >
           {options.map((option) => (
             <button
@@ -34,15 +53,22 @@ export function FilterTabs<T extends string>({
               type="button"
               aria-pressed={value === option.value}
               onClick={() => onChange(option.value)}
-              className={`inline-flex min-h-11 flex-none items-center gap-2 rounded-[10px] px-4 text-sm font-semibold whitespace-nowrap ${
+              className={`inline-flex min-h-11 flex-none items-center justify-center gap-2 rounded-[10px] px-4 text-sm font-semibold whitespace-nowrap ${
                 value === option.value
                   ? 'bg-surface text-text shadow-panel'
-                  : 'text-text-2 hover:text-text'
+                  : tone === 'night'
+                    ? 'text-on-primary/85 hover:text-on-primary'
+                    : 'text-text-2 hover:text-text'
               }`}
             >
               {option.label}
               {option.count !== undefined && (
                 <span className="text-[13px] font-normal text-text-2">{option.count}</span>
+              )}
+              {option.badge !== undefined && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-caption font-bold text-on-primary">
+                  {option.badge}
+                </span>
               )}
             </button>
           ))}
@@ -73,6 +99,11 @@ export function FilterTabs<T extends string>({
               className={`text-[13px] font-normal ${look === 'pills' && value === option.value ? 'text-on-hero-2' : 'text-text-2'}`}
             >
               {option.count}
+            </span>
+          )}
+          {option.badge !== undefined && (
+            <span className="rounded-full bg-academy-sand px-2 text-caption font-bold text-academy-bronze">
+              {option.badge}
             </span>
           )}
         </button>

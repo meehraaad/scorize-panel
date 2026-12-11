@@ -31,7 +31,7 @@ export function PathwaysCard({ bare = false }: { bare?: boolean }) {
       fallback={
         <span
           aria-hidden="true"
-          className="block min-h-[12.25rem] animate-pulse rounded-[1.625rem] bg-track lg:min-h-[16.25rem] lg:rounded-[2rem]"
+          className={`block animate-pulse rounded-[1.625rem] bg-track lg:rounded-[2rem] ${bare ? 'min-h-(--story-banner-height)' : 'min-h-[12.25rem] lg:min-h-[16.25rem]'}`}
         />
       }
     >
@@ -47,7 +47,7 @@ export function PathwaysDetails() {
       fallback={
         <span
           aria-hidden="true"
-          className="block h-72 animate-pulse rounded-[1.625rem] bg-on-primary/10 lg:mx-11 lg:mb-9 lg:h-56"
+          className="block h-(--story-wheel-height) animate-pulse rounded-[1.625rem] bg-on-primary/10 lg:mx-11 lg:mb-(--story-banner-pad)"
         />
       }
     >

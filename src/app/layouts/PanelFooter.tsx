@@ -23,7 +23,7 @@ export function PanelFooter() {
     // Phones: not under a page that fills the screen, nor under the home's stories (their gradient
     // runs down to the screen's edge).
     <footer className="group-has-[[data-page-workspace]]/panel:hidden max-lg:group-has-[[data-page-fill]]/panel:hidden max-lg:group-has-[[data-stories]]/panel:hidden">
-      <div className="mx-auto flex w-full max-w-page items-center justify-between px-4 py-3 text-[11px] text-text-3 lg:px-8">
+      <div className="mx-auto flex w-full max-w-page items-center justify-between px-4 py-3 text-[11px] text-text-3 lg:px-8 lg:group-has-[[data-stories]]/panel:py-3.5">
         <span>{t('auth.copyright')}</span>
 
         {/* Phones: in the account menu instead (QuickPrefs). */}
