@@ -32,6 +32,11 @@ export interface NavItem {
    * nothing is shown for 0 or before it is known.
    */
   useBadge?: () => number | undefined;
+  /**
+   * Desktop: a quiet link in the footer, beside the language toggle, instead of the top nav (the
+   * applicant's «تماس با ما»). Phones keep it where it would be anyway (a tab or «بیشتر»).
+   */
+  footer?: boolean;
 }
 
 /** Colour of a panel's icon tile in the switcher and the chooser. */

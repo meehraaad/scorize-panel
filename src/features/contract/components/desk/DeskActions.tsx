@@ -1,16 +1,14 @@
-import { useState, type SubmitEvent } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
-import { ChoiceGroup } from '@/components/ui/Choices';
 import { Dialog } from '@/components/ui/Dialog';
-import { Icon } from '@/components/ui/Icon';
-import { TextAreaField } from '@/components/ui/TextField';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import type { Agreement } from '@/lib/agreement/api';
 import { ApiError } from '@/lib/api/client';
-import { keyOf, useClauseNames } from '@/lib/contractText';
 import { useFormat } from '@/lib/i18n/useFormat';
+import { SUPPORT_PHONE, formatPhone } from '@/lib/site';
 import { toast } from '@/lib/toast';
-import { useAgreeToOffer, useAskAboutOffer } from '../../mutations';
+import { useAgreeToOffer } from '../../mutations';
 import type { DeskStage } from './deskState';
 
 /** The gold "I agree" and the plum-outlined question button, as the desk's bar draws them. */
@@ -33,7 +31,7 @@ export function DeskActions({
   agreement: Agreement;
   stage: DeskStage;
   wide: boolean;
-  /** Opens the customer's details (agreeing waits for them). */
+  /** Points at the customer's details that agreeing still waits for. */
   onDetails: () => void;
 }) {
   const { t } = useTranslation('contract');
@@ -72,24 +70,7 @@ export function DeskActions({
   }
 
   const locked = stage === 'review';
-  if (stage === 'details')
-    return (
-      <>
-        <div className={`flex gap-2 ${wide ? 'flex-col' : ''}`}>
-          <button type="button" className={`${MAIN} ${wide ? '' : 'flex-1'}`} onClick={onDetails}>
-            <Icon name="user" size={17} />
-            {t('offer.details.fill')}
-          </button>
-          <button type="button" className={SECOND} onClick={() => setAsking(true)}>
-            {wide ? t('offer.ask') : t('offer.askShort')}
-          </button>
-        </div>
-        <span className="text-center text-caption leading-6 text-text-2">
-          {t('offer.detailsNote')}
-        </span>
-        <AskDialog agreement={agreement} open={asking} onClose={() => setAsking(false)} />
-      </>
-    );
+  const details = stage === 'details';
   return (
     <>
       <div className={`flex gap-2 ${wide ? 'flex-col' : ''}`}>
@@ -97,7 +78,12 @@ export function DeskActions({
           type="button"
           className={`${MAIN} ${wide ? '' : 'flex-1'}`}
           disabled={locked || agree.isPending}
-          onClick={() =>
+          onClick={() => {
+            // Agreeing waits for the details: the button takes them to the first one missing.
+            if (details) {
+              onDetails();
+              return;
+            }
             agree.mutate(agreement.version, {
               onSuccess: () => toast.success(t('offer.agreedToast')),
               onError: (error) =>
@@ -106,26 +92,28 @@ export function DeskActions({
                     ? t('offer.changed')
                     : t('offer.error'),
                 ),
-            })
-          }
+            });
+          }}
         >
           <Icon name={locked ? 'lock' : 'pen'} size={17} />
           {locked ? t('offer.agree') : t('offer.agreeVersion', { n: version })}
         </button>
         <button type="button" className={SECOND} onClick={() => setAsking(true)}>
-          {locked ? t('offer.askMore') : wide ? t('offer.ask') : t('offer.askShort')}
+          {wide ? t('offer.ask') : t('offer.askShort')}
         </button>
       </div>
-      <span className="text-center text-caption leading-6 text-text-2">
-        {t(locked ? 'offer.lockedNote' : 'offer.agreeNote')}
-      </span>
-      <AskDialog agreement={agreement} open={asking} onClose={() => setAsking(false)} />
+      {!details && (
+        <span className="text-center text-caption leading-6 text-text-2">
+          {t(locked ? 'offer.lockedNote' : 'offer.agreeNote')}
+        </span>
+      )}
+      <ContactDialog agreement={agreement} open={asking} onClose={() => setAsking(false)} />
     </>
   );
 }
 
-/** A question or a change request on this version: about the whole contract or one of its clauses. */
-function AskDialog({
+/** A question: whom to call at the office, their seller and extension. */
+function ContactDialog({
   agreement,
   open,
   onClose,
@@ -135,73 +123,76 @@ function AskDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation('contract');
-  const ask = useAskAboutOffer();
-  const [clause, setClause] = useState('');
-  const [text, setText] = useState('');
-  const nameOf = useClauseNames(agreement.clauses);
-  const changed = agreement.clauses.filter(
-    (row) => row.change !== null && row.change !== 'removed',
-  );
-  const formId = 'offer-ask-form';
-
+  const f = useFormat();
+  const phone = agreement.contact?.phone ?? SUPPORT_PHONE;
+  const seller =
+    agreement.contact?.seller ??
+    agreement.parties.find((row) => row.party === 'seller')?.name ??
+    '';
+  const extension = agreement.contact?.extension ?? null;
+  const rows: { key: string; icon: IconName; label: string; value: string; ltr?: boolean }[] = [
+    ...(seller
+      ? [{ key: 'seller', icon: 'user' as const, label: t('offer.contact.seller'), value: seller }]
+      : []),
+    {
+      key: 'phone',
+      icon: 'phone',
+      label: t('offer.contact.phone'),
+      value: f.digits(formatPhone(phone)),
+      ltr: true,
+    },
+    ...(extension
+      ? [
+          {
+            key: 'extension',
+            icon: 'tag' as const,
+            label: t('offer.contact.extension'),
+            value: f.digits(extension),
+            ltr: true,
+          },
+        ]
+      : []),
+  ];
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title={t('offer.ask')}
-      subtitle={t('offer.askHint')}
-      closeLabel={t('offer.cancel')}
+      title={t('offer.contact.title')}
+      subtitle={t('offer.contact.text')}
+      closeLabel={t('offer.contact.close')}
       size="center"
-      guard={text.trim() !== ''}
-      footer={
-        <div className="flex w-full flex-col gap-1">
-          <Button type="submit" form={formId} disabled={ask.isPending || !text.trim()}>
-            {t('offer.send')}
-          </Button>
-          <Button variant="quiet" onClick={onClose}>
-            {t('offer.cancel')}
-          </Button>
-        </div>
-      }
     >
-      <form
-        id={formId}
-        className="flex flex-col gap-4"
-        onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
-          event.preventDefault();
-          if (!text.trim()) return;
-          ask.mutate(
-            { version: agreement.version, clause, text: text.trim() },
-            {
-              onSuccess: () => {
-                setText('');
-                setClause('');
-                onClose();
-                toast.success(t('offer.sent'));
-              },
-              onError: () => toast.error(t('offer.error')),
-            },
-          );
-        }}
-      >
-        <ChoiceGroup
-          legend={t('offer.about')}
-          look="chips"
-          value={clause}
-          onChange={setClause}
-          options={[
-            { value: '', label: t('offer.whole') },
-            ...changed.map((row) => ({ value: keyOf(row), label: nameOf(row) })),
-          ]}
-        />
-        <TextAreaField
-          label={t('offer.askLabel')}
-          rows={4}
-          maxLength={2000}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
-      </form>
+      <div className="flex flex-col gap-4">
+        <dl className="m-0 flex flex-col rounded-[20px] bg-canvas px-4">
+          {rows.map((row) => (
+            <div
+              key={row.key}
+              className="flex min-h-14 items-center gap-3 border-b border-hair py-3 last:border-b-0"
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-9 flex-none items-center justify-center rounded-full bg-tint text-primary-text"
+              >
+                <Icon name={row.icon} size={16} />
+              </span>
+              <dt className="flex-1 text-label text-text-2">{row.label}</dt>
+              <dd className="m-0 text-body font-bold" dir={row.ltr ? 'ltr' : undefined}>
+                {row.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <a
+          href={`tel:${phone}`}
+          className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary text-button font-bold text-on-primary"
+        >
+          <Icon name="phone" size={17} />
+          {t('offer.contact.call')}
+        </a>
+        <Button variant="quiet" onClick={onClose}>
+          {t('offer.contact.close')}
+        </Button>
+      </div>
     </Dialog>
   );
 }

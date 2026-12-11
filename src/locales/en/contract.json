@@ -662,25 +662,19 @@
     "questions": "Your questions",
     "answer": "Answer",
     "waiting": "Waiting for an answer",
-    "about": "About",
-    "whole": "The whole contract",
-    "askLabel": "Question or change request",
-    "send": "Send",
     "cancel": "Cancel",
     "ask": "Question or change request",
-    "sent": "Sent to your sales advisor.",
     "titleDone": "All {{n}} parties agree",
     "mineTitle": "Your agreement is saved",
     "live": "{{done}} of {{total}} signed",
     "total": "Contract total",
     "text": {
-      "review": "Your question is waiting for an answer; agreeing opens after it.",
+      "review": "Your question is waiting for an answer.",
       "reviewReading": "The {{who}} is still reading. Your question is waiting for an answer.",
       "turn": "{{n}} parties have agreed. Only yours is left.",
       "turnReading": "The {{who}} is still reading. You can read it and agree too.",
       "mine": "Waiting for the {{who}}.",
-      "done": "We'll call you to set a time to sign at the office.",
-      "details": "To agree, first fill in your details."
+      "done": "Everyone agreed. Now choose how to sign at the bottom of the page."
     },
     "seal": {
       "agreed": "Agreed · {{date}}",
@@ -694,9 +688,7 @@
     "asideReading": "{{n}} parties are still reading",
     "agreeVersion": "I agree to version {{n}}",
     "askShort": "I have a question",
-    "askMore": "Another question",
-    "askHint": "Your sales expert answers; if the text changes, a new version comes.",
-    "agreeNote": "Agreeing means you accept the text; signing and the prepayment happen separately at the office.",
+    "agreeNote": "Agreeing means you accept the text; signing and the first instalment come after it is final.",
     "lockedNote": "We answer your question first; then agreeing opens.",
     "doneBar": "All {{n}} agree · we'll call you",
     "doneTitle": "Version {{n}} is final",
@@ -713,46 +705,10 @@
     "articles": "{{n}} articles",
     "preamble": "Preamble",
     "yours": "Written for you",
-    "promises": "Our promise at this step",
-    "promise": {
-      "same": {
-        "title": "This is the text you sign",
-        "text": "The copy in front of you at the office is version {{n}}, word for word."
-      },
-      "version": {
-        "title": "Every change, a new version",
-        "text": "If anything changes, version {{next}} is made and every party agrees again."
-      },
-      "answer": {
-        "title": "Answers before agreeing",
-        "text": "Until your question is answered, the agree button stays locked."
-      }
-    },
-    "next": "After agreeing",
-    "step": {
-      "agree": {
-        "name": "Parties agree",
-        "hint": "This page",
-        "done": "Done"
-      },
-      "sign": {
-        "name": "Signing",
-        "hint": "Office, post or text code"
-      },
-      "pay": {
-        "name": "First instalment",
-        "hint": "It activates the contract"
-      },
-      "start": {
-        "name": "Case starts",
-        "hint": "Supervisor assigned"
-      }
-    },
     "subtitle": "Read the offered text, ask if anything is unclear, and agree.",
     "details": {
       "title": "Your details",
       "text": "These go into your contract's text.",
-      "missingText": "To agree, fill in the details your contract's text needs.",
       "field": {
         "name": "Full name",
         "father_name": "Father's name",
@@ -769,22 +725,15 @@
         "language_score": "Language certificate and score",
         "language_deadline": "Language certificate date"
       },
-      "optional": "(optional)",
-      "optionalLabel": "{{name}} (optional)",
-      "needed": "Needed to agree",
       "empty": "Not given",
       "until": "by {{date}}",
-      "fill": "Fill in my details",
-      "edit": "Edit my details",
-      "save": "Save",
-      "dialogHint": "These go into the contract's text; the version stays the same.",
       "required": "Fill this in.",
       "tenDigits": "A national ID has 10 digits.",
       "codeCheck": "This national ID's check digit looks wrong; check it once more.",
       "scoreExample": "e.g. IELTS 6.5",
-      "saved": "Your details are saved."
+      "saved": "Your details are saved.",
+      "requiredLabel": "{{name}} *"
     },
-    "detailsNote": "Fill in your details first; then agreeing opens.",
     "plan": {
       "title": "Instalments",
       "activates": "The contract becomes active only after the first instalment (the prepayment) is paid.",
@@ -837,6 +786,21 @@
       "done": "Contract signed. A copy is on its way to your email.",
       "signed": "Signed with a text code · {{when}}",
       "emailed": "The signed copy was sent to {{email}}."
-    }
+    },
+    "backToOffer": "Back to the contract",
+    "pdf": "Download contract PDF",
+    "pdfHint": "In the print window, choose «Save as PDF».",
+    "home": "Panel home",
+    "contact": {
+      "title": "Have a question? Call us",
+      "text": "Your sales advisor answers questions and changes the text if needed.",
+      "seller": "Sales advisor",
+      "phone": "Office phone",
+      "extension": "Extension",
+      "call": "Call the office",
+      "close": "Close"
+    },
+    "detailsSave": "Save details",
+    "detailsUnsaved": "You have unsaved changes."
   }
 }

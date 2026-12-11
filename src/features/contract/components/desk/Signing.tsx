@@ -2,9 +2,8 @@ import { useEffect, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GuestHeading } from '@/components/applicant/guest/GuestHeading';
 import { Button } from '@/components/ui/Button';
-import { ChoiceGroup } from '@/components/ui/Choices';
 import { Dialog } from '@/components/ui/Dialog';
-import { Icon } from '@/components/ui/Icon';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { OtpInput } from '@/components/ui/OtpInput';
 import { TextAreaField, TextField } from '@/components/ui/TextField';
 import type { OfferSigning, OfferSigningMethod } from '@/lib/agreement/api';
@@ -14,6 +13,71 @@ import { useFormat } from '@/lib/i18n/useFormat';
 import { toLatinDigits } from '@/lib/text';
 import { toast } from '@/lib/toast';
 import { useChooseSigning, useSendSignCode, useSignOffer } from '../../mutations';
+
+const METHOD_ICON: Record<OfferSigningMethod, IconName> = {
+  office: 'building',
+  post: 'mail',
+  otp: 'phone',
+};
+
+/**
+ * One way to sign as a card: a real radio, drawn as an icon in a ring, its name and what it means;
+ * the chosen card is outlined in the panel's colour with a check in its corner.
+ */
+function MethodCard({
+  method,
+  checked,
+  disabled,
+  hint,
+  onPick,
+}: {
+  method: OfferSigningMethod;
+  checked: boolean;
+  disabled: boolean;
+  hint: string;
+  onPick: (method: OfferSigningMethod) => void;
+}) {
+  const { t } = useTranslation('contract');
+  return (
+    <label
+      className={`relative flex min-h-row cursor-pointer gap-3.5 rounded-[22px] bg-surface p-4 transition-shadow has-focus-visible:outline-2 has-focus-visible:outline-focus sm:flex-col sm:gap-3 sm:p-5 ${
+        checked
+          ? 'bg-tint shadow-[inset_0_0_0_2px_var(--primary)]'
+          : 'shadow-[inset_0_0_0_1px_var(--academy-rim)] hover:shadow-[inset_0_0_0_1px_var(--line-3)]'
+      }`}
+    >
+      <input
+        type="radio"
+        name="offer-signing"
+        value={method}
+        checked={checked}
+        disabled={disabled}
+        onChange={() => onPick(method)}
+        className="sr-only"
+      />
+      <span
+        aria-hidden="true"
+        className={`flex size-11 flex-none items-center justify-center rounded-full ${
+          checked ? 'bg-primary text-on-primary' : 'bg-canvas text-academy-bronze'
+        }`}
+      >
+        <Icon name={METHOD_ICON[method]} size={20} />
+      </span>
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="text-small font-bold">{t(`offer.sign.method.${method}`)}</span>
+        <span className="text-caption leading-6 text-text-2">{hint}</span>
+      </span>
+      {checked && (
+        <span
+          aria-hidden="true"
+          className="absolute end-3 top-3 flex size-6 items-center justify-center rounded-full bg-primary text-on-primary"
+        >
+          <Icon name="check" size={14} />
+        </span>
+      )}
+    </label>
+  );
+}
 
 /** Django's signing code (`common.functions.otp_code_generator`). */
 const CODE_LENGTH = 6;
@@ -92,22 +156,23 @@ export function SigningSection({
       ) : (
         <>
           <p className="m-0 text-small leading-8 text-text-2">{t('offer.sign.text')}</p>
-          <ChoiceGroup
-            legend={t('offer.sign.title')}
-            hideLegend
-            look="cards"
-            value={picked}
-            onChange={pick}
-            options={signing.options.map((method) => ({
-              value: method,
-              label: t(`offer.sign.method.${method}`),
-              hint:
-                method === 'otp'
-                  ? t('offer.sign.hint.otp', { phone: signing.phone ?? '' })
-                  : t(`offer.sign.hint.${method}`),
-              disabled: choose.isPending,
-            }))}
-          />
+          <fieldset className="m-0 grid gap-3 border-0 p-0 sm:grid-cols-3">
+            <legend className="sr-only">{t('offer.sign.title')}</legend>
+            {signing.options.map((method) => (
+              <MethodCard
+                key={method}
+                method={method}
+                checked={picked === method}
+                disabled={choose.isPending}
+                hint={
+                  method === 'otp'
+                    ? t('offer.sign.hint.otp', { phone: signing.phone ?? '' })
+                    : t(`offer.sign.hint.${method}`)
+                }
+                onPick={pick}
+              />
+            ))}
+          </fieldset>
           {picked === 'post' && (
             <form className="flex flex-col gap-3" onSubmit={sendTo} noValidate>
               <TextAreaField

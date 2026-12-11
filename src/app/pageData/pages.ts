@@ -70,6 +70,8 @@ export const PAGES: PageCase[] = [
   { path: '/documents', user: MARYAM },
   // No contract: the two contracts as tickets, with the research interests.
   { path: '/contract', user: MARYAM },
+  // The offer's contract to print (its PDF).
+  { path: '/contract/print', user: MARYAM },
   // No contract: the academy's writing shelf (Sara's contract has writing in it).
   { path: '/services?shelf=writing', user: MARYAM },
   // No contract: the money page lists purchases only.

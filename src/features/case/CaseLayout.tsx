@@ -36,7 +36,8 @@ export default function CaseLayout() {
     <PageStack>
       {/* Above a page's backdrop. On the guest contract: round pills, light on its gradient on
           phones, a plum active pill on laptops (mockup «صفحهٔ قرارداد برای کاربر سرد»). */}
-      <div className={`relative z-1 ${GUEST_HERO_TABS}`}>
+      {/* Hidden while an offer's desk fills the screen (state 2). */}
+      <div className={`relative z-1 ${GUEST_HERO_TABS} group-has-[[data-offer-desk]]/panel:hidden`}>
         <SectionNav
           label={t('panels.applicant.nav.caseSections')}
           look={phone ? 'track' : 'segmented'}

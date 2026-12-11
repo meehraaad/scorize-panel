@@ -42,7 +42,7 @@ import {
   useSaveVariables,
   useUpdateTemplate,
 } from '../api/managerMutations';
-import { ContractSheet } from '../components/ContractSheet';
+import { ContractSheet } from '@/components/sales/ContractSheet';
 import { useSalesFormat } from '../format';
 import { CONTRACTS_AREA, salesPath } from '../paths';
 import { previewClauses, sampleDocument, sampleValues, type ClauseDraft } from './contractPreview';

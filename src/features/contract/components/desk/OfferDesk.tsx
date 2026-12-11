@@ -1,17 +1,19 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { GuestHeading } from '@/components/applicant/guest/GuestHeading';
+import { useHeroBackdrop } from '@/components/applicant/guest/useHeroBackdrop';
 import { Chip } from '@/components/ui/Chip';
 import { DiffText } from '@/components/ui/DiffText';
-import { Icon, type IconName } from '@/components/ui/Icon';
-import { PageStack } from '@/components/ui/PageColumns';
+import { Icon } from '@/components/ui/Icon';
+import { Logo } from '@/components/ui/Logo';
 import type { Agreement, AgreementParty } from '@/lib/agreement/api';
 import { keyOf, useClauseLabel, useClauseNames } from '@/lib/contractText';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { offerAgreementQuery } from '../../api';
 import { DeskActions } from './DeskActions';
-import { DetailsDialog, DetailsSection } from './Details';
+import { DetailsSection } from './Details';
 import { InstalmentsSection } from './Instalments';
 import { SigningSection } from './Signing';
 import { HeroSeals, SideSeals } from './Seals';
@@ -28,14 +30,6 @@ import {
 const BAR =
   'fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-20 mx-auto flex max-w-lg flex-col gap-1.5 rounded-[28px] glass-bar p-2 lg:hidden print:hidden';
 
-const PROMISES = [
-  { key: 'same', icon: 'fileCheck' },
-  { key: 'version', icon: 'retry' },
-  { key: 'answer', icon: 'chat' },
-] as const satisfies readonly { key: string; icon: IconName }[];
-
-const STEPS = ['agree', 'sign', 'pay', 'start'] as const;
-
 /**
  * State 2 of the contract tab, «قرارداد روی میز» (canvas «قرارداد روی میز (حالت ۲)», boards
  * «موبایل» and «دسکتاپ»): the offer the seller sent, on the table until every party agrees (S62).
@@ -50,21 +44,20 @@ const STEPS = ['agree', 'sign', 'pay', 'start'] as const;
 export function OfferDesk({
   pinned = false,
   fallback = null,
-  header,
+  header = null,
 }: {
   pinned?: boolean;
   fallback?: ReactNode;
-  /** The page's header, when the desk is the whole page. */
+  /** The page's (hidden) heading, when the desk is the whole page. */
   header?: ReactNode;
 }) {
   const { data } = useSuspenseQuery(offerAgreementQuery);
   if (!data) return fallback;
-  if (!header) return <Desk agreement={data} pinned={pinned} />;
   return (
-    <PageStack spacing="wide">
+    <>
       {header}
       <Desk agreement={data} pinned={pinned} />
-    </PageStack>
+    </>
   );
 }
 
@@ -84,18 +77,20 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
         : stage === 'turn' && waiting === 1
           ? t('offer.asideTurn', { n: f.number(agreed) })
           : t('offer.asideReading', { n: f.number(waiting) });
-  const [editing, setEditing] = useState(false);
+  // Agreeing while details are missing points the details form at the first one (a new number each time).
+  const [check, setCheck] = useState(0);
   const { details } = agreement;
   const actions = (wide: boolean) => (
     <DeskActions
       agreement={agreement}
       stage={stage}
       wide={wide}
-      onDetails={() => setEditing(true)}
+      onDetails={() => setCheck((n) => n + 1)}
     />
   );
 
   // Sections are numbered in reading order on every screen; the optional ones only when present.
+  const changed = agreement.clauses.some((row) => row.change !== null);
   const asked = agreement.remarks.length > 0;
   const plan = agreement.instalments?.length ? agreement.instalments : null;
   const signing = agreement.signing?.options.length ? agreement.signing : null;
@@ -103,18 +98,20 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
     'summary',
     details && 'details',
     plan && 'plan',
-    signing && 'signing',
-    'written',
+    changed && 'written',
     asked && 'questions',
     'whole',
-    'promises',
-    'after',
+    signing && 'signing',
   ].filter(Boolean);
   const number = (section: string) =>
     (order.indexOf(section) + 1).toLocaleString(i18n.language, { minimumIntegerDigits: 2 });
 
   return (
-    <div className={`flex flex-col gap-7 lg:gap-10 ${pinned ? 'max-lg:pb-40' : ''}`}>
+    // data-offer-desk: the panel's header and the case switch step aside (PanelLayout, CaseLayout).
+    <div
+      data-offer-desk
+      className={`flex flex-col gap-7 lg:gap-10 ${pinned ? 'max-lg:pb-40' : ''}`}
+    >
       <Hero agreement={agreement} stage={stage} seals={seals} />
       {!pinned && <div className="flex flex-col gap-1.5 lg:hidden">{actions(false)}</div>}
 
@@ -126,7 +123,7 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
               details={details}
               number={number('details')}
               editable={stage !== 'mine' && stage !== 'done'}
-              onEdit={() => setEditing(true)}
+              check={check}
             />
           )}
           {plan && (
@@ -136,6 +133,9 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
               number={number('plan')}
             />
           )}
+          {changed && <Written agreement={agreement} number={number('written')} />}
+          {asked && <Questions agreement={agreement} number={number('questions')} />}
+          <WholeContract agreement={agreement} number={number('whole')} />
           {signing && (
             <SigningSection
               signing={signing}
@@ -143,16 +143,13 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
               number={number('signing')}
             />
           )}
-          <Written agreement={agreement} number={number('written')} />
-          {asked && <Questions agreement={agreement} number={number('questions')} />}
-          <WholeContract agreement={agreement} number={number('whole')} />
         </div>
 
         <aside
           aria-label={t('offer.side')}
-          className="flex min-w-0 flex-[1_1_340px] flex-col gap-8 lg:sticky lg:top-6"
+          className="flex min-w-0 flex-[1_1_340px] flex-col gap-8 max-lg:hidden lg:sticky lg:top-6"
         >
-          <div className="flex flex-col gap-5 rounded-[28px] bg-surface p-6 shadow-[0_0_0_0.8px_var(--academy-rim),0_30px_60px_-40px_rgb(70_30_50/0.45)] max-lg:hidden">
+          <div className="flex flex-col gap-5 rounded-[28px] bg-surface p-6 shadow-[0_0_0_0.8px_var(--academy-rim),0_30px_60px_-40px_rgb(70_30_50/0.45)]">
             <div className="flex flex-col gap-1">
               <span className="text-caption tracking-[2px] text-academy-bronze">
                 {t('offer.eyebrow', { n: total })}
@@ -162,15 +159,10 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
             <SideSeals seals={seals} />
             {actions(true)}
           </div>
-          <Promises version={agreement.version} number={number('promises')} />
-          <After stage={stage} number={number('after')} />
         </aside>
       </div>
 
       {pinned && <div className={BAR}>{actions(false)}</div>}
-      {details && (
-        <DetailsDialog details={details} open={editing} onClose={() => setEditing(false)} />
-      )}
     </div>
   );
 }
@@ -218,17 +210,40 @@ function Hero({
           ? who
             ? t('offer.text.reviewReading', { who })
             : t('offer.text.review')
-          : stage === 'details'
-            ? t('offer.text.details')
-            : who
-              ? t('offer.text.turnReading', { who })
-              : t('offer.text.turn', { n: f.number(agreed) });
+          : who
+            ? t('offer.text.turnReading', { who })
+            : t('offer.text.turn', { n: f.number(agreed) });
+
+  const { ref, style } = useHeroBackdrop<HTMLElement>();
 
   return (
     <section
+      ref={ref}
+      style={style}
       aria-labelledby="offer-title"
-      className="flex flex-col gap-[22px] rounded-[28px] px-[22px] pt-6 pb-[26px] text-on-hero shadow-luxe bg-luxe lg:rounded-[32px] lg:px-11 lg:py-10"
+      className="relative isolate flex flex-col gap-[22px] pt-5 pb-8 text-on-hero lg:gap-8 lg:pt-8 lg:pb-14"
     >
+      {/* The academy's night, edge to edge and from the very top of the screen. */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-[calc(50%-50vw)] top-(--hero-top) bottom-0 -z-1 bg-academy-night"
+      />
+      <div className="flex items-center justify-between gap-3">
+        <Link
+          to="/"
+          aria-label={t('offer.home')}
+          className="flex min-h-11 items-center text-on-hero *:text-on-hero"
+        >
+          <Logo className="text-[15px] sm:text-xl" />
+        </Link>
+        <Link
+          to="/contract/print"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-label font-semibold text-luxe-gold-light shadow-[inset_0_0_0_0.8px_var(--luxe-rim)] print:hidden"
+        >
+          <Icon name="download" size={16} />
+          {t('offer.pdf')}
+        </Link>
+      </div>
       <div className="flex flex-wrap items-end justify-between gap-x-7 gap-y-[22px]">
         <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-3.5">
           <div className="flex items-center justify-between gap-3">
@@ -459,89 +474,6 @@ function WholeContract({ agreement, number }: { agreement: Agreement; number: st
             </div>
           </details>
         ))}
-      </div>
-    </section>
-  );
-}
-
-function Promises({ version, number }: { version: number; number: string }) {
-  const { t } = useTranslation('contract');
-  const f = useFormat();
-  return (
-    <section aria-labelledby="offer-promises" className="flex flex-col gap-1 px-1.5">
-      <div className="pb-1.5">
-        <GuestHeading id="offer-promises" number={number}>
-          {t('offer.promises')}
-        </GuestHeading>
-      </div>
-      <ul className="m-0 list-none p-0">
-        {PROMISES.map(({ key, icon }) => (
-          <li key={key} className="flex gap-3.5 border-b border-hair py-3">
-            <span
-              aria-hidden="true"
-              className="flex size-[34px] flex-none items-center justify-center rounded-full text-academy-bronze shadow-[inset_0_0_0_0.8px_var(--academy-rim)]"
-            >
-              <Icon name={icon} size={16} />
-            </span>
-            <span className="flex flex-col gap-0.5">
-              <span className="text-small font-bold">{t(`offer.promise.${key}.title`)}</span>
-              <span className="text-label leading-7 text-text-2">
-                {t(`offer.promise.${key}.text`, {
-                  n: f.number(version),
-                  next: f.number(version + 1),
-                })}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function After({ stage, number }: { stage: DeskStage; number: string }) {
-  const { t } = useTranslation('contract');
-  const at = stage === 'done' ? 1 : 0;
-  return (
-    <section aria-labelledby="offer-next" className="flex flex-col gap-4 px-1.5">
-      <GuestHeading id="offer-next" number={number}>
-        {t('offer.next')}
-      </GuestHeading>
-      <div className="relative">
-        <span
-          aria-hidden="true"
-          className="absolute inset-x-[10%] top-[5px] border-t border-hair lg:hidden"
-        />
-        <ol className="relative m-0 grid list-none grid-cols-4 p-0 lg:grid-cols-1 lg:gap-3.5">
-          {STEPS.map((key, index) => (
-            <li
-              key={key}
-              aria-current={index === at ? 'step' : undefined}
-              className="flex flex-col items-center gap-2 text-center lg:flex-row lg:gap-3 lg:text-start"
-            >
-              <span
-                aria-hidden="true"
-                className={`size-[11px] flex-none rounded-full ${
-                  index < at
-                    ? 'bg-luxe-gold'
-                    : index === at
-                      ? 'bg-primary shadow-[0_0_0_5px_var(--tint)]'
-                      : 'border border-text-3 bg-canvas'
-                }`}
-              />
-              <span
-                className={`text-label ${index === at ? 'font-bold text-primary-text' : 'font-medium'}`}
-              >
-                {t(`offer.step.${key}.name`)}
-              </span>
-              <span className="text-caption leading-6 text-text-2 lg:ms-auto">
-                {key === 'agree' && stage === 'done'
-                  ? t('offer.step.agree.done')
-                  : t(`offer.step.${key}.hint`)}
-              </span>
-            </li>
-          ))}
-        </ol>
       </div>
     </section>
   );

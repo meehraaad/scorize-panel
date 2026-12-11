@@ -1,3 +1,4 @@
+import type { ContractDocument } from '@/lib/sales/contractDocument';
 import { queryOptions } from '@tanstack/react-query';
 import { ApiError, api } from '@/lib/api/client';
 import type { Agreement } from '@/lib/agreement/api';
@@ -353,6 +354,12 @@ export const campaignQuery = (slug: string) =>
   });
 
 /** The contract offer waiting for the customer's agreement (S62); null when there is none. */
+/** The offer's contract as it prints (the sales sheet), for the customer's PDF. */
+export const offerDocumentQuery = queryOptions({
+  queryKey: [...APPLICANT_KEY, 'offer', 'document'],
+  queryFn: ({ signal }) => api<ContractDocument>(`${BASE}/offer/document/`, { signal }),
+});
+
 export const offerAgreementQuery = queryOptions({
   queryKey: [...APPLICANT_KEY, 'offer'],
   queryFn: ({ signal }) =>

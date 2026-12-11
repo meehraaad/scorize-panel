@@ -6,7 +6,7 @@ import { BackLink } from '@/components/ui/BackLink';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { contractDocumentQuery, customerQuery } from './api';
-import { ContractSheet } from './components/ContractSheet';
+import { ContractSheet } from '@/components/sales/ContractSheet';
 import { customerPath } from './paths';
 
 /**
