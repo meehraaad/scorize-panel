@@ -3,5 +3,17 @@
   "line": "Scorize support",
   "description": "Questions about your application, account or services? Talk to our team.",
   "call": "Call now",
-  "copy": "Copy phone number"
+  "copy": "Copy phone number",
+  "status": {
+    "open": "Open now",
+    "closed": "Closed now",
+    "opens": "Opens {{day}} at {{time}} Tehran time",
+    "closes": "Closes {{day}} at {{time}} Tehran time",
+    "unavailable": "Live phone hours are unavailable."
+  },
+  "consultation": {
+    "title": "Consultation",
+    "description": "Choose an available time to discuss your plans with a Scorize advisor.",
+    "book": "Book a consultation"
+  }
 }

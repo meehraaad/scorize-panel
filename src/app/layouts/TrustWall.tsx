@@ -176,7 +176,8 @@ export function TrustHeader() {
   return (
     <section
       aria-label={t('trust.label')}
-      className="flex flex-col gap-[18px] bg-hero px-5 pt-5 pb-[52px] text-on-hero lg:hidden"
+      data-mobile-chrome="--hero"
+      className="flex flex-col gap-[18px] bg-hero px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[52px] text-on-hero lg:hidden"
     >
       <div className="flex items-center justify-between">
         <a href={SITE.home} aria-label={t('auth.homeLink')} className="flex min-h-11 items-center">

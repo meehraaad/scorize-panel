@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { BookingDialog } from '@/components/applicant/booking/BookingDialog';
+import type { BookingInitial } from '@/lib/applicant/booking';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { PageStack } from '@/components/ui/PageColumns';
@@ -12,7 +15,8 @@ import selfApplyPicture from '@/assets/home/stories/selfapply.webp';
 import turkeyPicture from '@/assets/home/stories/turkey.webp';
 import { HomeSlider } from '../HomeSlider';
 import { ConsultBanner, SelfApplyBanner, TurkeyBanner } from '../PhoneBanners';
-import { ConsultDetails, SelfApplyDetails, TurkeyDetails } from '../stories/StoryDetails';
+import { ConsultDetails } from '../stories/ConsultDetails';
+import { SelfApplyDetails, TurkeyDetails } from '../stories/StoryDetails';
 import { ON_SERVER } from '@/lib/applicant/onServer';
 
 /**
@@ -23,6 +27,7 @@ import { ON_SERVER } from '@/lib/applicant/onServer';
  */
 // `access`: kept for the call request, still to come.
 export function NewUserHome(_props: { access: ApplicantAccess }) {
+  const [booking, setBooking] = useState<BookingInitial | null>(null);
   const { t } = useTranslation('home');
   const user = useUser();
   const { data: sessions } = useSuspenseQuery(consultationsQuery);
@@ -62,9 +67,18 @@ export function NewUserHome(_props: { access: ApplicantAccess }) {
             icon: 'clock',
             tone: 'consult',
             picture: consultPicture,
-            node: <ConsultBanner next={next} held={held} />,
+            node: (
+              <ConsultBanner
+                next={next}
+                held={held}
+                onBook={ON_SERVER.bookingCalendar ? () => setBooking({}) : undefined}
+              />
+            ),
             // The week's free times, until a session is booked.
-            ...(!next && ON_SERVER.bookingCalendar && { more: <ConsultDetails /> }),
+            ...(!next &&
+              ON_SERVER.bookingCalendar && {
+                more: <ConsultDetails onBook={setBooking} />,
+              }),
           },
           {
             key: 'selfApply',
@@ -87,6 +101,7 @@ export function NewUserHome(_props: { access: ApplicantAccess }) {
           },
         ]}
       />
+      {booking && <BookingDialog open onClose={() => setBooking(null)} initial={booking} />}
     </PageStack>
   );
 }

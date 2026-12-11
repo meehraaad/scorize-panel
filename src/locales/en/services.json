@@ -23,7 +23,6 @@
     "free": "Free",
     "from": "from {{amount}}",
     "toman": "toman",
-    "or": " or ",
     "owned": "Owned",
     "bestseller": "Bestseller",
     "open": "Open",
@@ -54,10 +53,14 @@
     "consult": {
       "title": "Consultation",
       "text": "One session, all your questions",
-      "lengths": "{{minutes}} minutes · online",
       "book": "Book a time",
-      "bookNamed": "Book {{title}}",
-      "minuteWord": "minutes",
+      "week": "Next 7 days",
+      "allTimes": "All times",
+      "loading": "Checking availability…",
+      "unavailable": "Availability is temporarily unavailable.",
+      "noOpenings": "No openings in the next 7 days.",
+      "openDate": "Review an available time on {{date}}",
+      "closedDate": "{{date}}, no openings",
       "mode": {
         "online": "Online",
         "in_person": "In person"
@@ -68,7 +71,6 @@
       "ring": "Writings",
       "text": "Texts that show who you are",
       "tags": "SOP · CV · LOR",
-      "word": "SOP",
       "order": "Order",
       "orderNamed": "Order {{title}}",
       "openNamed": "Open the {{title}} order",
@@ -102,7 +104,7 @@
     "courses": {
       "title": "Courses",
       "titleAll": "Courses and videos",
-      "ring": "Shop",
+      "ring": "Learn",
       "buy": "Buy the workshop",
       "lessons": "{{n}} lessons"
     },
@@ -142,36 +144,6 @@
       "done": "We’ll let you know when it’s ready",
       "error": "Couldn't save. Try again.",
       "ring": "Language · soon"
-    },
-    "match": {
-      "title": "Where are you now?",
-      "subtitle": "One pick, one suggestion",
-      "stages": "Your stage",
-      "for": "Our pick for you",
-      "stage": {
-        "start": "Just starting",
-        "know": "I know my country and field",
-        "docs": "Preparing documents",
-        "admit": "I have an admission"
-      },
-      "why": {
-        "start": "Set the path right first: country, field and budget.",
-        "know": "Apply yourself; a coach is beside you at every step.",
-        "docs": "Leave the most important text in your file to a professional writer.",
-        "admit": "Practise for the interview and go over the visa documents."
-      },
-      "minutes": "{{n}}′",
-      "consultWord": "Talk",
-      "selfWord": "6 mo",
-      "selfTitle": "Apply yourself, with a coach",
-      "visaWord": "Visa",
-      "visaTitle": "Visa and embassy interview prep",
-      "altFree": "Or watch for free: {{title}} ›",
-      "altCourses": "Or learn on your own: courses ›",
-      "altContract": "Or leave it all to us: the full contract ›",
-      "altCourse": "Or write it yourself: {{title}} ›",
-      "altEvent": "Live webinar: {{title}} ›",
-      "altEvents": "Coming events ›"
     },
     "paths": {
       "title": "Where do I start?",

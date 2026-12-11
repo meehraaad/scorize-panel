@@ -170,7 +170,10 @@ function Package({ id }: { id: number }) {
   if (!wide)
     return (
       <div className="flex flex-col">
-        <div className="relative -mx-4 -mt-(--panel-top) h-[calc(300px+var(--panel-top))] overflow-hidden bg-academy-plum text-on-primary">
+        <div
+          data-mobile-chrome="--academy-plum-top"
+          className="relative -mx-4 -mt-(--panel-top) h-[calc(300px+var(--panel-top))] overflow-hidden bg-academy-plum text-on-primary"
+        >
           {cover && (
             <img src={cover} alt="" className="absolute inset-0 block size-full object-cover" />
           )}

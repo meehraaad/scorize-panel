@@ -34,6 +34,8 @@
   --tint: #f8e9f2;
   --focus: #951768;
 
+  --guest-hero-top: #2a061d;
+  --booking-dock-shadow: 0 -8px 24px rgb(27 16 32 / 0.16);
   --hero: #1b1020;
   --money-hero: #1b1020; /* the finance boards' hero: plum in both themes */
   --on-hero: #ffffff;
@@ -266,6 +268,8 @@
   --tint: rgb(255 255 255 / 0.09);
   --focus: #ffffff;
 
+  --guest-hero-top: #2a061d;
+  --booking-dock-shadow: 0 -8px 24px rgb(0 0 0 / 0.45);
   --hero: #232328;
   --money-hero: #1a0f1e;
   --on-hero: #ffffff;

@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 
 /**
  * Booking a consultation on its own page, for links (SMS, email, the site): the same flow as the
- * booking dialog. `?mode=online|in_person&type=<id>` opens it on a choice.
+ * booking dialog. Mode and type open it on a topic, and an exact available `at` opens its time.
  */
 export default function BookPage() {
   const { t } = useTranslation('booking');
@@ -16,7 +16,13 @@ export default function BookPage() {
     <PageStack>
       <BackLink to="/">{t('back')}</BackLink>
       <PageHeader title={t('title')} subtitle={t('subtitle')} />
-      <BookingFlow initial={{ mode: params.get('mode'), type: Number(params.get('type')) }} />
+      <BookingFlow
+        initial={{
+          mode: params.get('mode'),
+          type: Number(params.get('type')),
+          at: params.get('at') ?? undefined,
+        }}
+      />
     </PageStack>
   );
 }

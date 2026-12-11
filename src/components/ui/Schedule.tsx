@@ -1016,7 +1016,7 @@ function Day({
               minutesOf(now) < to * 60 && <NowLine now={now} from={from} hour={hour} />}
           </div>
           {details && chosen && (
-            <div className="sticky bottom-[calc(var(--panel-bottom,0px)+0.75rem)] z-40">
+            <div className="[position:var(--schedule-details-position,sticky)] bottom-[calc(var(--panel-bottom,0px)+0.75rem)] z-40">
               {details}
             </div>
           )}

@@ -16,6 +16,7 @@ import {
   type ResolvedTheme,
   type ThemeMode,
 } from './theme';
+import { useScreenChrome } from './useScreenChrome';
 
 interface ThemeContextValue {
   mode: ThemeMode;
@@ -28,6 +29,8 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>(readStoredMode);
   const [theme, setTheme] = useState<ResolvedTheme>(() => resolveTheme(mode));
+
+  useScreenChrome(theme);
 
   useEffect(() => {
     const sync = () => {

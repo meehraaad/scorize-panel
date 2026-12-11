@@ -175,7 +175,9 @@ export function ShelfCard({
           {title}
         </span>
         {meta && (
-          <span className="text-caption leading-[1.7] text-text-2 lg:text-label">{meta}</span>
+          <span className="line-clamp-3 text-caption leading-[1.7] break-words text-text-2 lg:text-label">
+            {meta}
+          </span>
         )}
       </div>
       <div className="mt-auto flex items-center justify-between gap-2 px-1.5">

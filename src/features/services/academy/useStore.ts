@@ -10,6 +10,14 @@ import { toast } from '@/lib/toast';
 import { academyQuery, servicesQuery, type AcademyEvent, type AcademyProduct } from '../api';
 import { useBuyProduct, useRegisterWebinar } from '../mutations';
 
+export function useAcademyCalendar() {
+  const cal = useCalendar();
+  return useQuery({
+    ...firstCalendarQuery(weekStart(cal.kind)),
+    enabled: ON_SERVER.bookingCalendar,
+  });
+}
+
 /**
  * Everything the store shows, read once: products, events and credit (academy), the GPA and
  * bought things (services), writing offers (none when the contract has writing), and the
@@ -19,12 +27,8 @@ export function useStore() {
   const { data: academy } = useSuspenseQuery(academyQuery);
   const { data: services } = useSuspenseQuery(servicesQuery);
   const { data: writing } = useSuspenseQuery(writingOffersQuery);
-  const cal = useCalendar();
-  const calendar = useQuery({
-    ...firstCalendarQuery(weekStart(cal.kind)),
-    enabled: ON_SERVER.bookingCalendar,
-  });
-  const consults = calendar.data?.types ?? [];
+  const { data: calendar } = useAcademyCalendar();
+  const consults = calendar?.types ?? [];
   const offers = writing.included ? [] : writing.offers;
   const paid = academy.products.filter((product) => product.price > 0);
   const free = academy.products.filter((product) => product.price === 0);
@@ -37,11 +41,7 @@ export function useStore() {
     free,
     /** The one to feature: the best-selling course not bought yet. */
     bestseller: paid.find((product) => product.bestseller && !product.owned) ?? null,
-    /** The next event to sign up for. */
-    event: academy.events.find((event) => !event.registered) ?? null,
     writingFrom: offers.length ? Math.min(...offers.map((offer) => offer.price)) : null,
-    /** «۳۰ یا ۶۰»: the lengths one can book, shortest first. */
-    minutes: [...new Set(consults.map((type) => type.minutes))].sort((a, b) => a - b),
   };
 }
 

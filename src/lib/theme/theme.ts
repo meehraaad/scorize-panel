@@ -35,9 +35,9 @@ const THEME_COLOR: Record<ResolvedTheme, string> = { light: '#F6F4F7', dark: '#1
 export function syncBrowserThemeColor() {
   const root = document.documentElement;
   const theme = root.dataset.theme === 'dark' ? 'dark' : 'light';
-  const color = root.style.getPropertyValue('--story-chrome') || THEME_COLOR[theme];
-  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-    meta.setAttribute('content', color);
+  const color = root.style.getPropertyValue('--screen-chrome') || THEME_COLOR[theme];
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((meta) => {
+    if (meta.content !== color) meta.content = color;
     meta.removeAttribute('media');
   });
 }

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/lib/i18n';
 import { CALENDAR_TYPES, bookingsSent, setCalendarTypes } from '@/mocks/journey';
 import { renderApp } from '@/test/renderApp';
+import { onDesktop } from '@/test/viewport';
 import '@/test/server';
 
 const MARYAM = 2; // no bookings
@@ -46,19 +47,24 @@ describe('booking a consultation', () => {
     expect(within(tuesday).getByRole('button', { name: /۱۰:۴۰ تا ۱۱:۰۰، پر شد$/ })).toBeDisabled();
 
     await user.click(within(tuesday).getByRole('button', { name: /۱۰:۲۰ تا ۱۰:۴۰/ }));
-    const card = screen.getByRole('dialog', { name: 'زمان انتخابی برای مشاوره‌ی اپلای' });
-    expect(within(card).getByText('سه‌شنبه ۵ آبان · ۱۰:۲۰ تا ۱۰:۴۰')).toBeInTheDocument();
-    expect(within(card).getByText(/27 Oct 2026/)).toBeInTheDocument();
-    expect(within(card).getByText('۵۰۰٬۰۰۰ تومان')).toBeInTheDocument();
-    expect(within(card).getByText('فقط یک جای خالی مانده')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const summary = screen.getByRole('group', { name: 'زمان انتخابی برای مشاوره‌ی اپلای' });
+    expect(within(summary).getByText('مشاوره‌ی اپلای')).toBeVisible();
+    expect(within(summary).getByText('آنلاین')).toBeVisible();
+    expect(within(summary).getByText('۵ آبان · ۱۰:۲۰ تا ۱۰:۴۰')).toHaveAttribute(
+      'datetime',
+      '2026-10-27T06:50:00.000Z',
+    );
+    expect(within(summary).getByText('۵۰۰٬۰۰۰ تومان')).toBeInTheDocument();
 
-    await user.click(within(card).getByRole('button', { name: 'رزرو و پرداخت' }));
+    await user.click(within(summary).getByRole('button', { name: 'رزرو و پرداخت' }));
     // On to its purchase page: code, credit and how to pay.
     await waitFor(() => expect(router.state.location.pathname).toBe('/payments/77'));
     expect(bookingsSent).toEqual([{ type: 3, starts_at: '2026-10-27T06:50:00.000Z' }]);
   });
 
-  it('in person shows its own topics, and "another time" closes the card', async () => {
+  it('desktop in-person booking shows its own topics and closes the card for another time', async () => {
+    onDesktop();
     const user = userEvent.setup();
     loginAs(MARYAM);
     renderApp('/consultations/book?mode=in_person');
@@ -78,6 +84,22 @@ describe('booking a consultation', () => {
 
     await user.click(screen.getByRole('radio', { name: /^آنلاین/ }));
     expect(screen.getByRole('group', { name: 'موضوع جلسه‌ی آنلاین' })).toBeInTheDocument();
+  });
+
+  it('shows the in-office mode in the mobile bar without a separate details card', async () => {
+    const user = userEvent.setup();
+    loginAs(MARYAM);
+    renderApp('/consultations/book?mode=in_person');
+    const calendar = await screen.findByRole('region', { name: 'زمان‌های اپلای حضوری' });
+    const [time] = within(calendar).getAllByRole('button', { name: /۱۰:۰۰ تا ۱۱:۰۰$/ });
+    if (!time) throw new Error('Missing in-office time');
+    await user.click(time);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const summary = screen.getByRole('group', { name: 'زمان انتخابی برای اپلای حضوری' });
+    expect(within(summary).getByText('اپلای حضوری')).toBeVisible();
+    expect(within(summary).getByText('در دفتر اسکورایز')).toBeVisible();
+    expect(within(summary).getByText('۱٬۲۰۰٬۰۰۰ تومان')).toBeVisible();
   });
 
   it('pages weeks, and a week with nothing free points on', async () => {

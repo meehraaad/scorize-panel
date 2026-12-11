@@ -10,6 +10,7 @@
     },
     "in_person": {
       "title": "In person",
+      "location": "At the Scorize office",
       "detail": "In person at the Scorize office · {{minutes}} minutes"
     }
   },

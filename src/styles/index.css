@@ -271,8 +271,7 @@
     backdrop-filter: none;
   }
 }
-/* A story's picture: seen at the end side (its subject), fading out toward the start side (the words)
-   and at the top and bottom, into the gradient. */
+/* Feather story photos into the gradient beside the headline. */
 @utility story-picture {
   mask-image:
     linear-gradient(to left, transparent 18%, #000 72%),
@@ -582,8 +581,21 @@
     --hue: var(--hue-gray);
   }
 
+  /* A solid top edge lets the browser extend the active screen into the safe area. */
+  @media (width < 64rem) {
+    body::before {
+      position: fixed;
+      z-index: 60;
+      inset: 0 0 auto;
+      height: max(1px, env(safe-area-inset-top));
+      background: var(--screen-chrome, var(--canvas));
+      pointer-events: none;
+      content: '';
+    }
+  }
+
   html {
-    background: var(--story-chrome, var(--canvas));
+    background: var(--screen-chrome, var(--canvas));
     color: var(--text);
     font-family: var(--family-body);
     -webkit-font-smoothing: antialiased;
