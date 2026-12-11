@@ -1,10 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { ParseKeys } from 'i18next';
 import { useCallback, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { NetworkError } from '@/lib/api/client';
 import { clearPersistedCache } from '@/lib/api/persist';
 import { START_PATH, sessionQuery } from '@/lib/auth/session';
+import { toast } from '@/lib/toast';
 import { authApi, type AuthResult, type Identifier, type RegistrationDetails } from './api';
 import { AuthCode, RESTART_CODES, SUCCESS_CODES } from './codes';
 import { safeNextPath, toRouterPath } from './next';
@@ -13,12 +15,8 @@ type Names = Pick<RegistrationDetails, 'first_name' | 'last_name'>;
 
 export type Step =
   | { name: 'identify'; initial: string }
-  | ({
-      name: 'otp';
-      phone: string;
-      sentAt: number;
-      testOtp: string | undefined;
-    } & ({ purpose: 'login' } | { purpose: 'register'; names: Names }))
+  | { name: 'otp'; phone: string; sentAt: number; purpose: 'login' }
+  | { name: 'otp'; phone: string; sentAt: number; purpose: 'register'; names: Names }
   | { name: 'password'; email: string }
   | { name: 'register'; identifier: Identifier }
   | { name: 'resetSent'; email: string }
@@ -132,6 +130,13 @@ export function useAuthFlow({
     })();
   }, []);
 
+  const { t } = useTranslation('auth');
+  // build.scorize.com sends no SMS: Django returns the code there, and it is shown until closed.
+  const showTestCode = (result: AuthResult) => {
+    if (result.testOtp)
+      toast.info(t('otp.testCode', { code: result.testOtp }), { duration: 120_000 });
+  };
+
   const sendCode = async (
     phone: string,
     then: Extract<Step, { name: 'otp' }>['purpose'],
@@ -143,11 +148,12 @@ export function useAuthFlow({
       fail('errors.unexpected');
       return;
     }
-    const otp = { name: 'otp' as const, phone, sentAt: Date.now(), testOtp: result.testOtp };
+    showTestCode(result);
+    const sentAt = Date.now();
     const otpStep: Step =
       then === 'register' && names
-        ? { ...otp, purpose: 'register', names }
-        : { ...otp, purpose: 'login' };
+        ? { name: 'otp', phone, sentAt, purpose: 'register', names }
+        : { name: 'otp', phone, sentAt, purpose: 'login' };
     // OTP_TIMEOUT: a code sent moments ago is still valid, so the user can use it.
     go(
       otpStep,
@@ -228,7 +234,8 @@ export function useAuthFlow({
         const result = await authApi.sendOtp();
         if (await handleCommon(result)) return;
         if (result.code === AuthCode.OTP_SENT) {
-          setStep({ ...step, sentAt: Date.now(), testOtp: result.testOtp });
+          showTestCode(result);
+          setStep({ ...step, sentAt: Date.now() });
           setFeedback({ tone: 'success', message: 'otp.resent' });
         } else if (result.code === AuthCode.OTP_TIMEOUT) {
           setFeedback({ tone: 'info', message: 'errors.otpTimeout' });
@@ -245,7 +252,7 @@ export function useAuthFlow({
         if (await handleCommon(result)) return;
         switch (result.code) {
           case AuthCode.OTP_SENT:
-            setStep({ ...step, sentAt: Date.now(), testOtp: undefined });
+            setStep({ ...step, sentAt: Date.now() });
             setFeedback({
               tone: 'success',
               message: 'otp.emailed',

@@ -10,8 +10,6 @@ interface ImportMetaEnv {
   readonly VITE_ASSESSMENT_PREVIEW?: string;
   /** Comma-separated `ON_SERVER` entries this build turns on (the test server only). */
   readonly VITE_SERVER_FEATURES?: string;
-  /** Dev only: "true" adds test-account shortcuts against build.scorize.com (features/auth/buildTest.ts). */
-  readonly VITE_SCORIZE_BUILD_TEST_OTP?: string;
   /** Dev only: "true" serves the API from src/mocks (MSW) instead of Django. */
 }
 

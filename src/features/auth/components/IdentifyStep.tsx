@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
 import type { Identifier } from '../api';
-import { buildTestAccounts, newTestPhone } from '../buildTest';
 import { parseIdentifier } from '../identifier';
 import { StepHeader } from './StepHeader';
 import { StepNote, TermsNote } from './StepParts';
@@ -60,16 +59,6 @@ export function IdentifyStep({ initial, pending, onSubmit }: Props) {
         {t('identify.submit')}
         <Icon name="chevronEnd" size={18} />
       </Button>
-      {buildTestAccounts() && (
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => onSubmit({ type: 'phone', value: newTestPhone() })}
-          className="min-h-11 self-center rounded-xl border border-dashed border-primary-text/40 px-4 text-sm font-semibold text-primary-text hover:bg-primary-text/5"
-        >
-          {t('identify.newTestAccount')}
-        </button>
-      )}
       <StepNote icon="lock" tone="good">
         {t('identify.privacy')}
       </StepNote>

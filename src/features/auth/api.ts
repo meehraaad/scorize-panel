@@ -1,5 +1,4 @@
 import { ApiError, request } from '@/lib/api/client';
-import { buildTestAccounts } from './buildTest';
 import { AuthCode, OTP_LENGTH } from './codes';
 
 /**
@@ -22,6 +21,7 @@ export interface AuthResult {
   retry_after?: number;
   /** OTP_SENT by email: the address it went to, masked ("al•••@gmail.com"). */
   email?: string;
+  /** build.scorize.com only (no SMS there): the code Django made, shown in a toast. */
   testOtp?: string;
 }
 
@@ -42,7 +42,6 @@ async function post(step: string, body?: object): Promise<AuthResult> {
       ? (payload.errors as FieldErrors)
       : undefined;
   const testOtp =
-    buildTestAccounts() &&
     step === 'send-otp' &&
     payload.code === AuthCode.OTP_SENT &&
     typeof payload.test_otp === 'string' &&

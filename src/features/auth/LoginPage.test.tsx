@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
 import { MOCK_OTP } from '@/mocks/handlers';
 import { renderApp as renderAt } from '@/test/renderApp';
@@ -97,79 +97,34 @@ describe('login', () => {
     ).toBeInTheDocument();
   });
 
-  it('makes a new build test account in three taps', async () => {
-    vi.stubEnv('VITE_SCORIZE_BUILD_TEST_OTP', 'true');
-    try {
-      const submit = vi.fn();
-      server.use(
-        http.post('/profile/authentication/send-otp/', () =>
-          HttpResponse.json({ code: AuthCode.OTP_SENT, test_otp: MOCK_OTP }, { status: 201 }),
-        ),
-        http.post('/profile/authentication/registration/', async ({ request }) => {
-          submit(await request.json());
-          return HttpResponse.json({ code: AuthCode.AUTHENTICATED });
-        }),
-      );
-      const user = userEvent.setup();
-      renderAt('/login');
-      await user.click(await screen.findByRole('button', { name: 'ساخت حساب آزمایشی تازه' }));
-      expect(await screen.findByLabelText('نام')).toHaveValue('کاربر');
-      expect(screen.getByLabelText<HTMLInputElement>('ایمیل').value).toMatch(
-        /^test-0900\d{7}@build-otp\.invalid$/,
-      );
-      await user.click(screen.getByRole('button', { name: 'ارسال کد تأیید' }));
-      await user.click(await screen.findByRole('button', { name: 'پر کردن کد آزمایشی' }));
-      await user.click(screen.getByRole('button', { name: 'ساخت حساب' }));
-      expect(await screen.findByRole('heading', { name: 'خوش آمدید کاربر' })).toBeInTheDocument();
-      expect(submit).toHaveBeenCalledWith({
-        otp: MOCK_OTP,
-        first_name: 'کاربر',
-        last_name: 'آزمایشی',
-      });
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
-
-  it('has no test-account shortcut without the build flag', async () => {
+  it('shows the code build sends back in a toast, for signup and login', async () => {
+    server.use(
+      http.post('/profile/authentication/send-otp/', () =>
+        HttpResponse.json({ code: AuthCode.OTP_SENT, test_otp: MOCK_OTP }, { status: 201 }),
+      ),
+    );
+    const user = userEvent.setup();
     renderAt('/login');
-    await screen.findByLabelText('شماره موبایل یا ایمیل');
-    expect(
-      screen.queryByRole('button', { name: 'ساخت حساب آزمایشی تازه' }),
-    ).not.toBeInTheDocument();
+    await user.type(await screen.findByLabelText('شماره موبایل یا ایمیل'), '09120000060');
+    await user.click(screen.getByRole('button', { name: 'ادامه' }));
+    await user.type(await screen.findByLabelText('نام'), 'علی');
+    await user.type(screen.getByLabelText('نام خانوادگی'), 'رضایی');
+    await user.type(screen.getByLabelText('ایمیل'), 'toast-one@example.com');
+    await user.click(screen.getByRole('button', { name: 'ارسال کد تأیید' }));
+    expect(await screen.findByText(`کد آزمایشی: ${MOCK_OTP}`)).toBeInTheDocument();
   });
 
-  it('fills a build signup code and waits for the user to create the account', async () => {
-    vi.stubEnv('VITE_SCORIZE_BUILD_TEST_OTP', 'true');
-    try {
-      const submit = vi.fn();
-      server.use(
-        http.post('/profile/authentication/send-otp/', () =>
-          HttpResponse.json({ code: AuthCode.OTP_SENT, test_otp: MOCK_OTP }, { status: 201 }),
-        ),
-        http.post('/profile/authentication/registration/', async ({ request }) => {
-          submit(await request.json());
-          return HttpResponse.json({ code: AuthCode.AUTHENTICATED });
-        }),
-      );
-      const user = userEvent.setup();
-      renderAt('/login');
-      await user.type(await screen.findByLabelText('شماره موبایل یا ایمیل'), '09120000060');
-      await user.click(screen.getByRole('button', { name: 'ادامه' }));
-      await user.type(await screen.findByLabelText('نام'), 'علی');
-      await user.type(screen.getByLabelText('نام خانوادگی'), 'رضایی');
-      await user.type(screen.getByLabelText('ایمیل'), 'signup@build-otp.invalid');
-      await user.click(screen.getByRole('button', { name: 'ارسال کد تأیید' }));
-
-      await user.click(await screen.findByRole('button', { name: 'پر کردن کد آزمایشی' }));
-      expect(screen.getByLabelText('کد تأیید')).toHaveValue(MOCK_OTP);
-      expect(submit).not.toHaveBeenCalled();
-      await user.click(screen.getByRole('button', { name: 'ساخت حساب' }));
-      expect(await screen.findByRole('heading', { name: 'خوش آمدید علی' })).toBeInTheDocument();
-      expect(submit).toHaveBeenCalledWith({ otp: MOCK_OTP, first_name: 'علی', last_name: 'رضایی' });
-    } finally {
-      vi.unstubAllEnvs();
-    }
+  it('shows no code toast when the server sends none', async () => {
+    const user = userEvent.setup();
+    renderAt('/login');
+    await user.type(await screen.findByLabelText('شماره موبایل یا ایمیل'), '09120000061');
+    await user.click(screen.getByRole('button', { name: 'ادامه' }));
+    await user.type(await screen.findByLabelText('نام'), 'علی');
+    await user.type(screen.getByLabelText('نام خانوادگی'), 'رضایی');
+    await user.type(screen.getByLabelText('ایمیل'), 'toast-two@example.com');
+    await user.click(screen.getByRole('button', { name: 'ارسال کد تأیید' }));
+    await screen.findByLabelText('کد تأیید');
+    expect(screen.queryByText(/کد آزمایشی/)).not.toBeInTheDocument();
   });
 
   it('asks a new email sign-up for a mobile number', async () => {
