@@ -93,6 +93,8 @@ export default function ActivityBox() {
         ref={pill}
         type="button"
         aria-expanded="false"
+        // The desktop footer leaves room under it for this pill (PanelFooter).
+        data-activity-pill=""
         onClick={() => setChosen(true)}
         className="fixed end-3 bottom-[calc(88px+env(safe-area-inset-bottom))] z-40 flex min-h-12 items-center gap-2.5 rounded-full bg-hero ps-5 pe-2 text-[15px] font-semibold text-on-hero shadow-toast lg:end-5 lg:bottom-5"
       >
