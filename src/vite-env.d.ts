@@ -4,6 +4,8 @@
 interface ImportMetaEnv {
   /** "true" turns on the service worker (offline cache, install, update prompt). */
   readonly VITE_ENABLE_PWA?: string;
+  /** "true" (build.scorize.com only) makes sw.js a worker that unregisters itself (vite.config.ts). */
+  readonly VITE_PWA_SELF_DESTROY?: string;
   /** Set by vite.config.ts at build time: tells one build's saved cache from another's. */
   readonly VITE_APP_BUILD?: string;
   /** "true" keeps the assessment preview pages in a build (the test server only). */

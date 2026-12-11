@@ -39,7 +39,11 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       VitePWA({
         // Enabled by the Docker build. Local builds can opt in for preview (docs/PWA.md).
-        disable: env.VITE_ENABLE_PWA !== 'true',
+        // VITE_PWA_SELF_DESTROY (build.scorize.com only, with VITE_ENABLE_PWA off): sw.js is a worker
+        // that removes itself and its caches from browsers that still have the old one, so a plain
+        // refresh shows the latest deploy there. Never set in production.
+        disable: env.VITE_ENABLE_PWA !== 'true' && env.VITE_PWA_SELF_DESTROY !== 'true',
+        selfDestroying: env.VITE_PWA_SELF_DESTROY === 'true',
         // The page decides when to switch to a new worker (src/pwa/AutoUpdate.tsx): never mid-typing.
         registerType: 'prompt',
         injectRegister: false,

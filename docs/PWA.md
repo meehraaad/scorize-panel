@@ -49,6 +49,11 @@ the production image.
 3. With a form open, deploy a second PWA-enabled build. Check that the page does not reload while
    you type, and loads the new build at the next page change or when you come back to the tab.
 
+build.scorize.com builds with `VITE_ENABLE_PWA=false` and `VITE_PWA_SELF_DESTROY=true` (lang
+`deploy/test-server/docker-compose.yml`): no worker is registered, and `sw.js` is one that
+unregisters itself and deletes its caches, so browsers that installed the old worker get a plain
+refresh there. Production never sets `VITE_PWA_SELF_DESTROY`.
+
 When rolling back application code after releasing the service worker, publish an image with
 `VITE_ENABLE_PWA=true` so installed clients can receive the rollback. Omitting the service worker
 file does not remove registrations already in users’ browsers.

@@ -7,6 +7,9 @@ RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store pnpm install
 COPY . .
 ARG VITE_ENABLE_PWA=true
 ENV VITE_ENABLE_PWA=$VITE_ENABLE_PWA
+# "true" only on the test server (with VITE_ENABLE_PWA=false): sw.js removes the old worker (vite.config.ts).
+ARG VITE_PWA_SELF_DESTROY=false
+ENV VITE_PWA_SELF_DESTROY=$VITE_PWA_SELF_DESTROY
 # "true" only on the test server: keeps the assessment preview pages in the build.
 ARG VITE_ASSESSMENT_PREVIEW=false
 ENV VITE_ASSESSMENT_PREVIEW=$VITE_ASSESSMENT_PREVIEW
