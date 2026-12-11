@@ -5,7 +5,7 @@ import { TextField } from '@/components/ui/TextField';
 import type { Identifier } from '../api';
 import { parseIdentifier } from '../identifier';
 import { StepHeader } from './StepHeader';
-import { MainButton, StepNote, TermsNote } from './StepParts';
+import { MainButton, TermsNote } from './StepParts';
 
 interface Props {
   initial: string;
@@ -58,9 +58,6 @@ export function IdentifyStep({ initial, pending, onSubmit }: Props) {
         {t('identify.submit')}
         <Icon name="chevronEnd" size={18} className="text-luxe-gold-light dark:text-current" />
       </MainButton>
-      <StepNote icon="lock" tone="good">
-        {t('identify.privacy')}
-      </StepNote>
       <TermsNote i18nKey="identify.terms" />
     </form>
   );

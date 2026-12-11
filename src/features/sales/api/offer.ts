@@ -161,6 +161,11 @@ export interface ContractVariable {
    * on their side before agreeing, so the seller never has to.
    */
   customer?: boolean;
+  /**
+   * The kind of contract's text names it (`{{name}}`). The form shows only those, and those the
+   * seller's own clauses name; one nothing names is never asked for. Absent: shown.
+   */
+  used?: boolean;
 }
 
 /** What the system fills in a clause itself (the customer's name, the amount…), with a sample. */

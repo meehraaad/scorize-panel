@@ -4,6 +4,7 @@ import { Outlet } from 'react-router';
 import { Logo } from '@/components/ui/Logo';
 import { LOCALES, type Locale } from '@/lib/i18n/config';
 import { useFormat } from '@/lib/i18n/useFormat';
+import { useBrowserChrome } from '@/lib/theme/useBrowserChrome';
 import { SITE, SUPPORT_PHONE, formatPhone } from '@/lib/site';
 import { TrustWall } from './TrustWall';
 
@@ -16,6 +17,8 @@ import { TrustWall } from './TrustWall';
 export function AuthLayout() {
   const { t } = useTranslation();
   const format = useFormat();
+  // The browser's bars match the page's blush edges, top and bottom alike.
+  useBrowserChrome('--auth-edge');
   const phone = (
     <a href={`tel:${SUPPORT_PHONE}`} dir="ltr" className="font-semibold text-text">
       {format.digits(formatPhone(SUPPORT_PHONE))}

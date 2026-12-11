@@ -13,8 +13,11 @@ import type { AcademyEvent, AcademyProduct } from '../api';
 import { GpaCard } from '../components/GpaCard';
 import { useNotify } from '../mutations';
 import { SHELVES, shelfOf, type ShelfId } from './model';
+import { productPath } from './paths';
+import { ProductAction } from './ProductAction';
 import { CARD, Price, Rail, SECTION_TITLE, SectionHead, ShelfCard, SOFT_ACTION } from './parts';
-import { useBuy, useSignUp, useStore } from './useStore';
+import { useKind } from './useKind';
+import { useSignUp, useStore } from './useStore';
 
 const shelfLink = (id: ShelfId) => `/services?shelf=${id}`;
 const WRITING_WORD = { sop: 'sop', cv: 'cv', recommendation: 'lor' } as const;
@@ -465,57 +468,6 @@ function WritingShelf({ all }: { all: boolean }) {
   );
 }
 
-/** A course's or film's action: watch it when owned (or free), else see it on the site. */
-function ProductAction({ product }: { product: AcademyProduct }) {
-  const { t } = useTranslation('services');
-  const { buy, pending } = useBuy();
-  if (product.owned)
-    return (
-      <Link
-        to={`/services/packages/${String(product.id)}`}
-        aria-label={t('store.watchNamed', { title: product.title })}
-        className={SOFT_ACTION}
-      >
-        {t('store.watch')}
-      </Link>
-    );
-  if (product.price === 0)
-    return (
-      <button
-        type="button"
-        onClick={() => buy(product)}
-        disabled={pending === product.id}
-        aria-label={t('store.watchNamed', { title: product.title })}
-        className={`${SOFT_ACTION} disabled:opacity-60`}
-      >
-        {t('store.watch')}
-      </button>
-    );
-  return (
-    <a
-      href={safeHref(product.url)}
-      target="_blank"
-      rel="noopener"
-      aria-label={t('store.viewNamed', { title: product.title })}
-      className={SOFT_ACTION}
-    >
-      {t('store.view')}
-    </a>
-  );
-}
-
-/** «ویدیو», «دوره · ۴ جلسه» or «دوره». */
-function useKind() {
-  const { t } = useTranslation('services');
-  const f = useFormat();
-  return (product: AcademyProduct) =>
-    product.kind === 'video'
-      ? t('store.kind.video')
-      : product.lessons > 1
-        ? t('store.kind.lessons', { n: f.number(product.lessons) })
-        : t('store.kind.course');
-}
-
 /** Courses (and on phones the free videos too), each with its cover. */
 function CoursesShelf({ wide, all }: { wide: boolean; all: boolean }) {
   const { t } = useTranslation('services');
@@ -546,6 +498,7 @@ function CoursesShelf({ wide, all }: { wide: boolean; all: boolean }) {
             meta={product.summary}
             price={<Price price={product.price} old={product.old_price} />}
             action={<ProductAction product={product} />}
+            to={productPath(product.id)}
           />
         ))}
       </Rail>
@@ -684,6 +637,7 @@ function EventCard({ event }: { event: AcademyEvent }) {
 function FreeCard({ product }: { product: AcademyProduct }) {
   const { t } = useTranslation('services');
   const kindOf = useKind();
+  const freePage = productPath(product.id);
   return (
     <article
       aria-label={product.title}
@@ -707,7 +661,13 @@ function FreeCard({ product }: { product: AcademyProduct }) {
       <span className="px-1.5 text-caption font-semibold text-academy-bronze">
         {kindOf(product)}
       </span>
-      <span className="px-1.5 text-base leading-[1.6] font-bold">{product.title}</span>
+      {freePage ? (
+        <Link to={freePage} className="px-1.5 text-base leading-[1.6] font-bold">
+          {product.title}
+        </Link>
+      ) : (
+        <span className="px-1.5 text-base leading-[1.6] font-bold">{product.title}</span>
+      )}
       <span className="mt-auto px-1.5">
         <ProductAction product={product} />
       </span>
