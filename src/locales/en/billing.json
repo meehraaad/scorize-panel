@@ -11,6 +11,12 @@
     "review": "In review"
   },
   "prepayment": "Prepayment",
+  "activation": {
+    "pending": "Contract activation pending",
+    "scanPending": "The signed contract is still awaiting upload.",
+    "contract": "View contract",
+    "prepayment": "Payment to activate the contract"
+  },
   "number": "Instalment {{n}}",
   "next": {
     "title": "Next payment",

@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
+import { contractQuery } from './api';
 import {
   billingHistoryQuery,
   billingQuery,
@@ -22,6 +23,7 @@ import {
   type BillingRow,
   type BillingTotal,
 } from './billing';
+import { BillingActivation } from './components/BillingActivation';
 import { useInstalmentViews } from './components/instalmentViews';
 
 /** «مالی» in «بیشتر»: what the customer paid, what is left, the next instalment and every payment. */
@@ -29,13 +31,16 @@ export default function BillingPage() {
   const { t } = useTranslation('billing');
   const f = useFormat();
   const { data } = useSuspenseQuery(billingQuery);
+  const { data: contract } = useSuspenseQuery(contractQuery);
   const [main, ...others] = data.totals;
+  const pending = contract?.status === 'pending' && contract.number === data.contract?.number;
 
   return (
     <PageStack>
       <PageHeader title={t('title')} />
+      {pending && <BillingActivation steps={contract.steps} />}
       {main ? (
-        <Hero total={main} next={data.next_due} />
+        <Hero total={main} next={data.next_due} pending={pending} />
       ) : (
         data.credit > 0 && <CreditLine credit={data.credit} />
       )}
@@ -54,7 +59,7 @@ export default function BillingPage() {
           <Icon name="chevronEnd" size={18} className="text-text-2" />
         </Link>
       )}
-      {data.installments.length > 0 && <Instalments items={data.installments} />}
+      {data.installments.length > 0 && <Instalments items={data.installments} pending={pending} />}
       <History data={data} />
       {main && data.credit > 0 && <CreditLine credit={data.credit} />}
     </PageStack>
@@ -69,7 +74,15 @@ function useMoney(currency: string | null) {
 }
 
 /** The plum card: what is left in the contract's main currency, how much is paid, and what to pay next. */
-function Hero({ total, next }: { total: BillingTotal; next: BillingInstallment | null }) {
+function Hero({
+  total,
+  next,
+  pending,
+}: {
+  total: BillingTotal;
+  next: BillingInstallment | null;
+  pending: boolean;
+}) {
   const { t } = useTranslation('billing');
   const f = useFormat();
   const money = useMoney(total.currency);
@@ -125,25 +138,27 @@ function Hero({ total, next }: { total: BillingTotal; next: BillingInstallment |
           )}
         </dl>
       </div>
-      {next && <NextDue next={next} />}
+      {next && <NextDue next={next} pending={pending} />}
     </section>
   );
 }
 
 /** «پیش‌پرداخت», «قسط ۲». */
-function useInstalmentName() {
+function useInstalmentName(pending: boolean) {
   const { t } = useTranslation('billing');
   const f = useFormat();
-  return (number: number) =>
-    number === 0 ? t('prepayment') : t('number', { n: f.number(number) });
+  return (number: number) => {
+    if (number === 0) return t(pending ? 'activation.prepayment' : 'prepayment');
+    return t('number', { n: f.number(number) });
+  };
 }
 
 /** The glass box on the card: the next instalment, when, and its pay button. */
-function NextDue({ next }: { next: BillingInstallment }) {
+function NextDue({ next, pending }: { next: BillingInstallment; pending: boolean }) {
   const { t } = useTranslation('billing');
   const f = useFormat();
   const money = useMoney(next.currency);
-  const name = useInstalmentName()(next.number);
+  const name = useInstalmentName(pending)(next.number);
   const when = next.due_date
     ? t(next.overdue ? 'next.overdue' : 'next.on', { date: f.date(next.due_date) })
     : next.condition;
@@ -227,16 +242,25 @@ function OtherCurrency({ total, label }: { total: BillingTotal; label: string })
 }
 
 /** Every instalment, the contract page's list; a due one without an invoice yet still has a pay button. */
-function Instalments({ items }: { items: BillingInstallment[] }) {
+function Instalments({ items, pending }: { items: BillingInstallment[]; pending: boolean }) {
   const { t } = useTranslation('billing');
-  const nameOf = useInstalmentName();
+  const nameOf = useInstalmentName(pending);
   const views = useInstalmentViews(items).map((view, index) => {
     const row = items[index];
-    if (!row || row.status !== 'due' || row.payment_id !== null) return view;
-    const name = nameOf(row.number);
+    if (!row) return view;
+    const activating = pending && row.number === 0;
+    const name = activating ? nameOf(row.number) : view.name;
+    if (row.status !== 'due' || (!activating && row.payment_id !== null)) return { ...view, name };
     return {
       ...view,
-      action: <PayButton row={row} variant="primary" label={t('payNamed', { name })} />,
+      name,
+      action: (
+        <PayButton
+          row={row}
+          variant="primary"
+          label={activating ? name : t('payNamed', { name })}
+        />
+      ),
     };
   });
   return (

@@ -37,7 +37,9 @@ describe('features by what Django serves', () => {
     const nav = await screen.findByRole('navigation', { name: 'بخش‌های این صفحه' });
     expect(within(nav).getByRole('link', { name: /GPA/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: /GPA/ })).toBeInTheDocument();
-    expect(screen.getByText('وبینار پیش رو')).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'اپلای کارشناسی ارشد کانادا ۲۰۲۷' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /آمادگی تافل ۱۲۰/ })).toHaveAttribute(
       'href',
       expect.stringMatching(/\/services\/packages\/\d+$/),

@@ -115,8 +115,8 @@ describe('applicant home', () => {
     loginAs(MARYAM);
     renderApp('/');
     // Drawn for phones and for wide screens (one of them hidden by CSS).
-    const [heading] = await screen.findAllByRole('heading', { name: 'کشورهایی که می‌سنجیم' });
-    expect(heading).toBeInTheDocument();
+    const [routes] = await screen.findAllByRole('list', { name: 'راه‌هایی که می‌سنجیم' });
+    expect(routes).toBeInTheDocument();
   });
 
   it('saves the tablet form', async () => {

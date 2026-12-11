@@ -25,7 +25,7 @@ export function useHeroBackdrop<T extends HTMLElement>() {
   }, []);
   useEffect(() => {
     const element = ref.current;
-    if (!element) return;
+    if (!element || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
       ([entry]) => {
         setOver(entry?.isIntersecting ?? false);

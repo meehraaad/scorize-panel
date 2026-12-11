@@ -313,7 +313,7 @@ export const applicantPanel: PanelDefinition = {
                   () => import('@/features/contract/BillingPage'),
                   ['billing', 'contract'],
                   {
-                    data: () => [billingQuery],
+                    data: () => [billingQuery, contractQuery],
                     skeleton: 'dashboard',
                   },
                 ),

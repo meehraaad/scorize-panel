@@ -235,27 +235,17 @@ describe('contract page', () => {
     expect(await within(hero).findByText(/موافقت شما ثبت شد/)).toBeInTheDocument();
   });
 
-  it('without a contract, shows the two contracts as tickets', async () => {
+  it('without a contract, explains the available services and how to start', async () => {
     loginAs(MARYAM);
     renderApp('/contract');
-    await screen.findByRole('heading', { name: 'تصمیم‌ها با شماست، کارها با ما.' });
-    const turkey = screen.getByRole('article', { name: 'ترکیه' });
-    expect(turkey).toHaveTextContent('رایگان');
-    expect(within(turkey).getByRole('list', { name: 'مسیر شروع ترکیه' }).children).toHaveLength(3);
-    const full = screen.getByRole('article', { name: 'قرارداد کامل' });
-    expect(
-      within(full).getByRole('list', { name: 'مسیر شروع قرارداد کامل' }).children,
-    ).toHaveLength(4);
-    expect(within(full).getByRole('link', { name: 'رزرو مشاوره' })).toHaveAttribute(
-      'href',
-      '/consultations/book',
-    );
-    expect(within(full).getByRole('button', { name: 'درخواست تماس' })).toBeInTheDocument();
-    // Research interests can be saved before a contract.
-    expect(
-      await screen.findByRole('region', { name: 'دوست دارید روی چه موضوعی پژوهش کنید؟' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'سؤال‌های قبل از شروع' })).toBeInTheDocument();
+    await screen.findByRole('heading', { name: /فصل بعدی زندگی‌تان/ });
+    const services = screen.getByRole('region', { name: 'آنچه انجام می‌دهیم' });
+    expect(within(services).getByText('تحصیل در ترکیه')).toBeInTheDocument();
+    expect(within(services).getByText('تحصیل در کشورهای دیگر')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'مسیر تا رسیدن' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'پرسش‌ها' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'آپلود مدارک' })).toHaveAttribute('href', '/documents');
+    expect(screen.getByRole('button', { name: 'درخواست تماس' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'این بخش قفل است' })).toBeNull();
   });
 });

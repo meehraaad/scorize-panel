@@ -170,8 +170,10 @@ describe('pathway finder', () => {
     loginAs(MARYAM);
     const user = userEvent.setup();
     renderApp('/');
-    const banner = await screen.findByRole('region', { name: 'کدام کشور، با کدام راه؟' });
-    await user.click(within(banner).getByRole('button', { name: 'شروع کن' }));
+    // Drawn for phones and for wide screens (one of them hidden by CSS).
+    await screen.findByRole('region', { name: 'کدام کشور، با کدام راه؟' });
+    const [start] = await screen.findAllByRole('button', { name: 'شروع کن' });
+    await user.click(start as HTMLElement);
     const quiz = await screen.findByRole('dialog', { name: 'مسیریاب مهاجرت' });
     expect(
       await within(quiz).findByRole('heading', { name: 'برای چه می‌خواهی بروی؟' }),
