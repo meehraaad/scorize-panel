@@ -296,5 +296,96 @@
     "invAmount": "Amount paid",
     "free": "Free",
     "online": "Online"
+  },
+  "product": {
+    "back": "Academy",
+    "kind": {
+      "video": "Video lesson",
+      "course": "Course"
+    },
+    "length": {
+      "hours": "{{h}} h {{m}} min",
+      "hoursOnly": "{{h}} h",
+      "minutes": "{{m}} min"
+    },
+    "lessonsMeta": "{{n}} lessons · {{time}}",
+    "commentsCount": "{{n}} comments",
+    "buyers": "{{n}} people bought it",
+    "discount": "{{n}}% off",
+    "oldPrice": "Price before the discount",
+    "endsIn": "Discount ends in",
+    "unit": {
+      "days": "days",
+      "hours": "hours",
+      "minutes": "min",
+      "seconds": "sec"
+    },
+    "toman": "toman",
+    "free": "Free",
+    "buy": "Buy the course",
+    "buyFree": "Start for free",
+    "buying": "Saving…",
+    "pay": "Continue to payment",
+    "owned": "You own this course",
+    "enter": "Open the course",
+    "off": "Not for sale",
+    "offText": "This course isn't sold right now. If you need it, ask support.",
+    "ask": "Ask support",
+    "share": "Share",
+    "copied": "Page link copied.",
+    "promise": "Not happy? We refund the full amount on the day you buy.",
+    "terms": "Terms",
+    "sections": "Sections of this page",
+    "tab": {
+      "about": "About",
+      "audiences": "Who it's for",
+      "lessons": "Lessons",
+      "teachers": "Teachers",
+      "guarantee": "Guarantee",
+      "faq": "FAQ",
+      "comments": "Comments"
+    },
+    "includes": {
+      "title": "This course includes",
+      "lessons": "{{n}} lessons, {{time}}",
+      "video": "One video lesson",
+      "free": "{{n}} free lessons before buying",
+      "download": "Downloadable files",
+      "secure": "Secure playback in SpotPlayer",
+      "panel": "Always available in your panel",
+      "guarantee": "Money-back guarantee"
+    },
+    "audiences": "Who is this course for?",
+    "lessons": {
+      "title": "Lessons",
+      "summary": "{{n}} lessons",
+      "summaryFree": "{{n}} lessons · {{free}} free",
+      "play": "Play {{title}}",
+      "locked": "Locked; opens after you buy"
+    },
+    "teachers": "Teachers",
+    "guarantee": {
+      "title": "100% satisfaction, full refund",
+      "text": "We're sure of this course's quality. If you aren't happy with it, we refund the full amount on the day you buy, no questions asked: just message support."
+    },
+    "faq": "Frequently asked questions",
+    "comments": {
+      "title": "Comments",
+      "label": "Your comment",
+      "placeholder": "Tell others about this course…",
+      "send": "Send comment",
+      "hint": "Your comment shows once the Scorize team has reviewed it.",
+      "sent": "Comment saved. It shows once it's reviewed.",
+      "empty": "Write a few words.",
+      "tooMany": "Your earlier comments are still waiting for review.",
+      "error": "Couldn't save. Try again.",
+      "chosen": "Featured",
+      "team": "Reply from Scorize",
+      "reply": "Reply from {{name}}",
+      "more": "More comments",
+      "loading": "Loading…",
+      "none": "No comments yet. Be the first."
+    },
+    "related": "Similar courses"
   }
 }

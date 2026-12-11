@@ -65,3 +65,11 @@ export function useNotify(topic: NotifyTopic) {
     onSuccess: () => client.invalidateQueries({ queryKey: [...APPLICANT_KEY, 'academy'] }),
   });
 }
+
+/** A comment on a product; staff approve it before it shows (409 `too_many` with 3 waiting). */
+export function useCommentOnProduct(id: number) {
+  return useMutation({
+    mutationFn: (text: string) =>
+      api(`${ACADEMY_BASE}/products/${String(id)}/comments/`, { method: 'POST', body: { text } }),
+  });
+}

@@ -42,6 +42,17 @@ export function syncBrowserThemeColor() {
   });
 }
 
+/**
+ * Paints the browser's own bars (theme-color) and the page behind them with `color`, or back to
+ * the theme's canvas with ''. Shares --story-chrome with the home's stories: one page at a time.
+ */
+export function setBrowserChrome(color: string) {
+  const { style } = document.documentElement;
+  if (color) style.setProperty('--story-chrome', color);
+  else style.removeProperty('--story-chrome');
+  syncBrowserThemeColor();
+}
+
 export function applyTheme(theme: ResolvedTheme) {
   document.documentElement.dataset.theme = theme;
   syncBrowserThemeColor();

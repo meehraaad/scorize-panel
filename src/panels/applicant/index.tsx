@@ -14,7 +14,13 @@ import {
   paymentQuery,
 } from '@/features/contract/api';
 import { billingQuery } from '@/features/contract/billing';
-import { academyQuery, eventQuery, packageQuery, servicesQuery } from '@/features/services/api';
+import {
+  academyQuery,
+  eventQuery,
+  packageQuery,
+  productQuery,
+  servicesQuery,
+} from '@/features/services/api';
 import { turkeyQuery } from '@/lib/applicant/turkey';
 import { documentsQuery } from '@/features/documents/api';
 import { writingOffersQuery } from '@/lib/applicant/writingOffers';
@@ -377,6 +383,17 @@ export const applicantPanel: PanelDefinition = {
               const id = idParam(params.id);
               // The store's list gives the course its cover.
               return [id !== null && packageQuery(id), academyQuery];
+            },
+            skeleton: 'detail',
+          }),
+        },
+        // One product of the store (design: artifact "Scorize product detail").
+        {
+          path: 'services/products/:id',
+          ...lazyPage(() => import('@/features/services/ProductPage'), ['services'], {
+            data: ({ params }) => {
+              const id = idParam(params.id);
+              return [id !== null && productQuery(id)];
             },
             skeleton: 'detail',
           }),

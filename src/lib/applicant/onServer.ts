@@ -10,6 +10,7 @@ export type ServerFeature =
   | 'professorEmails'
   | 'webinarRegistration'
   | 'academyStore'
+  | 'productPage'
   | 'gpaSave'
   | 'consultationInfo'
   | 'packages'
@@ -217,6 +218,11 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
    * the GPA calculator only.
    */
   academyStore: true,
+  /**
+   * A product's own page in the academy: `GET academy/products/<id>/` and its `comments/` (lang
+   * docs/academy.md). Off: the store's «مشاهده» opens the product on the main site.
+   */
+  productPage: true,
   /** H38 `PUT services/gpa/`. */
   gpaSave: true,
   /** H41 `PUT consultations/<id>/info/`. */

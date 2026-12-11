@@ -22,6 +22,9 @@ import type { ConsultationDetail } from '@/features/consultations/api';
 import type {
   AcademyData,
   AcademyProduct,
+  ProductComment,
+  ProductComments,
+  ProductPage,
   EventDetail,
   GpaCourse,
   NotifyTopic,
@@ -2254,8 +2257,140 @@ function academyFor(user: number): AcademyData {
   };
 }
 
+/** Comments people wrote on products (waiting ones are not listed). */
+const productComments = new Map<number, ProductComment[]>();
+const waitingComments = new Map<string, number>();
+
+const commentsOf = (id: number): ProductComment[] => {
+  let found = productComments.get(id);
+  if (!found) {
+    found = [
+      {
+        id: id * 100 + 1,
+        name: 'مریم',
+        body: 'دوره‌ی بسیار کاربردی بود؛ قدم‌به‌قدم و بدون حاشیه.',
+        date: '2026-10-02T10:00:00Z',
+        chosen: true,
+        replies: [
+          { name: 'تیم اسکورایز', team: true, body: 'ممنون از شما.', date: '2026-10-03T09:00:00Z' },
+        ],
+      },
+      ...Array.from({ length: 6 }, (_, n) => ({
+        id: id * 100 + 2 + n,
+        name: `کاربر ${'۱۲۳۴۵۶'.charAt(n)}`,
+        body: 'مطالب خوب و دقیق بود.',
+        date: '2026-09-01T10:00:00Z',
+        chosen: false,
+        replies: [],
+      })),
+    ];
+    productComments.set(id, found);
+  }
+  return found;
+};
+
+const COMMENTS_PAGE = 5;
+const commentPage = (id: number, page: number): ProductComments => {
+  const all = commentsOf(id);
+  return {
+    count: all.length,
+    page,
+    has_more: all.length > page * COMMENTS_PAGE,
+    results: all.slice((page - 1) * COMMENTS_PAGE, page * COMMENTS_PAGE),
+  };
+};
+
+function productPageFor(user: number, found: StoreProduct): ProductPage {
+  const owned = ownedFor(user).has(found.id);
+  return {
+    id: found.id,
+    title: found.title,
+    kind: found.kind,
+    tag: found.kind === 'video' ? 'WEB' : 'COURSE',
+    topics: ['آشنایی با کشورها'],
+    summary: found.summary,
+    picture: found.image,
+    cover: null,
+    available: true,
+    price: found.price,
+    old_price: found.old_price,
+    discount_ends_at: found.discount_ends_at,
+    owned,
+    payment_id: null,
+    buyers: 1240,
+    downloadable: found.kind === 'video',
+    spot_player: false,
+    description: [
+      { kind: 'heading', text: 'در این دوره چه می‌آموزید' },
+      {
+        kind: 'paragraph',
+        text: 'از انتخاب کشور و دانشگاه تا گرفتن پذیرش، همه‌ی مراحل را با هم مرور می‌کنیم.',
+      },
+      { kind: 'list', items: ['انتخاب دانشگاه', 'نوشتن انگیزه‌نامه', 'مصاحبه'] },
+    ],
+    audiences: [
+      { title: 'دانشجویان', description: 'کسانی که برای اولین بار اپلای می‌کنند.' },
+      { title: 'فارغ‌التحصیلان', description: 'کسانی که می‌خواهند ادامه‌ی تحصیل بدهند.' },
+    ],
+    lessons: Array.from({ length: Math.max(found.lessons, 1) }, (_, n) => ({
+      id: found.id * 100 + n,
+      title: `جلسه ${String(n + 1)}`,
+      minutes: 35 + n * 5,
+      free: n === 0,
+      url: n === 0 ? 'https://scorize.com/media/sample.mp4' : null,
+    })),
+    teachers: [
+      {
+        name: 'دکتر سارا احمدی',
+        photo: null,
+        bio: [{ kind: 'paragraph', text: 'مشاور اپلای با ده سال تجربه.' }],
+      },
+    ],
+    faq: [{ question: 'دسترسی به دوره تا کی است؟', answer: 'همیشگی.' }],
+    comments: commentPage(found.id, 1),
+    related: STORE_PRODUCTS.filter((item) => item.id !== found.id)
+      .slice(0, 3)
+      .map((item) => ({ ...item, owned: ownedFor(user).has(item.id) })),
+    url: '#',
+  };
+}
+
 function academyHandlers() {
   return [
+    http.get(`${BASE}/academy/products/:id/`, ({ params }) => {
+      const user = storage.get();
+      if (!user) return forbidden();
+      const found = STORE_PRODUCTS.find((item) => item.id === Number(params.id));
+      if (!found) return notFound();
+      return HttpResponse.json(productPageFor(user, found));
+    }),
+    http.get(`${BASE}/academy/products/:id/comments/`, ({ params, request }) => {
+      const user = storage.get();
+      if (!user) return forbidden();
+      const id = Number(params.id);
+      if (!STORE_PRODUCTS.some((item) => item.id === id)) return notFound();
+      const page = Number(new URL(request.url).searchParams.get('page') ?? '1') || 1;
+      return HttpResponse.json(commentPage(id, page));
+    }),
+    // A new comment waits for the team's approval; three waiting is the limit.
+    http.post(`${BASE}/academy/products/:id/comments/`, async ({ params, request }) => {
+      const user = storage.get();
+      if (!user) return forbidden();
+      const id = Number(params.id);
+      if (!STORE_PRODUCTS.some((item) => item.id === id)) return notFound();
+      const { text } = (await request.json()) as { text?: string };
+      if (!text?.trim())
+        return HttpResponse.json({ text: ['This field may not be blank.'] }, { status: 400 });
+      const key = `${String(user)}:${String(id)}`;
+      const waiting = waitingComments.get(key) ?? 0;
+      if (waiting >= 3)
+        return HttpResponse.json(
+          { detail: 'Too many comments waiting.', code: 'too_many' },
+          { status: 409 },
+        );
+      waitingComments.set(key, waiting + 1);
+      return new HttpResponse(null, { status: 201 });
+    }),
     http.get(`${BASE}/academy/`, () => {
       const user = storage.get();
       if (!user) return forbidden();
@@ -3028,6 +3163,8 @@ export function resetApplicantMocks() {
   packageReviews.clear();
   ownedOf.clear();
   notifyOf.clear();
+  productComments.clear();
+  waitingComments.clear();
   consultationsOf.clear();
   feedbackSent.length = 0;
   transcriptReturned.clear();
