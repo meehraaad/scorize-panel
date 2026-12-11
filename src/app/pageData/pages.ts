@@ -54,6 +54,7 @@ export const PAGES: PageCase[] = [
     // «خریدهای من»: the same page data as the store.
     '/services?tab=mine',
     '/services/packages/1',
+    '/services/products/3',
     '/services/events/31',
     // A session's details over the home (old /consultations/41 links land here).
     '/?session=41',

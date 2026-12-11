@@ -64,6 +64,7 @@
   --color-on-primary: var(--on-primary);
   --color-primary-text: var(--primary-text);
   --color-tint: var(--tint);
+  --color-lens: var(--lens);
   --color-face-plum: var(--face-plum);
   --color-face-rose: var(--face-rose);
   --color-face-orange: var(--face-orange);
@@ -268,6 +269,34 @@
   @media (prefers-reduced-transparency: reduce) {
     background-color: var(--glass-solid);
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* Apple-style liquid glass (the phone's bottom tabs on capable devices, lib/glass/capable.ts): the
+   page only lightly blurred and much more saturated behind a faint tint, a sheen on top and light
+   along the rim. liquid-bar-refract adds the lens edge (#nav-liquid, Chromium only). Solid where
+   the browser can't blur or less transparency is asked for, as glass-bar. */
+@utility liquid-bar {
+  background-color: var(--glass-solid);
+  box-shadow: var(--liquid-shadow);
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    background-color: var(--liquid);
+    background-image: linear-gradient(180deg, var(--liquid-sheen), transparent 55%);
+    -webkit-backdrop-filter: blur(6px) saturate(210%) brightness(1.04);
+    backdrop-filter: blur(6px) saturate(210%) brightness(1.04);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--glass-solid);
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@utility liquid-bar-refract {
+  @supports (backdrop-filter: blur(1px)) {
+    backdrop-filter: url(#nav-liquid) blur(6px) saturate(210%) brightness(1.04);
+  }
+  @media (prefers-reduced-transparency: reduce) {
     backdrop-filter: none;
   }
 }

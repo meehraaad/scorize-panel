@@ -186,7 +186,9 @@ import { gzipSync } from 'node:zlib';
 // JS 217.4: the phone tabs' glass lens gate (lib/glass/capable.ts) and its lazy import; the lens
 // itself (vendor/liquid-glass, ~38 KB gzip) is its own chunk, loaded only on capable devices.
 // 216.9 → 217.2 locally, plus CI's Node 24 margin (2026-12-11).
-const BUDGET_KB = { js: 217.4, css: 36.7 };
+// JS 217.6: the tabs' Apple-style bar (liquid-bar) and the selected tab's pill over the whole tab;
+// the rim refraction (NavRefraction) is lazy like the lens. 217.4 locally (2026-12-12).
+const BUDGET_KB = { js: 217.6, css: 36.7 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

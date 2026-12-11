@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
 import '@/test/server';
+import { toasts } from '@/test/toasts';
 
 // Also covers features Django doesn't serve yet (src/lib/applicant/onServer.ts): switch them on.
 vi.mock('@/lib/applicant/onServer', async (original) => {
@@ -71,5 +72,47 @@ describe('package and event pages', () => {
     loginAs(SARA);
     renderApp('/services/packages/99');
     expect(await screen.findByText('این مورد پیدا نشد. شاید پیوند قدیمی است.')).toBeInTheDocument();
+  });
+});
+
+describe('a product of the store', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    await i18n.changeLanguage('fa');
+  });
+
+  it('shows the course, more comments, and takes a comment for review', async () => {
+    const user = userEvent.setup();
+    loginAs(SARA);
+    renderApp('/services/products/3');
+    await screen.findByRole('heading', {
+      name: 'کارگاه جامع نگارش انگیزه‌نامه و استادی‌پلن',
+      level: 1,
+    });
+    expect(screen.getAllByRole('button', { name: 'خرید دوره' }).length).toBeGreaterThan(0);
+
+    const comments = screen.getByRole('region', { name: 'دیدگاه‌ها' });
+    expect(within(comments).getAllByText(/^کاربر /)).toHaveLength(4);
+    await user.click(within(comments).getByRole('button', { name: 'دیدگاه‌های بیشتر' }));
+    expect(await within(comments).findByText('کاربر ۶')).toBeInTheDocument();
+    expect(within(comments).getAllByText(/^کاربر /)).toHaveLength(6);
+    expect(within(comments).queryByRole('button', { name: 'دیدگاه‌های بیشتر' })).toBeNull();
+
+    await user.type(within(comments).getByLabelText('دیدگاه شما'), 'عالی بود');
+    await user.click(within(comments).getByRole('button', { name: 'ارسال دیدگاه' }));
+    expect(
+      await toasts().findByText('دیدگاهتان ثبت شد و پس از بررسی نمایش داده می‌شود.'),
+    ).toBeInTheDocument();
+    expect(within(comments).getByLabelText('دیدگاه شما')).toHaveValue('');
+  });
+
+  it('takes an owner into the course', async () => {
+    loginAs(SARA);
+    renderApp('/services/products/1');
+    await screen.findByRole('heading', { name: 'آمادگی تافل ۱۲۰', level: 1 });
+    expect(screen.getAllByRole('link', { name: /ورود به دوره/ })[0]).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/services\/packages\/1$/),
+    );
   });
 });

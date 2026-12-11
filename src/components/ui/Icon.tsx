@@ -258,6 +258,14 @@ const PATHS = {
       <path d="M22 2 15 22l-4-9-9-4z" />
     </>
   ),
+  share: (
+    <>
+      <circle cx="18" cy="5.5" r="2.5" />
+      <circle cx="6" cy="12" r="2.5" />
+      <circle cx="18" cy="18.5" r="2.5" />
+      <path d="m8.3 10.8 7.4-4.1M8.3 13.2l7.4 4.1" />
+    </>
+  ),
   clock: (
     <>
       <circle cx="12" cy="12" r="10" />
