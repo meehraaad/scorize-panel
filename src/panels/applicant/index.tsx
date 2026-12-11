@@ -104,11 +104,13 @@ export const applicantPanel: PanelDefinition = {
           } as const,
         ]
       : []),
+    // Desktop: in the footer beside the language toggle; phones: in «بیشتر».
     {
       id: 'contact',
       to: 'contact',
       label: 'panels.applicant.nav.contact',
       icon: 'phone',
+      footer: true,
     },
   ],
   routes: [

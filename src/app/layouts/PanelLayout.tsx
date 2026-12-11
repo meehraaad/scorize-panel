@@ -66,6 +66,9 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
         !hidden.has(item.id) && (!item.permission || hasAnyPermission(user, item.permission)),
     ),
   };
+  // Desktop: «تماس با ما» and the like sit in the footer, not the top nav (`NavItem.footer`).
+  const topNav = visible.navigation.filter((item) => !item.footer);
+  const footerLinks = visible.navigation.filter((item) => item.footer);
   const panels = panelsFor(user);
   // Staff may open the applicant panel as a regular customer even when it isn't one of their
   // panels, so the switcher always lists it last: their way there from work, and back.
@@ -113,7 +116,7 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
           </div>
 
           <nav aria-label={t(panel.navLabel)} className="hidden items-center gap-0.5 lg:flex">
-            {visible.navigation.map((item) => (
+            {topNav.map((item) => (
               <NavLink
                 key={item.id}
                 to={panelHref(panel, item.to)}
@@ -164,7 +167,7 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
         </Suspense>
       </main>
 
-      <PanelFooter />
+      <PanelFooter panel={panel} links={footerLinks} />
 
       <BottomTabs panel={visible} />
     </div>
