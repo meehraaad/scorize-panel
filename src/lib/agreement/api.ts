@@ -118,6 +118,11 @@ export interface Agreement {
   remarks: AgreementRemark[];
   /** Remarks on this version still without an answer. */
   open_remarks: number;
+  /**
+   * The blanks about the customer (names) the seller left empty: the customer fills them in their
+   * panel, and the seller asks them to. Absent from an older server.
+   */
+  customer_missing?: string[];
   /** The customer's side only (servers before it send none). */
   details?: OfferDetails;
   /** The customer's side only. */
