@@ -300,6 +300,13 @@
     backdrop-filter: none;
   }
 }
+/* The selected tab on liquid glass: a small capsule of glass of its own. Its colour (--lens) stays
+   opaque, since the travelling lens takes its colour from it. */
+@utility liquid-pill {
+  background-color: var(--lens);
+  background-image: linear-gradient(180deg, var(--lens-sheen), transparent 60%);
+  box-shadow: var(--lens-shadow);
+}
 /* The bottom tabs' glass lens (src/vendor/liquid-glass): the rule its own inline <style> would add,
    which the CSP doesn't allow. */
 [data-glass-host] {

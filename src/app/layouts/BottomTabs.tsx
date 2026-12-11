@@ -28,7 +28,7 @@ const optionClass =
 // The selected tab's pill; hidden while the glass lens carries it to another tab.
 // Icons and labels sit above the lens's canvas (z-30): always crisp, never waiting for its picture
 // of them (Safari draws an icon's picture a moment late).
-const pill = `absolute inset-0 rounded-full ${GLASS ? 'bg-lens' : 'bg-tint'} [[data-glass-moving]_&]:opacity-0`;
+const pill = `absolute inset-0 rounded-full ${GLASS ? 'liquid-pill' : 'bg-tint'} [[data-glass-moving]_&]:opacity-0`;
 const sheetItemClass = 'flex min-h-12 items-center gap-3 rounded-2xl px-3 text-base font-medium';
 
 interface Props {
