@@ -156,10 +156,13 @@ export function ShelfCard({
   meta,
   price,
   action,
+  to,
 }: {
   cover: Cover;
   kind: string;
   title: string;
+  /** Its own page: the cover and title open it. */
+  to?: string | undefined;
   meta?: string | null | undefined;
   price: ReactNode;
   action: ReactNode;
@@ -168,12 +171,27 @@ export function ShelfCard({
     <li
       className={`${CARD} flex flex-none snap-start flex-col gap-2.5 p-2 pb-3 shadow-[0_1px_2px_rgb(36_22_31/0.06),0_12px_28px_-22px_rgb(36_22_31/0.3)] max-lg:w-[220px] lg:gap-3 lg:p-2.5 lg:pb-3.5`}
     >
-      <CoverArt cover={cover} />
+      {to ? (
+        <Link to={to} tabIndex={-1} aria-hidden="true" className="block">
+          <CoverArt cover={cover} />
+        </Link>
+      ) : (
+        <CoverArt cover={cover} />
+      )}
       <div className="flex flex-col gap-1 px-1.5">
         <span className="text-caption font-semibold text-academy-bronze">{kind}</span>
-        <span className="line-clamp-2 min-h-12 text-[15px] leading-[1.6] font-bold lg:min-h-[51px] lg:text-base">
-          {title}
-        </span>
+        {to ? (
+          <Link
+            to={to}
+            className="line-clamp-2 min-h-12 text-[15px] leading-[1.6] font-bold hover:text-primary-text lg:min-h-[51px] lg:text-base"
+          >
+            {title}
+          </Link>
+        ) : (
+          <span className="line-clamp-2 min-h-12 text-[15px] leading-[1.6] font-bold lg:min-h-[51px] lg:text-base">
+            {title}
+          </span>
+        )}
         {meta && (
           <span className="text-caption leading-[1.7] text-text-2 lg:text-label">{meta}</span>
         )}

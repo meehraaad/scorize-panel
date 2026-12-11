@@ -18,6 +18,7 @@ import {
   type ProductPage as Product,
   type RichBlock,
 } from './api';
+import { productPath } from './academy/paths';
 import { ProductAction } from './academy/ProductAction';
 import { useKind } from './academy/useKind';
 import { CARD, Rail, ShelfCard, Price } from './academy/parts';
@@ -971,6 +972,7 @@ function Related({ data }: { data: Product }) {
             meta={item.summary}
             price={<Price price={item.price} old={item.old_price} />}
             action={<ProductAction product={item} />}
+            to={productPath(item.id)}
           />
         ))}
       </Rail>
