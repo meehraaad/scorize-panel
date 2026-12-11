@@ -337,10 +337,14 @@
 /* The login page's ground: soft rose light from the top corner, lilac at the side, apricot rising
    from the bottom (auth tokens). On wide screens the apricot sits under the form column. */
 @utility bg-auth {
+  /* Phones: the top and bottom edges fade into one blush (--auth-edge), the colour the browser's
+     own bars take on this page (AuthLayout), so the screen reads as one piece. */
   background:
-    radial-gradient(380px 320px at 100% 0%, var(--auth-rose), transparent 70%),
-    radial-gradient(320px 300px at 0% 38%, var(--auth-lilac), transparent 70%),
-    radial-gradient(440px 360px at 10% 102%, var(--auth-apricot), transparent 70%),
+    linear-gradient(180deg, var(--auth-edge) 0, transparent 140px),
+    linear-gradient(0deg, var(--auth-edge) 0, transparent 140px),
+    radial-gradient(380px 320px at 100% 10%, var(--auth-rose), transparent 70%),
+    radial-gradient(320px 300px at 0% 40%, var(--auth-lilac), transparent 70%),
+    radial-gradient(440px 360px at 10% 94%, var(--auth-apricot), transparent 70%),
     var(--auth-ground);
   @media (width >= 64rem) {
     background:

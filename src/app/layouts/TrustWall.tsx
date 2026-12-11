@@ -5,12 +5,8 @@ import { TRUST, type AdmissionLetter } from './trustContent';
 
 /*
  * The dark "why Scorize" side of the login page, wide screens only (design: "Scorize login and
- * register" canvas): a luxe plum card with a gold rim and faint globe lines, one headline and the
- * applicant journey. Phones show only the form on its soft ground (AuthLayout).
- * With no real admission letters yet, it shows the journey instead.
+ * register" canvas): a luxe plum card with a gold rim and faint globe lines, and one headline. Phones show only the form on its soft ground (AuthLayout).
  */
-
-const JOURNEY = ['consultation', 'contract', 'documents', 'apply', 'admission', 'visa'] as const;
 
 // Where each letter sits in the stack (desktop). Percent offsets keep them inside narrow columns.
 const LETTER_LAYOUT = [
@@ -92,27 +88,6 @@ function Letter({ letter, index }: { letter: AdmissionLetter; index: number }) {
   );
 }
 
-/** The journey as one quiet line: its stages joined by small gold dots, the last one in gold. */
-function Journey() {
-  const { t } = useTranslation();
-  return (
-    <ol className="m-0 flex list-none flex-wrap items-center gap-x-3.5 gap-y-2.5 p-0 pt-6 text-sm text-on-luxe-2 shadow-[inset_0_1px_0_var(--luxe-line)]">
-      {JOURNEY.map((stage, index) => (
-        <li key={stage} className="flex items-center gap-3.5">
-          {index > 0 && (
-            <span aria-hidden="true" className="size-1 rounded-full bg-luxe-gold-light/80" />
-          )}
-          <span
-            className={index === JOURNEY.length - 1 ? 'font-semibold text-luxe-gold-light' : ''}
-          >
-            {t(`trust.journey.${stage}.title`)}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 /** Thin gold rings and meridians, like a globe seen from far away. Decoration only. */
 function Globe() {
   return (
@@ -139,7 +114,7 @@ function Eyebrow() {
   return (
     <p className="relative m-0 flex items-center gap-3 text-[13px] text-luxe-gold-light">
       <span aria-hidden="true" className="h-px w-7 bg-luxe-gold-light/70" />
-      {t(TRUST.letters.length ? 'trust.live' : 'trust.journeyLabel')}
+      {t('trust.live')}
     </p>
   );
 }
@@ -150,10 +125,10 @@ export function TrustWall() {
   return (
     <aside
       aria-label={t('trust.label')}
-      className="relative m-4 hidden w-[min(620px,44%)] flex-none flex-col justify-between gap-8 overflow-hidden rounded-[28px] bg-luxe-soft p-14 text-on-hero shadow-luxe lg:flex"
+      className="relative m-4 hidden w-[min(620px,44%)] flex-none flex-col justify-end gap-8 overflow-hidden rounded-[28px] bg-luxe-soft p-14 text-on-hero shadow-luxe lg:flex"
     >
       <Globe />
-      <Eyebrow />
+      {TRUST.letters.length > 0 && <Eyebrow />}
 
       {TRUST.letters.length > 0 && (
         <ul aria-label={t('trust.lettersLabel')} className="relative m-0 h-[330px] list-none p-0">
@@ -165,13 +140,11 @@ export function TrustWall() {
 
       <div className="relative flex max-w-[460px] flex-col gap-7">
         <Headline className="text-[34px] text-on-hero xl:text-[38px]" />
-        {TRUST.letters.length ? (
+        {TRUST.letters.length > 0 && (
           <Stats
             className="grid grid-cols-3 gap-3 pt-6 shadow-[inset_0_1px_0_var(--luxe-line)]"
             valueClass="text-[26px]"
           />
-        ) : (
-          <Journey />
         )}
       </div>
     </aside>

@@ -105,6 +105,8 @@
   /* The login page's ground (bg-auth, design "Scorize login and register"): ivory with soft rose,
      lilac and apricot light, kept very faint. */
   --auth-ground: #fbf8f7;
+  /* The page's top and bottom edge on phones, and the browser's bars there (theme-color). */
+  --auth-edge: #f9ecf2;
   --auth-rose: rgb(236 150 200 / 0.3);
   --auth-lilac: rgb(168 150 235 / 0.2);
   --auth-apricot: rgb(246 196 140 / 0.34);
@@ -324,6 +326,7 @@
   --on-forest-2: #d6efe0;
 
   --auth-ground: #111113;
+  --auth-edge: #1a1218;
   --auth-rose: rgb(190 60 140 / 0.16);
   --auth-lilac: rgb(120 100 220 / 0.11);
   --auth-apricot: rgb(212 150 80 / 0.09);
