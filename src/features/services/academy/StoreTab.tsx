@@ -14,6 +14,7 @@ import { GpaCard } from '../components/GpaCard';
 import { useNotify } from '../mutations';
 import { ConsultationPreview } from './ConsultationPreview';
 import { SHELVES, shelfOf, type ShelfId } from './model';
+import { productPath } from './paths';
 import { ProductAction } from './ProductAction';
 import { CARD, Price, Rail, SECTION_TITLE, SectionHead, ShelfCard, SOFT_ACTION } from './parts';
 import { useKind } from './useKind';
@@ -292,6 +293,7 @@ function CoursesShelf({ wide, all }: { wide: boolean; all: boolean }) {
             meta={product.summary}
             price={<Price price={product.price} old={product.old_price} />}
             action={<ProductAction product={product} />}
+            to={productPath(product.id)}
           />
         ))}
       </Rail>
@@ -430,6 +432,7 @@ function EventCard({ event }: { event: AcademyEvent }) {
 function FreeCard({ product }: { product: AcademyProduct }) {
   const { t } = useTranslation('services');
   const kindOf = useKind();
+  const freePage = productPath(product.id);
   return (
     <article
       aria-label={product.title}
@@ -453,7 +456,13 @@ function FreeCard({ product }: { product: AcademyProduct }) {
       <span className="px-1.5 text-caption font-semibold text-academy-bronze">
         {kindOf(product)}
       </span>
-      <span className="px-1.5 text-base leading-[1.6] font-bold">{product.title}</span>
+      {freePage ? (
+        <Link to={freePage} className="px-1.5 text-base leading-[1.6] font-bold">
+          {product.title}
+        </Link>
+      ) : (
+        <span className="px-1.5 text-base leading-[1.6] font-bold">{product.title}</span>
+      )}
       <span className="mt-auto px-1.5">
         <ProductAction product={product} />
       </span>
