@@ -17,7 +17,8 @@ export function CaseSummary({ data }: { data: ApplicantOverview }) {
   return (
     <>
       {data.installment && <Installment installment={data.installment} />}
-      <Documents documents={data.documents} />
+      {/* Nothing asked yet: no «۰ از ۰» card with a full bar. */}
+      {data.documents.required > 0 && <Documents documents={data.documents} />}
       {data.writing.length > 0 && <Writing writing={data.writing} />}
       {data.team.length > 0 && <Team team={data.team} />}
     </>
