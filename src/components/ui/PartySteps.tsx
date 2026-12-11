@@ -28,7 +28,10 @@ export function PartySteps({
   return (
     <ol aria-label={label} className="m-0 flex list-none gap-1 overflow-x-auto p-0">
       {steps.map((step, index) => (
-        <li key={step.key} className="flex min-w-[76px] flex-1 flex-col items-center gap-1.5">
+        <li
+          key={step.key}
+          className="relative flex min-w-[76px] flex-1 flex-col items-center gap-1.5"
+        >
           <span className="relative flex w-full items-center justify-center">
             {index > 0 && (
               <span

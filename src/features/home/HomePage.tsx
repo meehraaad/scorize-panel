@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { accessQuery } from '@/lib/applicant/access';
 import { useUser } from '@/lib/auth/session';
 import { useFormat } from '@/lib/i18n/useFormat';
-import { overviewQuery } from './api';
+import { overviewQuery, type ApplicantOverview } from './api';
 import { CaseHero } from './components/CaseHero';
 import { CaseSummary } from './components/CaseSummary';
 import { DeadlinesCard } from './components/DeadlinesCard';
@@ -16,6 +16,13 @@ import { SessionsCard } from './components/SessionsCard';
 import { GuestHome } from './components/GuestHome';
 import { TicketCard } from './components/TicketCard';
 import { TodoCard } from './components/TodoCard';
+
+/** Whether the side column has anything to show; without it the page passes no aside. */
+const hasCaseSummary = (data: ApplicantOverview) =>
+  Boolean(data.installment) ||
+  data.documents.required > 0 ||
+  data.writing.length > 0 ||
+  data.team.length > 0;
 
 /**
  * "My case": the applicant panel's home. Design: canvas V6 "پرونده من" (AppHome); without an
@@ -73,7 +80,7 @@ function Home() {
             <SessionsCard />
           </>
         }
-        aside={<CaseSummary data={data} />}
+        aside={hasCaseSummary(data) ? <CaseSummary data={data} /> : undefined}
       />
     </PageStack>
   );

@@ -11,7 +11,7 @@ import { shownStep } from '../writing';
 /** A deadline this close is shown in the danger colour. */
 const URGENT_DAYS = 7;
 
-const CARD = 'flex flex-col gap-2.5 rounded-[20px] bg-surface p-5 shadow-panel';
+const CARD = 'flex min-w-0 flex-col gap-2.5 rounded-[20px] bg-surface p-5 shadow-panel';
 
 /**
  * What only the applicant can do now, above everything else, one card each: a document to upload
@@ -85,9 +85,12 @@ export function WaitingCard({ data }: { data: DocumentsData }) {
             ),
             <a
               href="#docs-required"
-              className={buttonClass(item.note ? 'outline' : 'primary', 'w-full')}
+              className={buttonClass(item.note ? 'outline' : 'primary', 'w-full min-w-0')}
             >
-              {t(item.note ? 'waiting.reupload' : 'waiting.uploadOne', { name: item.name })}
+              {/* A long document name is cut, not let to widen the card past a phone's width. */}
+              <span className="truncate">
+                {t(item.note ? 'waiting.reupload' : 'waiting.uploadOne', { name: item.name })}
+              </span>
             </a>,
           );
         })}
