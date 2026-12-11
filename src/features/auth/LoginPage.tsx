@@ -60,6 +60,7 @@ export default function LoginPage() {
           onSubmit={actions.verifyOtp}
           onResend={actions.resendOtp}
           onEmail={step.purpose === 'login' ? actions.emailOtp : undefined}
+          testOtp={step.testOtp}
           onChangePhone={() => actions.restart(step.phone)}
           onEdit={actions.clearFeedback}
         />

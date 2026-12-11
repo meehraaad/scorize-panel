@@ -1,5 +1,5 @@
 import { ApiError, request } from '@/lib/api/client';
-import type { AuthCode } from './codes';
+import { AuthCode, OTP_LENGTH } from './codes';
 
 /**
  * Django's session-based login API (user_profile/authentication/views.py), reused as is.
@@ -21,6 +21,7 @@ export interface AuthResult {
   retry_after?: number;
   /** OTP_SENT by email: the address it went to, masked ("al•••@gmail.com"). */
   email?: string;
+  testOtp?: string;
 }
 
 async function post(step: string, body?: object): Promise<AuthResult> {
@@ -31,12 +32,23 @@ async function post(step: string, body?: object): Promise<AuthResult> {
     tries_left?: unknown;
     retry_after?: unknown;
     email?: unknown;
+    test_otp?: unknown;
   } | null;
   // Anything without a numeric code (HTML error page, proxy error, CSRF failure) is unexpected.
   if (typeof payload?.code !== 'number') throw new ApiError(status, data);
   const errors =
     payload.errors && typeof payload.errors === 'object'
       ? (payload.errors as FieldErrors)
+      : undefined;
+  const testOtp =
+    import.meta.env.DEV &&
+    import.meta.env.VITE_SCORIZE_BUILD_TEST_OTP === 'true' &&
+    step === 'send-otp' &&
+    payload.code === AuthCode.OTP_SENT &&
+    typeof payload.test_otp === 'string' &&
+    payload.test_otp.length === OTP_LENGTH &&
+    /^[0-9]+$/.test(payload.test_otp)
+      ? payload.test_otp
       : undefined;
   return {
     code: payload.code as AuthCode,
@@ -45,6 +57,7 @@ async function post(step: string, body?: object): Promise<AuthResult> {
     ...(typeof payload.tries_left === 'number' ? { tries_left: payload.tries_left } : {}),
     ...(typeof payload.retry_after === 'number' ? { retry_after: payload.retry_after } : {}),
     ...(typeof payload.email === 'string' ? { email: payload.email } : {}),
+    ...(testOtp ? { testOtp } : {}),
   };
 }
 
