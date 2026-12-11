@@ -131,6 +131,8 @@ const blankValue = (name: string, value: string) =>
 /** How a blank is typed (S69): older servers send no kind (text) and no `required` (required). */
 const kindOf = (row: ContractVariable) => row.kind ?? 'text';
 const requiredOf = (row: ContractVariable) => row.required ?? true;
+/** The customer's own detail: the seller may leave it for the customer to fill in their panel. */
+const customerOf = (row: ContractVariable) => row.customer ?? false;
 
 /**
  * A value for each of this kind's blanks (Django's `clean_values`): the draft's, else what the
@@ -413,10 +415,11 @@ function OfferForm({
     issues.push({ step: 2, field: 'offer-schedule', text: t('offer.schedule.mismatch') });
   if (!clausesComplete(offer.clauses))
     issues.push({ step: 3, field: 'offer-clauses', text: t('offer.clauses.incomplete') });
-  // A required blank (the kind of contract says which, S69) must be filled; optional ones may stay empty.
+  // A required blank (the kind of contract says which, S69) must be filled; optional ones may stay
+  // empty, and so may the customer's own details (they fill them in their panel).
   options.variables.forEach((row, index) => {
     const value = (offer.variables[row.name] ?? '').trim();
-    if (requiredOf(row) && value === '')
+    if (requiredOf(row) && !customerOf(row) && value === '')
       issues.push({
         step: 3,
         field: `offer-var-${String(index)}`,
@@ -433,6 +436,13 @@ function OfferForm({
   const issueOf = (field: string) =>
     allIssues.find((issue) => issue.field === field && shows(issue.step))?.text;
   const valid = blockers.length === 0;
+  // The customer's details left empty: the seller asks the customer to fill them.
+  const forCustomer = options.variables
+    .filter((row) => customerOf(row) && (offer.variables[row.name] ?? '').trim() === '')
+    .map((row) => row.name);
+  const askCustomer = forCustomer.length > 0 && (
+    <Notice tone="info">{t('offer.variables.askCustomer', { names: f.list(forCustomer) })}</Notice>
+  );
   const names = listed
     ? f.list(
         listed.services.filter((row) => chosenServices.includes(row.key)).map((row) => row.name),
@@ -853,6 +863,7 @@ function OfferForm({
                           />
                         ))}
                       </div>
+                      {askCustomer}
                     </fieldset>
                   )}
                   <ClauseEditor
@@ -891,6 +902,7 @@ function OfferForm({
                     onChange={(event) => set('manager_note', event.target.value)}
                   />
                 </SectionCard>
+                {askCustomer}
                 {!valid ? (
                   <IssueList
                     issues={allIssues}
@@ -1119,9 +1131,18 @@ function BlankField({
   onChange: (value: string) => void;
 }) {
   const { t } = useTranslation('sales');
-  const optional = !requiredOf(row);
-  const label = optional ? t('offer.variables.optional', { name: row.name }) : row.name;
-  const fromRecord = prefilled ? t('offer.variables.prefilled') : undefined;
+  const byCustomer = customerOf(row);
+  const optional = !requiredOf(row) || byCustomer;
+  const label = byCustomer
+    ? t('offer.variables.byCustomer', { name: row.name })
+    : optional
+      ? t('offer.variables.optional', { name: row.name })
+      : row.name;
+  const fromRecord = prefilled
+    ? t('offer.variables.prefilled')
+    : byCustomer && value === ''
+      ? t('offer.variables.customerFills')
+      : undefined;
   if (kindOf(row) === 'date')
     return (
       <div id={id}>

@@ -5,7 +5,7 @@ import { ChoiceGroup } from '@/components/ui/Choices';
 import { Dialog } from '@/components/ui/Dialog';
 import { Icon } from '@/components/ui/Icon';
 import { TextAreaField } from '@/components/ui/TextField';
-import type { Agreement } from '@/lib/agreement/api';
+import { missingDetails, type Agreement } from '@/lib/agreement/api';
 import { ApiError } from '@/lib/api/client';
 import { keyOf, useClauseNames } from '@/lib/contractText';
 import { useFormat } from '@/lib/i18n/useFormat';
@@ -69,34 +69,39 @@ export function DeskActions({
   }
 
   const locked = stage === 'review';
+  // The customer's own details the contract still needs (father's name, national code…).
+  const unfilled = missingDetails(agreement).length > 0;
   return (
     <>
       <div className={`flex gap-2 ${wide ? 'flex-col' : ''}`}>
         <button
           type="button"
           className={`${MAIN} ${wide ? '' : 'flex-1'}`}
-          disabled={locked || agree.isPending}
+          disabled={locked || unfilled || agree.isPending}
           onClick={() =>
             agree.mutate(agreement.version, {
               onSuccess: () => toast.success(t('offer.agreedToast')),
               onError: (error) =>
                 toast.error(
-                  error instanceof ApiError && error.status === 409
-                    ? t('offer.changed')
-                    : t('offer.error'),
+                  error instanceof ApiError &&
+                    (error.body as { code?: string } | null)?.code === 'details_missing'
+                    ? t('offer.details.first')
+                    : error instanceof ApiError && error.status === 409
+                      ? t('offer.changed')
+                      : t('offer.error'),
                 ),
             })
           }
         >
-          <Icon name={locked ? 'lock' : 'pen'} size={17} />
-          {locked ? t('offer.agree') : t('offer.agreeVersion', { n: version })}
+          <Icon name={locked || unfilled ? 'lock' : 'pen'} size={17} />
+          {locked || unfilled ? t('offer.agree') : t('offer.agreeVersion', { n: version })}
         </button>
         <button type="button" className={SECOND} onClick={() => setAsking(true)}>
           {locked ? t('offer.askMore') : wide ? t('offer.ask') : t('offer.askShort')}
         </button>
       </div>
       <span className="text-center text-caption leading-6 text-text-2">
-        {t(locked ? 'offer.lockedNote' : 'offer.agreeNote')}
+        {t(locked ? 'offer.lockedNote' : unfilled ? 'offer.details.first' : 'offer.agreeNote')}
       </span>
       <AskDialog agreement={agreement} open={asking} onClose={() => setAsking(false)} />
     </>

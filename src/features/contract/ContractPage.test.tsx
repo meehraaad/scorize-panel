@@ -256,6 +256,33 @@ describe('contract page', () => {
     ).toBeInTheDocument();
   });
 
+  it('an offer on the table: the customer fills their own details, agreeing waits for them', async () => {
+    loginAs(MARYAM);
+    const user = userEvent.setup();
+    renderApp('/contract');
+    const details = await screen.findByRole('region', { name: 'اطلاعات شما در قرارداد' });
+    expect(within(details).getByLabelText('نام')).toHaveValue('مریم');
+    // The language certificate's date is picked on a calendar.
+    expect(within(details).getByText('تاریخ مدرک زبان (اختیاری)')).toBeInTheDocument();
+    const father = within(details).getByLabelText('نام پدر');
+    const save = within(details).getByRole('button', { name: 'ذخیره‌ی اطلاعات' });
+    expect(save).toBeDisabled();
+
+    // A required one left empty locks agreeing.
+    await user.clear(father);
+    await user.click(save);
+    expect(await toasts().findByText('اطلاعات شما در قرارداد ثبت شد.')).toBeInTheDocument();
+    expect(await within(details).findByText(/این‌ها را خودتان پر کنید/)).toBeInTheDocument();
+    for (const button of screen.getAllByRole('button', { name: 'موافقم' }))
+      expect(button).toBeDisabled();
+
+    await user.type(within(details).getByLabelText('نام پدر'), 'حسن');
+    await user.type(within(details).getByLabelText('آدرس (اختیاری)'), 'تهران');
+    await user.click(within(details).getByRole('button', { name: 'ذخیره‌ی اطلاعات' }));
+    const [agree] = await screen.findAllByRole('button', { name: 'موافقم با نسخه‌ی ۲' });
+    expect(agree).toBeEnabled();
+  });
+
   it('without a contract, explains the available services and how to start', async () => {
     loginAs(MARYAM);
     server.use(http.get('/api/applicant/v1/offer/', () => HttpResponse.json({ agreement: null })));

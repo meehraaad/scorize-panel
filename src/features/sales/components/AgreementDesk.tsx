@@ -35,6 +35,7 @@ type Compare = 'previous' | 'standard';
 export function AgreementDesk({ customer }: { customer: number }) {
   const { t } = useTranslation('sales');
   const { data } = useSuspenseQuery(agreementQuery(customer));
+  const f = useFormat();
   const [compare, setCompare] = useState<Compare>('previous');
   const nameOf = useClauseNames(data?.clauses ?? []);
   if (!data) return null;
@@ -66,6 +67,13 @@ export function AgreementDesk({ customer }: { customer: number }) {
               })}
         </Chip>
       </div>
+
+      {(data.customer_missing?.length ?? 0) > 0 && (
+        <p className="m-0 flex items-start gap-2 rounded-2xl bg-warn-tint px-4 py-3 text-sm leading-7 text-warn">
+          <Icon name="alert" size={18} className="mt-1 flex-none" />
+          {t('agreement.customerMissing', { names: f.list(data.customer_missing ?? []) })}
+        </p>
+      )}
 
       {data.state === 'approved' && (
         <p className="m-0 flex items-start gap-2 rounded-2xl bg-good-tint px-4 py-3 text-sm leading-7 text-good">

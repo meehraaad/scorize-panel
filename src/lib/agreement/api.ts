@@ -65,7 +65,36 @@ export interface Agreement {
   remarks: AgreementRemark[];
   /** Remarks on this version still without an answer. */
   open_remarks: number;
+  /**
+   * The customer's own details (blank names) the seller left empty: the customer fills them in
+   * their panel, and the seller asks them to. Absent from an older server.
+   */
+  customer_missing?: string[];
+  /** Only the customer's own reading (`/applicant/v1/offer/`): what they fill or correct themselves. */
+  details?: CustomerDetails;
 }
+
+/** One blank of the contract about the customer themselves, as they fill it. */
+export interface CustomerBlank {
+  name: string;
+  kind: 'text' | 'number' | 'date';
+  /** Needed before the customer agrees. */
+  required: boolean;
+  /** Holds a national code (ten digits). */
+  national_id: boolean;
+  /** ISO for a date; '' while empty. */
+  value: string;
+}
+
+export interface CustomerDetails {
+  first_name: string;
+  last_name: string;
+  blanks: CustomerBlank[];
+}
+
+/** Required details still empty: the customer can't agree until they fill them. */
+export const missingDetails = (agreement: Agreement) =>
+  (agreement.details?.blanks ?? []).filter((row) => row.required && row.value.trim() === '');
 
 export const agreedBy = (agreement: Agreement, party: AgreementParty) =>
   agreement.parties.find((row) => row.party === party)?.agreed_at != null;

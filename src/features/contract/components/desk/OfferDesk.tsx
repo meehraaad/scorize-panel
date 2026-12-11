@@ -11,6 +11,7 @@ import { keyOf, useClauseLabel, useClauseNames } from '@/lib/contractText';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { offerAgreementQuery } from '../../api';
 import { DeskActions } from './DeskActions';
+import { YourDetails } from './YourDetails';
 import { HeroSeals, SideSeals } from './Seals';
 import {
   articlesOf,
@@ -86,9 +87,11 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
   );
 
   // Sections are numbered in reading order on every screen; "your questions" only when there are some.
+  // «Your details» (name, father's name, national code…) right after the summary, when there are any.
   const asked = agreement.remarks.length > 0;
+  const own = agreement.details ? 1 : 0;
   const number = (n: number) => n.toLocaleString(i18n.language, { minimumIntegerDigits: 2 });
-  const after = asked ? 5 : 4;
+  const after = (asked ? 5 : 4) + own;
 
   return (
     <div className={`flex flex-col gap-7 lg:gap-10 ${pinned ? 'max-lg:pb-40' : ''}`}>
@@ -98,8 +101,9 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
       <div className="flex flex-wrap items-start gap-7 lg:gap-10">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-8 lg:gap-10">
           <Summary agreement={agreement} number={number(1)} />
-          <Written agreement={agreement} number={number(2)} />
-          {asked && <Questions agreement={agreement} number={number(3)} />}
+          {own > 0 && <YourDetails agreement={agreement} number={number(2)} />}
+          <Written agreement={agreement} number={number(2 + own)} />
+          {asked && <Questions agreement={agreement} number={number(3 + own)} />}
           <WholeContract agreement={agreement} number={number(after - 1)} />
         </div>
 

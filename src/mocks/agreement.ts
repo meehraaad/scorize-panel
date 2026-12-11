@@ -7,6 +7,7 @@ import type {
   AgreementClause,
   AgreementParty,
   AgreementRemark,
+  CustomerDetails,
 } from '@/lib/agreement/api';
 import { storage } from './session';
 
@@ -32,6 +33,8 @@ interface Desk {
   customer: string;
   versions: Version[];
   remarks: AgreementRemark[];
+  /** The customer's name and their own blanks (`applicant/v1/agreement.details_of`). */
+  details?: CustomerDetails;
 }
 
 let desks: Map<number, Desk> | null = null;
@@ -67,6 +70,15 @@ function seedMaryam(): Desk {
     seller: 'نیما رستمی',
     consultant: 'کاوه نوری',
     customer: 'مریم کاظمی',
+    details: {
+      first_name: 'مریم',
+      last_name: 'کاظمی',
+      blanks: [
+        { name: 'نام پدر', kind: 'text', required: true, national_id: false, value: 'رضا' },
+        { name: 'آدرس', kind: 'text', required: false, national_id: false, value: '' },
+        { name: 'تاریخ مدرک زبان', kind: 'date', required: false, national_id: false, value: '' },
+      ],
+    },
     versions: [
       {
         number: 1,
@@ -145,6 +157,10 @@ function view(desk: Desk, you: AgreementParty | null, customerOnly: boolean): Ag
     }),
     remarks,
     open_remarks: remarks.filter((r) => r.version === current.number && !r.answered_at).length,
+    customer_missing: (desk.details?.blanks ?? [])
+      .filter((row) => row.value === '')
+      .map((row) => row.name),
+    ...(customerOnly && desk.details ? { details: desk.details } : {}),
   };
 }
 
@@ -252,6 +268,28 @@ export const agreementHandlers = [
     if (!desk) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
     return addRemark(desk, 'customer', desk.customer, request);
   }),
+  http.post(`${APPLICANT}/offer/details/`, async ({ request }) => {
+    const desk = storage.get() === MARYAM ? all().get(MARYAM_DESK) : undefined;
+    if (!desk?.details) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
+    const body = (await request.json()) as {
+      first_name?: string;
+      last_name?: string;
+      blanks?: Record<string, string>;
+    };
+    const details = desk.details;
+    const known = new Set(details.blanks.map((row) => row.name));
+    if (Object.keys(body.blanks ?? {}).some((name) => !known.has(name)))
+      return HttpResponse.json({ blanks: ['unknown'] }, { status: 400 });
+    desk.details = {
+      first_name: body.first_name ?? details.first_name,
+      last_name: body.last_name ?? details.last_name,
+      blanks: details.blanks.map((row) => ({
+        ...row,
+        value: body.blanks?.[row.name]?.trim() ?? row.value,
+      })),
+    };
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.post(`${APPLICANT}/offer/agree/`, async ({ request }) => {
     const desk = storage.get() === MARYAM ? all().get(MARYAM_DESK) : undefined;
     if (!desk) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
@@ -265,6 +303,8 @@ export const agreementHandlers = [
       )
     )
       return HttpResponse.json({ code: 'open_remarks' }, { status: 409 });
+    if (desk.details?.blanks.some((row) => row.required && row.value === ''))
+      return HttpResponse.json({ code: 'details_missing' }, { status: 409 });
     current.agreed.customer = new Date().toISOString();
     return new HttpResponse(null, { status: 204 });
   }),

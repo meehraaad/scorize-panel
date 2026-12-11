@@ -165,6 +165,27 @@ export const useAgreeToOffer = () =>
     api(`${BASE}/offer/agree/`, { method: 'POST', body: { version } }),
   );
 
+/**
+ * The customer's name and their own blanks on the contract (`/applicant/v1/offer/details/`): the
+ * text says them at once, in the same version. Their name is their account's, so the applicant's
+ * pages read it again too.
+ */
+export function useSaveOfferDetails() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: {
+      first_name?: string;
+      last_name?: string;
+      blanks: Record<string, string>;
+    }) => api(`${BASE}/offer/details/`, { method: 'POST', body }),
+    onSettled: () => client.invalidateQueries({ queryKey: offerAgreementQuery.queryKey }),
+    onSuccess: (_data, body) => {
+      if (body.first_name !== undefined || body.last_name !== undefined)
+        void client.invalidateQueries({ queryKey: APPLICANT_KEY });
+    },
+  });
+}
+
 export const useAskAboutOffer = () =>
   useOfferChange((body: { version: number; clause: string; text: string }) =>
     api(`${BASE}/offer/remarks/`, { method: 'POST', body }),
