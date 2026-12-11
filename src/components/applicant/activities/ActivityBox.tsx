@@ -12,7 +12,6 @@ import { Icon } from '@/components/ui/Icon';
 import { ProgressBar } from '@/components/ui/Progress';
 import { StarRating } from '@/components/ui/StarRating';
 import {
-  activitiesQuery,
   sortActivities,
   useDismissActivity,
   useRespondActivity,
@@ -24,6 +23,7 @@ import {
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { safeHref } from '@/lib/url';
+import { activityBoxQuery } from './activityBoxQuery';
 
 /**
  * The applicant's to-dos on every page (canvas "Scorize Payment States", G1): a pill with the count
@@ -61,7 +61,7 @@ export default function ActivityBox() {
   const { t } = useTranslation('activities');
   const f = useFormat();
   const { pathname } = useLocation();
-  const { data } = useQuery(activitiesQuery);
+  const { data } = useQuery(activityBoxQuery);
   // null until the person opens or closes it; then their choice wins over the urgent auto-open.
   const [chosen, setChosen] = useState<boolean | null>(null);
   // Read once: whether an urgent to-do already opened the box today on this device.

@@ -49,8 +49,12 @@ const BASE = '/applicant/v1/activities';
 
 export const activitiesQuery = queryOptions({
   queryKey: [...APPLICANT_KEY, 'activities'],
-  queryFn: async ({ signal }) =>
-    (await api<{ results: Activity[] }>(`${BASE}/`, { signal })).results,
+  queryFn: async ({ signal }) => {
+    const requestedAt = Date.now();
+    const { results } = await api<{ results: Activity[] }>(`${BASE}/`, { signal });
+    return { results, requestedAt };
+  },
+  select: ({ results }) => results,
   staleTime: 60_000,
 });
 
