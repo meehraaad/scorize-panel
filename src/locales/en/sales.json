@@ -1383,7 +1383,7 @@
   },
   "offer": {
     "title": "Offer for {{name}}",
-    "subtitle": "Build the offer. Send just the offer, or send the contract draft to the manager; once approved it opens in the customer's panel.",
+    "subtitle": "Build the offer. Send it to the customer (it goes to the manager for approval at the same time), or only to the manager; once approved it opens in the customer's panel.",
     "features": "The contract's services",
     "featureHint": {
       "admission": "Choosing universities, applying, professor email bot, following up results",
@@ -1433,12 +1433,12 @@
         "text": "With the first instalment paid, the file goes to a supervisor"
       }
     },
-    "submit": "Send for approval",
-    "send": "Send the offer only",
+    "submit": "Send to the manager only",
+    "send": "Send to the customer and manager",
     "save": "Save draft",
     "done": {
       "save": "Draft saved.",
-      "send": "Offer sent to the customer."
+      "send": "Offer sent to the customer and the sales manager."
     },
     "schedule": {
       "title": "Instalments (as agreed in the session)",
@@ -1549,7 +1549,7 @@
       "onStep": "{{step}}: {{text}}"
     },
     "languageScoreHint": "Only the score, such as 6.5 or 95.",
-    "sendHint": "“Only send the offer” shows the text in the customer’s panel to discuss; the contract is made only when the sales manager approves."
+    "sendHint": "“Send to the customer and manager” opens the text in the customer’s panel and sends it to the sales manager for approval at the same time; the customer doesn’t see “Send to the manager only” until the manager approves. The contract is made only when the sales manager approves."
   },
   "manager": {
     "nav": "Sales management sections",
@@ -3316,13 +3316,15 @@
       "saved": "Draft",
       "sent": "Sent to the customer",
       "submitted": "Waiting for the manager",
+      "shared": "With the customer and manager",
       "returned": "Returned",
       "approved": "Approved"
     },
     "text": {
       "saved": "Saved, not sent yet; until you send it, neither the customer nor the manager sees it.",
       "sent": "Sent to the customer to read and agree; then send it for the manager's approval.",
-      "submitted": "Sent to the sales manager. Once approved it opens in the customer's panel and prints to sign.",
+      "submitted": "Sent to the sales manager only; the customer doesn't see it yet. Once approved it opens in the customer's panel and prints to sign.",
+      "shared": "Sent to the customer and the sales manager: the customer reads and agrees to the text in their panel, and once the manager approves, the contract is made and prints to sign. If anything changes, send it again.",
       "returned": "The manager returned it. Fix it and send it again; the manager rereads only what you changed.",
       "approved": "The contract is approved and the same version is open in the customer’s panel to read and agree. Separately, the printed copy is signed and scanned and the customer pays the prepayment; then the executive manager assigns a supervisor."
     },
@@ -3352,6 +3354,7 @@
       "saved": "A saved draft, not sent to anyone yet.",
       "sent": "The customer is reading the text in their panel; then send it to the manager.",
       "submitted": "Waiting for the sales manager.",
+      "shared": "The customer reads the text in their panel; waiting for the sales manager.",
       "returned": "The manager returned it to be fixed.",
       "approved": "Every step is done; the case starts soon."
     },

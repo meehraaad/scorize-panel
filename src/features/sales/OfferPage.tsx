@@ -541,8 +541,8 @@ function OfferForm({
     );
 
   const doc = offerDocument(offer, options, customer, schedule, total, kind);
-  // The agreement goes to the manager; «فقط ارسال پیشنهاد» shows the customer the text first (the
-  // desk) and still needs the manager before it becomes a contract.
+  // «ارسال برای مشتری و مدیر» opens the text on the customer's desk and puts it in the manager's
+  // queue at once; «ارسال فقط برای مدیر» stays hidden from the customer until the manager approves.
   const sendButtons = (
     <>
       <Button

@@ -773,8 +773,8 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     await user.click(screen.getByRole('button', { name: 'بعدی: متن و متغیرها' }));
     await user.click(await screen.findByRole('button', { name: 'بعدی: پیش‌نمایش و ارسال' }));
     expect(await screen.findByRole('region', { name: 'پیش‌نمایش قرارداد' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'فقط ارسال پیشنهاد' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'ارسال برای تأیید مدیر' }));
+    expect(screen.getByRole('button', { name: 'ارسال برای مشتری و مدیر' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'ارسال فقط برای مدیر' }));
     await screen.findByRole('heading', { level: 1, name: 'عرفان ملکی' });
     expect(router.state.location.pathname).toBe(ERFAN);
   });
@@ -828,7 +828,7 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
 
     // On the last step the send button follows the same rule.
     await user.click(screen.getByRole('button', { name: 'رفتن به «پیش‌نمایش و ارسال»' }));
-    expect(await screen.findByRole('button', { name: 'ارسال برای تأیید مدیر' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'ارسال فقط برای مدیر' })).toBeEnabled();
   });
 
   it('offer: instalment amount field title matches the contract currency unit', async () => {
@@ -881,19 +881,19 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const blank = screen.getByLabelText('دانشگاه مقصد');
     expect(blank).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getAllByText('«دانشگاه مقصد» را پر کنید.').length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'ارسال برای تأیید مدیر' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'ارسال فقط برای مدیر' })).not.toBeInTheDocument();
 
     // The step bar still opens the last step: both send buttons are disabled, the reason a link back.
     await user.click(screen.getByRole('button', { name: 'رفتن به «پیش‌نمایش و ارسال»' }));
-    expect(await screen.findByRole('button', { name: 'ارسال برای تأیید مدیر' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'فقط ارسال پیشنهاد' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'ارسال فقط برای مدیر' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'ارسال برای مشتری و مدیر' })).toBeDisabled();
     await user.click(
       screen.getByRole('button', { name: 'متن و متغیرها: «دانشگاه مقصد» را پر کنید.' }),
     );
     await waitFor(() => expect(screen.getByLabelText('دانشگاه مقصد')).toHaveFocus());
     await user.type(screen.getByLabelText('دانشگاه مقصد'), 'TU Berlin');
     await user.click(screen.getByRole('button', { name: 'بعدی: پیش‌نمایش و ارسال' }));
-    expect(await screen.findByRole('button', { name: 'ارسال برای تأیید مدیر' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'ارسال فقط برای مدیر' })).toBeEnabled();
   });
 
   it('offer: an optional blank may stay empty; a date blank is a date picker', async () => {
@@ -925,7 +925,7 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     expect(screen.getAllByRole('button', { name: /مهلت تحویل مدارک/ }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('textbox', { name: 'مهلت تحویل مدارک' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'بعدی: پیش‌نمایش و ارسال' }));
-    expect(await screen.findByRole('button', { name: 'ارسال برای تأیید مدیر' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'ارسال فقط برای مدیر' })).toBeEnabled();
   });
 
   it('offer: «کد ملی» takes ASCII digits typed, pasted or restored; its neighbour is untouched', async () => {
@@ -1031,7 +1031,7 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
   it('the summary shows the contract on its way, and the chooser offers to continue it (S71)', async () => {
     const user = userEvent.setup();
     renderApp(`${ERFAN}/offer?step=4`);
-    await user.click(await screen.findByRole('button', { name: 'ارسال برای تأیید مدیر' }));
+    await user.click(await screen.findByRole('button', { name: 'ارسال فقط برای مدیر' }));
     const card = await screen.findByRole('region', { name: 'قرارداد · قرارداد استاندارد' });
     expect(within(card).getByText('منتظر تأیید مدیر')).toBeInTheDocument();
     expect(within(card).getByRole('link', { name: 'پیش‌نمایش' })).toHaveAttribute(

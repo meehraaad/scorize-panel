@@ -441,7 +441,7 @@ describe('sales manager section', () => {
     await user.type(within(clauses).getByLabelText('عنوان ماده'), 'بورسیه');
     await user.type(within(clauses).getByLabelText('متن بند'), 'با بورسیه، قسط آخر ۱۰٪ کمتر.');
     await user.click(screen.getByRole('button', { name: 'رفتن به «پیش‌نمایش و ارسال»' }));
-    await user.click(await screen.findByRole('button', { name: 'ارسال برای تأیید مدیر' }));
+    await user.click(await screen.findByRole('button', { name: 'ارسال فقط برای مدیر' }));
     await screen.findByRole('heading', { level: 1, name: 'عرفان ملکی' });
 
     cleanup();
@@ -469,7 +469,7 @@ describe('sales manager section', () => {
     await user.clear(applies);
     await user.type(applies, '4');
     await user.click(screen.getByRole('button', { name: 'رفتن به «پیش‌نمایش و ارسال»' }));
-    await user.click(await screen.findByRole('button', { name: 'ارسال برای تأیید مدیر' }));
+    await user.click(await screen.findByRole('button', { name: 'ارسال فقط برای مدیر' }));
     await screen.findByRole('heading', { level: 1, name: 'عرفان ملکی' });
 
     cleanup();
@@ -1127,7 +1127,7 @@ describe('contract builder and agreement desk (S64)', () => {
     const preview = await screen.findByRole('region', { name: 'پیش‌نمایش قرارداد' });
     expect(within(preview).getByText('15')).toBeInTheDocument();
     expect(within(preview).getAllByText('عرفان ملکی').length).toBeGreaterThan(1); // the parties and the clause
-    await user.click(screen.getByRole('button', { name: 'ارسال برای تأیید مدیر' }));
+    await user.click(screen.getByRole('button', { name: 'ارسال فقط برای مدیر' }));
     await screen.findByRole('heading', { level: 1, name: 'عرفان ملکی' });
     server.events.removeListener('request:start', listen);
     const body = posts.at(-1) as { variables: Record<string, string>; clauses: unknown[] };
