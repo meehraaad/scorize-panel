@@ -22,6 +22,7 @@ import { useDisplayName } from '@/lib/i18n/useDisplayName';
 import { ApiError } from '@/lib/api/client';
 import { toCalendar, parseValue } from '@/lib/calendar';
 import { isNationalIdName, normalizeNationalCode } from '@/lib/identity';
+import { namesIn } from '@/lib/contractText';
 import { toLatinDigits } from '@/lib/text';
 import {
   customerQuery,
@@ -413,10 +414,18 @@ function OfferForm({
     issues.push({ step: 2, field: 'offer-schedule', text: t('offer.schedule.mismatch') });
   if (!clausesComplete(offer.clauses))
     issues.push({ step: 3, field: 'offer-clauses', text: t('offer.clauses.incomplete') });
-  // A required blank (the kind of contract says which, S69) must be filled; optional ones may stay empty.
+  // Only the blanks this contract's text names are asked for: the kind's clauses (Django's `used`)
+  // and the clauses the seller wrote or changed. A required one must be filled; optional ones may
+  // stay empty.
+  const edited = new Set(
+    offer.clauses
+      .filter((edit) => !edit.removed)
+      .flatMap((edit) => namesIn(`${edit.title} ${edit.text}`)),
+  );
+  const shown = (row: ContractVariable) => row.used !== false || edited.has(row.name);
   options.variables.forEach((row, index) => {
     const value = (offer.variables[row.name] ?? '').trim();
-    if (requiredOf(row) && value === '')
+    if (shown(row) && requiredOf(row) && value === '')
       issues.push({
         step: 3,
         field: `offer-var-${String(index)}`,
@@ -435,7 +444,7 @@ function OfferForm({
   const valid = blockers.length === 0;
   // The customer's details left empty: the seller asks the customer to fill them.
   const forCustomer = options.variables
-    .filter((row) => row.customer && (offer.variables[row.name] ?? '').trim() === '')
+    .filter((row) => shown(row) && row.customer && (offer.variables[row.name] ?? '').trim() === '')
     .map((row) => row.name);
   const askCustomer = forCustomer.length > 0 && (
     <Notice tone="info">{t('offer.variables.askCustomer', { names: f.list(forCustomer) })}</Notice>
@@ -834,7 +843,7 @@ function OfferForm({
                   size="lg"
                   title={t('offer.textTitle')}
                 >
-                  {options.variables.length > 0 && (
+                  {options.variables.some(shown) && (
                     <fieldset className="m-0 flex flex-col gap-3 rounded-2xl border-0 bg-canvas p-4">
                       <legend className="float-start mb-1 p-0 text-sm font-bold">
                         {t('offer.variables.title')}
@@ -843,22 +852,24 @@ function OfferForm({
                         {t('offer.variables.hint')}
                       </p>
                       <div className="grid gap-3 sm:grid-cols-2">
-                        {options.variables.map((row, index) => (
-                          <BlankField
-                            key={row.name}
-                            id={`offer-var-${String(index)}`}
-                            row={row}
-                            value={offer.variables[row.name] ?? ''}
-                            prefilled={
-                              Boolean(options.prefill?.[row.name]) &&
-                              options.prefill?.[row.name] === offer.variables[row.name]
-                            }
-                            error={issueOf(`offer-var-${String(index)}`)}
-                            onChange={(value) =>
-                              set('variables', { ...offer.variables, [row.name]: value })
-                            }
-                          />
-                        ))}
+                        {options.variables.map((row, index) =>
+                          !shown(row) ? null : (
+                            <BlankField
+                              key={row.name}
+                              id={`offer-var-${String(index)}`}
+                              row={row}
+                              value={offer.variables[row.name] ?? ''}
+                              prefilled={
+                                Boolean(options.prefill?.[row.name]) &&
+                                options.prefill?.[row.name] === offer.variables[row.name]
+                              }
+                              error={issueOf(`offer-var-${String(index)}`)}
+                              onChange={(value) =>
+                                set('variables', { ...offer.variables, [row.name]: value })
+                              }
+                            />
+                          ),
+                        )}
                       </div>
                       {askCustomer}
                     </fieldset>
