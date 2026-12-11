@@ -12,12 +12,14 @@ One picture per step of `ShortcutGuideDialog`. A step shows its picture as soon 
 | 3    | `images/code.webp`       | Typing the 8-digit code, then the "connected" check |
 | 4    | `images/contact.webp`    | Saving the bank's SMS sender as a contact           |
 | 5    | `images/automation.webp` | The Message automation that runs the Shortcut       |
-| 6    | `images/test.webp`       | A bank SMS arriving and showing up in the panel     |
 
 - **Size:** generate at 1536×1024 (3:2, landscape), with a **transparent background**. The same
   picture sits on a pale pink card in light mode and a dark grey one in dark mode.
-- **Convert:** `cwebp -q 82 -alpha_q 90 -resize 1200 800 <file>.png -o images/<id>.webp`
-  (`pacman -S libwebp`). Aim for under 100 KB each.
+- **Convert:** `cwebp -q 85 -m 6 -sharp_yuv -alpha_q 90 -resize 780 520 <file>.png -o images/<id>.webp`
+  (`pacman -S libwebp`). The picture is shown at most 390×260 (twice that for sharp screens), so
+  780×520 is enough; each comes to about 15 KB.
+- The sixth step («نمونه‌ها») has no picture: it is the tool itself. Prompt 6 below is kept only
+  in case that step gets a picture again (then add `test` back to `SETUP_STEPS`).
 - **No text in the pictures.** Image models write Persian badly, and the step's words are already
   under the picture. Screens show text as soft grey bars.
 - The `alt` text of each picture is `finance:devices.guide.steps.<id>.alt` in the locales.
