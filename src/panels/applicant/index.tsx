@@ -31,6 +31,7 @@ import { accessQuery, useHiddenNav } from '@/lib/applicant/access';
 import { guestInterestsQuery } from '@/lib/applicant/documents';
 import { SESSION_PARAM } from '@/lib/applicant/consultations';
 import { ON_SERVER } from '@/lib/applicant/onServer';
+import { phoneStatusQuery } from '@/lib/applicant/phoneStatus';
 import { firstCalendarQuery } from '@/lib/applicant/booking';
 import { weekStart } from '@/lib/calendar';
 import i18n from '@/lib/i18n';
@@ -296,6 +297,7 @@ export const applicantPanel: PanelDefinition = {
         {
           path: 'contact',
           ...lazyPage(() => import('@/features/contact/ContactPage'), ['contact'], {
+            data: () => [ON_SERVER.applicantPhoneStatus && phoneStatusQuery],
             skeleton: 'detail',
           }),
         },

@@ -1716,6 +1716,13 @@ function createEngine(): GlassEngine | null {
   const attr = gl.getAttribLocation(program, 'a')
   gl.enableVertexAttribArray(attr)
   gl.vertexAttribPointer(attr, 2, gl.FLOAT, false, 0, 0)
+  // PANEL: one throwaway draw while the page is idle, so the GPU finishes building the shader then
+  // and not on the first tap (a nav lens otherwise never draws until it first moves).
+  ;(window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(() => {
+    gl.viewport(0, 0, 1, 1)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+  })
 
   // Shared canvases for textured lenses: what lies beneath, and what rides on top.
   // Each view keeps its own pair of textures, so a frame that only moves the light re-uses them.

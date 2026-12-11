@@ -18,6 +18,8 @@ describe('features by what Django serves', () => {
 
   it('keeps unshipped endpoints off', () => {
     expect(Object.entries(ON_SERVER).filter(([, on]) => !on)).toEqual([
+      // The applicant's phone-line status: lang doesn't serve it yet (docs/backend-changes.md).
+      ['applicantPhoneStatus', false],
       // The Turkey page: lang has no Turkey applicant endpoints yet.
       ['turkey', false],
     ]);

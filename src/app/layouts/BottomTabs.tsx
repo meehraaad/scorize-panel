@@ -1,7 +1,7 @@
 import { useModal } from '@/components/ui/useModal';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, useLocation } from 'react-router';
+import { NavLink, useLocation, useNavigation } from 'react-router';
 import { Icon } from '@/components/ui/Icon';
 import { logout } from '@/lib/auth/logout';
 import { navActive, panelHref, type PanelDefinition } from '@/panels/types';
@@ -18,12 +18,17 @@ const NavRefraction = lazy(() => import('./NavRefraction'));
 const GLASS = glassNavCapable();
 const REFRACT = GLASS && svgBackdropSupported();
 
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 const MAX_TABS = 4; // + "More" = 5, the most a phone bar fits with readable labels
 
-const tabClass =
-  'relative flex flex-1 flex-col items-center justify-center gap-0.5 text-caption font-semibold';
+const tabClass = 'relative flex flex-1 px-0.5 py-1 text-caption font-semibold';
+// What the glass lens travels between: the pill's own box, so it lands at the pill's size.
+const optionClass =
+  'relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full';
 // The selected tab's pill; hidden while the glass lens carries it to another tab.
-const pill = `absolute inset-x-0.5 inset-y-1 rounded-full ${GLASS ? 'bg-lens' : 'bg-tint'} [[data-glass-moving]_&]:opacity-0`;
+// Icons and labels sit above the lens's canvas (z-30): always crisp, never waiting for its picture
+// of them (Safari draws an icon's picture a moment late).
+const pill = `absolute inset-0 rounded-full ${GLASS ? 'bg-lens' : 'bg-tint'} [[data-glass-moving]_&]:opacity-0`;
 const sheetItemClass = 'flex min-h-12 items-center gap-3 rounded-2xl px-3 text-base font-medium';
 
 interface Props {
@@ -37,7 +42,16 @@ export function BottomTabs({ panel }: Props) {
   const sheet = useModal({ open: moreOpen, onClose: () => setMoreOpen(false) });
   const bar = useRef<HTMLElement>(null);
   usePinToScreenBottom(bar);
-  const { pathname } = useLocation();
+  // Where the person is going, not where the router still is: a tap lights its tab (and starts the
+  // lens) at once, not once the next page has loaded.
+  const { pathname: shown } = useLocation();
+  // (A pending location still carries the basename, /panel; useLocation's doesn't.)
+  const going = useNavigation().location?.pathname;
+  const pathname = going ? going.slice(BASE.length) || '/' : shown;
+  const isAt = (to: string) => {
+    const href = panelHref(panel, to);
+    return pathname === href || (to !== '' && pathname.startsWith(`${href}/`));
+  };
   const close = sheet.close;
 
   // Someone who opens only sections without a short label (a single key: attendance, phone hours)
@@ -46,12 +60,7 @@ export function BottomTabs({ panel }: Props) {
   const tabs = (tabbed.length > 0 ? tabbed : panel.navigation).slice(0, MAX_TABS);
   const rest = panel.navigation.filter((item) => !tabs.includes(item));
   const moreActive =
-    rest.some((item) => {
-      const href = panelHref(panel, item.to);
-      return pathname === href || (item.to !== '' && pathname.startsWith(`${href}/`));
-    }) ||
-    pathname === '/account' ||
-    pathname === '/settings';
+    rest.some((item) => isAt(item.to)) || pathname === '/account' || pathname === '/settings';
 
   return (
     <>
@@ -75,42 +84,39 @@ export function BottomTabs({ panel }: Props) {
               <NavLens value={moreActive ? 'more' : pathname} />
             </Suspense>
           )}
-          {tabs.map((item) => (
-            <NavLink
-              key={item.id}
-              to={panelHref(panel, item.to)}
-              end={item.to === ''}
-              data-glass-option=""
-              className={({ isActive }) =>
-                `${tabClass} ${navActive(panel, item, pathname, isActive) ? 'text-primary-text' : 'text-text-2'}`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  {navActive(panel, item, pathname, isActive) && (
-                    <span data-glass-highlight="" className={pill} />
-                  )}
-                  <span className="relative z-20 flex h-7 w-12 items-center justify-center">
+          {tabs.map((item) => {
+            const active = navActive(panel, item, pathname, isAt(item.to));
+            return (
+              <NavLink
+                key={item.id}
+                to={panelHref(panel, item.to)}
+                end={item.to === ''}
+                className={`${tabClass} ${active ? 'text-primary-text' : 'text-text-2'}`}
+              >
+                <span data-glass-option="" className={optionClass}>
+                  {active && <span data-glass-highlight="" className={pill} />}
+                  <span className="relative z-40 flex h-7 w-12 items-center justify-center">
                     <Icon name={item.icon} />
                     {item.useBadge && <NavBadge use={item.useBadge} corner />}
                   </span>
-                  <span className="relative z-20">{t(item.tab ?? item.label)}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
+                  <span className="relative z-40">{t(item.tab ?? item.label)}</span>
+                </span>
+              </NavLink>
+            );
+          })}
           <button
             type="button"
             onClick={() => setMoreOpen(true)}
             aria-haspopup="dialog"
-            data-glass-option=""
             className={`${tabClass} ${moreActive ? 'text-primary-text' : 'text-text-2'}`}
           >
-            {moreActive && <span data-glass-highlight="" className={pill} />}
-            <span className="relative z-20 flex h-7 w-12 items-center justify-center">
-              <Icon name="more" />
+            <span data-glass-option="" className={optionClass}>
+              {moreActive && <span data-glass-highlight="" className={pill} />}
+              <span className="relative z-40 flex h-7 w-12 items-center justify-center">
+                <Icon name="more" />
+              </span>
+              <span className="relative z-40">{t('tabs.more')}</span>
             </span>
-            <span className="relative z-20">{t('tabs.more')}</span>
           </button>
         </div>
       </nav>

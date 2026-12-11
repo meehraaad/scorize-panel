@@ -31,8 +31,7 @@ describe('the academy', () => {
     await i18n.changeLanguage('fa');
   });
 
-  it('opens on phones at night: stories, a stage pick and the shelves', async () => {
-    const user = userEvent.setup();
+  it('opens on phones at night with stories, consultation and the shelves', async () => {
     await open(SARA);
     expect(tab(/^ویترین/)).toHaveAttribute('aria-pressed', 'true');
     const stories = screen.getByRole('tablist', { name: 'پیشنهادهای آکادمی' });
@@ -40,16 +39,13 @@ describe('the academy', () => {
     expect(storyTabs).toHaveLength(3);
     expect(storyTabs[0]).toHaveAccessibleName('اپلای دکترا');
     expect(storyTabs[1]).toHaveAccessibleName('نگارش');
-    expect(storyTabs[2]).toHaveAccessibleName('فروشگاه');
+    expect(storyTabs[2]).toHaveAccessibleName('آموزش');
     expect(within(stories).getByRole('button', { name: 'زبان · به‌زودی' })).toBeVisible();
     expect(storyTabs[0]).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel')).toHaveAccessibleName('خودتان اپلای کنید، با مربی خودتان');
 
-    const match = screen.getByRole('region', { name: 'الان کجای مسیرید؟' });
-    await user.click(within(match).getByRole('button', { name: 'دارم مدارک را آماده می‌کنم' }));
-    expect(
-      within(match).getByRole('button', { name: 'دارم مدارک را آماده می‌کنم' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('region', { name: 'مشاوره' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'الان کجای مسیرید؟' })).not.toBeInTheDocument();
 
     const courses = screen.getByRole('region', { name: 'دوره‌ها و ویدیوها' });
     // Owned: watched in the panel.
@@ -111,7 +107,7 @@ describe('the academy', () => {
   it('sends a paid course from its story to the payment page', async () => {
     const user = userEvent.setup();
     await open(MARYAM);
-    await user.click(screen.getByRole('tab', { name: 'فروشگاه' }));
+    await user.click(screen.getByRole('tab', { name: 'آموزش' }));
     const story = screen.getByRole('tabpanel', {
       name: 'کارگاه جامع نگارش انگیزه‌نامه و استادی‌پلن',
     });

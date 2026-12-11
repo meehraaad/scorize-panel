@@ -119,7 +119,7 @@ describe('applicant home', () => {
     expect(routes).toBeInTheDocument();
   });
 
-  it('matches the phone browser color to the selected story and clears it on leave', async () => {
+  it('follows the active story, the Academy storefront, and its plain tab', async () => {
     const root = document.documentElement;
     const meta = document.createElement('meta');
     meta.name = 'theme-color';
@@ -127,21 +127,41 @@ describe('applicant home', () => {
     root.style.setProperty('--story-finder-top', '#16030f');
     root.style.setProperty('--story-consult-top', '#0b1c38');
     root.style.setProperty('--story-turkey-top', '#3e0a0e');
+    root.style.setProperty('--academy-night', '#16030f');
+    root.style.setProperty('--surface', '#ffffff');
     onTestFinished(() => {
       meta.remove();
       root.style.removeProperty('--story-finder-top');
       root.style.removeProperty('--story-consult-top');
       root.style.removeProperty('--story-turkey-top');
+      root.style.removeProperty('--academy-night');
+      root.style.removeProperty('--surface');
     });
     const color = () => meta.content;
     const user = userEvent.setup();
     loginAs(MARYAM);
     renderApp('/');
     const tabs = await screen.findByRole('tablist', { name: 'اسلایدهای خانه' });
-    expect(color()).toBe('#16030f');
+    await waitFor(() => {
+      expect(color()).toBe('#16030f');
+    });
+
+    const [start] = await screen.findAllByRole('button', { name: 'شروع کن' });
+    if (!start) throw new Error('Missing quiz action');
+    await user.click(start);
+    const quiz = await screen.findByRole('dialog', { name: 'مسیریاب مهاجرت' });
+    await waitFor(() => {
+      expect(color()).toBe('#ffffff');
+    });
+    await user.click(within(quiz).getByRole('button', { name: 'بستن' }));
+    await user.click(await screen.findByRole('button', { name: 'بیرون برو' }));
+    await waitFor(() => {
+      expect(color()).toBe('#16030f');
+    });
+
     await user.click(within(tabs).getByRole('tab', { name: 'مشاوره' }));
     expect(color()).toBe('#0b1c38');
-    expect(root.style.getPropertyValue('--story-chrome')).toBe('#0b1c38');
+    expect(root.style.getPropertyValue('--screen-chrome')).toBe('#0b1c38');
     const panels = screen.getAllByRole('tabpanel');
     const track = panels[0]?.parentElement;
     if (!track) throw new Error('Missing story track');
@@ -150,15 +170,59 @@ describe('applicant home', () => {
     });
     track.scrollLeft = -1080;
     fireEvent.scroll(track);
-    expect(color()).toBe('#3e0a0e');
+    await waitFor(() => {
+      expect(color()).toBe('#3e0a0e');
+    });
 
     const [academy] = screen.getAllByRole('link', { name: 'آکادمی' });
     if (!academy) throw new Error('Missing Academy navigation');
     await user.click(academy);
+    const mine = await screen.findByRole('button', { name: /^خریدهای من/ });
+    await waitFor(() => {
+      expect(color()).toBe('#16030f');
+    });
+    await user.click(mine);
     await waitFor(() => {
       expect(color()).toBe('#F6F4F7');
     });
-    expect(root.style.getPropertyValue('--story-chrome')).toBe('');
+    expect(root.style.getPropertyValue('--screen-chrome')).toBe('');
+  });
+
+  it('opens the full booking popup from the consultation banner and lets users change topic', async () => {
+    const user = userEvent.setup();
+    loginAs(MARYAM);
+    renderApp('/');
+    const story = await screen.findByRole('tab', { name: 'مشاوره' });
+    await user.click(story);
+    await user.click(
+      within(screen.getByRole('tabpanel', { name: 'مشاوره' })).getByRole('button', {
+        name: 'رزرو وقت',
+      }),
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: 'رزرو مشاوره' });
+    const topics = await within(dialog).findByRole('group', { name: 'موضوع جلسه‌ی آنلاین' });
+    await user.click(within(topics).getByRole('radio', { name: /مشاوره‌ی ویزا/ }));
+    expect(within(dialog).getByRole('region', { name: 'زمان‌های مشاوره‌ی ویزا' })).toBeVisible();
+  });
+
+  it('carries a preview time into the popup for confirmation', async () => {
+    const user = userEvent.setup();
+    loginAs(MARYAM);
+    renderApp('/');
+    await user.click(await screen.findByRole('tab', { name: 'مشاوره' }));
+    const [preview] = await screen.findAllByRole('region', { name: 'مشاوره‌ی اپلای' });
+    if (!preview) throw new Error('Missing consultation preview');
+    await user.click(within(preview).getByRole('button', { name: '۱۰:۲۰' }));
+    await user.click(within(preview).getByRole('button', { name: /رزرو.*۱۰:۲۰/ }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'رزرو مشاوره' });
+    const name = 'زمان انتخابی برای مشاوره‌ی اپلای';
+    expect(within(dialog).queryByRole('dialog', { name })).not.toBeInTheDocument();
+    const summary = await within(dialog).findByRole('group', { name });
+    expect(summary.parentElement).toBe(dialog);
+    expect(within(summary).getByText(/۱۰:۲۰.*۱۰:۴۰/)).toBeVisible();
+    expect(within(summary).getByRole('button', { name: 'رزرو و پرداخت' })).toBeEnabled();
   });
 
   it('saves the tablet form', async () => {

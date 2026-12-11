@@ -643,7 +643,10 @@ function Frame({
   const frame = (
     <BarContext value={{ pinned, wide, slot, peek: wide ? null : peek, setBack }}>
       <div ref={frameRef} className={`flex flex-col bg-surface ${look.frame}`}>
-        <header className={`pt-[env(safe-area-inset-top)] ${look.bar}`}>
+        <header
+          data-mobile-chrome={host === 'page' && !fullScreen ? '--surface' : undefined}
+          className={`pt-[env(safe-area-inset-top)] ${look.bar}`}
+        >
           {host === 'dialog' && !phoneBar && (
             <span
               aria-hidden="true"
@@ -780,6 +783,7 @@ function Frame({
           ref={layer}
           role="dialog"
           aria-modal="true"
+          data-mobile-chrome="--surface"
           aria-label={t('title')}
           className="fixed inset-0 z-50 overflow-y-auto bg-surface"
         >

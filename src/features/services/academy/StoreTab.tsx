@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import selfPicture from '@/assets/home/stories/selfapply.webp';
+import selfPicture from '@/assets/academy/story-cards/self-apply-cutout.webp?no-inline';
 import { FilterTabs } from '@/components/ui/Filters';
 import { Icon } from '@/components/ui/Icon';
 import { ON_SERVER } from '@/lib/applicant/onServer';
@@ -12,6 +12,7 @@ import { safeHref } from '@/lib/url';
 import type { AcademyEvent, AcademyProduct } from '../api';
 import { GpaCard } from '../components/GpaCard';
 import { useNotify } from '../mutations';
+import { ConsultationPreview } from './ConsultationPreview';
 import { SHELVES, shelfOf, type ShelfId } from './model';
 import { useProductLink } from './paths';
 import { ProductAction } from './ProductAction';
@@ -29,8 +30,8 @@ const PATH_BARS = ['h-2', 'h-3.5', 'h-5'] as const;
  * «ویترین» (canvas «آکادمی v2»: AcademyStore on phones, AcademyV2Desktop wide). Wide: chips that
  * show one shelf (`?shelf=`), the self-apply hero with consultation and writing beside it, where to
  * start, the shelves as grids, events with free videos and the GPA, and language soon. Phones: the
- * night top with its stories is drawn by the page (StoreNight); under it «الان کجای مسیرید؟», the
- * shelves swiped sideways, events, the GPA tool and language soon.
+ * night top with its stories (StoreNight), then the consultation calendar, swipeable shelves,
+ * events, the GPA tool and language soon.
  */
 export function StoreTab({ wide }: { wide: boolean }) {
   const { t } = useTranslation('services');
@@ -65,10 +66,11 @@ export function StoreTab({ wide }: { wide: boolean }) {
 
   const body = (
     <>
-      {wide && show('self') && <Bento />}
+      {wide && show('self') && <Bento showConsultation={shelf === 'all'} />}
+      {ON_SERVER.bookingCalendar && show('consult') && (!wide || shelf !== 'all') && (
+        <ConsultationPreview />
+      )}
       {(wide ? show('self') : shelf === 'self') && <Paths />}
-      {!wide && shelf === 'all' && <StageMatch />}
-      {ON_SERVER.bookingCalendar && show('consult') && <ConsultShelf all={shelf === 'all'} />}
       {show('writing') && <WritingShelf all={shelf === 'all'} />}
       {show('courses') && <CoursesShelf wide={wide} all={shelf === 'all'} />}
       {show('events') && <EventsSection wide={wide} />}
@@ -92,10 +94,8 @@ export function StoreTab({ wide }: { wide: boolean }) {
 }
 
 /** Wide: the self-apply hero large with its picture, consultation and writing beside it. */
-function Bento() {
+function Bento({ showConsultation }: { showConsultation: boolean }) {
   const { t } = useTranslation('services');
-  const f = useFormat();
-  const store = useStore();
   return (
     <section aria-label={t('store.bento')} className="flex flex-wrap gap-5">
       <article className="flex min-h-[520px] flex-[2_1_560px] flex-wrap overflow-hidden rounded-[32px] text-on-primary shadow-[0_30px_50px_-36px_var(--academy-plum-top)] bg-academy-hero">
@@ -127,35 +127,20 @@ function Bento() {
             </Link>
           </div>
         </div>
-        <img
-          src={selfPicture}
-          alt=""
-          className="block min-h-[300px] w-full flex-[1_1_300px] bg-academy-plum object-cover"
-        />
+        <div className="flex flex-[1_1_280px] items-center justify-center p-8">
+          <img
+            src={selfPicture}
+            alt=""
+            width={520}
+            height={520}
+            decoding="async"
+            className="block aspect-square w-full max-w-[360px] object-contain"
+          />
+        </div>
       </article>
       <div className="flex flex-[1_1_320px] flex-col gap-5">
-        {ON_SERVER.bookingCalendar && (
-          <article className="flex min-h-[250px] flex-1 flex-col gap-2 rounded-[28px] bg-academy-plum p-7 text-on-primary">
-            <span className="text-[13px] font-bold text-luxe-gold-light">
-              {t('store.consult.title')}
-            </span>
-            <h2 className="m-0 font-display text-[22px] leading-[1.6] font-bold">
-              {t('store.consult.text')}
-            </h2>
-            {store.minutes.length > 0 && (
-              <span className="text-[13px] leading-[1.8] text-on-primary/80">
-                {t('store.consult.lengths', {
-                  minutes: store.minutes.map((n) => f.number(n)).join(t('store.or')),
-                })}
-              </span>
-            )}
-            <Link
-              to="/consultations/book"
-              className="mt-auto flex min-h-tap items-center self-start rounded-full bg-white px-6 text-sm font-bold text-academy-wine"
-            >
-              {t('store.consult.book')}
-            </Link>
-          </article>
+        {ON_SERVER.bookingCalendar && showConsultation && (
+          <ConsultationPreview className="flex-1" />
         )}
         <article className="flex min-h-[250px] flex-1 flex-col gap-2 rounded-[28px] bg-academy-sand p-7 text-text">
           <span className="text-[13px] font-bold text-academy-bronze">
@@ -222,196 +207,6 @@ function Paths() {
           </li>
         ))}
       </ul>
-    </section>
-  );
-}
-
-const STAGES = ['start', 'know', 'docs', 'admit'] as const;
-type Stage = (typeof STAGES)[number];
-
-interface Match {
-  big: string;
-  title: string;
-  price: number | null;
-  cta: string;
-  to: string;
-  alt: string;
-  altTo: string;
-}
-
-/** Phones: «الان کجای مسیرید؟»: one tap on a stage, one offer with its price, and another way. */
-function StageMatch() {
-  const { t } = useTranslation('services');
-  const f = useFormat();
-  const store = useStore();
-  const [stage, setStage] = useState<Stage>('start');
-  const longest = [...store.consults].sort((a, b) => b.minutes - a.minutes)[0];
-  const visa =
-    store.consults.find((type) => /ویزا|visa/iu.test(type.title)) ??
-    store.consults.find((type) => type.popular) ??
-    longest;
-  const sop = store.offers.find((offer) => offer.kind === 'sop');
-  const firstFree = store.free[0];
-
-  const offers: Record<Stage, Match> = {
-    start: {
-      big: longest
-        ? t('store.match.minutes', { n: f.number(longest.minutes) })
-        : t('store.match.consultWord'),
-      title: longest?.title ?? t('store.consult.text'),
-      price: longest?.price ?? null,
-      cta: t('store.consult.book'),
-      to: '/consultations/book',
-      alt: firstFree
-        ? t('store.match.altFree', { title: firstFree.title })
-        : t('store.match.altCourses'),
-      altTo: shelfLink('courses'),
-    },
-    know: {
-      big: t('store.match.selfWord'),
-      title: t('store.match.selfTitle'),
-      price: null,
-      cta: t('store.self.cta'),
-      to: '/contract',
-      alt: t('store.match.altContract'),
-      altTo: '/contract',
-    },
-    docs: {
-      big: t('store.writing.word'),
-      title: t('store.writing.kind.sop'),
-      price: sop?.price ?? null,
-      cta: t('store.writing.order'),
-      to: '/documents/sop',
-      alt: store.bestseller
-        ? t('store.match.altCourse', { title: store.bestseller.title })
-        : t('store.match.altCourses'),
-      altTo: shelfLink('courses'),
-    },
-    admit: {
-      big: t('store.match.visaWord'),
-      title: visa?.title ?? t('store.match.visaTitle'),
-      price: visa?.price ?? null,
-      cta: t('store.consult.book'),
-      to: '/consultations/book',
-      alt: store.event
-        ? t('store.match.altEvent', { title: store.event.title })
-        : t('store.match.altEvents'),
-      altTo: shelfLink('events'),
-    },
-  };
-  const match = offers[stage];
-
-  return (
-    <section aria-labelledby="store-match" className="flex flex-col gap-3">
-      <header className="flex items-baseline justify-between gap-2">
-        <h2 id="store-match" className={SECTION_TITLE}>
-          {t('store.match.title')}
-        </h2>
-        <span className="text-caption text-text-2">{t('store.match.subtitle')}</span>
-      </header>
-      <div
-        role="group"
-        aria-label={t('store.match.stages')}
-        className="-mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 [&::-webkit-scrollbar]:hidden"
-      >
-        {STAGES.map((id) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={stage === id}
-            onClick={() => setStage(id)}
-            className={`h-11 flex-none rounded-full px-4 text-[13px] font-semibold whitespace-nowrap ${
-              stage === id
-                ? 'bg-text text-surface'
-                : 'bg-surface text-text shadow-[inset_0_0_0_0.8px_var(--line-2)]'
-            }`}
-          >
-            {t(`store.match.stage.${id}`)}
-          </button>
-        ))}
-      </div>
-      <article
-        aria-label={t('store.match.for')}
-        className="flex flex-col gap-3 rounded-[22px] bg-surface p-4 shadow-[0_1px_2px_rgb(36_22_31/0.06),0_18px_36px_-28px_rgb(110_16_80/0.45)]"
-      >
-        <div className="flex items-center gap-3.5">
-          <span
-            aria-hidden="true"
-            dir="auto"
-            className="flex size-16 flex-none items-center justify-center rounded-[18px] bg-academy-plum font-display text-lg font-bold text-luxe-gold-light"
-          >
-            {match.big}
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-caption font-bold text-primary-text">{t('store.match.for')}</span>
-            <span className="text-[15px] leading-[1.6] font-bold">{match.title}</span>
-            <span className="text-caption leading-[1.7] text-text-2">
-              {t(`store.match.why.${stage}`)}
-            </span>
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
-          {match.price !== null && (
-            <span className="min-w-[84px]">
-              <Price price={match.price} className="text-[15px] font-extrabold" />
-            </span>
-          )}
-          <Link
-            to={match.to}
-            className="flex h-12 flex-1 items-center justify-center rounded-full bg-primary text-sm font-bold text-on-primary"
-          >
-            {match.cta}
-          </Link>
-        </div>
-        <Link
-          to={match.altTo}
-          className="-mt-1 -mb-2 flex h-11 items-center justify-center border-t-[0.8px] border-hair text-[13px] font-semibold text-academy-bronze"
-        >
-          {match.alt}
-        </Link>
-      </article>
-    </section>
-  );
-}
-
-/** The consultations one can book: their length large on plum, the price, «رزرو وقت». */
-function ConsultShelf({ all }: { all: boolean }) {
-  const { t } = useTranslation('services');
-  const f = useFormat();
-  const { consults } = useStore();
-  if (consults.length === 0) return null;
-  return (
-    <section aria-labelledby="store-consult" className="flex flex-col gap-3 lg:gap-4">
-      <SectionHead
-        id="store-consult"
-        title={t('store.consult.title')}
-        {...(all && { all: shelfLink('consult') })}
-      />
-      <Rail label={t('store.consult.title')}>
-        {consults.map((type) => (
-          <ShelfCard
-            key={type.id}
-            cover={{
-              big: f.number(type.minutes),
-              sub: t('store.consult.minuteWord'),
-              tone: 'plum',
-            }}
-            kind={t('store.consult.title')}
-            title={type.title}
-            meta={type.description ?? t(`store.consult.mode.${type.mode}`)}
-            price={<Price price={type.price} old={type.full_price} />}
-            action={
-              <Link
-                to="/consultations/book"
-                aria-label={t('store.consult.bookNamed', { title: type.title })}
-                className={SOFT_ACTION}
-              >
-                {t('store.consult.book')}
-              </Link>
-            }
-          />
-        ))}
-      </Rail>
     </section>
   );
 }
