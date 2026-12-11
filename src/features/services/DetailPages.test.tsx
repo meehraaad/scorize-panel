@@ -115,4 +115,24 @@ describe('a product of the store', () => {
       expect.stringMatching(/\/services\/packages\/1$/),
     );
   });
+
+  it('opens over the academy on a phone and closes with its ×', async () => {
+    const user = userEvent.setup();
+    loginAs(SARA);
+    renderApp('/services');
+    const card = await screen.findByRole('link', {
+      name: 'کارگاه جامع نگارش انگیزه‌نامه و استادی‌پلن',
+    });
+    await user.click(card);
+    const sheet = await screen.findByRole('dialog', { name: 'جزئیات دوره' });
+    expect(
+      await within(sheet).findByRole('heading', {
+        name: 'کارگاه جامع نگارش انگیزه‌نامه و استادی‌پلن',
+        level: 1,
+      }),
+    ).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'بستن' }));
+    expect(await screen.findByRole('heading', { name: 'آکادمی', level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'جزئیات دوره' })).toBeNull();
+  });
 });

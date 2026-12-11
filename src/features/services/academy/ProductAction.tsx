@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { safeHref } from '@/lib/url';
 import type { AcademyProduct } from '../api';
 import { SOFT_ACTION } from './parts';
-import { productPath } from './paths';
+import { useProductLink } from './paths';
 import { useBuy } from './useStore';
 
 /**
@@ -13,6 +13,7 @@ import { useBuy } from './useStore';
 export function ProductAction({ product }: { product: AcademyProduct }) {
   const { t } = useTranslation('services');
   const { buy, pending } = useBuy();
+  const productLink = useProductLink();
   if (product.owned)
     return (
       <Link
@@ -35,11 +36,11 @@ export function ProductAction({ product }: { product: AcademyProduct }) {
         {t('store.watch')}
       </button>
     );
-  const page = productPath(product.id);
+  const page = productLink(product.id);
   if (page)
     return (
       <Link
-        to={page}
+        {...page}
         aria-label={t('store.viewNamed', { title: product.title })}
         className={SOFT_ACTION}
       >

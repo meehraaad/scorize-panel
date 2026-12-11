@@ -13,7 +13,7 @@ import type { AcademyEvent, AcademyProduct } from '../api';
 import { GpaCard } from '../components/GpaCard';
 import { useNotify } from '../mutations';
 import { SHELVES, shelfOf, type ShelfId } from './model';
-import { productPath } from './paths';
+import { useProductLink } from './paths';
 import { ProductAction } from './ProductAction';
 import { CARD, Price, Rail, SECTION_TITLE, SectionHead, ShelfCard, SOFT_ACTION } from './parts';
 import { useKind } from './useKind';
@@ -472,6 +472,7 @@ function WritingShelf({ all }: { all: boolean }) {
 function CoursesShelf({ wide, all }: { wide: boolean; all: boolean }) {
   const { t } = useTranslation('services');
   const kindOf = useKind();
+  const productLink = useProductLink();
   const store = useStore();
   const products = wide ? store.paid : [...store.paid, ...store.free];
   if (products.length === 0) return null;
@@ -498,7 +499,7 @@ function CoursesShelf({ wide, all }: { wide: boolean; all: boolean }) {
             meta={product.summary}
             price={<Price price={product.price} old={product.old_price} />}
             action={<ProductAction product={product} />}
-            to={productPath(product.id)}
+            link={productLink(product.id)}
           />
         ))}
       </Rail>
@@ -637,7 +638,7 @@ function EventCard({ event }: { event: AcademyEvent }) {
 function FreeCard({ product }: { product: AcademyProduct }) {
   const { t } = useTranslation('services');
   const kindOf = useKind();
-  const freePage = productPath(product.id);
+  const freePage = useProductLink()(product.id);
   return (
     <article
       aria-label={product.title}
@@ -662,7 +663,7 @@ function FreeCard({ product }: { product: AcademyProduct }) {
         {kindOf(product)}
       </span>
       {freePage ? (
-        <Link to={freePage} className="px-1.5 text-base leading-[1.6] font-bold">
+        <Link {...freePage} className="px-1.5 text-base leading-[1.6] font-bold">
           {product.title}
         </Link>
       ) : (
