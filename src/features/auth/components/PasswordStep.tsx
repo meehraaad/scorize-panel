@@ -66,6 +66,11 @@ export function PasswordStep({
         type={visible ? 'text' : 'password'}
         dir="ltr"
         autoComplete="current-password"
+        // Shown as text, a password must not be capitalised or "corrected".
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="go"
         autoFocus
         value={password}
         onChange={(event) => {
@@ -75,6 +80,8 @@ export function PasswordStep({
         trailing={
           <button
             type="button"
+            // Keep the field focused, so the keyboard stays open.
+            onPointerDown={(event) => event.preventDefault()}
             onClick={() => setVisible((value) => !value)}
             aria-label={t(visible ? 'password.hide' : 'password.show')}
             aria-pressed={visible}

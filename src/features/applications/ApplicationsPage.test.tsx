@@ -23,7 +23,7 @@ const loginAs = (id: number) => {
 const openPage = async () => {
   loginAs(SARA);
   renderApp('/applications');
-  await screen.findByRole('heading', { name: 'اپلای‌ها و نتایج', level: 1 });
+  await screen.findByRole('heading', { name: 'درخواست‌ها و نتایج', level: 1 });
 };
 
 const region = (name: string) => screen.getByRole('region', { name });
@@ -162,66 +162,16 @@ describe('applications page', () => {
     expect(screen.queryByRole('region', { name: 'اپلای‌های تأییدشده' })).not.toBeInTheDocument();
   });
 
-  it('sells the service to someone without a contract, without sample data', async () => {
+  it('shows someone without a contract that the whole case happens in the panel', async () => {
     loginAs(MARYAM);
     renderApp('/applications');
-    const hero = await screen.findByRole('region', {
-      name: 'هر دانشگاه را شما تأیید می‌کنید. فرستادن و پیگیری با ما.',
-    });
-    expect(within(hero).getByRole('link', { name: 'رزرو مشاوره' })).toHaveAttribute(
-      'href',
-      '/consultations/book',
-    );
+    expect(await screen.findByRole('region', { name: /هر اتفاق پرونده‌تان/ })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'این بخش قفل است' })).not.toBeInTheDocument();
     expect(screen.queryByText('University of Toronto')).not.toBeInTheDocument();
-    expect(region('از پیشنهاد تا نتیجه، همه در همین صفحه')).toBeInTheDocument();
-  });
-
-  it('offers the pathway finder to someone without a contract (it replaced the chance form)', async () => {
-    loginAs(MARYAM);
-    renderApp('/applications');
-    expect(
-      await screen.findByRole('region', { name: 'کدام کشور، با کدام راه؟' }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'شانس پذیرش شما در هر کشور' })).toBeNull();
-  });
-
-  it('keeps research interests before a contract and shows the professors on them', async () => {
-    const user = userEvent.setup();
-    loginAs(MARYAM);
-    renderApp('/applications');
-    const interests = await screen.findByRole('region', {
-      name: 'دوست دارید روی چه موضوعی پژوهش کنید؟',
-    });
-    await user.type(within(interests).getByLabelText('افزودن علاقه‌ی پژوهشی'), 'Robotics');
-    await user.click(within(interests).getByRole('button', { name: 'ثبت' }));
-    const professors = region('استادهای هم‌موضوع با شما');
-    await waitFor(() => expect(professors).toHaveTextContent('۷۴'));
-    expect(professors).toHaveTextContent('استاد در ۹ دانشگاه');
-  });
-
-  it('offers the topics already in the list while typing, most professors first', async () => {
-    const user = userEvent.setup();
-    loginAs(MARYAM);
-    renderApp('/applications');
-    const interests = await screen.findByRole('region', {
-      name: 'دوست دارید روی چه موضوعی پژوهش کنید؟',
-    });
-    await user.type(within(interests).getByLabelText('افزودن علاقه‌ی پژوهشی'), 'robot');
-    const offered = await within(interests).findByRole('list', { name: 'از فهرست موضوع‌های ما' });
-    expect(
-      within(offered)
-        .getAllByRole('button')
-        .map((button) => button.textContent),
-    ).toEqual(['Robotics۹۶ استاد', 'Soft Robotics۱۴ استاد', 'Robot Ethics']);
-
-    await user.click(within(offered).getByRole('button', { name: /^Robotics/ }));
-    const professors = region('استادهای هم‌موضوع با شما');
-    await waitFor(() => expect(professors).toHaveTextContent('۷۴'));
-    expect(within(interests).getByRole('list', { name: 'علاقه‌های پژوهشی شما' })).toHaveTextContent(
-      'Robotics',
-    );
-    expect(within(interests).getByLabelText('افزودن علاقه‌ی پژوهشی')).toHaveValue('');
+    expect(region('هر درخواست، چهار قدم روشن')).toBeInTheDocument();
+    expect(region('همه‌چیز در یک پنل')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'آپلود مدارک' })).toHaveAttribute('href', '/documents');
+    expect(screen.getByRole('button', { name: 'درخواست تماس' })).toBeInTheDocument();
   });
 
   it('keeps the case’s research interests on the page, next to the nearest deadline', async () => {

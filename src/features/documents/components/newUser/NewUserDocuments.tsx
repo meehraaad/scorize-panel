@@ -7,13 +7,12 @@ import { ON_SERVER } from '@/lib/applicant/onServer';
 import { turkeyQuery } from '@/lib/applicant/turkey';
 import { writingOffersQuery } from '../../offers';
 import { CallLine } from './CallLine';
-import { DocsHero } from './DocsHero';
+import { GuestDocuments } from './GuestDocuments';
 import { DocumentList } from './DocumentList';
 import { TurkeyHero } from './TurkeyHero';
 import { TurkeyStatus } from './TurkeyStatus';
-import { nextKind } from './tray';
 
-const WRAP = 'mx-auto flex w-full max-w-[1040px] flex-col gap-14 lg:gap-[72px]';
+const WRAP = 'mx-auto flex w-full max-w-[1080px] flex-col gap-6 lg:gap-7';
 
 /**
  * The documents tab without a contract. Design: canvas "قرارداد و پرداخت: بدون قرارداد",
@@ -21,26 +20,14 @@ const WRAP = 'mx-auto flex w-full max-w-[1040px] flex-col gap-14 lg:gap-[72px]';
  * forest hero with the route and the next document, then, once one is in, where the request is
  * (TurkeyStatus). One list holds the documents and the texts we offer to write; a line says the
  * same documents serve other countries; a call request. Until Django serves Turkey
- * (ON_SERVER.turkey) the hero is the free review's. Narrow and spacious on purpose.
+ * (ON_SERVER.turkey) the hero is the free review's. Calm: one coloured card, then white lists
+ * (mockup «پنل مشتری بدون قرارداد»).
  */
 export function NewUserDocuments({ access }: { access: ApplicantAccess }) {
   return ON_SERVER.turkey ? (
     <TurkeyDocuments access={access} />
   ) : (
-    <ReviewDocuments access={access} />
-  );
-}
-
-function ReviewDocuments({ access }: { access: ApplicantAccess }) {
-  const { data: files } = useSuspenseQuery(reviewDocumentsQuery);
-  const { data: writing } = useSuspenseQuery(writingOffersQuery);
-
-  return (
-    <div className={WRAP}>
-      <DocsHero next={nextKind(files)} />
-      <DocumentList files={files} offers={writing.included ? [] : writing.offers} turkey={null} />
-      <CallLine phone={access.phone} />
-    </div>
+    <GuestDocuments access={access} />
   );
 }
 
@@ -55,20 +42,23 @@ function TurkeyDocuments({ access }: { access: ApplicantAccess }) {
   return (
     <div className={WRAP}>
       {started ? <TurkeyStatus data={turkey} /> : <TurkeyHero data={turkey} />}
-      <div className="flex flex-col gap-6">
-        <DocumentList
-          files={files}
-          offers={writing.included ? [] : writing.offers}
-          turkey={turkey.documents.length > 0 ? turkey : null}
-        />
-        <p className="m-0 text-sm leading-8 text-text-2">
-          {t('newUser.turkey.others')}{' '}
-          <Link to="/consultations/book" className="font-bold text-primary-text">
-            {t('newUser.turkey.book')}
-          </Link>
-        </p>
-      </div>
-      <CallLine phone={access.phone} />
+      <DocumentList
+        files={files}
+        offers={writing.included ? [] : writing.offers}
+        turkey={turkey.documents.length > 0 ? turkey : null}
+        privacy={t('newUser.turkey.private')}
+        after={
+          <>
+            <p className="m-0 px-1 text-sm leading-8 text-text-2">
+              {t('newUser.turkey.others')}{' '}
+              <Link to="/consultations/book" className="font-bold text-primary-text">
+                {t('newUser.turkey.book')}
+              </Link>
+            </p>
+            <CallLine phone={access.phone} />
+          </>
+        }
+      />
     </div>
   );
 }

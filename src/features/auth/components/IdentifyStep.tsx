@@ -36,13 +36,16 @@ export function IdentifyStep({ initial, pending, onSubmit }: Props) {
         hint={t(value.includes('@') ? 'identify.hintEmail' : 'identify.hintPhone')}
         error={error ? t('identify.invalid') : undefined}
         name="username"
+        // The normal keyboard: it has both digits and letters, for a number or an email.
         type="text"
         dir="ltr"
-        inputMode="email"
         autoComplete="username"
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
+        enterKeyHint="go"
+        // Persian digits typed on a Persian keyboard become Latin as they are typed.
+        latinDigits
         autoFocus
         placeholder={t('identify.placeholder')}
         value={value}

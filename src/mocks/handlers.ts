@@ -8,6 +8,7 @@ import type { SessionUser } from '@/lib/auth/session';
 import { accountHandlers, resetAccountMocks } from './account';
 import { activityHandlers, resetActivityMocks } from './activities';
 import { applicantHandlers, resetApplicantMocks } from './applicant';
+import { billingHandlers } from './billing';
 import { assistantHandlers, resetAssistantMocks } from './assistant';
 import { contractsHandlers } from './contracts';
 import { handoffHandlers, resetHandoffMocks } from './handoff';
@@ -503,6 +504,7 @@ export const handlers = [
   ...salesStaffHandlers,
   ...voiceHandlers,
   ...applicantHandlers,
+  ...billingHandlers,
   ...accountHandlers,
   ...salesHandlers,
   ...salesCustomerHandlers,

@@ -1,5 +1,8 @@
 const VARIANTS = {
-  primary: 'bg-primary text-on-primary hover:bg-primary-hover font-semibold',
+  /** Plum; in the customer panel the gold CTA instead (btn-primary, styles/index.css). */
+  primary: 'btn-primary bg-primary text-on-primary hover:bg-primary-hover font-semibold',
+  /** The customer panel's main action anywhere: gold, dark text. */
+  cta: 'bg-cta-gold font-bold hover:brightness-105 transition-[filter]',
   /** The one main action of a premium page (customer page): plum gradient with a soft glow. */
   premium: 'bg-cta font-semibold hover:brightness-110 transition-[filter]',
   outline:

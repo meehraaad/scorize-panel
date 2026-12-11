@@ -1,7 +1,7 @@
 import { useEffect, type RefObject } from 'react';
 
 /**
- * Keeps a `fixed bottom-0` bar on the screen's bottom edge. When the browser's toolbar hides on
+ * Keeps a fixed bar on the screen's bottom edge (or its own distance above it). When the browser's toolbar hides on
  * scroll, iOS Safari can leave fixed elements where the toolbar's top was, with an empty band
  * below them. The visual viewport still reports the real bottom, so the bar is moved down by that
  * gap. Never up: a smaller visual viewport is the keyboard or a pinch zoom, left as they are.
@@ -18,7 +18,9 @@ export function usePinToScreenBottom(ref: RefObject<HTMLElement | null>) {
       frame = 0;
       const box = bar.getBoundingClientRect();
       const zoomed = Math.abs(viewport.scale - 1) > 0.01;
-      const gap = viewport.offsetTop + viewport.height - (box.bottom - shift);
+      // A bar that floats above the edge (bottom: 14px) keeps that room: only the band past it moves it.
+      const room = parseFloat(getComputedStyle(bar).bottom) || 0;
+      const gap = viewport.offsetTop + viewport.height - room - (box.bottom - shift);
       // No box: the bar is hidden (wide screens, a full-screen workspace).
       const next = box.height && !zoomed && gap > 0.5 ? gap : 0;
       if (next === shift) return;

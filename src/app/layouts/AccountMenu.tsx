@@ -11,6 +11,7 @@ import { panelHref } from '@/panels/types';
 import type { SessionUser } from '@/lib/auth/session';
 import type { PanelDefinition } from '@/panels/types';
 import { PanelChoices } from './PanelChoices';
+import { QuickPrefs } from './QuickPrefs';
 
 interface Props {
   user: SessionUser;
@@ -143,6 +144,8 @@ export function AccountMenu({ user, customerLink, extra, panel, panels }: Props)
               </div>
             </details>
           )}
+
+          <QuickPrefs />
 
           <div className="flex flex-col gap-1 border-t border-hair pt-1">
             {/* Staff: their account is «من» (work, pay and contract); everyone else: /account. */}

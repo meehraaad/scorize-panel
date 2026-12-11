@@ -25,6 +25,12 @@ const PATHS = {
       <path d="m15.5 8.5-2 5-5 2 2-5z" />
     </>
   ),
+  calendar: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15" rx="3" />
+      <path d="M3.5 10h17M8 3v4M16 3v4" />
+    </>
+  ),
   clock: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -74,6 +80,8 @@ const PATHS = {
     </>
   ),
   chat: <path d="M4 5.5h16v10.5H9.5L4 20zM8.5 10.5h7" />,
+  upload: <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   none: (
     <>
       <circle cx="12" cy="12" r="9" />

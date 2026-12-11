@@ -65,6 +65,7 @@ function makeFormat(locale: Locale) {
   // isn't read as this year's.
   const thisYear = (value: Date) => yearOnly.format(value) === yearOnly.format(new Date());
   const weekdayName = new Intl.DateTimeFormat(tag, { weekday: 'long' });
+  const weekdayNarrow = new Intl.DateTimeFormat(tag, { weekday: 'narrow' });
   const list = new Intl.ListFormat(tag, { type: 'conjunction' });
   const gregorian = new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
@@ -93,6 +94,8 @@ function makeFormat(locale: Locale) {
     },
     /** "Monday". */
     weekdayName: (value: Date | string) => weekdayName.format(new Date(value)),
+    /** "M" («د»): a weekday in a day strip. */
+    weekdayNarrow: (value: Date | string) => weekdayNarrow.format(new Date(value)),
     /** The day and the month name apart, for a calendar tile ("12" over "Aban"). */
     dayMonth: (value: Date | string) => {
       const parts = dateShort.formatToParts(new Date(value));

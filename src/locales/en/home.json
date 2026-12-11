@@ -80,6 +80,59 @@
         "sign": "Every document is approved; the pledge is waiting for your signature."
       }
     },
+    "story": {
+      "label": "Home stories",
+      "finder": "Pathfinder",
+      "consult": "Consultation",
+      "turkey": "Turkey",
+      "selfApply": "PhD apply"
+    },
+    "banner": {
+      "selfApply": {
+        "label": "Apply yourself, with a coach",
+        "title": "Apply for your PhD yourself",
+        "months": "6 months",
+        "sessions": "10 sessions",
+        "count": "150",
+        "professors": "professors for you",
+        "action": "See the programme"
+      },
+      "consult": {
+        "label": "Consultation",
+        "length": "60",
+        "minutes": "minutes",
+        "none": {
+          "title": "An expert session with a senior consultant",
+          "line": "60 minutes · online or in person",
+          "action": "Book a time"
+        },
+        "booked": {
+          "title": "Your consultation",
+          "line": "At {{time}}",
+          "action": "Details"
+        },
+        "past": {
+          "title": "Your session summary is ready",
+          "line": "Session of {{date}}",
+          "action": "See summary"
+        }
+      },
+      "turkey": {
+        "label": "Free Turkey application",
+        "title": "Your Turkey contract, right now",
+        "upload": "Upload your documents",
+        "free": "Free",
+        "flag": "Flag of Turkey",
+        "start": "Upload documents",
+        "continue": "Carry on",
+        "review": {
+          "label": "Your documents arrived",
+          "title": "We review them and call you",
+          "line": "Nothing to do for now",
+          "action": "See documents"
+        }
+      }
+    },
     "estimate": {
       "text": "Answer a few short questions to see which ways abroad fit you and your chance of admission in each country. Only a few minutes."
     },
@@ -88,6 +141,62 @@
       "title": "Find your way abroad",
       "text": "Answer a few short questions to see which ways to study, work or live abroad fit you, and your chance of admission. Only a few minutes.",
       "start": "Start"
+    },
+    "details": {
+      "consult": {
+        "title": "Free times this week",
+        "line": "{{minutes}} minutes · {{price}}",
+        "none": "No times open to book yet",
+        "empty": "No free time left this week. Pick another day in the full calendar.",
+        "calendar": "Full calendar",
+        "book": "Book {{day}} {{time}}",
+        "when": "{{day}}, {{time}}",
+        "bookShort": "Book"
+      },
+      "selfApply": {
+        "title": "Six months, step by step",
+        "line": "Every step with your own coach",
+        "more": "The full programme",
+        "steps": {
+          "topic": {
+            "title": "Topic and countries",
+            "when": "Month 1"
+          },
+          "professors": {
+            "title": "A list of 150 matching professors",
+            "when": "Months 1–2"
+          },
+          "papers": {
+            "title": "CV, statement and emails",
+            "when": "Months 2–3"
+          },
+          "apply": {
+            "title": "Applying, follow-ups and interviews",
+            "when": "Months 4–6"
+          }
+        },
+        "monthsUnit": "months",
+        "sessionsUnit": "sessions with your coach",
+        "month": "Month {{n}}"
+      },
+      "turkey": {
+        "title": "Four steps to a university",
+        "line": "No service fee, all in this panel",
+        "steps": {
+          "upload": "Upload your documents",
+          "review": "Team review and a call",
+          "sign": "Sign the contract online",
+          "apply": "Applying to Turkish universities"
+        },
+        "now": {
+          "upload": "Your step",
+          "review": "Being reviewed",
+          "sign": "Your step",
+          "apply": "Under way"
+        },
+        "of": "Step {{n}} of {{all}}",
+        "free": "No service fee"
+      }
     }
   },
   "hero": {

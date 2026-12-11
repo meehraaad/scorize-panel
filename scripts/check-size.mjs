@@ -178,7 +178,11 @@ import { gzipSync } from 'node:zlib';
 // JS 216.3: management → messages' «تسک‌های سیستمی» route, its query and export link in the messages
 // api module the founders panel already loads, and the site-health menu's own pulse icon; the page
 // and its dialog stay lazy. 215.5 locally, CI (Node 24) measured 216.1 (2026-12-09).
-const BUDGET_KB = { js: 216.3, css: 28.3 };
+// JS 217.0 / CSS 36.6: the applicant redesign (#295: guest home, case, documents, billing, auth), its
+// story and hero utilities (arbitrary shadows, gradients, guest-hero nav variants) land in the one
+// Tailwind sheet; pages stay lazy. 216.6 / 36.5 locally, CI (Node 24) measured 216.9 / 36.5. The
+// CSS should come back down by moving the hero shadows and gradients into named classes (2026-12-11).
+const BUDGET_KB = { js: 217.0, css: 36.6 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');

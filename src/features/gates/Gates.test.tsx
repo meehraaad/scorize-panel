@@ -54,7 +54,7 @@ describe('gates before the applicant panel', () => {
 
     // The page that was asked for.
     expect(
-      await screen.findByRole('heading', { name: 'اپلای‌ها و نتایج', level: 1 }),
+      await screen.findByRole('heading', { name: 'درخواست‌ها و نتایج', level: 1 }),
     ).toBeVisible();
   });
 

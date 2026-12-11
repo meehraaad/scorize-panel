@@ -188,7 +188,7 @@ describe('HR panel', () => {
     expect(router.state.location.pathname).toBe('/hr/settings/phone-hours');
     // On a phone its one section is a tab of the bottom bar, not a lone «بیشتر».
     const links = screen.getAllByRole('link', { name: 'تنظیمات' });
-    expect(links.some((link) => link.closest('nav')?.className.includes('bottom-0'))).toBe(true);
+    expect(links.some((link) => link.closest('nav')?.classList.contains('glass-bar'))).toBe(true);
   });
 
   it('keeps people without the key out', async () => {

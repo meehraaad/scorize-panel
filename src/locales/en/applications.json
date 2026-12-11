@@ -221,6 +221,67 @@
       "title": "Your first application starts with a consultation",
       "text": "Your advisor settles the countries, the number of applications and the instalments with you.",
       "contract": "Ways to start and prices"
+    },
+    "cold": {
+      "eyebrow": "One panel · your whole case",
+      "title1": "Everything in your case",
+      "title2": "right here, in front of you",
+      "line": "Suggestions, approvals, submissions and answers, all in one panel and always up to date.",
+      "sample": {
+        "awaiting": "Awaiting your approval",
+        "sent": "Submitted",
+        "yes": "Good news arrived",
+        "caption": "A sample of your panel"
+      },
+      "steps": {
+        "title": "Every request, four clear steps",
+        "pick": {
+          "name": "An expert suggests the options",
+          "text": "The university, program or visa that fits you, with deadline and cost"
+        },
+        "approve": {
+          "name": "You approve",
+          "text": "Every option is your call alone"
+        },
+        "send": {
+          "name": "The team submits it",
+          "text": "Forms and documents, complete and on time"
+        },
+        "result": {
+          "name": "The answer lands here",
+          "text": "Admission, visa or refusal, the day it arrives"
+        }
+      },
+      "panel": {
+        "title": "Everything in one panel",
+        "status": {
+          "name": "Every request's status",
+          "line": "From suggestion to answer"
+        },
+        "deadlines": {
+          "name": "Deadlines",
+          "line": "The nearest, always in sight"
+        },
+        "documents": {
+          "name": "Documents and writing",
+          "line": "What is waiting on you"
+        },
+        "chat": {
+          "name": "Talk to the team",
+          "line": "Every question, one ticket"
+        },
+        "payments": {
+          "name": "Installments and receipts",
+          "line": "Clear and online"
+        },
+        "alerts": {
+          "name": "A note on every change",
+          "line": "Without having to ask"
+        }
+      },
+      "promise1": "Without your approval",
+      "promise2": "nothing is ever submitted",
+      "promiseLine": "Every decision is yours; every task is ours."
     }
   },
   "chance": {

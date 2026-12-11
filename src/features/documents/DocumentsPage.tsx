@@ -65,7 +65,10 @@ export default function DocumentsPage() {
   if (lock === 'guest' && ON_SERVER.writingOffers)
     return (
       <PageStack>
-        <PageHeader title={t('title')} />
+        {/* The switch above names the tab: the heading stays for screen readers. */}
+        <div className="sr-only">
+          <PageHeader title={t('title')} />
+        </div>
         <NewUserDocuments access={access} />
       </PageStack>
     );

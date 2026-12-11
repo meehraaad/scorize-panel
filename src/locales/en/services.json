@@ -43,7 +43,10 @@
     "registerPrice": "Register · {{amount}} toman",
     "registering": "Registering…",
     "registered": "You're registered. The join link is under “My events”.",
-    "error": "Registration didn't go through. Try again."
+    "error": "Registration didn't go through. Try again.",
+    "until": "Starts in",
+    "details": "Webinar details",
+    "detailsShort": "Details"
   },
   "packages": {
     "title": "My packages",
@@ -142,5 +145,28 @@
     "invAmount": "Amount paid",
     "free": "Free",
     "online": "Online"
+  },
+  "shortcut": {
+    "consultations": {
+      "title": "Advice",
+      "sub": "Book"
+    },
+    "events": {
+      "title": "Events",
+      "sub": "Webinars"
+    },
+    "gpa": {
+      "title": "GPA",
+      "sub": "Calculate"
+    },
+    "packages": {
+      "title": "Packages",
+      "sub": "Videos"
+    }
+  },
+  "offer": {
+    "title": "This week’s offer",
+    "text": "Video lessons, always available",
+    "buy": "Buy"
   }
 }

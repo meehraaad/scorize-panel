@@ -1,110 +1,92 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageStack } from '@/components/ui/PageColumns';
-import { PageHeader } from '@/components/ui/PageHeader';
 import { consultationsQuery, recentSession, splitSessions } from '@/lib/applicant/consultations';
 import type { ApplicantAccess } from '@/lib/applicant/access';
-import { backgroundQuery, startQuery } from '@/lib/applicant/journey';
 import { useUser } from '@/lib/auth/session';
-import { PathwaysCard } from '@/components/applicant/pathways/PathwaysCard';
-import { TurkeyCard } from '../TurkeyCard';
+import { useDocumentTitle } from '@/lib/useDocumentTitle';
+import { PathwaysCard, PathwaysDetails } from '@/components/applicant/pathways/PathwaysCard';
+import consultPicture from '@/assets/home/stories/consult.webp';
+import finderPicture from '@/assets/home/stories/finder.webp';
+import selfApplyPicture from '@/assets/home/stories/selfapply.webp';
+import turkeyPicture from '@/assets/home/stories/turkey.webp';
+import { HomeSlider } from '../HomeSlider';
+import { ConsultBanner, SelfApplyBanner, TurkeyBanner } from '../PhoneBanners';
+import { ConsultDetails, SelfApplyDetails, TurkeyDetails } from '../stories/StoryDetails';
 import { ON_SERVER } from '@/lib/applicant/onServer';
-import { SessionsCard } from '../SessionsCard';
-import { AfterSessionCard } from './AfterSessionCard';
-import { TalkCard } from './CallTimeCard';
-import { PastSessionCard } from './PastSessionCard';
-import { ConsultantCard } from './PeopleCards';
-import { SessionCard } from './SessionCard';
-import { SessionTopics } from './SessionTopics';
-import { StartPaths } from './StartPaths';
 
 /**
- * Home of an account without a contract: a journey toward one. Every block is a step that brings
- * a seller's call closer (docs/backend-changes.md H59, H60, H63, H64). Moments, one page:
- * - first visit: the pathway finder leads (where they could go, and their chance of admission
- *   there), then a call at a time they pick, then the ways to start
- * - nothing booked: the consultation card leads, then the ways to start
- * - a booked consultation: the session (countdown, calendar, what to fill before it), then what
- *   it covers (desktop only)
- * - after a session (within a month): what the consultant wrote, the next step and a short survey
- * - long after a session: a short card about it, then the ways to start
- * With more than one session, every session follows the first block (the consultations page's
- * place: "مشاوره در صفحه اصلی پنل" canvas).
- * The finder's banner (start, carry on, the last result) follows the first block on every moment
- * and leads the first visit. Their own seller closes every moment but the first. The finder opens
- * over the home.
- * Design: "Scorize New User Dashboard v2" canvas (Main, FirstVisit, UpcomingConsult).
+ * Home of an account without a contract: only the stories (the pathway finder, a consultation,
+ * self-apply, Turkey), each a banner and, under it, more of what it offers. Phones: one story fills
+ * the screen down to the bottom tabs; wide screens: the current story in the middle, its neighbours
+ * smaller and faded on each side.
  */
-export function NewUserHome({ access }: { access: ApplicantAccess }) {
+// `access`: kept for the call request, still to come.
+export function NewUserHome(_props: { access: ApplicantAccess }) {
   const { t } = useTranslation('home');
   const user = useUser();
-  const { data: background } = useSuspenseQuery(backgroundQuery);
   const { data: sessions } = useSuspenseQuery(consultationsQuery);
-  const { data: offers } = useSuspenseQuery(startQuery);
-  const { upcoming, past } = splitSessions(sessions.results);
+  const { upcoming } = splitSessions(sessions.results);
   const next = upcoming[0];
-  // The last session, while it is recent: the survey about it (or the thanks for it) leads.
+  // The last session, while it is recent.
   const held = recentSession(sessions.results);
-  const consulted = sessions.results.length > 0;
-  // Nothing booked yet.
-  const firstVisit = !consulted;
+  const quiz = ON_SERVER.pathwayFinder ? <PathwaysCard bare /> : null;
 
-  const quiz = ON_SERVER.pathwayFinder ? <PathwaysCard key="quiz" /> : null;
-  const paths = <StartPaths key="paths" access={access} offers={offers} />;
-  const people = [
-    offers.consultant && (
-      <ConsultantCard key="consultant" consultant={offers.consultant} access={access} />
-    ),
-  ];
-
-  const history = <SessionsCard key="sessions" />;
-
-  let blocks: ReactNode[];
-  if (next)
-    blocks = [
-      <SessionCard
-        key="session"
-        session={next}
-        backgroundComplete={background.complete}
-        access={access}
-      />,
-      quiz,
-      past.length > 0 ? history : <SessionTopics key="topics" />,
-      paths,
-      ...people,
-    ];
-  else if (held)
-    blocks = [
-      <AfterSessionCard key="after" session={held} access={access} />,
-      quiz,
-      history,
-      paths,
-      ...people,
-    ];
-  else if (past[0])
-    blocks = [
-      <PastSessionCard key="past" session={past[0]} access={access} />,
-      quiz,
-      history,
-      paths,
-      ...people,
-    ];
-  else if (firstVisit)
-    blocks = [quiz, <TalkCard key="call" access={access} offers={offers} />, paths];
-  // Nothing booked yet: the consultation card leads.
-  else blocks = [<TalkCard key="call" access={access} offers={offers} />, quiz, paths, ...people];
+  const title = user.first_name
+    ? t('guest.title', { name: user.first_name })
+    : t('guest.titleNoName');
+  useDocumentTitle(title);
 
   return (
     <PageStack spacing="wide">
-      <PageHeader
-        title={
-          user.first_name ? t('guest.title', { name: user.first_name }) : t('guest.titleNoName')
-        }
-        subtitle={t(!consulted && !next ? 'guest.estimate.text' : 'guest.journey')}
+      {/* No welcome title on screen: the stories lead. The heading stays for screen readers and the tab. */}
+      <h1 className="sr-only">{title}</h1>
+      <HomeSlider
+        slides={[
+          ...(quiz
+            ? [
+                {
+                  key: 'finder',
+                  label: t('guest.story.finder'),
+                  icon: 'compass' as const,
+                  tone: 'finder' as const,
+                  picture: finderPicture,
+                  node: quiz,
+                  more: <PathwaysDetails />,
+                },
+              ]
+            : []),
+          {
+            key: 'consult',
+            label: t('guest.story.consult'),
+            icon: 'clock',
+            tone: 'consult',
+            picture: consultPicture,
+            node: <ConsultBanner next={next} held={held} />,
+            // The week's free times, until a session is booked.
+            ...(!next && ON_SERVER.bookingCalendar && { more: <ConsultDetails /> }),
+          },
+          {
+            key: 'selfApply',
+            label: t('guest.story.selfApply'),
+            icon: 'cap',
+            tone: 'selfapply',
+            picture: selfApplyPicture,
+            node: <SelfApplyBanner />,
+            more: <SelfApplyDetails />,
+          },
+          {
+            key: 'turkey',
+            label: t('guest.story.turkey'),
+            icon: 'sparkle',
+            tone: 'turkey',
+            picture: turkeyPicture,
+            flag: 'TR',
+            node: <TurkeyBanner />,
+            more: <TurkeyDetails />,
+          },
+        ]}
       />
-      {ON_SERVER.turkey && access.turkey && <TurkeyCard step={access.turkey} />}
-      {blocks}
     </PageStack>
   );
 }

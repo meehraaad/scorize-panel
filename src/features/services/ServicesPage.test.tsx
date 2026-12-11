@@ -37,7 +37,7 @@ describe('other services', () => {
     expect(screen.getByText('۵٬۰۰۰ تومان')).toBeInTheDocument();
 
     const sections = screen.getByRole('navigation', { name: 'بخش‌های این صفحه' });
-    expect(within(sections).getByRole('link', { name: /^بسته‌های من/ })).toHaveAttribute(
+    expect(within(sections).getByRole('link', { name: /بسته‌های من/ })).toHaveAttribute(
       'href',
       '#packages',
     );
@@ -49,7 +49,11 @@ describe('other services', () => {
 
     const packages = screen.getByRole('region', { name: 'بسته‌های من' });
     expect(within(packages).getByText('آمادگی تافل ۱۲۰')).toBeInTheDocument();
-    expect(within(packages).getByText('بسته‌ی آمادگی آیلتس ۷ قدم')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'پیشنهاد این هفته' })).getByText(
+        'بسته‌ی آمادگی آیلتس ۷ قدم',
+      ),
+    ).toBeInTheDocument();
 
     const consultations = screen.getByRole('region', { name: 'مشاوره‌های من' });
     expect(within(consultations).getByText('مشاوره‌ی تخصصی اپلای دکترا')).toBeInTheDocument();

@@ -35,6 +35,7 @@ export function ResetPasswordStep({ pending, onSubmit }: Props) {
         type="password"
         dir="ltr"
         autoComplete="new-password"
+        enterKeyHint="next"
         autoFocus
         value={password}
         onChange={(event) => {
@@ -50,6 +51,7 @@ export function ResetPasswordStep({ pending, onSubmit }: Props) {
         type="password"
         dir="ltr"
         autoComplete="new-password"
+        enterKeyHint="go"
         value={confirmation}
         onChange={(event) => {
           setConfirmation(event.target.value);

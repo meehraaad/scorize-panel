@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { InterestsCard } from '@/components/applicant/InterestsCard';
+import hero from '@/components/applicant/heroCard.module.css';
 import { Icon } from '@/components/ui/Icon';
 import { guestInterestsQuery, useSaveGuestInterests } from '@/lib/applicant/interests';
 import { useFormat } from '@/lib/i18n/useFormat';
@@ -9,7 +10,7 @@ import { useFormat } from '@/lib/i18n/useFormat';
  * Research interests before a contract, kept on the account (the case starts with them), and what
  * they already find: how many professors in Scorize's list work on them, a few without names. The
  * bot writes to them once the case starts. On the applications and contract tabs without a contract.
- * Design: canvas "تب اپلای‌ها و نتایج", بدون قرارداد.
+ * The professors sit on the indigo card of the mockup «پنل مشتری بدون قرارداد».
  */
 export function GuestInterests({ id }: { id: string }) {
   const { t } = useTranslation('applications');
@@ -28,18 +29,19 @@ export function GuestInterests({ id }: { id: string }) {
       />
       <section
         aria-labelledby={`${id}-professors`}
-        className="flex flex-col gap-3.5 rounded-[24px] p-6 text-on-hero shadow-luxe bg-luxe-soft lg:rounded-[32px] lg:p-8"
+        className={`${hero.card} ${hero.indigo} flex flex-col gap-3.5 p-[22px] lg:p-7`}
       >
-        <h2 id={`${id}-professors`} className="m-0 text-[13px] font-bold text-luxe-gold-light">
+        <h2 id={`${id}-professors`} className={`${hero.chip} m-0 self-start`}>
+          <Icon name="lock" size={13} />
           {t('interests.professors')}
         </h2>
         {data.interests.length > 0 ? (
           <>
             <p className="m-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-              <span className="font-display text-[34px] leading-tight font-bold text-luxe-gold-light lg:text-[40px]">
+              <span className="text-[40px] leading-tight font-light tracking-tight lg:text-[48px]">
                 {f.number(data.professors)}
               </span>
-              <span className="text-[15px] text-on-luxe-2">
+              <span className="text-[15px] text-white/72">
                 {t('interests.universities', { n: f.number(data.universities) })}
               </span>
             </p>
@@ -47,19 +49,19 @@ export function GuestInterests({ id }: { id: string }) {
               {data.sample.map((row, index) => (
                 <li
                   key={`${row.interest}-${String(index)}`}
-                  className="flex items-center justify-between gap-3 rounded-[14px] bg-hero-raised px-4 py-2.5"
+                  className={`${hero.glass} flex items-center justify-between gap-3 rounded-[14px] px-4 py-2.5`}
                 >
-                  <span className="text-[13px] text-on-luxe-2">
+                  <span className="text-[13px] text-white/72">
                     {row.country} · <bdi>{row.interest}</bdi>
                   </span>
-                  <Icon name="lock" size={14} className="flex-none text-luxe-gold-light" />
+                  <Icon name="lock" size={14} className="flex-none text-white/70" />
                 </li>
               ))}
             </ul>
-            <p className="m-0 text-[13px] leading-6 text-on-luxe-2">{t('interests.bot')}</p>
+            <p className="m-0 text-[13px] leading-6 text-white/72">{t('interests.bot')}</p>
           </>
         ) : (
-          <p className="m-0 text-[15px] leading-7 text-on-luxe-2">{t('interests.empty')}</p>
+          <p className="m-0 text-[15px] leading-7 text-white/72">{t('interests.empty')}</p>
         )}
       </section>
     </div>

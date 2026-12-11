@@ -663,5 +663,38 @@
       "again": "Start again",
       "on": "Result of {{date}}"
     }
+  },
+  "story": {
+    "start": {
+      "title": "Countries we check",
+      "line": "{{routes}} routes in {{countries}} countries",
+      "routes_one": "{{n}} route",
+      "routes_other": "{{n}} routes"
+    },
+    "steps": {
+      "answer": "Answer a few questions",
+      "see": "See the routes that fit",
+      "talk": "Review with a consultant"
+    },
+    "partial": {
+      "title": "So far",
+      "line": "These routes have their result",
+      "ready": "Ready"
+    },
+    "done": {
+      "title": "Your routes",
+      "fits": "Fits",
+      "close": "Close",
+      "line_one": "{{fits}} of {{all}} route checked fits you",
+      "line_other": "{{fits}} of {{all}} routes checked fit you"
+    },
+    "path": {
+      "ask": "A few questions",
+      "check": "{{n}} routes checked",
+      "countries": "in {{n}} countries",
+      "best": "Your best route",
+      "bestLine": "Work or study"
+    },
+    "wheel": "Routes we check"
   }
 }

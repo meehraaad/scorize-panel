@@ -39,23 +39,29 @@ describe('locked sections', () => {
 
   it('shows a guest every section without locks, and no tickets tab', async () => {
     loginAs(MARYAM);
-    await open('/applications', 'اپلای‌ها و نتایج');
+    await open('/applications', 'درخواست‌ها و نتایج');
 
     // The applications tab sells the service instead of locking it (src/features/applications).
     expect(screen.queryByRole('region', { name: 'این بخش قفل است' })).toBeNull();
-    expect(
-      screen.getByRole('region', {
-        name: 'هر دانشگاه را شما تأیید می‌کنید. فرستادن و پیگیری با ما.',
-      }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /هر اتفاق پرونده‌تان/ })).toBeInTheDocument();
 
     const nav = mainNav();
     if (!nav) throw new Error('No panel menu');
     expect(within(nav).getByRole('link', { name: 'مسیر' })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: 'پرونده' })).toBeInTheDocument();
     expect(within(nav).queryByRole('link', { name: 'تیکت‌ها' })).toBeNull();
-    expect(within(caseNav()).getByRole('link', { name: 'اپلای‌ها و نتایج' })).toBeInTheDocument();
-    expect(within(caseNav()).getByRole('link', { name: 'قرارداد و پرداخت' })).toBeInTheDocument();
+    expect(within(caseNav()).getByRole('link', { name: /درخواست‌ها/ })).toBeInTheDocument();
+    expect(within(caseNav()).getByRole('link', { name: /قرارداد/ })).toBeInTheDocument();
+  });
+
+  it("leads a guest's «پرونده» with the contract, then applications, then documents", async () => {
+    loginAs(MARYAM);
+    await open('/case', 'قرارداد و پرداخت');
+    expect(
+      within(caseNav())
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/contract', '/applications', '/documents']);
   });
 
   it('shows the tickets tab with a contract', async () => {
@@ -81,9 +87,9 @@ describe('locked sections', () => {
   it('sends a call request from the applications tab', async () => {
     const user = userEvent.setup();
     loginAs(MARYAM);
-    await open('/applications', 'اپلای‌ها و نتایج');
+    await open('/applications', 'درخواست‌ها و نتایج');
 
-    await user.click(screen.getByRole('button', { name: 'با من تماس بگیرید' }));
+    await user.click(screen.getByRole('button', { name: 'درخواست تماس' }));
     const dialog = screen.getByRole('dialog', { name: 'درخواست تماس مشاور' });
     await user.click(within(dialog).getByRole('button', { name: 'ثبت درخواست تماس' }));
     expect(within(dialog).getByLabelText('شماره‌ی تماس')).toHaveAccessibleDescription(
@@ -126,7 +132,7 @@ describe('locked sections', () => {
 
   it('offers to add a service the contract lacks, and leaves the rest open', async () => {
     loginAs(SARA, 'noservice');
-    await open('/applications', 'اپلای‌ها و نتایج');
+    await open('/applications', 'درخواست‌ها و نتایج');
     const banner = screen.getByRole('region', { name: 'خارج از قرارداد' });
     expect(banner).toHaveTextContent('خدمات پذیرش در قرارداد شما نیست');
     expect(
@@ -151,6 +157,6 @@ describe('locked sections', () => {
     loginAs(SARA);
     await open('/contract', 'قرارداد و پرداخت');
     expect(screen.queryByRole('region', { name: 'این بخش قفل است' })).toBeNull();
-    expect(within(caseNav()).getByRole('link', { name: 'اپلای‌ها و نتایج' })).toBeInTheDocument();
+    expect(within(caseNav()).getByRole('link', { name: 'درخواست‌ها و نتایج' })).toBeInTheDocument();
   });
 });

@@ -43,6 +43,7 @@ export const PAGES: PageCase[] = [
     '/documents/ps',
     '/documents/ds',
     '/contract',
+    '/billing',
     '/payments',
     '/payments/501',
     // Paid: the result with the to-dos the purchase left.
@@ -65,6 +66,8 @@ export const PAGES: PageCase[] = [
   { path: '/documents', user: MARYAM },
   // No contract: the two contracts as tickets, with the research interests.
   { path: '/contract', user: MARYAM },
+  // No contract: the money page lists purchases only.
+  { path: '/billing', user: MARYAM },
   // No contract: the free Turkey application.
   { path: '/turkey', user: MARYAM },
   // No contract: the applications tab that sells the service, with the chance form.

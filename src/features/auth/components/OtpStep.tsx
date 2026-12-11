@@ -21,6 +21,7 @@ interface Props {
   onResend: () => void;
   /** Login only: send the code by email instead (SMS can be down). */
   onEmail?: (() => void) | undefined;
+  testOtp?: string | undefined;
   onChangePhone: () => void;
   /** The user changed the code: the last error no longer applies. */
   onEdit: () => void;
@@ -46,6 +47,7 @@ export function OtpStep({
   onSubmit,
   onResend,
   onEmail,
+  testOtp,
   onChangePhone,
   onEdit,
 }: Props) {
@@ -175,6 +177,20 @@ export function OtpStep({
             </>
           )}
         </p>
+        {testOtp && remaining > 0 && (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              setCode(testOtp);
+              setIncomplete(false);
+              if (error) onEdit();
+            }}
+            className="min-h-11 self-start text-sm font-semibold text-primary-text hover:underline"
+          >
+            {t('otp.fillTestCode')}
+          </button>
+        )}
         {onEmail && (
           <button
             type="button"

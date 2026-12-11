@@ -41,14 +41,16 @@ describe('documents tab that starts Turkey', () => {
     await screen.findByRole('heading', { name: 'مدارک ترکیه را آپلود کنید', level: 1 });
     await router.navigate('/documents');
 
-    // The list holds Turkey's documents, tagged, then the texts.
+    // The list holds Turkey's documents, tagged; the texts have their own list.
     const list = await screen.findByRole('region', { name: 'مدارک شما' });
     expect(within(list).getAllByText(/لازم برای ترکیه/)).toHaveLength(4);
     expect(
       within(list).getByText('۴ مدرک لازم دیگر مانده. هر مدرک همان لحظه‌ی آپلود بررسی می‌شود.'),
     ).toBeInTheDocument();
     expect(
-      within(list).getByRole('button', { name: 'سفارش نگارش انگیزه‌نامه' }),
+      within(screen.getByRole('region', { name: 'متن‌ها را ما می‌نویسیم' })).getByRole('button', {
+        name: 'سفارش نگارش انگیزه‌نامه',
+      }),
     ).toBeInTheDocument();
 
     // The first upload: the status takes the hero's place.
@@ -56,7 +58,7 @@ describe('documents tab that starts Turkey', () => {
       name: 'با آپلود همین مدارک، اپلای ترکیه‌تان شروع می‌شود.',
     });
     expect(within(start).getByText('مدرک بعدی: پاسپورت')).toBeInTheDocument();
-    await user.upload(within(start).getByLabelText('آپلود پاسپورت'), pdf('passport.pdf'));
+    await user.upload(within(list).getByLabelText('آپلود پاسپورت'), pdf('passport.pdf'));
     const review = await screen.findByRole('region', {
       name: 'مدارک شما برای ترکیه در حال بررسی است.',
     });

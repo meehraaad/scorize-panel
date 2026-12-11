@@ -59,7 +59,10 @@ export default function ContractPage() {
   if (lock === 'guest')
     return (
       <PageStack spacing="wide">
-        <PageHeader title={t('title')} subtitle={t('guest.subtitle')} />
+        {/* The switch above names the tab; the guest view says its line itself. */}
+        <div className="sr-only">
+          <PageHeader title={t('title')} subtitle={t('guest.subtitle')} />
+        </div>
         {ON_SERVER.offerAgreement && <OfferAgreement />}
         <GuestContract access={access} />
       </PageStack>

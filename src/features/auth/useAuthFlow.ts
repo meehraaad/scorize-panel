@@ -13,8 +13,12 @@ type Names = Pick<RegistrationDetails, 'first_name' | 'last_name'>;
 
 export type Step =
   | { name: 'identify'; initial: string }
-  | { name: 'otp'; phone: string; sentAt: number; purpose: 'login' }
-  | { name: 'otp'; phone: string; sentAt: number; purpose: 'register'; names: Names }
+  | ({
+      name: 'otp';
+      phone: string;
+      sentAt: number;
+      testOtp: string | undefined;
+    } & ({ purpose: 'login' } | { purpose: 'register'; names: Names }))
   | { name: 'password'; email: string }
   | { name: 'register'; identifier: Identifier }
   | { name: 'resetSent'; email: string }
@@ -139,11 +143,11 @@ export function useAuthFlow({
       fail('errors.unexpected');
       return;
     }
-    const sentAt = Date.now();
+    const otp = { name: 'otp' as const, phone, sentAt: Date.now(), testOtp: result.testOtp };
     const otpStep: Step =
       then === 'register' && names
-        ? { name: 'otp', phone, sentAt, purpose: 'register', names }
-        : { name: 'otp', phone, sentAt, purpose: 'login' };
+        ? { ...otp, purpose: 'register', names }
+        : { ...otp, purpose: 'login' };
     // OTP_TIMEOUT: a code sent moments ago is still valid, so the user can use it.
     go(
       otpStep,
@@ -224,7 +228,7 @@ export function useAuthFlow({
         const result = await authApi.sendOtp();
         if (await handleCommon(result)) return;
         if (result.code === AuthCode.OTP_SENT) {
-          setStep({ ...step, sentAt: Date.now() });
+          setStep({ ...step, sentAt: Date.now(), testOtp: result.testOtp });
           setFeedback({ tone: 'success', message: 'otp.resent' });
         } else if (result.code === AuthCode.OTP_TIMEOUT) {
           setFeedback({ tone: 'info', message: 'errors.otpTimeout' });
@@ -241,7 +245,7 @@ export function useAuthFlow({
         if (await handleCommon(result)) return;
         switch (result.code) {
           case AuthCode.OTP_SENT:
-            setStep({ ...step, sentAt: Date.now() });
+            setStep({ ...step, sentAt: Date.now(), testOtp: undefined });
             setFeedback({
               tone: 'success',
               message: 'otp.emailed',

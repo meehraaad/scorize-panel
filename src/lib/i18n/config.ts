@@ -24,6 +24,7 @@ export const NAMESPACES = [
   'writing',
   'tickets',
   'contract',
+  'billing',
   'turkey',
   'journey',
   'services',

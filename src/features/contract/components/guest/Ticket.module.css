@@ -1,27 +1,22 @@
 /* A contract as a boarding pass: the body, a dashed tear line with a notch at each edge, and the
-   stub holding the action. The notches take the page's colour. */
+   stub holding the action. The card's colour comes from heroCard; the notches take the page's. */
 .ticket {
-  position: relative;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  border-radius: 24px;
-  color: var(--on-hero);
-  box-shadow: var(--luxe-shadow);
 }
 
 .tear {
   position: relative;
   height: 0;
-  margin-inline: 20px;
-  border-top: 1.5px dashed var(--luxe-line);
+  margin-inline: 18px;
+  border-top: 1.5px dashed rgb(255 255 255 / 0.25);
 }
 
 .tear::before,
 .tear::after {
   content: '';
   position: absolute;
-  top: -12px;
+  top: -11px;
   width: 22px;
   height: 22px;
   border-radius: 999px;
@@ -29,9 +24,30 @@
 }
 
 .tear::before {
-  inset-inline-start: -31px;
+  inset-inline-start: -29px;
 }
 
 .tear::after {
-  inset-inline-end: -31px;
+  inset-inline-end: -29px;
+}
+
+@media (min-width: 64rem) {
+  .tear {
+    margin-inline: 30px;
+  }
+
+  .tear::before,
+  .tear::after {
+    top: -12px;
+    width: 24px;
+    height: 24px;
+  }
+
+  .tear::before {
+    inset-inline-start: -42px;
+  }
+
+  .tear::after {
+    inset-inline-end: -42px;
+  }
 }

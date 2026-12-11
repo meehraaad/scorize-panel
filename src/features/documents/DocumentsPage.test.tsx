@@ -161,36 +161,34 @@ describe('documents page', () => {
     );
   });
 
-  it('asks a new user for their documents and texts in one list', async () => {
+  it('asks a new user for one document first, then sells the writing', async () => {
     const user = userEvent.setup();
     loginAs(MARYAM);
     const router = renderApp('/documents');
-    expect(
-      await screen.findByRole('heading', {
-        name: 'مدارک‌تان را بفرستید، مشاور با شما تماس می‌گیرد.',
-      }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /یک فایل، اولین قدم/ })).toBeInTheDocument();
 
-    // Your documents: one list; a file is sent at once and lives in its row.
+    // Your documents: one is enough; a file is sent at once and its tile says so.
     const have = screen.getByRole('region', { name: 'مدارک شما' });
-    expect(within(have).getByText('۰ از ۴')).toBeInTheDocument();
-    await user.upload(within(have).getByLabelText('انتخاب فایل ریزنمرات'), pdf('transcript.pdf'));
+    expect(within(have).getByText('یکی کافی است')).toBeInTheDocument();
+    const [transcript] = within(have).getAllByLabelText('انتخاب فایل ریزنمرات');
+    if (!transcript) throw new Error('No transcript picker');
+    await user.upload(transcript, pdf('transcript.pdf'));
     expect(await toasts().findByText(/مدرک رسید/)).toBeInTheDocument();
     expect(await within(have).findByText('فرستاده شد · ۱ فایل')).toBeInTheDocument();
-    expect(within(have).getByText('۱ از ۴')).toBeInTheDocument();
-    await user.click(within(have).getByRole('button', { name: 'فایل‌ها' }));
+    expect(within(have).getByText('۱ از ۴ رسید')).toBeInTheDocument();
+    await user.click(within(have).getByRole('button', { name: 'ریزنمرات: فایل‌ها' }));
     expect(within(have).getByRole('button', { name: 'حذف ریزنمرات' })).toBeInTheDocument();
 
-    // The texts in the same list: upload one you have, or we write it (paid at the form's final
-    // submit).
-    const sop = within(have)
-      .getAllByRole('listitem')
-      .find((item) => item.textContent.startsWith('انگیزه‌نامه'));
-    if (!sop) throw new Error('No SOP row');
-    expect(within(sop).getByLabelText('انتخاب فایل انگیزه‌نامه')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'با من تماس بگیرید' })).toBeInTheDocument();
+    // The texts: the statement of purpose first, with its price; upload one you have, or we write
+    // it (paid at the form's final submit). The bar orders the writing too.
+    const texts = screen.getByRole('region', { name: 'متن‌هایی که شما را معرفی می‌کنند' });
+    expect(within(texts).getByLabelText('انتخاب فایل انگیزه‌نامه')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'سفارش نگارش' })).toHaveAttribute(
+      'href',
+      '#docs-texts',
+    );
 
-    await user.click(within(sop).getByRole('button', { name: 'سفارش نگارش انگیزه‌نامه' }));
+    await user.click(within(texts).getByRole('button', { name: 'ما می‌نویسیم' }));
     expect(
       await screen.findByRole('heading', { name: 'اطلاعات انگیزه‌نامه', level: 1 }),
     ).toBeInTheDocument();
