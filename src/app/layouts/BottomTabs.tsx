@@ -1,17 +1,25 @@
 import { useModal } from '@/components/ui/useModal';
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useLocation } from 'react-router';
 import { Icon } from '@/components/ui/Icon';
 import { logout } from '@/lib/auth/logout';
 import { navActive, panelHref, type PanelDefinition } from '@/panels/types';
 import { NavBadge } from './NavBadge';
+import { glassNavCapable } from '@/lib/glass/capable';
 import { usePinToScreenBottom } from './usePinToScreenBottom';
+
+// The selected tab's pill travels as a glass lens on capable devices (lib/glass/capable.ts); the
+// lens draws only while it moves, never while the page scrolls. Elsewhere the pill just jumps.
+const NavLens = lazy(() => import('./NavLens'));
+const GLASS = glassNavCapable();
 
 const MAX_TABS = 4; // + "More" = 5, the most a phone bar fits with readable labels
 
 const tabClass =
   'relative flex flex-1 flex-col items-center justify-center gap-0.5 text-caption font-semibold';
+// The selected tab's pill; hidden while the glass lens carries it to another tab.
+const pill = 'absolute inset-0 rounded-full bg-tint [[data-glass-moving]_&]:opacity-0';
 const sheetItemClass = 'flex min-h-12 items-center gap-3 rounded-2xl px-3 text-base font-medium';
 
 interface Props {
@@ -52,41 +60,54 @@ export function BottomTabs({ panel }: Props) {
         // A pill of frosted glass floating over the page, a little above the screen's bottom edge.
         className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+1.125rem)] z-30 mx-auto flex h-16 max-w-lg items-stretch rounded-full glass-bar px-1.5 group-has-[[data-workspace-fullscreen]]/panel:hidden lg:hidden print:hidden"
       >
-        {tabs.map((item) => (
-          <NavLink
-            key={item.id}
-            to={panelHref(panel, item.to)}
-            end={item.to === ''}
-            className={({ isActive }) =>
-              `${tabClass} ${navActive(panel, item, pathname, isActive) ? 'text-primary-text' : 'text-text-2'}`
-            }
+        <div data-glass-host="" className="relative isolate flex flex-1 items-stretch">
+          {GLASS && (
+            <Suspense fallback={null}>
+              <NavLens value={moreActive ? 'more' : pathname} />
+            </Suspense>
+          )}
+          {tabs.map((item) => (
+            <NavLink
+              key={item.id}
+              to={panelHref(panel, item.to)}
+              end={item.to === ''}
+              className={({ isActive }) =>
+                `${tabClass} ${navActive(panel, item, pathname, isActive) ? 'text-primary-text' : 'text-text-2'}`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <span
+                    data-glass-option=""
+                    className="relative flex h-7 w-12 items-center justify-center rounded-full"
+                  >
+                    {navActive(panel, item, pathname, isActive) && (
+                      <span data-glass-highlight="" className={pill} />
+                    )}
+                    <Icon name={item.icon} className="relative z-20" />
+                    {item.useBadge && <NavBadge use={item.useBadge} corner />}
+                  </span>
+                  {t(item.tab ?? item.label)}
+                </>
+              )}
+            </NavLink>
+          ))}
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            aria-haspopup="dialog"
+            className={`${tabClass} ${moreActive ? 'text-primary-text' : 'text-text-2'}`}
           >
-            {({ isActive }) => (
-              <>
-                <span
-                  className={`relative flex h-7 w-12 items-center justify-center rounded-full transition-colors ${navActive(panel, item, pathname, isActive) ? 'bg-tint' : ''}`}
-                >
-                  <Icon name={item.icon} />
-                  {item.useBadge && <NavBadge use={item.useBadge} corner />}
-                </span>
-                {t(item.tab ?? item.label)}
-              </>
-            )}
-          </NavLink>
-        ))}
-        <button
-          type="button"
-          onClick={() => setMoreOpen(true)}
-          aria-haspopup="dialog"
-          className={`${tabClass} ${moreActive ? 'text-primary-text' : 'text-text-2'}`}
-        >
-          <span
-            className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${moreActive ? 'bg-tint' : ''}`}
-          >
-            <Icon name="more" />
-          </span>
-          {t('tabs.more')}
-        </button>
+            <span
+              data-glass-option=""
+              className="relative flex h-7 w-12 items-center justify-center rounded-full"
+            >
+              {moreActive && <span data-glass-highlight="" className={pill} />}
+              <Icon name="more" className="relative z-20" />
+            </span>
+            {t('tabs.more')}
+          </button>
+        </div>
       </nav>
 
       <dialog
