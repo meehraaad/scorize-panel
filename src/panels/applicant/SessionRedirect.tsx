@@ -22,11 +22,11 @@ export function CampaignFormRedirect() {
 }
 
 /**
- * The «پرونده» tab opens its first part: the contract without one, the documents with one.
- * Nothing renders until access is known (the panel's frame loads it first).
+ * The «پرونده» tab opens its first part: the contract without one or while it waits (review, signature,
+ * payment), the documents once it is active. Nothing renders until access is known (the panel's frame loads it first).
  */
 export function CaseRedirect() {
   const state = useQuery(accessQuery).data?.state;
   if (!state) return null;
-  return <Navigate to={state === 'guest' ? '/contract' : '/documents'} replace />;
+  return <Navigate to={state === 'guest' || state === 'pending' ? '/contract' : '/documents'} replace />;
 }

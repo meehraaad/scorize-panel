@@ -344,7 +344,8 @@
       "label": "Contract in review",
       "kicker": "Contract in review",
       "title": "Your contract is registered and being reviewed",
-      "text": "Once it's approved, {{section}} will open and you'll get an SMS that your case has started. Nothing to do until then."
+      "text": "Once it's approved, {{section}} will open and you'll get an SMS that your case has started. Nothing to do until then.",
+      "contract": "View contract status"
     },
     "noservice": {
       "label": "Not in your contract",

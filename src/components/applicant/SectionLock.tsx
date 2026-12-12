@@ -89,7 +89,13 @@ export function SectionLock({
         return {
           title: t('lock.pending.title'),
           text: t('lock.pending.text', { section: name }),
-          actions: null,
+          // The contract's own screen shows where it stands (review, signing, payment).
+          actions:
+            section === 'contract' ? null : (
+              <Link to="/contract" className={buttonClass('primary')}>
+                {t('lock.pending.contract')}
+              </Link>
+            ),
         };
       case 'noservice':
         return {

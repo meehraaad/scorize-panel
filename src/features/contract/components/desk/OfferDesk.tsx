@@ -236,13 +236,23 @@ function Hero({
         >
           <Logo className="text-[15px] sm:text-xl" />
         </Link>
-        <Link
-          to="/contract/print"
-          className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-label font-semibold text-luxe-gold-light shadow-[inset_0_0_0_0.8px_var(--luxe-rim)] print:hidden"
-        >
-          <Icon name="download" size={16} />
-          {t('offer.pdf')}
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/contract/print"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-label font-semibold text-luxe-gold-light shadow-[inset_0_0_0_0.8px_var(--luxe-rim)] print:hidden"
+          >
+            <Icon name="download" size={16} />
+            {t('offer.pdf')}
+          </Link>
+          {/* The panel's header and the case switch step aside for the desk: the way out. */}
+          <Link
+            to="/"
+            aria-label={t('offer.close')}
+            className="inline-flex size-11 items-center justify-center rounded-full text-luxe-gold-light shadow-[inset_0_0_0_0.8px_var(--luxe-rim)] print:hidden"
+          >
+            <Icon name="close" size={18} />
+          </Link>
+        </div>
       </div>
       <div className="flex flex-wrap items-end justify-between gap-x-7 gap-y-[22px]">
         <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-3.5">

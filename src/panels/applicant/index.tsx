@@ -74,7 +74,7 @@ export const applicantPanel: PanelDefinition = {
     },
     {
       id: 'case',
-      // CaseRedirect: the contract without one, the documents with one.
+      // CaseRedirect: the contract without one or while it waits, the documents once active.
       to: 'case',
       label: 'panels.applicant.nav.case',
       tab: 'panels.applicant.tabs.case',

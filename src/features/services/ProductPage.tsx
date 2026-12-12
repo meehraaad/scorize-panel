@@ -110,7 +110,7 @@ const INK =
   'inline-flex min-h-tap items-center justify-center gap-2.5 rounded-2xl bg-text px-5 font-semibold text-canvas hover:opacity-90 disabled:opacity-60';
 const TITLE = 'm-0 font-display text-section font-bold';
 const DIVIDED =
-  'flex scroll-mt-[calc(var(--panel-top)+72px)] flex-col gap-4 border-t border-hair pt-10 lg:pt-14';
+  'flex scroll-mt-[calc(var(--stick)+72px)] flex-col gap-4 border-t border-hair pt-10 lg:pt-14';
 
 function ProductView({ id, inSheet = false }: { id: number; inSheet?: boolean }) {
   const { t } = useTranslation('services');
@@ -133,7 +133,11 @@ function ProductView({ id, inSheet = false }: { id: number; inSheet?: boolean })
   const buyBar = !data.owned && data.available;
 
   return (
-    <div className="flex flex-col gap-8 lg:gap-12">
+    // --stick: where sticky parts stop. On desktop the page's header scrolls away, so they stop at
+    // the very top; in the sheet and on phones, under the bar that stays.
+    <div
+      className={`flex flex-col gap-8 [--stick:var(--panel-top)] lg:gap-12 ${inSheet ? '' : 'lg:[--stick:0px]'}`}
+    >
       {!inSheet && <BackLink to="/services">{t('product.back')}</BackLink>}
       {cover && (
         <img
@@ -143,7 +147,7 @@ function ProductView({ id, inSheet = false }: { id: number; inSheet?: boolean })
         />
       )}
       <Hero data={data} compactAction={buyBar} />
-      <Tabs data={data} sections={sections} />
+      <Tabs sections={sections} />
       <div className="flex flex-wrap items-start gap-x-16 gap-y-10">
         <Includes data={data} />
         <div className="flex max-w-[760px] min-w-0 flex-[999_1_520px] flex-col">
@@ -151,7 +155,7 @@ function ProductView({ id, inSheet = false }: { id: number; inSheet?: boolean })
             <section
               id={sectionId('about')}
               aria-labelledby="product-about-title"
-              className="flex scroll-mt-[calc(var(--panel-top)+72px)] flex-col gap-3.5"
+              className="flex scroll-mt-[calc(var(--stick)+72px)] flex-col gap-3.5"
             >
               <h2 id="product-about-title" className={TITLE}>
                 {t('product.tab.about')}
@@ -467,15 +471,13 @@ function useActiveSection(sections: readonly Section[]) {
   return active;
 }
 
-function Tabs({ data, sections }: { data: Product; sections: readonly Section[] }) {
+function Tabs({ sections }: { sections: readonly Section[] }) {
   const { t } = useTranslation('services');
-  const f = useFormat();
   const active = useActiveSection(sections);
-  const buy = !data.owned && data.available && data.payment_id === null;
   return (
     <nav
       aria-label={t('product.sections')}
-      className="sticky top-(--panel-top) z-10 -mx-4 flex items-center justify-between gap-4 border-b border-hair bg-canvas/95 px-4 backdrop-blur-[10px] lg:mx-0 lg:px-0"
+      className="sticky top-(--stick) z-10 -mx-4 flex items-center justify-between gap-4 border-b border-hair bg-canvas/95 px-4 backdrop-blur-[10px] lg:mx-0 lg:px-0"
     >
       <div className="flex [scrollbar-width:none] gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden">
         {sections.map((section) => (
@@ -493,17 +495,6 @@ function Tabs({ data, sections }: { data: Product; sections: readonly Section[] 
           </a>
         ))}
       </div>
-      {buy && (
-        <div className="hidden flex-none items-center gap-3.5 lg:flex">
-          {data.price > 0 && (
-            <span className="text-small font-bold tabular-nums">
-              {f.number(data.price)}{' '}
-              <span className="font-normal text-text-2">{t('product.toman')}</span>
-            </span>
-          )}
-          <MainAction data={data} className="h-10 min-h-10 rounded-xl px-4 text-small" />
-        </div>
-      )}
     </nav>
   );
 }
@@ -527,7 +518,7 @@ function Includes({ data }: { data: Product }) {
   return (
     <aside
       aria-labelledby="product-includes"
-      className={`${CARD} box-border min-w-0 flex-[1_1_260px] p-6 lg:sticky lg:top-[calc(var(--panel-top)+76px)] lg:order-2`}
+      className={`${CARD} box-border min-w-0 flex-[1_1_260px] p-6 lg:sticky lg:top-[calc(var(--stick)+76px)] lg:order-2`}
     >
       <h2 id="product-includes" className="m-0 mb-2 text-small font-bold text-academy-bronze">
         {t('product.includes.title')}
@@ -543,6 +534,12 @@ function Includes({ data }: { data: Product }) {
           </li>
         ))}
       </ul>
+      {/* Price and the buy button ride along with the includes while the page scrolls (desktop;
+          phones have the bottom bar). */}
+      <div className="mt-3 flex flex-col gap-4 border-t border-hair pt-5 max-lg:hidden">
+        <PriceBlock data={data} />
+        <MainAction data={data} className="h-[52px] w-full text-body" />
+      </div>
     </aside>
   );
 }
@@ -793,7 +790,7 @@ function Guarantee() {
     <section
       id={sectionId('guarantee')}
       aria-labelledby="product-guarantee-title"
-      className="mt-10 flex scroll-mt-[calc(var(--panel-top)+72px)] flex-wrap items-center gap-x-7 gap-y-5 overflow-hidden rounded-[28px] p-6 text-on-hero shadow-luxe bg-luxe lg:mt-14 lg:px-9 lg:py-8"
+      className="mt-10 flex scroll-mt-[calc(var(--stick)+72px)] flex-wrap items-center gap-x-7 gap-y-5 overflow-hidden rounded-[28px] p-6 text-on-hero shadow-luxe bg-luxe lg:mt-14 lg:px-9 lg:py-8"
     >
       <span
         aria-hidden="true"
@@ -819,7 +816,7 @@ function Faq({ data }: { data: Product }) {
     <section
       id={sectionId('faq')}
       aria-labelledby="product-faq-title"
-      className="flex scroll-mt-[calc(var(--panel-top)+72px)] flex-col pt-10 lg:pt-14"
+      className="flex scroll-mt-[calc(var(--stick)+72px)] flex-col pt-10 lg:pt-14"
     >
       <h2 id="product-faq-title" className={`${TITLE} mb-2`}>
         {t('product.faq')}
