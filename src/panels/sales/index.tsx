@@ -300,7 +300,9 @@ export const salesPanel: PanelDefinition = {
           ...lazyPage(() => import('@/features/sales/CustomerMoneyPage'), [], {
             data: (args) => {
               const id = customerOf(args);
-              return id === null ? [] : [purchasesQuery(id), paymentsQuery(id), agreementQuery(id)];
+              return id === null
+                ? []
+                : [purchasesQuery(id), paymentsQuery(id), agreementQuery(id), handoffQuery(id)];
             },
           }),
         },

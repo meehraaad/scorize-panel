@@ -16,6 +16,7 @@ import type {
   OfferSigningMethod,
 } from '@/lib/agreement/api';
 import { storage } from './session';
+import { signedByCode } from './signedByCode';
 
 /**
  * The contract agreement desk (S62) as Django keeps it (`api/sales/v1/agreement.py`): a version
@@ -132,6 +133,42 @@ function seedMaryam(): Desk {
   };
 }
 
+/** Kian (sales customer 112): approved, his paper contract waits for a signature (src/mocks/handoff.ts). */
+const KIAN = 112;
+function seedKian(): Desk {
+  const lines = [
+    { key: 'countries', value: 'ایتالیا' },
+    { key: 'applies', value: '5' },
+    { key: 'amount', value: '120,000,000 تومان' },
+  ];
+  return {
+    state: 'approved',
+    seller: 'نیما رستمی',
+    consultant: null,
+    customer: 'کیان مرادی',
+    versions: [
+      {
+        number: 1,
+        lines,
+        clauses: [],
+        amount: 120_000_000,
+        created_at: ago(30),
+        agreed: { seller: ago(30), manager: ago(6), customer: ago(8) },
+      },
+    ],
+    remarks: [],
+    signing: {
+      options: ['office', 'post', 'otp'],
+      method: null,
+      address: '',
+      signed_at: null,
+      emailed_at: null,
+      phone: '0912•••0000',
+      email: 'kian@example.com',
+    },
+  };
+}
+
 const missingOf = (details: Omit<OfferDetails, 'missing'>): OfferDetailField[] =>
   details.needed.filter((field) => !details[field]);
 
@@ -143,7 +180,10 @@ function latest(desk: Desk): Version {
 }
 
 function all() {
-  desks ??= new Map([[MARYAM_DESK, seedMaryam()]]);
+  desks ??= new Map([
+    [MARYAM_DESK, seedMaryam()],
+    [KIAN, seedKian()],
+  ]);
   return desks;
 }
 
@@ -284,9 +324,57 @@ export const agreementHandlers = [
     const user = storage.get();
     if (!user || !SELLERS.has(user)) return HttpResponse.json({}, { status: 403 });
     const desk = all().get(Number(params.id));
+    if (!desk) return HttpResponse.json({ agreement: null });
+    // The seller and the manager see how the customer signs (`AgreementView`).
+    const seen = ['sent', 'submitted', 'approved'].includes(desk.state) && desk.signing;
     return HttpResponse.json({
-      agreement: desk ? view(desk, user === MANAGER ? 'manager' : 'seller', false) : null,
+      agreement: {
+        ...view(desk, user === MANAGER ? 'manager' : 'seller', false),
+        ...(seen && desk.signing ? { signing: { ...desk.signing, can_sign: canSign(desk) } } : {}),
+      },
     });
+  }),
+  // lang `SigningView`: the seller chooses for the customer, until it is signed.
+  http.post(`${SALES}/customers/:id/agreement/signing/`, async ({ params, request }) => {
+    const desk = all().get(Number(params.id));
+    if (!desk?.signing) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
+    if (desk.signing.options.length === 0)
+      return HttpResponse.json({ code: 'online' }, { status: 409 });
+    if (desk.signing.signed_at) return HttpResponse.json({ code: 'signed' }, { status: 409 });
+    const body = (await request.json()) as { method: OfferSigningMethod; address?: string };
+    if (body.method === 'post' && !body.address?.trim())
+      return HttpResponse.json(
+        { address: ['نشانی را بنویسید تا قرارداد به آن پست شود.'] },
+        { status: 400 },
+      );
+    desk.signing = {
+      ...desk.signing,
+      method: body.method,
+      address: body.method === 'post' ? (body.address ?? '').trim() : '',
+    };
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // docs/backend-changes.md CI1 (not in Django yet: `ON_SERVER.salesSignCode`).
+  http.post(`${SALES}/customers/:id/agreement/sign/code/`, ({ params }) => {
+    const desk = all().get(Number(params.id));
+    if (!desk?.signing || !canSign(desk))
+      return HttpResponse.json({ code: 'cannot_sign' }, { status: 409 });
+    return HttpResponse.json(
+      { phone: desk.signing.phone, seconds: 300, resend: 90, test_otp: SIGN_CODE },
+      { status: 201 },
+    );
+  }),
+  http.post(`${SALES}/customers/:id/agreement/sign/`, async ({ params, request }) => {
+    const desk = all().get(Number(params.id));
+    if (!desk?.signing || !canSign(desk))
+      return HttpResponse.json({ code: 'cannot_sign' }, { status: 409 });
+    const body = (await request.json()) as { code: string };
+    if (body.code !== SIGN_CODE)
+      return HttpResponse.json({ code: ['کد درست نیست.'] }, { status: 400 });
+    const now = new Date().toISOString();
+    desk.signing = { ...desk.signing, signed_at: now, emailed_at: now };
+    signedByCode.add(Number(params.id));
+    return new HttpResponse(null, { status: 204 });
   }),
   http.post(
     `${SALES}/customers/:id/agreement/remarks/:remark/answer/`,

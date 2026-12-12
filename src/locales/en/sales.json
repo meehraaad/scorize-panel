@@ -1118,15 +1118,12 @@
     },
     "instalments": {
       "title": "Contract instalments",
-      "subtitleReview": "Record a receipt the customer sent you on its instalment; it goes to finance for review.",
-      "subtitlePaid": "Record a receipt the customer sent you on its instalment; recording it marks the instalment paid.",
+      "subtitleReview": "Take each instalment online, by card transfer or in cash; a receipt or cash is paid once the account's or box's holder confirms it.",
+      "subtitlePaid": "Take each instalment online, by card transfer or in cash; a receipt you record is paid at once.",
       "due": "Due {{date}}",
       "review": "Receipt in review",
-      "record": "Record receipt",
-      "recordFor": "Record receipt for {{title}}",
       "formLabel": "Receipt for {{title}}",
       "wallet": "Which account was it paid into?",
-      "walletDefault": "Default account",
       "file": "Receipt file",
       "hint": "A photo or PDF of the receipt, up to {{size}}",
       "choose": "Choose file",
@@ -1149,7 +1146,53 @@
       "makeFor": "Make the link of {{title}}",
       "copyFor": "Copy the link of {{title}}",
       "sentDone": "Instalment link sent by SMS.",
-      "madeDone": "The instalment link is ready: copy and send it."
+      "madeDone": "The instalment link is ready: copy and send it.",
+      "pay": "Pay",
+      "payFor": "Pay {{title}}",
+      "close": "Close",
+      "closeFor": "Close paying {{title}}",
+      "declaredChip": "Customer says paid in cash",
+      "declared": "The customer declared in their panel that they handed you {{amount}} in cash on {{date}}; it stays cash and only the customer can take it back. Pick the cash box it goes to.",
+      "methodFor": "How {{title}} is paid",
+      "method": {
+        "online": "Online",
+        "transfer": "Card transfer",
+        "cash": "Cash"
+      },
+      "notDue": "This instalment isn't due yet and has no invoice.",
+      "walletHint": "{{bank}} · card {{tail}}",
+      "shortcut": {
+        "badge": "Matched automatically",
+        "about": "An exact amount is made for this transfer. When the customer transfers exactly that, the bank's SMS pays the instalment by itself.",
+        "ended": "The last amount is no longer watched; make a new one or record the receipt.",
+        "make": "Make the exact amount",
+        "made": "The exact amount is ready; send it to the customer.",
+        "receipt": "Record a receipt instead",
+        "title": "Exact amount to transfer",
+        "copy": "Copy the amount",
+        "tail": "{{tail}} toman was added to the end so the transfer is recognised; the customer must transfer exactly this amount.",
+        "watching": "The bank's SMS are checked until {{date}}."
+      },
+      "cash": {
+        "loading": "Loading cash boxes…",
+        "none": "There is no cash box to hand this instalment to.",
+        "box": "Which cash box does it go to?",
+        "mine": "Your own box",
+        "holder": "Holder: {{holder}}",
+        "mineNote": "It's your own box; it's recorded now and the instalment is paid.",
+        "holderNote": "{{holder}} gets a new task and must confirm the cash; then the instalment is paid.",
+        "submit": "Hand to the box",
+        "submitFor": "Hand {{title}}'s cash to the box",
+        "paid": "The cash is in your box and the instalment is paid.",
+        "review": "The cash went to the box and waits for {{holder}} to confirm it.",
+        "conflict": {
+          "paid": "This instalment is already paid.",
+          "in_review": "A receipt of this instalment is waiting for review.",
+          "box": "This cash box is no longer available.",
+          "currency": "This box's currency doesn't match the instalment.",
+          "no_wallet": "There is no default account in this instalment's currency."
+        }
+      }
     },
     "invoice": {
       "caption": "Invoice {{id}}, {{what}}",
@@ -4018,6 +4061,90 @@
         "title": "No contracts were won in {{range}}",
         "text": "When a contract is won, its source shows here. No percentages are shown."
       }
+    }
+  },
+  "journey": {
+    "badge": {
+      "agree": "Agreeing",
+      "manager": "With the sales manager",
+      "returned": "Sent back",
+      "sign": "Waiting for signature",
+      "pay": "Waiting for prepayment",
+      "active": "Active",
+      "supervisor": "Active"
+    },
+    "headline": {
+      "agree": "The parties are agreeing on the contract",
+      "manager": "The contract waits for the sales manager",
+      "returned": "The sales manager sent the contract back",
+      "sign": "Approved, waiting for the customer's signature",
+      "pay": "Signed, waiting for the prepayment",
+      "active": "The contract is active",
+      "supervisor": "Active, waiting for a supervisor"
+    },
+    "text": {
+      "agree": "The customer and the consultant read the latest version; once everyone agrees it goes to the sales manager.",
+      "manager": "Once the sales manager approves it, you pick how the customer signs.",
+      "returned": "Read the manager's note on the contract card, fix it and send it again.",
+      "sign": "Pick how the customer signs: a texted code, at the office or by post. The contract turns active once it is signed and the prepayment is paid.",
+      "pay": "Once the prepayment is paid and confirmed, the contract turns active by itself.",
+      "active": "Signed and prepaid; the customer's case has started.",
+      "supervisor": "Signed and prepaid; a manager hands the case to a supervisor."
+    },
+    "activates": "What makes the contract active",
+    "steps": "Contract path",
+    "step": {
+      "agree": "Agreement",
+      "manager": "Manager approval",
+      "sign": "Signature",
+      "pay": "Prepayment",
+      "active": "Active"
+    },
+    "check": {
+      "signed": "Signed",
+      "unsigned": "Not signed yet",
+      "prepayment": {
+        "unpaid": "Prepayment not paid",
+        "review": "Prepayment waiting for confirmation",
+        "paid": "Prepayment paid"
+      }
+    },
+    "method": {
+      "otp": "Sign with a texted code",
+      "office": "Sign at the office",
+      "post": "Sign by post"
+    },
+    "sign": {
+      "title": "Signing the contract",
+      "subtitle": "Pick how the customer signs; they see it in their panel and may change it.",
+      "online": "This kind of contract is signed by the customer agreeing in their panel.",
+      "legend": "How the customer signs",
+      "hint": {
+        "otp": "A code goes to {{phone}} and signs the contract.",
+        "office": "The customer signs at the office and you upload the signed scan here.",
+        "post": "The contract is posted to the customer and the signed copy comes back."
+      },
+      "address": "Customer's postal address",
+      "addressNeeded": "Write the address to post the contract to.",
+      "save": "Save the signing method",
+      "saved": "Signing method saved.",
+      "closed": "This contract is already signed, or is signed by agreeing in the panel.",
+      "otpHere": "With the customer beside you, send the signing code to {{phone}} and type in the code they read out. They can also sign from their own panel.",
+      "otpPanel": "The customer gets the signing code in their panel and types it in; it is texted to {{phone}}. Once signed, it shows here.",
+      "start": "Sign with the code, together",
+      "dialogTitle": "Sign with a texted code",
+      "dialogHint": "The code goes to the customer's phone; ask them to read it out.",
+      "postScan": "When the signed copy comes back, upload its scan here.",
+      "tooSoon": "Wait a little and ask for a code again.",
+      "codeIncomplete": "Enter the whole 6-digit code.",
+      "signed": "The contract is signed.",
+      "askAgain": "This code no longer works; ask for a new one.",
+      "send": "Send the code to {{phone}}",
+      "code": "The code sent to {{phone}}",
+      "testCode": "Test code: {{code}}",
+      "submit": "Sign the contract",
+      "resendIn": "New code in {{n}} seconds",
+      "resend": "Send the code again"
     }
   }
 }

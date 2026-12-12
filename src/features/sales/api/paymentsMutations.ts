@@ -3,7 +3,7 @@ import { api } from '@/lib/api/client';
 import { SALES_API, SALES_KEY } from '@/lib/sales/api';
 import { customerKey } from './customer';
 import { uploadFile, type UploadMessages } from '@/lib/upload';
-import { METHOD_CODE, staffPayment, type PaymentAction } from './payments';
+import { METHOD_CODE, staffPayment, type InstalmentTransfer, type PaymentAction } from './payments';
 
 /**
  * The mutations of `./payments`, apart from its queries: the routes' page data imports those, so
@@ -90,5 +90,39 @@ export function useInstalmentInvoice(customer: number) {
       ),
     // Not awaited: the action is done when Django answers. Only this customer's pages change.
     onSuccess: () => void client.invalidateQueries({ queryKey: customerKey(customer) }),
+  });
+}
+
+/**
+ * The seller hands an instalment's cash to a cash box (lang `instalments/<id>/cash/`): its holder gets
+ * a task and confirms it (`review`); a box the seller holds is confirmed at once (`paid`). 409
+ * `paid`, `in_review`, `box`, `currency`, `no_wallet`.
+ */
+export function useInstalmentCash() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ instalment, box }: { instalment: number; box: number }) =>
+      api<{ status: 'paid' | 'review'; payment: number }>(
+        `${SALES_API}/instalments/${String(instalment)}/cash/`,
+        { method: 'POST', body: { box } },
+      ),
+    onSuccess: () => void client.invalidateQueries({ queryKey: SALES_KEY }),
+  });
+}
+
+/**
+ * An exact amount for one card transfer to `wallet` (`instalments/<id>/transfer/`, behind
+ * `ON_SERVER.instalmentShortcut`): the customer transfers exactly that, and the bank's SMS of it
+ * pays the instalment while it is watched (two days).
+ */
+export function useInstalmentShortcut() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ instalment, wallet }: { instalment: number; wallet: number }) =>
+      api<InstalmentTransfer>(`${SALES_API}/instalments/${String(instalment)}/transfer/`, {
+        method: 'POST',
+        body: { wallet },
+      }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: SALES_KEY }),
   });
 }

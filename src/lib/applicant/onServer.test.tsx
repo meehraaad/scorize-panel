@@ -23,6 +23,9 @@ describe('features by what Django serves', () => {
       ['applicantPhoneStatus', false],
       // The Turkey page: lang has no Turkey applicant endpoints yet.
       ['turkey', false],
+      // The seller's own code entry and exact card transfers for instalments (CI1, CI2).
+      ['salesSignCode', false],
+      ['instalmentShortcut', false],
     ]);
   });
 

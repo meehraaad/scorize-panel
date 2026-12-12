@@ -60,7 +60,9 @@ export type ServerFeature =
   | 'siteHealth'
   | 'acquisition'
   | 'salesReport'
-  | 'customerBilling';
+  | 'customerBilling'
+  | 'salesSignCode'
+  | 'instalmentShortcut';
 
 const DEFAULTS: Record<ServerFeature, boolean> = {
   /** Voice messages in tickets: Django checks audio attachments (shamrad/lang `common/uploads.py`). */
@@ -313,6 +315,18 @@ const DEFAULTS: Record<ServerFeature, boolean> = {
    * (`MessageTemplate.owner`, needs `makemigrations user_profile` + `migrate`). Off: no settings card.
    */
   sellerReadyMessages: true,
+  /**
+   * `sales/v1/customers/<id>/agreement/sign/code/` and `…/sign/` (docs/backend-changes.md, contract
+   * and instalments CI1): the seller texts the customer the signing code and types it in while they
+   * sit together. Off: a seller who picks the code waits for the customer to sign in their panel.
+   */
+  salesSignCode: false,
+  /**
+   * `sales/v1/instalments/<id>/transfer/` and `wallets[].shortcut` (CI2): a card transfer of an
+   * exact amount, matched from the bank's SMS for two days. Off: a card transfer is recorded with
+   * the customer's receipt.
+   */
+  instalmentShortcut: false,
 };
 
 /**
