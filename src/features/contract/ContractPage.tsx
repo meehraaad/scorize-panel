@@ -72,7 +72,6 @@ export default function ContractPage() {
     // The desk is the whole screen: no title on show (the page keeps its heading for screen readers).
     return ON_SERVER.offerAgreement ? (
       <OfferDesk
-        pinned
         fallback={guest}
         header={
           <div className="sr-only">
@@ -88,11 +87,13 @@ export default function ContractPage() {
   return (
     <PageStack spacing="wide">
       {/* With the offer on the table its desk leads the page; the title stays for screen readers. */}
-      <div className="group-has-[[data-offer-desk]]/panel:sr-only">
+      <div className="group-has-[[data-offer-desk]]/panel:sr-only max-lg:group-has-[[data-contract-focus]]/panel:sr-only">
         <PageHeader title={t('title')} subtitle={t('subtitle')} />
       </div>
       {/* Approved and not started: the version the sales manager approved, to read and agree to. */}
-      {lock === 'pending' && ON_SERVER.offerAgreement && <OfferDesk />}
+      {lock === 'pending' && ON_SERVER.offerAgreement && (
+        <OfferDesk prepayment={prepayment ?? null} contractSigned={!!data?.steps?.signed} />
+      )}
       {starting ? (
         <>
           <StartHero prepayment={prepayment} contract={data} />

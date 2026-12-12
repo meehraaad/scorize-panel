@@ -407,7 +407,12 @@ export const agreementHandlers = [
   http.patch(`${APPLICANT}/offer/details/`, async ({ request }) => {
     const desk = storage.get() === MARYAM ? all().get(MARYAM_DESK) : undefined;
     if (!desk?.details) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
-    if (latest(desk).agreed.customer) return HttpResponse.json({ code: 'agreed' }, { status: 409 });
+    // Open until the contract is signed (Django's `OfferDetailsView`): by its signing, or, for kinds
+    // signed online, by agreeing.
+    const signed = desk.signing?.options.length
+      ? Boolean(desk.signing.signed_at)
+      : Boolean(latest(desk).agreed.customer);
+    if (signed) return HttpResponse.json({ code: 'signed' }, { status: 409 });
     const body = (await request.json()) as Partial<Record<OfferDetailField, string>>;
     const code = toLatinDigits(body.national_id ?? '').replace(/\D/g, '');
     if (body.national_id && code.length !== 10)

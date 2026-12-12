@@ -446,7 +446,7 @@
     "hint": {
       "agree": "On this page, above",
       "sign": "In person, on paper",
-      "pay": "Online or with a receipt",
+      "pay": "Choose how on the payment page",
       "supervisor": "After the payment is confirmed",
       "open": "Your supervisor calls and the panel opens"
     },
@@ -476,10 +476,10 @@
       "declined": "Receipt declined",
       "paid": "Paid"
     },
-    "pay": "Pay online",
-    "again": "Pay or send again",
-    "receipt": "Card transfer and upload receipt",
-    "open": "View receipt"
+    "pay": "Pay the first instalment",
+    "again": "Pay again",
+    "open": "View receipt",
+    "payNote": "You choose how to pay (online or card transfer) on the next step."
   },
   "waiting": {
     "title": "Waiting for you",
@@ -690,7 +690,22 @@
     "answer": "Answer",
     "waiting": "Waiting for an answer",
     "cancel": "Cancel",
-    "ask": "Question or change request",
+    "ask": {
+      "button": "Ask a question or request a change",
+      "title": "Ask your question",
+      "text": "Your sales advisor answers and changes the contract text if needed. The answer shows here, under “Your questions”.",
+      "close": "Close",
+      "about": "About",
+      "whole": "The whole contract",
+      "label": "Your question or request",
+      "empty": "Write your question.",
+      "holds": "Agreeing to the contract waits until this question is answered.",
+      "send": "Send question",
+      "sending": "Sending…",
+      "sent": "Your question was sent. The answer will show here.",
+      "orCall": "Or call the office:",
+      "extension": "ext. {{n}}"
+    },
     "titleDone": "All {{n}} parties agree",
     "mineTitle": "Your agreement is saved",
     "live": "{{done}} of {{total}} signed",
@@ -759,7 +774,12 @@
       "scoreExample": "e.g. IELTS 6.5",
       "requiredLabel": "{{name}} *",
       "saving": "Saving…",
-      "autoSaved": "Saved"
+      "autoSaved": "Saved",
+      "account": {
+        "email": "Email",
+        "phone": "Mobile number",
+        "locked": "Your email and mobile number are your account’s and can’t be changed here."
+      }
     },
     "plan": {
       "title": "Instalments",
@@ -819,15 +839,18 @@
     "pdfHint": "In the print window, choose «Save as PDF».",
     "close": "Close and go home",
     "home": "Panel home",
-    "contact": {
-      "title": "Have a question? Call us",
-      "text": "Your sales advisor answers questions and changes the text if needed.",
-      "seller": "Sales advisor",
-      "phone": "Office phone",
-      "extension": "Extension",
-      "call": "Call the office",
-      "close": "Close"
+    "submitDetails": "Submit my details",
+    "next": {
+      "details": "Complete my details",
+      "review": "Waiting for an answer to your question",
+      "sign": "Sign the contract",
+      "pay": "Pay the first instalment",
+      "payAgain": "Pay the first instalment again",
+      "paying": "See the payment under review",
+      "wait": "Nothing needed from you",
+      "signTitle": "One step left: sign the contract",
+      "payTitle": "Last step: pay the first instalment"
     },
-    "submitDetails": "Submit my details"
+    "pdfShort": "PDF"
   }
 }

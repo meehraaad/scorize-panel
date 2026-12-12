@@ -37,7 +37,9 @@ export default function CaseLayout() {
       {/* Above a page's backdrop. On the guest contract: round pills, light on its gradient on
           phones, a plum active pill on laptops (mockup «صفحهٔ قرارداد برای کاربر سرد»). */}
       {/* Hidden while an offer's desk fills the screen (state 2). */}
-      <div className={`relative z-1 ${GUEST_HERO_TABS} group-has-[[data-offer-desk]]/panel:hidden`}>
+      <div
+        className={`relative z-1 ${GUEST_HERO_TABS} group-has-[[data-offer-desk]]/panel:hidden max-lg:group-has-[[data-contract-focus]]/panel:hidden`}
+      >
         <SectionNav
           label={t('panels.applicant.nav.caseSections')}
           look={phone ? 'track' : 'segmented'}

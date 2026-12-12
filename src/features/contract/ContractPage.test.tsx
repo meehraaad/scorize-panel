@@ -145,13 +145,13 @@ describe('contract page', () => {
       .getAllByRole('listitem')
       .find((step) => step.getAttribute('aria-current') === 'step');
     expect(current).toHaveTextContent('پیش‌پرداخت');
-    expect(within(start).getByRole('link', { name: 'پرداخت آنلاین' })).toHaveAttribute(
-      'href',
-      '/payments/502',
-    );
-    expect(within(start).getByRole('link', { name: 'کارت‌به‌کارت و آپلود رسید' })).toHaveAttribute(
-      'href',
-      '/payments/502?method=receipt',
+    // One way on: how to pay is chosen on the payment page.
+    const pay = within(start).getAllByRole('link', { name: 'پرداخت قسط اول' });
+    expect(pay.length).toBeGreaterThan(0);
+    for (const link of pay) expect(link).toHaveAttribute('href', '/payments/502');
+    expect(within(start).queryByRole('link', { name: /رسید/ })).toBeNull();
+    expect(start).toHaveTextContent(
+      'روش پرداخت (آنلاین یا کارت‌به‌کارت) را در قدم بعد انتخاب می‌کنید.',
     );
     // The real instalments and details under it, not a locked preview.
     expect(installments().closest('[inert]')).toBeNull();
@@ -208,7 +208,7 @@ describe('contract page', () => {
     expect(within(start).queryByText('تومان')).toBeNull();
   });
 
-  it('an offer on the table: fills her details in place, calls with a question, then agrees (state 2, S62)', async () => {
+  it('an offer on the table: fills her details in place, agrees, then asks a question (state 2, S62)', async () => {
     loginAs(MARYAM);
     const user = userEvent.setup();
     renderApp('/contract');
@@ -232,7 +232,7 @@ describe('contract page', () => {
     const details = screen.getByRole('region', { name: 'اطلاعات شما' });
     expect(within(details).getByLabelText('نام *')).toHaveValue('مریم');
     // While details are missing the main button submits them: it shows what is missing.
-    const [submit] = screen.getAllByRole('button', { name: 'ثبت اطلاعات' });
+    const [submit] = screen.getAllByRole('button', { name: 'تکمیل اطلاعات' });
     if (!submit) throw new Error('No submit button');
     await user.click(submit);
     const father = within(details).getByLabelText('نام پدر *');
@@ -245,15 +245,17 @@ describe('contract page', () => {
     // It saves itself; then the button agrees.
     expect(await within(details).findByText('ذخیره شد')).toBeInTheDocument();
 
-    // A question: whom to call.
+    // Her email and mobile are her account's: shown, not editable.
+    expect(within(details).getByText('ایمیل')).toBeInTheDocument();
+    expect(within(details).queryByLabelText(/ایمیل/)).toBeNull();
+
+    // The question form keeps the office's phone as a way out.
     const [ask] = screen.getAllByRole('button', { name: 'سؤال یا درخواست تغییر' });
     if (!ask) throw new Error('No ask button');
     await user.click(ask);
-    const contact = await screen.findByRole('dialog', { name: 'سؤال دارید؟ تماس بگیرید' });
-    expect(within(contact).getByText('نیما رستمی')).toBeInTheDocument();
-    expect(within(contact).getByText('۰۲۱-۹۱۰۱۸۴۵۷')).toBeInTheDocument();
-    expect(within(contact).getByText('۲۱۴')).toBeInTheDocument();
-
+    const form = await screen.findByRole('dialog', { name: 'سؤالتان را بپرسید' });
+    expect(within(form).getByText('۰۲۱-۹۱۰۱۸۴۵۷')).toBeInTheDocument();
+    expect(within(form).getByText('داخلی ۲۱۴')).toBeInTheDocument();
     await user.keyboard('{Escape}');
     const [open] = await screen.findAllByRole('button', { name: 'موافقم' });
     if (!open) throw new Error('No agree button');
@@ -262,9 +264,26 @@ describe('contract page', () => {
     expect(
       await within(hero).findByRole('heading', { name: 'موافقت شما ثبت شد' }),
     ).toBeInTheDocument();
-    // Agreed: her details show as they are.
-    expect(await within(details).findByText('رضا')).toBeInTheDocument();
-    expect(within(details).queryByRole('textbox')).toBeNull();
+    // Agreed but not signed yet: her details stay open.
+    expect(within(details).getByLabelText('نام پدر *')).toHaveValue('رضا');
+
+    // A question after agreeing goes to her seller, and shows under her questions.
+    const [again] = screen.getAllByRole('button', { name: 'سؤال یا درخواست تغییر' });
+    if (!again) throw new Error('No ask button');
+    await user.click(again);
+    const question = await screen.findByRole('dialog', { name: 'سؤالتان را بپرسید' });
+    await user.click(within(question).getByRole('button', { name: 'ارسال سؤال' }));
+    expect(within(question).getByText('سؤالتان را بنویسید.')).toBeInTheDocument();
+    await user.type(
+      within(question).getByLabelText('سؤال یا درخواست شما'),
+      'قسط دوم را می‌شود یک ماه عقب انداخت؟',
+    );
+    await user.click(within(question).getByRole('button', { name: 'ارسال سؤال' }));
+    expect(
+      await toasts().findByText('سؤالتان ارسال شد. جوابش همین‌جا می‌آید.'),
+    ).toBeInTheDocument();
+    const asked = await screen.findByRole('region', { name: 'سؤال‌های شما' });
+    expect(within(asked).getByText('قسط دوم را می‌شود یک ماه عقب انداخت؟')).toBeInTheDocument();
   });
 
   it('an offer on the table: lists the instalments and signs with a texted code', async () => {

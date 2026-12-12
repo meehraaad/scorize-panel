@@ -83,3 +83,62 @@ export function articlesOf(clauses: Clause[]): ArticleGroup[] {
   });
   return groups;
 }
+
+/** The prepayment of a contract waiting to start (`access.prepayment`), as far as the next step needs it. */
+export interface PrepaymentState {
+  payment_id: number;
+  status: 'unpaid' | 'review' | 'declined' | 'paid';
+}
+
+/**
+ * The customer's one next step before the case starts, in the order the contract asks for them:
+ * fill the details it needs, wait for the answer to their question, agree, sign (choose how, or
+ * sign with the texted code once it may be asked for), then pay the first instalment. Agreeing,
+ * signing on paper and paying don't wait for each other, so a paper signature still to come at
+ * the office (or by post) doesn't hold the payment back. `wait`: nothing is theirs to do now.
+ */
+export type NextStep =
+  | { kind: 'details' }
+  | { kind: 'review' }
+  | { kind: 'agree' }
+  | { kind: 'sign' }
+  | { kind: 'pay'; payment: number; again: boolean }
+  | { kind: 'paying'; payment: number }
+  | { kind: 'wait' };
+
+export function nextStep(
+  agreement: Agreement | null,
+  prepayment: PrepaymentState | null,
+): NextStep {
+  if (agreement) {
+    const stage = deskStage(agreement);
+    if (stage === 'details') return { kind: 'details' };
+    if (stage === 'review') return { kind: 'review' };
+    if (stage === 'turn') return { kind: 'agree' };
+    const signing = agreement.signing;
+    if (signing?.options.length && !signing.signed_at) {
+      // Not chosen yet, or the code may be asked for now: the signing section is the step.
+      if (signing.method === null || (signing.method === 'otp' && signing.can_sign))
+        return { kind: 'sign' };
+    }
+  }
+  if (prepayment?.status === 'unpaid' || prepayment?.status === 'declined')
+    return {
+      kind: 'pay',
+      payment: prepayment.payment_id,
+      again: prepayment.status === 'declined',
+    };
+  if (prepayment?.status === 'review') return { kind: 'paying', payment: prepayment.payment_id };
+  return { kind: 'wait' };
+}
+
+/**
+ * The customer's details may change until the contract is signed: by the texted code, by the
+ * signed scan (`contractSigned`), or, for a kind signed online, by their «موافقم» itself (an
+ * older server without `signing` reads as signed online).
+ */
+export function detailsOpen(agreement: Agreement, contractSigned: boolean): boolean {
+  if (contractSigned || agreement.signing?.signed_at) return false;
+  const online = !agreement.signing?.options.length;
+  return !(online && agreedBy(agreement, 'customer'));
+}

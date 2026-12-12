@@ -177,6 +177,15 @@ export const useAgreeToOffer = () =>
     api(`${BASE}/offer/agree/`, { method: 'POST', body: { version } }),
   );
 
+/**
+ * A question about the contract, written to the seller (a clause by its key, or the whole contract);
+ * their answer shows under it on the desk. Asked before agreeing, it holds agreeing until answered.
+ */
+export const useAskAboutOffer = () =>
+  useOfferChange((body: { version: number; clause: string; text: string }) =>
+    api(`${BASE}/offer/remarks/`, { method: 'POST', body }),
+  );
+
 /** The customer's details on the offer: only the fields sent change. */
 export const useSaveOfferDetails = () =>
   useOfferChange((body: Partial<Record<OfferDetailField, string>>) =>

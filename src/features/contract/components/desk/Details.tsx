@@ -34,12 +34,16 @@ export function DetailsSection({
   details,
   number,
   editable,
+  account,
   handle,
 }: {
   details: OfferDetails;
   number: string;
+  /** Until the contract is signed (`detailsOpen`). */
   editable: boolean;
-  /** The desk's «ثبت اطلاعات» calls `submit`. */
+  /** Their account's email and (masked) mobile: shown, changed only through support. */
+  account?: { email: string; phone: string | null } | undefined;
+  /** The desk's «تکمیل اطلاعات» calls `submit`. */
   handle?: Ref<DetailsHandle>;
 }) {
   const { t } = useTranslation('contract');
@@ -53,7 +57,39 @@ export function DetailsSection({
       ) : (
         <DetailsList details={details} />
       )}
+      {account && <AccountRows account={account} />}
     </section>
+  );
+}
+
+/** The account's email and mobile under the details: locked, with the reason in one line. */
+function AccountRows({ account }: { account: { email: string; phone: string | null } }) {
+  const { t } = useTranslation('contract');
+  const f = useFormat();
+  const rows = [
+    { key: 'email', value: account.email },
+    { key: 'phone', value: account.phone ? f.digits(account.phone) : '' },
+  ] as const;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <dl className="m-0 grid sm:grid-cols-2 sm:gap-x-10">
+        {rows.map((row) => (
+          <div
+            key={row.key}
+            className="flex min-h-12 items-center justify-between gap-3 border-b border-hair py-2.5"
+          >
+            <dt className="text-label text-text-2">{t(`offer.details.account.${row.key}`)}</dt>
+            <dd className="m-0 flex min-w-0 items-center gap-2 text-small font-semibold">
+              <span dir="ltr" className="truncate">
+                {row.value || t('offer.details.empty')}
+              </span>
+              <Icon name="lock" size={14} className="flex-none text-text-3" />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="m-0 text-caption leading-6 text-text-2">{t('offer.details.account.locked')}</p>
+    </div>
   );
 }
 
@@ -73,7 +109,7 @@ function DetailsList({ details }: { details: OfferDetails }) {
     return details[row];
   };
   return (
-    <div className="rounded-[20px] bg-surface px-4 shadow-[0_0_0_0.8px_var(--academy-rim)] lg:rounded-[24px] lg:px-7">
+    <div>
       <dl className="m-0 grid lg:grid-cols-2 lg:gap-x-10">
         {ROWS.map((row) => {
           const value = valueOf(row);
@@ -212,14 +248,14 @@ function DetailsForm({
   return (
     <form
       ref={form}
-      className="flex flex-col rounded-[22px] bg-surface shadow-[0_0_0_0.8px_var(--academy-rim),0_18px_40px_-32px_rgb(70_30_50/0.4)] lg:rounded-[24px]"
+      className="flex flex-col"
       onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
         send(values);
       }}
       noValidate
     >
-      <div className="grid grid-cols-2 gap-x-3 gap-y-3.5 p-4 lg:gap-x-4 lg:p-5">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-3.5 lg:gap-x-4">
         <TextField
           size="sm"
           label={label('first_name')}
@@ -296,10 +332,7 @@ function DetailsForm({
           onChange={set('language_deadline')}
         />
       </div>
-      <p
-        role="status"
-        className="m-0 flex min-h-11 items-center gap-2 border-t border-hair px-4 text-caption text-text-2 lg:px-5"
-      >
+      <p role="status" className="m-0 flex min-h-11 items-center gap-2 text-caption text-text-2">
         {state === 'saved' && <Icon name="check" size={14} className="text-good" />}
         {state === 'saving'
           ? t('offer.details.saving')

@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { buttonClass } from '@/components/ui/buttonStyles';
+import { Icon } from '@/components/ui/Icon';
 import { StepBar } from '@/components/ui/Progress';
 import type { ApplicantAccess } from '@/lib/applicant/access';
 import { useFormat } from '@/lib/i18n/useFormat';
 import type { ContractData } from '../api';
+import { ContractGround, ContractTopBar, FOCUS_BAR } from './desk/OfferDesk';
 
 type Prepayment = NonNullable<ApplicantAccess['prepayment']>;
 
@@ -22,11 +24,12 @@ function currentStep(steps: ContractData['steps'], paid: boolean): number {
 }
 
 /**
- * An approved contract whose case hasn't started (S46), on the luxe card: what the contract is, and
- * the prepayment right on the card (amount, state, the way to pay), then the steps to the case.
- * The headline, the actions and the gold step follow the prepayment's state. The home only points
- * here. The steps: agree to the approved version online, sign it at the office, pay the prepayment,
- * then the supervisor and the case. Design: canvas "Scorize New User Dashboard v2", ContractStarting.
+ * An approved contract whose case hasn't started (S46): what the contract is and the prepayment
+ * (amount, state, the one way on: «پرداخت قسط اول»; how to pay is chosen on the payment page), then
+ * the steps to the case. Quiet and light on the page's ground, framed by fine lines, plum only on
+ * the state. Without the offer desk above it (which carries them), it brings the phone's contract
+ * screen with it: the fixed header, the page's ground and the sticky pay bar, and the panel's tabs
+ * step aside (`data-contract-focus`).
  */
 export function StartHero({
   prepayment,
@@ -50,74 +53,92 @@ export function StartHero({
     .filter(Boolean)
     .join(' · ');
 
+  const action = (className: string) =>
+    status === 'paid' ? null : status === 'review' ? (
+      <Link to={payment} className={buttonClass('outline', className, 'lg')}>
+        {t('start.open')}
+      </Link>
+    ) : (
+      <Link to={payment} className={buttonClass('ink', className, 'lg')}>
+        {t(status === 'declined' ? 'start.again' : 'start.pay')}
+        <Icon name="chevronEnd" size={18} />
+      </Link>
+    );
+  const bar = action('w-full');
+
   return (
     <section
       aria-label={t('start.title')}
-      className="flex flex-col gap-7 rounded-[24px] px-5 py-6 text-on-hero shadow-luxe bg-luxe lg:rounded-[36px] lg:p-9"
+      data-contract-focus
+      className="flex flex-col gap-8 border-y border-hair py-8 lg:gap-10 lg:py-12"
     >
-      <div className="grid gap-x-10 gap-y-7 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-3.5">
-          <span className="inline-flex h-7 items-center self-start rounded-full px-3.5 text-[13px] font-bold bg-luxe-gold">
+      {/* With the offer desk above, it carries the ground, the header and the bar. */}
+      <div className="contents group-has-[[data-offer-desk]]/panel:hidden">
+        <ContractGround />
+        <div className="lg:hidden">
+          <ContractTopBar />
+        </div>
+      </div>
+
+      <div className="grid gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <span className="flex items-center gap-3 text-caption font-semibold text-primary-text">
+            <span aria-hidden="true" className="w-7 border-t border-current opacity-50" />
             {t(`start.badge.${status}`)}
           </span>
-          <h2 className="m-0 font-display text-[26px] leading-snug font-bold lg:text-4xl">
+          <h2 className="m-0 font-display text-title leading-normal font-bold text-text">
             {t(`start.headline.${status}`)}
           </h2>
-          <p className="m-0 max-w-[620px] text-[15px] leading-7 text-on-luxe-2 lg:text-base">
+          <p className="m-0 max-w-[600px] text-body leading-8 text-text-2">
             {about && `${about}. `}
             {t(`start.text.${status}`)}
           </p>
         </div>
 
-        <div className="flex min-w-0 flex-col justify-end gap-3.5 lg:border-s lg:border-[var(--luxe-line)] lg:ps-10">
+        <div className="flex min-w-0 flex-col justify-end gap-4 lg:border-s lg:border-hair lg:ps-14">
           <span className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm text-on-luxe-2">{t('start.prepayment')}</span>
-            <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-luxe-gold-light">
-              <span aria-hidden="true" className="size-[7px] rounded-full bg-current" />
+            <span className="text-small text-text-2">{t('start.prepayment')}</span>
+            <span className="inline-flex items-center gap-2 rounded-full bg-tint px-3 py-1 text-caption font-semibold text-primary-text">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
               {t(`start.state.${status}`)}
             </span>
           </span>
           <span className="flex items-baseline gap-2.5">
-            <span className="font-display text-[40px] leading-tight font-bold tabular-nums lg:text-[44px]">
+            <span className="text-display font-extralight tracking-tight text-text tabular-nums">
               {amount.amount}
             </span>
-            <span className="text-base text-on-luxe-2">{amount.unit}</span>
+            <span className="text-small font-semibold text-text-2">{amount.unit}</span>
           </span>
           {status !== 'paid' && (
-            <div className="mt-1.5 flex flex-wrap gap-2.5">
-              {status === 'review' ? (
-                <Link to={payment} className={buttonClass('onLuxe', 'flex-auto', 'lg')}>
-                  {t('start.open')}
-                </Link>
-              ) : (
-                <>
-                  <Link to={payment} className={buttonClass('gold', 'flex-auto', 'lg')}>
-                    {t(status === 'declined' ? 'start.again' : 'start.pay')}
-                  </Link>
-                  <Link
-                    to={`${payment}?method=receipt`}
-                    className={buttonClass('onLuxe', 'flex-auto', 'lg')}
-                  >
-                    {t('start.receipt')}
-                  </Link>
-                </>
+            <div className="flex flex-col gap-2.5 pt-1 max-lg:hidden">
+              {bar}
+              {status !== 'review' && (
+                <span className="text-caption text-text-2">{t('start.payNote')}</span>
               )}
             </div>
+          )}
+          {status !== 'paid' && status !== 'review' && (
+            <span className="text-caption text-text-2 lg:hidden">{t('start.payNote')}</span>
           )}
         </div>
       </div>
 
       <StepBar
         label={t('start.steps')}
-        tone="luxe"
+        tone="plum"
         steps={STEPS.map((step) => ({
           key: step,
           label: t(`start.step.${step}`),
           hint: t(`start.hint.${step}`),
         }))}
         current={currentStep(contract.steps, status === 'paid')}
-        className="pt-5 shadow-[inset_0_1px_0_var(--luxe-line)]"
+        className="border-t border-hair pt-7"
       />
+
+      {/* Phones: the way on stays at the foot of the screen (the desk's own bar when it is there). */}
+      {bar && (
+        <div className={`${FOCUS_BAR} group-has-[[data-offer-desk]]/panel:hidden`}>{bar}</div>
+      )}
     </section>
   );
 }
