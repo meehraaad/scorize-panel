@@ -127,7 +127,11 @@ describe('locked sections', () => {
     const banner = screen.getByRole('region', { name: 'قرارداد در حال بررسی' });
     expect(banner).toHaveTextContent('قرارداد شما ثبت شده و در حال بررسی است');
     expect(within(banner).queryByRole('button')).toBeNull();
-    expect(within(banner).queryByRole('link')).toBeNull();
+    // Its only way on is the contract screen, where review, signing and payment are shown.
+    expect(within(banner).getByRole('link', { name: 'مشاهده وضعیت قرارداد' })).toHaveAttribute(
+      'href',
+      '/contract',
+    );
   });
 
   it('offers to add a service the contract lacks, and leaves the rest open', async () => {

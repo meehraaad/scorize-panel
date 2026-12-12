@@ -28,5 +28,7 @@ export function CampaignFormRedirect() {
 export function CaseRedirect() {
   const state = useQuery(accessQuery).data?.state;
   if (!state) return null;
-  return <Navigate to={state === 'guest' || state === 'pending' ? '/contract' : '/documents'} replace />;
+  return (
+    <Navigate to={state === 'guest' || state === 'pending' ? '/contract' : '/documents'} replace />
+  );
 }
