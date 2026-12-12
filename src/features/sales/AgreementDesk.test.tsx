@@ -101,6 +101,45 @@ describe('contract agreement desk (S62)', () => {
     ]);
   });
 
+  it('the seller picks how the customer signs, by post with an address', async () => {
+    const data: Agreement = {
+      ...desk(),
+      you: 'seller',
+      signing: {
+        options: ['office', 'post', 'otp'],
+        method: null,
+        address: '',
+        signed_at: null,
+        emailed_at: null,
+        phone: '0912•••4567',
+        email: 'e@example.com',
+        can_sign: false,
+      },
+    };
+    const posts: unknown[] = [];
+    server.use(
+      http.get('/api/sales/v1/customers/:id/agreement/', () =>
+        HttpResponse.json({ agreement: data }),
+      ),
+      http.post('/api/sales/v1/customers/:id/agreement/signing/', async ({ request }) => {
+        posts.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(MONEY);
+    const card = await screen.findByRole('region', { name: 'توافق قرارداد' });
+    await user.click(within(card).getByRole('radio', { name: /امضای کاغذی با پست/ }));
+    await user.click(within(card).getByRole('button', { name: 'ثبت نشانی' }));
+    expect(
+      await within(card).findByText('نشانی را بنویسید تا قرارداد به آن پست شود.'),
+    ).toBeInTheDocument();
+    await user.type(within(card).getByLabelText('نشانی پستی مشتری'), 'تهران، خیابان ولیعصر');
+    await user.click(within(card).getByRole('button', { name: 'ثبت نشانی' }));
+    expect(await toasts().findByText('راه امضای مشتری ثبت شد.')).toBeInTheDocument();
+    expect(posts).toEqual([{ method: 'post', address: 'تهران، خیابان ولیعصر' }]);
+  });
+
   it('the seller answers a question', async () => {
     const data: Agreement = {
       ...desk(),

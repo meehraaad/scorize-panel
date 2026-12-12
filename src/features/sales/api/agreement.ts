@@ -1,5 +1,5 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Agreement } from '@/lib/agreement/api';
+import type { Agreement, OfferSigningMethod } from '@/lib/agreement/api';
 import { api } from '@/lib/api/client';
 import { SALES_API } from '@/lib/sales/api';
 import { customerKey } from './customer';
@@ -38,4 +38,10 @@ export const useAddRemark = (id: number) =>
 export const useAnswerRemark = (id: number) =>
   useAgreementChange(id, ({ remark, text }: { remark: number; text: string }) =>
     api(`${base(id)}remarks/${String(remark)}/answer/`, { method: 'POST', body: { text } }),
+  );
+
+/** The seller picks how the customer signs for them (office, post to `address`, or a texted code). */
+export const useChooseSigning = (id: number) =>
+  useAgreementChange(id, (body: { method: OfferSigningMethod; address?: string }) =>
+    api(`${base(id)}signing/`, { method: 'POST', body }),
   );

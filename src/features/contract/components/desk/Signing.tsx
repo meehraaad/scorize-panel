@@ -1,11 +1,12 @@
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SigningChoice, type SigningChoiceText } from '@/components/agreement/SigningChoice';
 import { GuestHeading } from '@/components/applicant/guest/GuestHeading';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import { Icon, type IconName } from '@/components/ui/Icon';
+import { Icon } from '@/components/ui/Icon';
 import { OtpInput } from '@/components/ui/OtpInput';
-import { TextAreaField, TextField } from '@/components/ui/TextField';
+import { TextField } from '@/components/ui/TextField';
 import type { OfferSigning, OfferSigningMethod } from '@/lib/agreement/api';
 import { ApiError } from '@/lib/api/client';
 import { fieldErrors } from '@/lib/api/fieldErrors';
@@ -13,71 +14,6 @@ import { useFormat } from '@/lib/i18n/useFormat';
 import { toLatinDigits } from '@/lib/text';
 import { toast } from '@/lib/toast';
 import { useChooseSigning, useSendSignCode, useSignOffer } from '../../mutations';
-
-const METHOD_ICON: Record<OfferSigningMethod, IconName> = {
-  office: 'building',
-  post: 'mail',
-  otp: 'phone',
-};
-
-/**
- * One way to sign as a card: a real radio, drawn as an icon in a ring, its name and what it means;
- * the chosen card is outlined in the panel's colour with a check in its corner.
- */
-function MethodCard({
-  method,
-  checked,
-  disabled,
-  hint,
-  onPick,
-}: {
-  method: OfferSigningMethod;
-  checked: boolean;
-  disabled: boolean;
-  hint: string;
-  onPick: (method: OfferSigningMethod) => void;
-}) {
-  const { t } = useTranslation('contract');
-  return (
-    <label
-      className={`relative flex min-h-row cursor-pointer gap-3.5 rounded-[22px] bg-surface p-4 transition-shadow has-focus-visible:outline-2 has-focus-visible:outline-focus sm:flex-col sm:gap-3 sm:p-5 ${
-        checked
-          ? 'bg-tint shadow-[inset_0_0_0_2px_var(--primary)]'
-          : 'shadow-[inset_0_0_0_1px_var(--academy-rim)] hover:shadow-[inset_0_0_0_1px_var(--line-3)]'
-      }`}
-    >
-      <input
-        type="radio"
-        name="offer-signing"
-        value={method}
-        checked={checked}
-        disabled={disabled}
-        onChange={() => onPick(method)}
-        className="sr-only"
-      />
-      <span
-        aria-hidden="true"
-        className={`flex size-11 flex-none items-center justify-center rounded-full ${
-          checked ? 'bg-primary text-on-primary' : 'bg-canvas text-academy-bronze'
-        }`}
-      >
-        <Icon name={METHOD_ICON[method]} size={20} />
-      </span>
-      <span className="flex min-w-0 flex-col gap-1">
-        <span className="text-small font-bold">{t(`offer.sign.method.${method}`)}</span>
-        <span className="text-caption leading-6 text-text-2">{hint}</span>
-      </span>
-      {checked && (
-        <span
-          aria-hidden="true"
-          className="absolute end-3 top-3 flex size-6 items-center justify-center rounded-full bg-primary text-on-primary"
-        >
-          <Icon name="check" size={14} />
-        </span>
-      )}
-    </label>
-  );
-}
 
 /** Django's signing code (`common.functions.otp_code_generator`). */
 const CODE_LENGTH = 6;
@@ -101,41 +37,39 @@ export function SigningSection({
   const { t } = useTranslation('contract');
   const f = useFormat();
   const choose = useChooseSigning();
-  const [picked, setPicked] = useState<OfferSigningMethod | null>(signing.method);
-  const [mail, setMail] = useState(signing.address || address);
-  const [mailError, setMailError] = useState<string>();
   const [signingOpen, setSigningOpen] = useState(false);
   const signed = signing.signed_at !== null;
 
+  const text: SigningChoiceText = {
+    legend: t('offer.sign.title'),
+    address: t('offer.sign.address'),
+    addressNeeded: t('offer.sign.addressNeeded'),
+    saveAddress: t('offer.sign.saveAddress'),
+    method: {
+      office: t('offer.sign.method.office'),
+      post: t('offer.sign.method.post'),
+      otp: t('offer.sign.method.otp'),
+    },
+    hint: {
+      office: t('offer.sign.hint.office'),
+      post: t('offer.sign.hint.post'),
+      otp: t('offer.sign.hint.otp', { phone: signing.phone ?? '' }),
+    },
+  };
+
   const save = (method: OfferSigningMethod, to?: string) =>
-    choose.mutate(
-      { method, ...(to === undefined ? {} : { address: to }) },
-      {
-        onSuccess: () => toast.success(t(`offer.sign.saved.${method}`)),
-        onError: (error) => {
-          const found = fieldErrors(error);
-          if (found.address) setMailError(found.address);
-          else toast.error(t('offer.error'));
-          setPicked(signing.method);
-        },
-      },
-    );
-
-  const pick = (method: OfferSigningMethod) => {
-    setPicked(method);
-    setMailError(undefined);
-    // By post, the address is saved with it.
-    if (method !== 'post') save(method);
-  };
-
-  const sendTo = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!mail.trim()) {
-      setMailError(t('offer.sign.addressNeeded'));
-      return;
-    }
-    save('post', mail.trim());
-  };
+    choose
+      .mutateAsync({ method, ...(to === undefined ? {} : { address: to }) })
+      .then(() => {
+        toast.success(t(`offer.sign.saved.${method}`));
+        return undefined;
+      })
+      .catch((error: unknown) => {
+        const found = fieldErrors(error);
+        if (found.address) return found.address;
+        toast.error(t('offer.error'));
+        throw error;
+      });
 
   return (
     <section aria-labelledby="offer-signing" className="flex flex-col gap-3.5 px-1.5">
@@ -156,61 +90,38 @@ export function SigningSection({
       ) : (
         <>
           <p className="m-0 text-small leading-8 text-text-2">{t('offer.sign.text')}</p>
-          <fieldset className="m-0 grid gap-3 border-0 p-0 sm:grid-cols-3">
-            <legend className="sr-only">{t('offer.sign.title')}</legend>
-            {signing.options.map((method) => (
-              <MethodCard
-                key={method}
-                method={method}
-                checked={picked === method}
-                disabled={choose.isPending}
-                hint={
-                  method === 'otp'
-                    ? t('offer.sign.hint.otp', { phone: signing.phone ?? '' })
-                    : t(`offer.sign.hint.${method}`)
-                }
-                onPick={pick}
-              />
-            ))}
-          </fieldset>
-          {picked === 'post' && (
-            <form className="flex flex-col gap-3" onSubmit={sendTo} noValidate>
-              <TextAreaField
-                label={t('offer.sign.address')}
-                rows={2}
-                maxLength={1000}
-                value={mail}
-                error={mailError}
-                onChange={(event) => setMail(event.target.value)}
-              />
-              <Button
-                type="submit"
-                variant="outline"
-                className="self-start"
-                disabled={choose.isPending}
-              >
-                {t('offer.sign.saveAddress')}
-              </Button>
-            </form>
-          )}
-          {signing.method === 'otp' && picked === 'otp' && (
-            <div className="flex flex-col gap-2.5 rounded-[20px] bg-surface p-4 shadow-[0_0_0_0.8px_var(--academy-rim)]">
-              <p className="m-0 text-small leading-7 text-text-2">
-                {signing.can_sign ? t('offer.sign.ready') : t('offer.sign.later')}
-              </p>
-              {signing.can_sign && (
-                <Button className="self-start" onClick={() => setSigningOpen(true)}>
-                  <Icon name="pen" size={16} />
-                  {t('offer.sign.start')}
-                </Button>
-              )}
-            </div>
-          )}
-          {signing.method !== null && signing.method !== 'otp' && picked === signing.method && (
-            <p className="m-0 text-small leading-7 text-text-2">
-              {t(`offer.sign.chosen.${signing.method}`)}
-            </p>
-          )}
+          <SigningChoice
+            signing={signing}
+            address={address}
+            busy={choose.isPending}
+            text={text}
+            onSave={save}
+          >
+            {(picked) => (
+              <>
+                {signing.method === 'otp' && picked === 'otp' && (
+                  <div className="flex flex-col gap-2.5 rounded-[20px] bg-surface p-4 shadow-[0_0_0_0.8px_var(--academy-rim)]">
+                    <p className="m-0 text-small leading-7 text-text-2">
+                      {signing.can_sign ? t('offer.sign.ready') : t('offer.sign.later')}
+                    </p>
+                    {signing.can_sign && (
+                      <Button className="self-start" onClick={() => setSigningOpen(true)}>
+                        <Icon name="pen" size={16} />
+                        {t('offer.sign.start')}
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {signing.method !== null &&
+                  signing.method !== 'otp' &&
+                  picked === signing.method && (
+                    <p className="m-0 text-small leading-7 text-text-2">
+                      {t(`offer.sign.chosen.${signing.method}`)}
+                    </p>
+                  )}
+              </>
+            )}
+          </SigningChoice>
         </>
       )}
       <Dialog

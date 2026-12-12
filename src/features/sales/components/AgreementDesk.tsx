@@ -21,6 +21,7 @@ import { ApiError } from '@/lib/api/client';
 import { keyOf, useClauseNames } from '@/lib/contractText';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
+import { SellerSigning } from './SellerSigning';
 import { agreementQuery, useAddRemark, useAgree, useAnswerRemark } from '../api';
 import { approvalsPath, customerPath } from '../paths';
 
@@ -144,6 +145,10 @@ export function AgreementDesk({ customer }: { customer: number }) {
           ))}
         </ul>
       )}
+
+      {data.signing?.options.length && (data.you === 'seller' || data.you === 'manager') ? (
+        <SellerSigning signing={data.signing} customer={customer} />
+      ) : null}
 
       <Actions agreement={data} customer={customer} />
     </Card>

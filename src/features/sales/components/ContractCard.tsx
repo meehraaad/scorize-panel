@@ -14,6 +14,7 @@ import { handoffQuery, offerQuery, type HandoffContract, type OfferStatus } from
 import { agreementQuery } from '../api/agreement';
 import { useSalesFormat } from '../format';
 import { customerPath } from '../paths';
+import { SellerSigning } from './SellerSigning';
 
 /** `shared`: submitted to the manager and sent to the customer at once (`sent_at` set). */
 type CardState = OfferStatus['state'] | 'shared' | 'approved';
@@ -72,9 +73,19 @@ export function ContractCard({ customer }: { customer: number }) {
   const [expanded, setExpanded] = useState(false);
   const open = offer.status;
   const approved = !open && handoff.contract !== null && handoff.contract.state !== 'active';
-  // Only an approved contract asks the desk whether the customer agreed to it in their panel.
-  const { data: agreement } = useQuery({ ...agreementQuery(customer), enabled: approved });
+  // The desk says whether the customer agreed in their panel and how they sign; it exists once the
+  // offer was sent or submitted.
+  const out = open?.state === 'sent' || open?.state === 'submitted';
+  const { data: agreement } = useQuery({ ...agreementQuery(customer), enabled: approved || out });
   if (!open && !approved) return null;
+  // The seller (or the manager) picks the way the customer signs while the contract is out or approved.
+  const signing =
+    (approved || out) &&
+    agreement &&
+    (agreement.you === 'seller' || agreement.you === 'manager') &&
+    agreement.signing?.options.length
+      ? agreement.signing
+      : null;
   const left =
     approved && handoff.contract
       ? leftOf(
@@ -202,6 +213,7 @@ export function ContractCard({ customer }: { customer: number }) {
           )}
         </div>
       )}
+      {signing && <SellerSigning signing={signing} customer={customer} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           <Link to={main[1]} className={buttonClass('primary')}>

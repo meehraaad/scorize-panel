@@ -146,8 +146,7 @@ export const handoffHandlers = [
     if (failed(data)) return data;
     const item = all().get(Number(params.id));
     if (!item) return HttpResponse.json({ detail: 'No approved contract.' }, { status: 409 });
-    if (item.contract.state === 'active')
-      return HttpResponse.json({ detail: 'The case has already started.' }, { status: 409 });
+    // The seller may add the signed scan at any time, also once the case started.
     const file = (await request.formData()).get('file');
     if (!(file instanceof File)) return HttpResponse.json({ file: ['required'] }, { status: 400 });
     const id = item.contract.scans.length + 1;
@@ -156,7 +155,7 @@ export const handoffHandlers = [
       url: `/media/applicant-contracts/${file.name}`,
       uploaded_at: new Date().toISOString(),
     });
-    refresh(item);
+    if (item.contract.state !== 'active') refresh(item);
     return HttpResponse.json({ id }, { status: 201 });
   }),
 
