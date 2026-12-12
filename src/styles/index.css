@@ -35,6 +35,7 @@
 /* Expose tokens to Tailwind: bg-surface, text-text-2, shadow-panel, rounded-card, ... */
 @theme inline {
   --color-canvas: var(--canvas);
+  --color-auth-edge: var(--auth-edge);
   --color-surface: var(--surface);
   --color-board: var(--board);
   --color-board-lane: var(--board-lane);

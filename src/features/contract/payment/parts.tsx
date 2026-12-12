@@ -8,12 +8,16 @@ import { type PaymentData, type PaymentItem } from '../api';
 import { useRemoveItem } from '../mutations';
 import { agreedOf, itemPrice, useItemNote, useMoney } from './money';
 
-/** A card that opens to show more: a header row (title, line under it, amount) and its body. */
+/**
+ * A card that opens to show more: a header row (title, line under it, amount) and its body.
+ * `plain`: no card, only hairlines above and below, its rows flush with the page (the invoice).
+ */
 export function Collapsible({
   title,
   summary,
   amount,
   big = false,
+  plain = false,
   defaultOpen = false,
   children,
 }: {
@@ -21,20 +25,21 @@ export function Collapsible({
   summary?: ReactNode;
   amount: ReactNode;
   big?: boolean;
+  plain?: boolean;
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const bodyId = useId();
 
-  return (
-    <Card className="overflow-hidden">
+  const inner = (
+    <>
       <button
         type="button"
         aria-expanded={open}
         aria-controls={bodyId}
         onClick={() => setOpen(!open)}
-        className="flex min-h-14 w-full items-center gap-3 px-5 py-3.5 text-start lg:px-[26px]"
+        className={`flex min-h-14 w-full items-center gap-3 py-3.5 text-start ${plain ? '' : 'px-5 lg:px-[26px]'}`}
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="font-semibold">{title}</span>
@@ -50,15 +55,23 @@ export function Collapsible({
       <div id={bodyId} hidden={!open}>
         {children}
       </div>
-    </Card>
+    </>
+  );
+  return plain ? (
+    <div className="border-y border-hair [--row-x:0px]">{inner}</div>
+  ) : (
+    <Card className="overflow-hidden">{inner}</Card>
   );
 }
 
-/** A row of a card: a label and its value, with the card's hairline above. */
+/**
+ * A row of a card: a label and its value, with the card's hairline above. Inside a plain
+ * `Collapsible` (`--row-x: 0`) it sits flush with the page.
+ */
 export function Row({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`flex min-h-12 items-center justify-between gap-3 px-5 py-3 text-sm shadow-[inset_0_1px_0_var(--hair)] lg:px-[26px] ${className}`}
+      className={`flex min-h-12 items-center justify-between gap-3 px-[var(--row-x,1.25rem)] py-3 text-sm shadow-[inset_0_1px_0_var(--hair)] lg:px-[var(--row-x,26px)] ${className}`}
     >
       {children}
     </div>
@@ -148,7 +161,7 @@ function RemoveItem({
   );
 }
 
-/** A page's main state: an icon in a circle, its title and what it means. */
+/** A page's main state, straight on the page's ground: an icon in a circle, its title and what it means. */
 export function Hero({
   icon,
   tone,
@@ -167,16 +180,16 @@ export function Hero({
     info: 'bg-info-tint text-info',
   };
   return (
-    <Card className="flex flex-col items-center gap-3 p-5 text-center lg:p-[26px]">
+    <section className="flex flex-col items-center gap-3 py-4 text-center lg:py-6">
       <span
         aria-hidden="true"
-        className={`flex size-14 items-center justify-center rounded-full ${TONES[tone]}`}
+        className={`flex size-16 items-center justify-center rounded-full ${TONES[tone]}`}
       >
-        <Icon name={icon} size={26} />
+        <Icon name={icon} size={28} />
       </span>
-      <h1 className="m-0 text-xl font-bold">{title}</h1>
+      <h1 className="m-0 text-title font-semibold">{title}</h1>
       {children}
-    </Card>
+    </section>
   );
 }
 
@@ -194,10 +207,13 @@ export function Facts({ facts }: { facts: [string, ReactNode][] }) {
   );
 }
 
-/** The bottom action: pinned above the tabs on a phone, in the flow on a wide screen. */
+/**
+ * The bottom action: on a phone a frosted bar across the screen's foot, over the page's own
+ * ground (bg-auth's edge colour); in the flow on a wide screen.
+ */
 export function Dock({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky bottom-[calc(var(--panel-bottom,0px)+0.75rem)] z-20 flex flex-col gap-2 lg:static">
+    <div className="sticky bottom-0 z-20 -mx-4 flex w-[calc(100%+2rem)] flex-col items-stretch gap-1 bg-auth-edge/75 px-4 pt-3 pb-[calc(var(--panel-bottom,0px)+1rem)] backdrop-blur-[16px] lg:static lg:mx-0 lg:w-full lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
       {children}
     </div>
   );

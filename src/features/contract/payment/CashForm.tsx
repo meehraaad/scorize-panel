@@ -4,16 +4,16 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { ChoiceGroup } from '@/components/ui/Choices';
 import { Notice } from '@/components/ui/Notice';
-import { SectionCard } from '@/components/ui/SectionCard';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { type CashBox, type PaymentData } from '../api';
 import { usePayCash } from '../mutations';
+import { Dock } from './parts';
 
 /**
  * Cash for a contract instalment (lang docs/contract-activation.md, "Cash"), under the invoice
- * screen's method choice like the receipt form: the person picks whose
+ * screen's method choice like the receipt form, straight on the page's ground: the person picks whose
  * cash box they hand it to, sees what to hand over there (a foreign instalment in its own currency
  * or in tomans at today's rate), and the invoice waits for that holder to confirm it.
  */
@@ -51,12 +51,13 @@ export function CashForm({
   };
 
   return (
-    <SectionCard
-      variant="panel"
-      id="payment-cash-title"
-      title={t('payment.cash.title')}
-      subtitle={t('payment.cash.subtitle')}
-    >
+    <section aria-labelledby="payment-cash-title" className="flex flex-col gap-4">
+      <span className="flex flex-col gap-1">
+        <h2 id="payment-cash-title" className="m-0 text-lead font-semibold">
+          {t('payment.cash.title')}
+        </h2>
+        <p className="m-0 text-small leading-6 text-text-2">{t('payment.cash.subtitle')}</p>
+      </span>
       {boxes.isPending ? (
         <SkeletonRows rows={2} />
       ) : boxes.isError ? (
@@ -97,11 +98,13 @@ export function CashForm({
             </p>
           )}
           <p className="m-0 text-small leading-6 text-text-2">{t('payment.cash.note')}</p>
-          <Button size="lg" shape="rounded" disabled={!chosen || pay.isPending} onClick={send}>
-            {pay.isPending ? t('payment.cash.sending') : t('payment.cash.confirm')}
-          </Button>
+          <Dock>
+            <Button size="lg" shape="rounded" disabled={!chosen || pay.isPending} onClick={send}>
+              {pay.isPending ? t('payment.cash.sending') : t('payment.cash.confirm')}
+            </Button>
+          </Dock>
         </>
       )}
-    </SectionCard>
+    </section>
   );
 }

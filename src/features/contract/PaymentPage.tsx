@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { InstalmentList } from '@/components/invoice/InstalmentList';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { TOMAN, useFormat } from '@/lib/i18n/useFormat';
+import { useBrowserChrome } from '@/lib/theme/useBrowserChrome';
 import { paymentQuery, type InvoiceContract, type PaymentData } from './api';
 import { currentRow, useInstalmentViews } from './components/instalmentViews';
 import { Purchase, type PayMethod } from './payment/Purchase';
@@ -30,21 +31,34 @@ export default function PaymentPage() {
 
 function Payment({ id }: { id: number }) {
   const { data } = useSuspenseQuery(paymentQuery(id));
+  // The browser's bars take the ground's blush edge, like the login page.
+  useBrowserChrome('--auth-edge');
 
   if (!data) return <Missing />;
   // A seller checking their customer's invoice: the read-only preview the customer's link shows.
   if ('preview' in data) return <Navigate to={`/pay/${data.preview}`} replace />;
+  // Unpaid: the invoice and the way to pay side by side on a wide screen; a result stays narrow.
+  const wide = data.status === 'unpaid';
   return (
-    // No panel menus here (`data-workspace-fullscreen` hides the header, the bottom tabs and the
-    // tasks dock): paying is one task, closed by its ×. Phones: it rises like a sheet.
-    <div
-      data-workspace-fullscreen
-      className="mx-auto flex w-full max-w-[760px] flex-col gap-4 [--panel-bottom:env(safe-area-inset-bottom)] [--panel-top:4rem] max-lg:animate-sheet-up lg:gap-[18px]"
-    >
-      <CloseBar fallback={backOf(data)} />
-      <State payment={data} />
-      {data.contract && <ContractInstalments payment={data} contract={data.contract} />}
-    </div>
+    <>
+      {/* The login page's ground across the whole screen (bg-auth), light and dark alike. Outside
+          the sheet: its rise animation would hold a fixed layer to the sheet's own box. */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 bg-auth" />
+      {/* No panel menus here (`data-workspace-fullscreen` hides the header, the bottom tabs and
+          the tasks dock): paying is one task, closed by its ×. Phones: it rises like a sheet. */}
+      <div
+        data-workspace-fullscreen
+        className={`mx-auto flex w-full flex-col gap-4 [--panel-bottom:env(safe-area-inset-bottom)] [--panel-top:4rem] max-lg:animate-sheet-up lg:gap-[18px] ${wide ? 'max-w-[760px] lg:max-w-[1080px]' : 'max-w-[760px]'}`}
+      >
+        <CloseBar fallback={backOf(data)} />
+        <State payment={data} />
+        {data.contract && (
+          <div className={wide ? 'lg:me-[480px]' : ''}>
+            <ContractInstalments payment={data} contract={data.contract} />
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -56,7 +70,7 @@ function CloseBar({ fallback }: { fallback: string }) {
   // `default`: the panel opened on this page (a link from an SMS); there is nothing to go back to.
   const close = () => void (key === 'default' ? navigate(fallback) : navigate(-1));
   return (
-    <div className="sticky top-0 z-30 -mx-4 flex h-16 items-center justify-end bg-canvas/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-[10px] lg:mx-0 lg:px-0">
+    <div className="sticky top-0 z-30 -mx-4 flex h-16 items-center justify-end bg-auth-edge/80 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-[10px] lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
       <button
         type="button"
         onClick={close}
