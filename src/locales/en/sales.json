@@ -34,6 +34,7 @@
   "source": {
     "failed_purchase": "Failed purchase (live)",
     "call_request": "Call request from the panel",
+    "self_apply": "Question on the self-apply page",
     "chance_estimate": "Admission chance estimate",
     "document_upload": "Documents for a free review",
     "campaign": "Campaign and webinar",

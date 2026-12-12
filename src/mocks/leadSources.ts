@@ -23,6 +23,7 @@ const SALES_MANAGERS = new Set([4]);
 const SYSTEM_NAMES: Record<string, string> = {
   failed_purchase: 'خرید ناموفق',
   call_request: 'درخواست تماس',
+  self_apply: 'اپلای خودم',
   chance_estimate: 'تخمین شانس پذیرش',
   document_upload: 'مدرک برای ارزیابی',
   campaign: 'کمپین و فرم سایت',

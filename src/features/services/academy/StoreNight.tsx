@@ -9,6 +9,7 @@ import languageThumbnail from '@/assets/academy/stories/language-cutout.webp?no-
 import selfApplyThumbnail from '@/assets/academy/stories/self-apply-cutout.webp?no-inline';
 import writingThumbnail from '@/assets/academy/stories/writing-cutout.webp?no-inline';
 import { useFormat } from '@/lib/i18n/useFormat';
+import { selfApplyHref } from '@/lib/applicant/selfApplyLink';
 import { useBuy, useStore } from './useStore';
 
 interface Story {
@@ -58,7 +59,7 @@ export function StoreNight({ header, onLanguage }: { header: ReactNode; onLangua
       proof: t('store.self.proof'),
       price: null,
       cta: t('store.self.cta'),
-      to: '/contract',
+      to: selfApplyHref('/contract'),
     },
     {
       key: 'writing',

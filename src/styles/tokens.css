@@ -158,6 +158,10 @@
     radial-gradient(80% 50% at 85% 0%, var(--academy-glow-wine), transparent 70%),
     radial-gradient(60% 40% at 0% 60%, var(--academy-glow-gold), transparent 70%),
     linear-gradient(var(--academy-night), var(--academy-night));
+  /* The PhD mentorship landing (/services/self-apply): the ink its photos fade into under their
+     words, and the dark band under the mentor's room on phones. Same in both themes. */
+  --photo-shade: #0a060a;
+  --photo-room: #0e0c12;
   --academy-wine: #6e1050;
   --academy-bronze: #7a5a20;
   --academy-sand: #f3e6d0;
@@ -398,6 +402,10 @@
     radial-gradient(80% 50% at 85% 0%, var(--academy-glow-wine), transparent 70%),
     radial-gradient(60% 40% at 0% 60%, var(--academy-glow-gold), transparent 70%),
     linear-gradient(var(--academy-night), var(--academy-night));
+  /* The PhD mentorship landing (/services/self-apply): the ink its photos fade into under their
+     words, and the dark band under the mentor's room on phones. Same in both themes. */
+  --photo-shade: #0a060a;
+  --photo-room: #0e0c12;
   --academy-wine: #f0a8d4;
   --academy-bronze: #e2bd78;
   --academy-sand: #2e2416;

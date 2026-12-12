@@ -50,6 +50,8 @@
   --color-on-finder: var(--on-finder);
   --color-path-sand: var(--path-sand);
   --color-academy-night: var(--academy-night);
+  --color-photo-room: var(--photo-room);
+  --color-cta-gold-line: var(--cta-gold-bottom);
   --color-academy-plum: var(--academy-plum-top);
   --color-academy-wine: var(--academy-wine);
   --color-academy-bronze: var(--academy-bronze);
@@ -376,6 +378,48 @@ html:has([data-offer-desk]) {
     color-mix(in srgb, var(--academy-night) 88%, transparent) 72%,
     var(--academy-night) 100%
   );
+}
+/* The PhD mentorship landing's photos with words on them (/services/self-apply): ink at the start
+   side under the text, clear at the end. `-bottom`: phones, the words under the picture. `room-`:
+   the mentor's room, a cooler ink. */
+@utility bg-photo-start {
+  background: linear-gradient(
+    to left,
+    color-mix(in srgb, var(--photo-shade) 86%, transparent) 0%,
+    color-mix(in srgb, var(--photo-shade) 62%, transparent) 40%,
+    color-mix(in srgb, var(--photo-shade) 5%, transparent) 78%
+  );
+  &:where(:dir(ltr), [dir='ltr'] *) {
+    background: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--photo-shade) 86%, transparent) 0%,
+      color-mix(in srgb, var(--photo-shade) 62%, transparent) 40%,
+      color-mix(in srgb, var(--photo-shade) 5%, transparent) 78%
+    );
+  }
+}
+@utility bg-photo-bottom {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--photo-shade) 5%, transparent) 22%,
+    color-mix(in srgb, var(--photo-shade) 90%, transparent) 74%
+  );
+}
+@utility bg-room-start {
+  background: linear-gradient(
+    to left,
+    color-mix(in srgb, var(--photo-room) 92%, transparent) 0%,
+    color-mix(in srgb, var(--photo-room) 70%, transparent) 42%,
+    transparent 72%
+  );
+  &:where(:dir(ltr), [dir='ltr'] *) {
+    background: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--photo-room) 92%, transparent) 0%,
+      color-mix(in srgb, var(--photo-room) 70%, transparent) 42%,
+      transparent 72%
+    );
+  }
 }
 /* The login page's ground: soft rose light from the top corner, lilac at the side, apricot rising
    from the bottom (auth tokens). On wide screens the apricot sits under the form column. */

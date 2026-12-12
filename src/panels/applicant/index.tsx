@@ -404,6 +404,18 @@ export const applicantPanel: PanelDefinition = {
             skeleton: 'detail',
           }),
         },
+        // «اپلای و منتورشیپ دکترا»: the PhD mentorship landing the academy's self-apply opens
+        // (design: the PhD mentorship canvas, third version).
+        {
+          path: 'services/self-apply',
+          ...lazyPage(() => import('@/features/services/selfApply/SelfApplyPage'), ['services'], {
+            data: async () => {
+              const { selfApplyQuery } = await import('@/features/services/selfApply/api');
+              return [selfApplyQuery];
+            },
+            skeleton: 'detail',
+          }),
+        },
         // One product of the store (design: artifact "Scorize product detail").
         {
           path: 'services/products/:id',

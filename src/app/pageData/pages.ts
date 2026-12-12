@@ -55,6 +55,8 @@ export const PAGES: PageCase[] = [
     '/services?tab=mine',
     '/services/packages/1',
     '/services/products/3',
+    // The PhD mentorship landing (Sara: the buy refused, she has a contract).
+    '/services/self-apply',
     '/services/events/31',
     // A session's details over the home (old /consultations/41 links land here).
     '/?session=41',
@@ -74,6 +76,8 @@ export const PAGES: PageCase[] = [
   { path: '/contract/print', user: MARYAM },
   // No contract: the academy's writing shelf (Sara's contract has writing in it).
   { path: '/services?shelf=writing', user: MARYAM },
+  // No contract: the PhD mentorship landing she can buy.
+  { path: '/services/self-apply', user: MARYAM },
   // No contract: the money page lists purchases only.
   { path: '/billing', user: MARYAM },
   // No contract: the free Turkey application.
