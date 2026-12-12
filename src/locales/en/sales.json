@@ -1159,6 +1159,11 @@
         "transfer": "Card transfer",
         "cash": "Cash"
       },
+      "methodHint": {
+        "online": "A payment link by SMS",
+        "transfer": "Pick the account",
+        "cash": "Hand it to a cash box"
+      },
       "notDue": "This instalment isn't due yet and has no invoice.",
       "walletHint": "{{bank}} · card {{tail}}",
       "shortcut": {
@@ -1192,6 +1197,11 @@
           "currency": "This box's currency doesn't match the instalment.",
           "no_wallet": "There is no default account in this instalment's currency."
         }
+      },
+      "totals": {
+        "paid": "Paid",
+        "pending": "On its way",
+        "left": "Left"
       }
     },
     "invoice": {
@@ -4073,23 +4083,30 @@
       "active": "Active",
       "supervisor": "Active"
     },
+    "title": "Customer's contract",
+    "number": "Contract {{n}} · version {{v}}",
+    "numberOnly": "Contract {{n}}",
+    "version": "Version {{v}}",
+    "applies": "{{n}} applications",
+    "amount": "Contract amount",
+    "prepay": "Record the prepayment",
     "headline": {
-      "agree": "The parties are agreeing on the contract",
-      "manager": "The contract waits for the sales manager",
-      "returned": "The sales manager sent the contract back",
-      "sign": "Approved, waiting for the customer's signature",
-      "pay": "Signed, waiting for the prepayment",
+      "agree": "The parties are agreeing on the text",
+      "manager": "Waiting for the sales manager",
+      "returned": "The manager sent the contract back",
+      "sign": "The contract is ready to sign",
+      "pay": "The contract is signed",
       "active": "The contract is active",
-      "supervisor": "Active, waiting for a supervisor"
+      "supervisor": "The contract is active"
     },
     "text": {
-      "agree": "The customer and the consultant read the latest version; once everyone agrees it goes to the sales manager.",
-      "manager": "Once the sales manager approves it, you pick how the customer signs.",
-      "returned": "Read the manager's note on the contract card, fix it and send it again.",
-      "sign": "Pick how the customer signs: a texted code, at the office or by post. The contract turns active once it is signed and the prepayment is paid.",
-      "pay": "Once the prepayment is paid and confirmed, the contract turns active by itself.",
-      "active": "Signed and prepaid; the customer's case has started.",
-      "supervisor": "Signed and prepaid; a manager hands the case to a supervisor."
+      "agree": "The customer and the consultant read the last version; once everyone agrees, it goes to the sales manager.",
+      "manager": "Everyone agreed. Once the manager approves, the contract opens in the customer’s panel, ready to sign.",
+      "returned": "Read the manager’s note in the agreement card below, fix it and send it again.",
+      "sign": "The sales manager approved it. The customer can sign in their own panel, or here with you.",
+      "pay": "The contract becomes active once the prepayment is recorded too.",
+      "active": "The signature and the prepayment are both in, and the customer’s case has started.",
+      "supervisor": "The signature and the prepayment are both in. A manager hands the case to a supervisor."
     },
     "activates": "What makes the contract active",
     "steps": "Contract path",
@@ -4101,40 +4118,47 @@
       "active": "Active"
     },
     "check": {
-      "signed": "Signed",
-      "unsigned": "Not signed yet",
+      "signed": "Signature",
+      "prepaymentTitle": "Prepayment",
       "prepayment": {
-        "unpaid": "Prepayment not paid",
-        "review": "Prepayment waiting for confirmation",
-        "paid": "Prepayment paid"
+        "unpaid": "Not recorded yet",
+        "review": "Recorded · waiting for approval",
+        "paid": "Paid"
       }
+    },
+    "signedBy": {
+      "otp": "With the texted code · {{date}}",
+      "scan": "With the paper scan",
+      "any": "Signed"
     },
     "method": {
       "otp": "Sign with a texted code",
-      "office": "Sign at the office",
-      "post": "Sign by post"
+      "paper": "Print and sign on paper",
+      "office": "At the office",
+      "post": "By post"
     },
     "sign": {
-      "title": "Signing the contract",
-      "subtitle": "Pick how the customer signs; they see it in their panel and may change it.",
-      "online": "This kind of contract is signed by the customer agreeing in their panel.",
       "legend": "How the customer signs",
+      "suggested": "Suggested",
       "hint": {
-        "otp": "A code goes to {{phone}} and signs the contract.",
-        "office": "The customer signs at the office and you upload the signed scan here.",
-        "post": "The contract is posted to the customer and the signed copy comes back."
+        "otp": "A 6-digit code goes to the customer’s phone; the same signature as their panel. It takes seconds.",
+        "paper": "Print the contract, have the customer sign it and upload its scan here."
       },
+      "otpHere": "The signing code goes to {{phone}}. The customer reads it out to you, or types it in their panel; this page updates by itself.",
+      "otpPanel": "The signing code is texted to {{phone}} and the customer types it in their panel. Once signed, it shows here.",
+      "toPaper": "Sign on paper instead",
+      "toOtp": "Sign with a code instead",
+      "paperTitle": "Upload the signed contract’s scan",
+      "paperText": "Once the signed scan is uploaded, the contract counts as signed.",
+      "postScan": "The contract is posted to the customer; when the signed copy is back, upload its scan here.",
+      "place": "Where they sign",
+      "dropHint": "or drop the file here · a PDF or a photo of each page, up to {{size}}",
       "address": "Customer's postal address",
       "addressNeeded": "Write the address to post the contract to.",
       "save": "Save the signing method",
       "saved": "Signing method saved.",
       "closed": "This contract is already signed, or is signed by agreeing in the panel.",
-      "otpHere": "With the customer beside you, send the signing code to {{phone}} and type in the code they read out. They can also sign from their own panel.",
-      "otpPanel": "The customer gets the signing code in their panel and types it in; it is texted to {{phone}}. Once signed, it shows here.",
-      "start": "Sign with the code, together",
-      "dialogTitle": "Sign with a texted code",
-      "dialogHint": "The code goes to the customer's phone; ask them to read it out.",
-      "postScan": "When the signed copy comes back, upload its scan here.",
+      "online": "This kind of contract is signed by the customer agreeing in their panel.",
       "tooSoon": "Wait a little and ask for a code again.",
       "codeIncomplete": "Enter the whole 6-digit code.",
       "signed": "The contract is signed.",
