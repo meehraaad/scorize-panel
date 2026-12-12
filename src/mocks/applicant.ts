@@ -2945,7 +2945,7 @@ export const applicantHandlers = [
       return HttpResponse.json({ detail: payment.renew ?? 'not_renewable' }, { status: 409 });
     const id = Math.max(...state.payments.map((row) => row.id)) + 1;
     state.payments.push(invoice(id, { items: services(), ...ownPurchase() }));
-    return HttpResponse.json({ payment_id: id }, { status: 201 });
+    return HttpResponse.json({ payment_id: id, left_out: [] }, { status: 201 });
   }),
 
   // Django would answer the gateway's address; the fake pays at once and sends the browser back

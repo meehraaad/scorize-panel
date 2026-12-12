@@ -293,7 +293,9 @@
       "rebook": "Book again",
       "rebookText": "The earlier time or seat may be taken; choose again on its page.",
       "askSeller": "Ask {{name}} for a new invoice",
-      "sellerText": "The seller texts you a new invoice."
+      "sellerText": "The seller texts you a new invoice.",
+      "leftOut_one": "“{{items}}” no longer had a place, so it isn't on the new invoice. Book it again on its own page.",
+      "leftOut_other": "“{{items}}” no longer had places, so they aren't on the new invoice. Book them again on their own pages."
     },
     "failed": {
       "title": "Payment didn't go through",

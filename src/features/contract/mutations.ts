@@ -133,11 +133,12 @@ export function useApplyCode() {
 
 /**
  * A new invoice for an expired or failed one (PAY1, PAY2): its id, or null when the seller was
- * asked for one.
+ * asked for one. The items go back in the cart with their discount code; a session or a campaign
+ * whose time or seat is gone is `left_out` (its label), booked again on its own page.
  */
 export function useRenewPayment() {
   return useApplicantMutation((id: number) =>
-    api<{ payment_id: number | null }>(`${BASE}/payments/${String(id)}/renew/`, {
+    api<{ payment_id: number | null; left_out?: string[] }>(`${BASE}/payments/${String(id)}/renew/`, {
       method: 'POST',
     }),
   );
