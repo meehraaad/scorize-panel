@@ -12,7 +12,12 @@ import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api/client';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
-import { cashBoxesQuery, type DiscountResult, type InvoiceContract, type PaymentData } from '../api';
+import {
+  cashBoxesQuery,
+  type DiscountResult,
+  type InvoiceContract,
+  type PaymentData,
+} from '../api';
 import { useApplyCode, useCardTransfer, useStartOnlinePayment, useUseCredit } from '../mutations';
 import { currentRow } from '../components/instalmentViews';
 import { ReceiptForm } from '../components/ReceiptForm';
