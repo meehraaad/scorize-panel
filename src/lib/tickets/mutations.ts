@@ -6,12 +6,15 @@ import { type TicketsEndpoint, type TicketMessage, messagesQuery, type NewMessag
  * The mutations of `./api`, apart from its queries: the routes' page data imports those, so
  * this code stays out of the first load and comes with the pages that change something.
  */
-function useRefresh(endpoint: TicketsEndpoint) {
+function useRefresh(endpoint: TicketsEndpoint, skipHistory = false) {
   const client = useQueryClient();
   return () =>
     Promise.all(
       [endpoint.queryKey, ...(endpoint.invalidateKeys ?? [])].map((queryKey) =>
-        client.invalidateQueries({ queryKey }),
+        client.invalidateQueries({
+          queryKey,
+          predicate: (query) => !skipHistory || query.queryKey.at(-1) !== 'messages',
+        }),
       ),
     );
 }
@@ -54,7 +57,7 @@ export function useRateMessage(endpoint: TicketsEndpoint, thread: string) {
 
 /** The viewer opened the thread: the other side's messages count as seen. */
 export function useMarkSeen(endpoint: TicketsEndpoint, thread: string) {
-  const refresh = useRefresh(endpoint);
+  const refresh = useRefresh(endpoint, true);
   return useMutation({
     mutationFn: () => api(`${endpoint.api}/${thread}/seen/`, { method: 'POST' }),
     onSuccess: refresh,

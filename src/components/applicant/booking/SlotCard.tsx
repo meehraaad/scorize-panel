@@ -4,12 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
-import {
-  typeColor,
-  useBookSlot,
-  type BookableType,
-  type CalendarSlot,
-} from '@/lib/applicant/booking';
+import { typeColor, type BookableType, type CalendarSlot } from '@/lib/applicant/booking';
+import { useBookSlot } from '@/lib/applicant/useBookSlot';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { DESKTOP_QUERY, useMediaQuery } from '@/lib/useMediaQuery';
 

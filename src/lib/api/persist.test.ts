@@ -128,6 +128,39 @@ describe('query cache kept across a reload of the tab', () => {
     expect(second.queryClient.getQueryData(['applicant', 'overview'])).toBeUndefined();
   });
 
+  it('drops live data before changing the cache owner', async () => {
+    const tab = await reload();
+    tab.restoreCacheFor(7);
+    tab.queryClient.setQueryData(['account', 'details'], { name: 'previous owner' });
+    tab.restoreCacheFor(8);
+    tab.queryClient.setQueryData(['account', 'unread'], 3);
+    vi.advanceTimersByTime(1500);
+    expect(tab.queryClient.getQueryData(['account', 'details'])).toBeUndefined();
+    expect(sessionStorage.getItem('scorize.cache')).not.toContain('previous owner');
+  });
+
+  it('clears private reads and resets the UI on a background session switch', async () => {
+    vi.resetModules();
+    const cache = await import('./persist');
+    const { queryClient } = await import('./queryClient');
+    const reset = vi.fn();
+    cache.startCachePersistence(reset);
+    cache.restoreCacheFor(7);
+    const signal = vi.fn();
+    const read = queryClient
+      .query({
+        queryKey: ['account', 'details'],
+        queryFn: ({ signal: abort }) => new Promise(() => abort.addEventListener('abort', signal)),
+      })
+      .catch(() => undefined);
+    queryClient.setQueryData(['session'], { id: 8 });
+    await read;
+    expect(signal).toHaveBeenCalledOnce();
+    expect(reset).toHaveBeenCalledOnce();
+    expect(queryClient.getQueryData(['session'])).toEqual({ id: 8 });
+    expect(sessionStorage.getItem('scorize.cache')).toBeNull();
+  });
+
   it('logout wipes it', async () => {
     const first = await reload();
     first.restoreCacheFor(7);

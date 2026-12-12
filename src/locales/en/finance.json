@@ -1513,6 +1513,7 @@
     "split": "3. Profit split",
     "reserve": "Company reserve",
     "distributable": "To split",
+    "invalidReserve": "Enter 0 to 100 with up to two decimal places.",
     "reservePercent": "Reserve percent",
     "preference": "Prefers: {{list}}",
     "noShares": "No shares for this month; set them in Partners and shares.",

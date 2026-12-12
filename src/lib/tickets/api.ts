@@ -119,6 +119,8 @@ export interface Faq {
 }
 
 export interface TicketsOverview {
+  /** Staff overviews can include the requested conversation's newest page. */
+  messages?: (MessagePage & { thread: string }) | null;
   threads: TicketThread[];
   faqs: Faq[];
 }

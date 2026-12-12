@@ -2345,11 +2345,19 @@ export const supervisorHandlers = [
   }),
 
   // ── Tickets (one case's general thread and one per service, seen by staff) ──
-  http.get(`${API}/cases/:id/tickets/`, ({ params }) => {
+  http.get(`${API}/cases/:id/tickets/`, ({ params, request }) => {
     const item = caseOr404(params);
     if (item instanceof Response) return item;
     const team = item.data.supervisors.map((name) => ({ name, role: 'supervisor' as const }));
+    const wanted = new URL(request.url).searchParams.get('thread');
+    const service = item.services.find((row) => wanted === `service/${String(row.id)}`);
+    const thread = service ? wanted : 'supervisor';
+    const rows = service ? (serviceMessages.get(service.id) ?? []) : item.messages;
     return HttpResponse.json<TicketsOverview>({
+      messages:
+        wanted && thread
+          ? { thread, messages: rows.slice(-MESSAGES_PAGE), has_more: rows.length > MESSAGES_PAGE }
+          : null,
       threads: [
         { id: 'supervisor', department: 'supervisor', writing: null, unread: item.unread, team },
         // Django's `service_ref`: a service's thread is answered by its owner, else the supervisors.

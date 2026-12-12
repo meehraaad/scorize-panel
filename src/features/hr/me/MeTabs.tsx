@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useMatch } from 'react-router';
 import { SectionNav, type Section } from '@/components/ui/SectionNav';
@@ -23,7 +23,7 @@ export function MeTabs() {
   const f = useFormat();
   const onInfo = useMatch('/me/info') !== null;
   const phone = useMediaQuery(PHONE_QUERY);
-  const { data: unread = 0 } = useQuery(unreadQuery);
+  const { data: unread = 0 } = useInfiniteQuery(unreadQuery);
   const count = unread > 0 ? f.number(unread) : undefined;
   const extras: Section[] = [
     ...(getRoles(user).includes('sales')

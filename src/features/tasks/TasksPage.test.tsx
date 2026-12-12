@@ -133,6 +133,8 @@ describe('tasks page (sales panel)', () => {
     expect(
       await within(row).findByRole('button', { name: /^انجام شد: پذیرش Uppsala/ }),
     ).toBeInTheDocument();
+    // The row changes optimistically. Finish the write before the next test resets Django.
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
   });
 
   it('opens on the list the address asks for (the calendar links here)', async () => {

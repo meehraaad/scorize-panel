@@ -45,9 +45,31 @@ const storage = () => {
 
 let saved: Saved | null = null;
 let user: number | null = null;
+let channel: BroadcastChannel | undefined;
+
+function discardAccount() {
+  clearPersistedCache();
+  // Removing the queries also cancels old reads, including ones whose response is still in flight.
+  queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'session' });
+  queryClient.getMutationCache().clear();
+}
+
+/** Login and logout change the cookie in every tab. Other tabs must also drop mounted form state. */
+export function sessionChanged() {
+  clearPersistedCache();
+  channel?.postMessage('changed');
+}
 
 /** Read what this tab saved before the reload, and keep saving from now on. Call once at boot. */
-export function startCachePersistence() {
+export function startCachePersistence(reload = () => window.location.reload()) {
+  if (typeof window.BroadcastChannel === 'function') {
+    channel = new window.BroadcastChannel('scorize.session');
+    channel.onmessage = () => {
+      if (user === null) return;
+      discardAccount();
+      reload();
+    };
+  }
   try {
     const tab = storage();
     const raw = tab?.getItem(KEY);
@@ -75,6 +97,17 @@ export function startCachePersistence() {
     if (event.query.meta?.persist === false) return;
     if (event.type === 'updated' && event.action.type !== 'success') return;
     if (event.type !== 'updated' && event.type !== 'removed') return;
+    const key = event.query.queryKey as readonly unknown[];
+    if (key[0] === 'session') {
+      if (event.type !== 'updated') return;
+      const session = event.query.state.data as { id: number } | null;
+      // The session resolves before panel loaders resume. Do not let a late loader change owners.
+      if (user !== null && session?.id !== user) {
+        discardAccount();
+        if (session) reload();
+      } else if (session && user === null) restoreCacheFor(session.id);
+      return;
+    }
     clearTimeout(timer);
     timer = setTimeout(write, WRITE_MS);
   });
@@ -86,6 +119,7 @@ export function startCachePersistence() {
  * older than anything already fetched). Answers saved for anyone else are dropped.
  */
 export function restoreCacheFor(id: number) {
+  if (user !== null && user !== id) discardAccount();
   user = id;
   const restore = saved;
   saved = null;

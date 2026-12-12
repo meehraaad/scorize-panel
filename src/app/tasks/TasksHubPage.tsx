@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -83,7 +83,7 @@ function HubNav({
 }) {
   const { t } = useTranslation(['tasks', 'common']);
   const { count } = useOpenTasks(panel);
-  const { data: unread = 0 } = useQuery(unreadQuery);
+  const { data: unread = 0 } = useInfiniteQuery(unreadQuery);
   const counts: Record<InboxTab, number> = { tasks: count, notifications: unread };
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">

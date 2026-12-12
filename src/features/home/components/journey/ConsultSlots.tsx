@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { ChoiceGroup } from '@/components/ui/Choices';
-import { useBookSlot } from '@/lib/applicant/booking';
+import { useBookSlot } from '@/lib/applicant/useBookSlot';
 import type { StartOffers } from '@/lib/applicant/journey';
 import { useFormat } from '@/lib/i18n/useFormat';
 

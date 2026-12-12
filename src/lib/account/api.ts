@@ -60,13 +60,11 @@ export const notificationsQuery = infiniteQueryOptions({
   staleTime: 30_000,
 });
 
-/** Just the unread count, for the bell: the newest page answers it. */
-export const unreadQuery = queryOptions({
-  queryKey: [...ACCOUNT_KEY, 'unread'],
-  queryFn: ({ signal }) =>
-    api<NotificationPage>(`${BASE}/notifications/`, { signal }).then((page) => page.unread),
-  staleTime: 60_000,
-});
+/** The bell observes only the latest count from the list's shared first page. */
+export const unreadQuery = {
+  ...notificationsQuery,
+  select: ({ pages }: { pages: NotificationPage[] }) => pages[0]?.unread ?? 0,
+};
 
 export const accountQuery = queryOptions({
   queryKey: [...ACCOUNT_KEY, 'details'],

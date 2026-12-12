@@ -1,11 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { queryClient } from '@/lib/api/queryClient';
+import { closeQuery } from './nextApi';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
 import '@/test/server';
 import { toasts } from '@/test/toasts';
-import { splitProfit } from './closeSplit';
+import { parseReserve, splitProfit } from './closeSplit';
 
 const AMIR = 6; // every key, a superuser (src/mocks/handlers.ts)
 const FATEMEH = 8; // reads the reports only
@@ -31,6 +33,22 @@ describe('the finance redesign’s next phases', () => {
       partners: { 1: 400, 2: 400 },
     });
     expect(splitProfit(-5, 20, { 1: '100' }).partners).toEqual({});
+  });
+
+  it('uses exact hundredths for the reserve and partner percentages', () => {
+    expect(splitProfit(1_000_000, 0, { 1: '16.06', 2: '83.94' })).toEqual({
+      reserve: 0,
+      distributable: 1_000_000,
+      partners: { 1: 160_600, 2: 839_400 },
+    });
+    expect(splitProfit(1_000_000, 16.06, { 1: '100' }).reserve).toBe(160_600);
+  });
+
+  it('distinguishes an explicit zero from invalid reserve text', () => {
+    expect(parseReserve('۱۲٫۵')).toBe(12.5);
+    expect(parseReserve('٠')).toBe(0);
+    for (const bad of ['', ' ', '-1', '۱۲a', '12.123', '100.01', '1e1'])
+      expect(parseReserve(bad)).toBeNull();
   });
 
   it('shows the net worth and the holdings, and adds one', async () => {
@@ -70,9 +88,35 @@ describe('the finance redesign’s next phases', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /و ثبت پرداخت‌ها/ })).toBeEnabled();
     });
+    const reserve = screen.getByLabelText('درصد ذخیره');
+    await user.clear(reserve);
+    expect(close).toBeDisabled();
+    await user.type(reserve, '۱۲٫۵');
+    expect(close).toBeEnabled();
+    expect(screen.getAllByLabelText('مبلغ')[0]).toHaveValue('10,500');
+    await user.clear(reserve);
+    await user.type(reserve, '20');
     await user.click(screen.getByRole('button', { name: /و ثبت پرداخت‌ها/ }));
     expect(await toasts().findByText(/بسته شد/)).toBeInTheDocument();
     expect(await screen.findByRole('region', { name: 'پرداخت‌های ثبت‌شده' })).toBeInTheDocument();
+  });
+
+  it('keeps edits on their partner when a reopened payout disappears', async () => {
+    const user = userEvent.setup();
+    loginAs(AMIR);
+    renderApp('/finance/close/1405-08');
+    await waitFor(() => expect(screen.getAllByLabelText('مبلغ')[1]).toHaveValue('672,000,000'));
+    const [first] = screen.getAllByLabelText('مبلغ');
+    if (!first) throw new Error('Missing first payout');
+    await user.clear(first);
+    await user.type(first, '123');
+    expect(first).toHaveValue('123');
+    queryClient.setQueryData(
+      closeQuery('1405-08').queryKey,
+      (draft) => draft && { ...draft, state: 'reopened' as const, paid: { 1: 9600 } },
+    );
+    await waitFor(() => expect(screen.getAllByLabelText('مبلغ')).toHaveLength(1));
+    expect(screen.getByLabelText('مبلغ')).toHaveValue('672,000,000');
   });
 
   it('lets a reader see a close but not make it', async () => {

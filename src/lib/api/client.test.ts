@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NetworkError, REQUEST_TIMEOUT_MS, request } from './client';
+import { NetworkError, REQUEST_TIMEOUT_MS, request, uploadApi } from './client';
 
 /** fetch that never answers, only rejects when its signal aborts. */
 function hangingFetch() {
@@ -16,6 +16,29 @@ function hangingFetch() {
 describe('request', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('rejects malformed success bodies for both transports', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(new Response('{"partial":')),
+    );
+    await expect(request('/api/broken/')).rejects.toBeInstanceOf(SyntaxError);
+    await expect(uploadApi('/broken/', new FormData())).rejects.toBeInstanceOf(SyntaxError);
+  });
+
+  it('preserves empty creation responses and non-JSON HTTP errors', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(null, { status: 201 }))
+      .mockResolvedValueOnce(new Response('Bad gateway', { status: 502 }));
+    expect((await request('/api/create/')).data).toBeNull();
+    expect(await request('/api/error/')).toMatchObject({ ok: false, status: 502, data: null });
+  });
+
+  it('rejects when the response stream fails after headers arrive', async () => {
+    const response = new Response();
+    vi.spyOn(response, 'text').mockRejectedValue(new DOMException('timeout', 'TimeoutError'));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(response);
+    await expect(request('/api/slow/')).rejects.toBeInstanceOf(NetworkError);
   });
 
   it('turns a request that hangs into a NetworkError', async () => {
