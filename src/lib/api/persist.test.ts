@@ -62,6 +62,47 @@ describe('query cache kept across a reload of the tab', () => {
     });
   });
 
+  it('never saves or restores paused mutations with private variables', async () => {
+    const marker = 'SYNTHETIC-PAYROLL-PASSWORD';
+    const first = await reload();
+    first.restoreCacheFor(7);
+    const mutation = first.queryClient.getMutationCache().build(
+      first.queryClient,
+      { mutationKey: ['me', 'unlock'] },
+      {
+        status: 'pending',
+        isPaused: true,
+        variables: { password: marker },
+        submittedAt: Date.now(),
+        error: null,
+        failureCount: 0,
+        failureReason: null,
+        data: undefined,
+        context: undefined,
+      },
+    );
+    first.queryClient.setQueryData(['applicant', 'overview'], { stage: 'applying' });
+    vi.advanceTimersByTime(1500);
+    const raw = sessionStorage.getItem('scorize.cache') ?? '';
+    expect(raw).toContain('applying');
+    expect(raw).not.toContain(marker);
+
+    const legacy = JSON.parse(raw) as { state: { mutations: unknown[] } };
+    legacy.state.mutations.push({
+      mutationKey: mutation.options.mutationKey,
+      state: mutation.state,
+    });
+    sessionStorage.setItem('scorize.cache', JSON.stringify(legacy));
+
+    const second = await reload();
+    second.restoreCacheFor(7);
+    expect(second.queryClient.getMutationCache().getAll()).toEqual([]);
+    expect(sessionStorage.getItem('scorize.cache')).not.toContain(marker);
+    expect(second.queryClient.getQueryData(['applicant', 'overview'])).toEqual({
+      stage: 'applying',
+    });
+  });
+
   it('never saves HR files, pay or «من» answers', async () => {
     const marker = 'IR820540102680020817909002';
     const first = await reload();

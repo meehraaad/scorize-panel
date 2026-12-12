@@ -8,8 +8,6 @@ import { BOARD_KEY, type MonthValue } from './boardApi';
  * SMS, assets and the net worth, and a month's close. Queries sit under
  * `FINANCE_KEY`, so a money write refreshes them with the rest.
  */
-export const CLOSE_PERMISSION = 'can_close_month';
-
 // A pasted bank SMS (lang `deposits.PasteView`).
 
 export interface PastePreview {

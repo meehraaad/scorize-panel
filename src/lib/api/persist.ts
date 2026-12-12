@@ -49,7 +49,8 @@ let user: number | null = null;
 /** Read what this tab saved before the reload, and keep saving from now on. Call once at boot. */
 export function startCachePersistence() {
   try {
-    const raw = storage()?.getItem(KEY);
+    const tab = storage();
+    const raw = tab?.getItem(KEY);
     const parsed = raw ? (JSON.parse(raw) as Saved) : null;
     saved =
       parsed &&
@@ -58,6 +59,11 @@ export function startCachePersistence() {
       Date.now() - parsed.savedAt < MAX_AGE_MS
         ? parsed
         : null;
+    if (!saved) tab?.removeItem(KEY);
+    else if (saved.state.mutations.length) {
+      saved.state.mutations = [];
+      tab?.setItem(KEY, JSON.stringify(saved));
+    }
   } catch {
     saved = null;
   }
@@ -86,7 +92,7 @@ export function restoreCacheFor(id: number) {
   // Older copies (saved before setup answers were kept out) may still hold bank samples.
   if (restore?.user === id) {
     hydrate(queryClient, {
-      ...restore.state,
+      mutations: [],
       queries: restore.state.queries.filter((query) => !isSensitive(query.queryKey)),
     });
   }
@@ -112,6 +118,7 @@ export function clearPersistedCache() {
 function write() {
   if (user === null) return;
   const state = dehydrate(queryClient, {
+    shouldDehydrateMutation: () => false,
     shouldDehydrateQuery: (query) =>
       query.state.status === 'success' &&
       query.queryKey[0] !== 'session' &&

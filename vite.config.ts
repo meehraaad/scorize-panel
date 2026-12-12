@@ -3,6 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { type Connect, defineConfig, loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { routeStyles } from './scripts/styles/routeStyles.ts';
 
 // Where the panel is served, with its trailing slash. `/panel/` on the same domain as Django (local
 // dev, the test server); `/` on panel.scorize.com, whose nginx also proxies /api to Django, so the
@@ -36,6 +37,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       redirectBareBase(),
       react(),
+      routeStyles(fileURLToPath(new URL('.', import.meta.url))),
       tailwindcss(),
       VitePWA({
         // Enabled by the Docker build. Local builds can opt in for preview (docs/PWA.md).

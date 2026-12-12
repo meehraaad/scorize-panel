@@ -214,6 +214,7 @@
     "error": "Registration didn't go through. Try again."
   },
   "consultations": {
+    "title": "My consultations",
     "when": "{{date}} · {{time}}"
   },
   "events": {

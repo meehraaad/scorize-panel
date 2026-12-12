@@ -4,6 +4,7 @@ import {
   ACCOUNTS_PERMISSIONS,
   ALL_ACCOUNTS_PERMISSION,
   BANK_SMS_PERMISSION,
+  CLOSE_PERMISSION,
   FINANCE_PERMISSIONS,
   REPORTS_PERMISSION,
   accountChangesQuery,
@@ -32,14 +33,6 @@ import {
   TRANSACTION_KEYS,
   hrefOf,
 } from '@/features/finance/pages';
-import {
-  CLOSE_PERMISSION,
-  assetsQuery,
-  closeQuery,
-  netWorthQuery,
-  partnersQuery,
-  pricesQuery,
-} from '@/features/finance/nextApi';
 import { liveRatesQuery, settingsQuery } from '@/features/finance/settingsApi';
 import { RatesBubble } from '@/features/finance/ratesBubble';
 import { hrPath } from '@/features/hr/paths';
@@ -193,7 +186,9 @@ export const financePanel: PanelDefinition = {
           path: 'accounts',
           ...lazyPage(() => import('@/features/finance/AssetsPage'), ['finance'], {
             guard: holders(ASSET_KEYS),
-            data: ({ request }) => {
+            data: async ({ request }) => {
+              const { assetsQuery, netWorthQuery, pricesQuery } =
+                await import('@/features/finance/nextApi');
               const accounts = holds(ACCOUNTS_PERMISSIONS);
               const reports = holds(REPORTS_PERMISSION);
               const manager = holds(ALL_ACCOUNTS_PERMISSION);
@@ -249,7 +244,10 @@ export const financePanel: PanelDefinition = {
           path: 'close/:month',
           ...lazyPage(() => import('@/features/finance/CloseMonthPage'), ['finance'], {
             guard: holders(REPORTS_PERMISSION),
-            data: ({ params }) => [closeQuery(params.month ?? '')],
+            data: async ({ params }) => {
+              const { closeQuery } = await import('@/features/finance/nextApi');
+              return [closeQuery(params.month ?? '')];
+            },
             skeleton: 'list',
           }),
         },
@@ -277,7 +275,10 @@ export const financePanel: PanelDefinition = {
           path: 'settings/partners',
           ...lazyPage(() => import('@/features/finance/PartnersPage'), ['finance'], {
             guard: holders([REPORTS_PERMISSION, CLOSE_PERMISSION]),
-            data: () => [partnersQuery],
+            data: async () => {
+              const { partnersQuery } = await import('@/features/finance/nextApi');
+              return [partnersQuery];
+            },
             skeleton: 'list',
           }),
         },

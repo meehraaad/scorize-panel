@@ -30,7 +30,8 @@ export interface PageQuery {
  * search params, and the page's starting state (page 1, default tab and filters). `false` or
  * `null` skips one, e.g. for a bad id.
  */
-export type PageData = (args: LoaderFunctionArgs) => readonly (PageQuery | false | null)[];
+type PageQueries = readonly (PageQuery | false | null)[];
+export type PageData = (args: LoaderFunctionArgs) => PageQueries | Promise<PageQueries>;
 
 /** Start these queries now; queries already fresh in the cache are not fetched again. */
 export function prefetchQueries(queries: readonly (PageQuery | false | null)[]) {
@@ -92,7 +93,9 @@ export function lazyPage(
   { data, skeleton, guard }: PageOptions = {},
 ): Pick<RouteObject, 'lazy' | 'loader' | 'handle'> {
   const start = (args: LoaderFunctionArgs) => {
-    if (data) prefetchQueries(data(args));
+    const queries = data?.(args);
+    if (queries instanceof Promise) return queries.then(prefetchQueries);
+    if (queries) prefetchQueries(queries);
     return null;
   };
   return {
