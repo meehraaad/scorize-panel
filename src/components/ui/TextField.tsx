@@ -9,8 +9,8 @@ interface TextFieldProps extends Omit<ComponentProps<'input'>, 'size'> {
   trailing?: ReactNode;
   /** Optional control on the label row, e.g. a "forgot password" link. */
   labelAside?: ReactNode;
-  /** `lg`: the large fields of the login page. */
-  size?: 'md' | 'lg';
+  /** `lg`: the large fields of the login page; `sm`: a dense form's (the label as the date picker's). */
+  size?: 'sm' | 'md' | 'lg';
   /** The label is read by screen readers only (the row already shows it, e.g. a details list). */
   hideLabel?: boolean;
   /**
@@ -35,6 +35,7 @@ function toLatinInput(event: ChangeEvent<HTMLInputElement>) {
 }
 
 const SIZES = {
+  sm: 'h-12 rounded-2xl px-3.5 text-base',
   md: 'h-12 rounded-2xl px-4 text-base',
   lg: 'h-14 rounded-[18px] px-[18px] text-[17px]',
 } as const;
@@ -64,14 +65,21 @@ export function TextField({
   const message = error ?? hint;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`flex flex-col ${size === 'sm' ? 'gap-1.5' : 'gap-2'}`}>
       {hideLabel ? (
         <label htmlFor={inputId} className="sr-only">
           {label}
         </label>
       ) : (
         <div className="flex items-baseline justify-between gap-3">
-          <label htmlFor={inputId} className="text-[15px] font-medium text-text">
+          <label
+            htmlFor={inputId}
+            className={
+              size === 'sm'
+                ? 'text-sm font-semibold text-text-2'
+                : 'text-[15px] font-medium text-text'
+            }
+          >
             {label}
           </label>
           {labelAside}

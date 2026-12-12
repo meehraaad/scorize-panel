@@ -1,10 +1,18 @@
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+  type SubmitEvent,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { GuestHeading } from '@/components/applicant/guest/GuestHeading';
-import { Button } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
 import { DigitField } from '@/components/ui/DigitField';
 import { LazyDatePicker } from '@/components/ui/LazyDatePicker';
-import { TextAreaField, TextField } from '@/components/ui/TextField';
+import { TextField } from '@/components/ui/TextField';
 import type { OfferDetailField, OfferDetails } from '@/lib/agreement/api';
 import { fieldErrors } from '@/lib/api/fieldErrors';
 import { normalizeNationalCode } from '@/lib/identity';
@@ -20,19 +28,19 @@ type Row = (typeof ROWS)[number];
  * «اطلاعات شما» on the offer: the customer's name, father's name, national code and address (they
  * fill the contract's blanks about them) and their language certificate with its date, as fields
  * already filled with what we know, changed in place and saved together; «*» marks what agreeing
- * waits for. Once the customer agreed to this version they show as a list. `check`: a new value
- * (agreeing with details missing) marks the empty required fields and goes to the first.
+ * waits for. Once the customer agreed to this version they show as a list.
  */
 export function DetailsSection({
   details,
   number,
   editable,
-  check,
+  handle,
 }: {
   details: OfferDetails;
   number: string;
   editable: boolean;
-  check: number;
+  /** The desk's «ثبت اطلاعات» calls `submit`. */
+  handle?: Ref<DetailsHandle>;
 }) {
   const { t } = useTranslation('contract');
   return (
@@ -40,10 +48,8 @@ export function DetailsSection({
       <GuestHeading id="offer-details" number={number}>
         {t('offer.details.title')}
       </GuestHeading>
-      <p className="m-0 text-small leading-8 text-text-2">{t('offer.details.text')}</p>
       {editable ? (
-        // Mounted afresh when the server's values change: the fields start from what is saved.
-        <DetailsForm key={JSON.stringify(details)} details={details} check={check} />
+        <DetailsForm details={details} handle={handle} />
       ) : (
         <DetailsList details={details} />
       )}
@@ -93,11 +99,31 @@ function DetailsList({ details }: { details: OfferDetails }) {
   );
 }
 
-/** One form for every detail, on the page; only what changed is sent. */
-function DetailsForm({ details, check }: { details: OfferDetails; check: number }) {
+/** What the desk's «ثبت اطلاعات» does: show what is missing, or save what is left. */
+export interface DetailsHandle {
+  submit: () => void;
+}
+
+/** How long typing pauses before the changed fields save themselves. */
+const AUTOSAVE_MS = 700;
+
+type Values = Record<OfferDetailField, string>;
+
+/**
+ * One form for every detail, on the page. What changes saves itself once typing pauses (only the
+ * changed fields, and only those that are complete: a name not emptied, a national code of 10
+ * digits); the footer says whether it is saving or saved. `handle`: the desk's «ثبت اطلاعات».
+ */
+function DetailsForm({
+  details,
+  handle,
+}: {
+  details: OfferDetails;
+  handle: Ref<DetailsHandle> | undefined;
+}) {
   const { t } = useTranslation('contract');
   const save = useSaveOfferDetails();
-  const initial = {
+  const [values, setValues] = useState<Values>(() => ({
     first_name: details.first_name,
     last_name: details.last_name,
     father_name: details.father_name,
@@ -105,74 +131,97 @@ function DetailsForm({ details, check }: { details: OfferDetails; check: number 
     address: details.address,
     language_score: details.language_score,
     language_deadline: details.language_deadline ?? '',
-  };
-  const [values, setValues] = useState(initial);
+  }));
+  // What the server has: the next save sends only what differs from it.
+  const saved = useRef(values);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const needed = new Set(details.needed);
-  const set = (field: OfferDetailField) => (value: string) =>
+  const set = (field: OfferDetailField) => (value: string) => {
     setValues((now) => ({ ...now, [field]: value }));
+    setErrors(({ [field]: _, ...rest }) => rest);
+  };
   const label = (field: OfferDetailField) =>
     needed.has(field)
       ? t('offer.details.requiredLabel', { name: t(`offer.details.input.${field}`) })
       : t(`offer.details.input.${field}`);
   const form = useRef<HTMLFormElement>(null);
-  const dirty = Object.entries(values).some(
-    ([field, value]) => value.trim() !== initial[field as keyof typeof initial].trim(),
-  );
 
-  // Agreeing with details missing: mark the empty required fields and go to the first.
-  const seen = useRef(check);
-  useEffect(() => {
-    if (check === seen.current) return;
-    seen.current = check;
-    const empty = details.needed.filter((field) => !values[field].trim());
-    setErrors(Object.fromEntries(empty.map((field) => [field, t('offer.details.required')])));
-    // The first of them as the form lists them.
-    const input = [...(form.current?.querySelectorAll<HTMLElement>('[name]') ?? [])].find((field) =>
-      (empty as string[]).includes(field.getAttribute('name') ?? ''),
-    );
-    // Focusing scrolls the field into view.
-    input?.focus();
-  }, [check, details, values, t]);
-  const badCode =
-    values.national_id.length === 10 && normalizeNationalCode(values.national_id) === null;
+  // The changed fields that may be sent now.
+  const ready = (now: Values) =>
+    Object.fromEntries(
+      (Object.keys(now) as OfferDetailField[])
+        .filter((field) => now[field].trim() !== saved.current[field].trim())
+        .filter(
+          (field) => !((field === 'first_name' || field === 'last_name') && !now[field].trim()),
+        )
+        .filter((field) => !(field === 'national_id' && now[field] && now[field].length !== 10))
+        .map((field) => [field, now[field]]),
+    ) as Partial<Values>;
 
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const missing: Record<string, string> = {};
-    for (const field of ['first_name', 'last_name'] as const)
-      if (!values[field].trim()) missing[field] = t('offer.details.required');
-    if (values.national_id && values.national_id.length !== 10)
-      missing.national_id = t('offer.details.tenDigits');
-    if (Object.keys(missing).length) {
-      setErrors(missing);
-      return;
-    }
-    const changed = Object.fromEntries(
-      Object.entries(values).filter(
-        ([field, value]) => value.trim() !== initial[field as keyof typeof initial].trim(),
-      ),
-    ) as Partial<Record<OfferDetailField, string>>;
+  const send = (now: Values) => {
+    const changed = ready(now);
     if (!Object.keys(changed).length) return;
+    setState('saving');
     save.mutate(changed, {
-      onSuccess: () => toast.success(t('offer.details.saved')),
+      onSuccess: () => {
+        saved.current = { ...saved.current, ...changed };
+        setState('saved');
+      },
       onError: (error) => {
+        setState('idle');
         const found = fieldErrors(error);
-        setErrors(found);
+        setErrors((before) => ({ ...before, ...found }));
         if (!Object.keys(found).length) toast.error(t('offer.error'));
       },
     });
   };
+  // Effects call the latest `send` without re-running when it changes.
+  const sendLatest = useEffectEvent(send);
+
+  // Saves itself once typing pauses.
+  useEffect(() => {
+    const timer = window.setTimeout(() => sendLatest(values), AUTOSAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [values]);
+
+  // «ثبت اطلاعات»: mark the empty required fields and go to the first, or save what is left now.
+  useImperativeHandle(handle, () => ({
+    submit: () => {
+      const empty = details.needed.filter((field) => !values[field].trim());
+      const marks: Record<string, string> = Object.fromEntries(
+        empty.map((field) => [field, t('offer.details.required')]),
+      );
+      if (values.national_id && values.national_id.length !== 10)
+        marks.national_id = t('offer.details.tenDigits');
+      setErrors(marks);
+      const names = Object.keys(marks);
+      if (!names.length) {
+        send(values);
+        return;
+      }
+      // The first of them as the form lists them; focusing scrolls it into view.
+      [...(form.current?.querySelectorAll<HTMLElement>('[name]') ?? [])]
+        .find((field) => names.includes(field.getAttribute('name') ?? ''))
+        ?.focus();
+    },
+  }));
+  const badCode =
+    values.national_id.length === 10 && normalizeNationalCode(values.national_id) === null;
 
   return (
     <form
       ref={form}
-      className="flex flex-col gap-4 rounded-[20px] bg-surface p-4 shadow-[0_0_0_0.8px_var(--academy-rim)] lg:rounded-[24px] lg:p-6"
-      onSubmit={submit}
+      className="flex flex-col rounded-[22px] bg-surface shadow-[0_0_0_0.8px_var(--academy-rim),0_18px_40px_-32px_rgb(70_30_50/0.4)] lg:rounded-[24px]"
+      onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        send(values);
+      }}
       noValidate
     >
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-3.5 p-4 lg:gap-x-4 lg:p-5">
         <TextField
+          size="sm"
           label={label('first_name')}
           name="first_name"
           aria-required={needed.has('first_name') || undefined}
@@ -183,6 +232,7 @@ function DetailsForm({ details, check }: { details: OfferDetails; check: number 
           onChange={(event) => set('first_name')(event.target.value)}
         />
         <TextField
+          size="sm"
           label={label('last_name')}
           name="last_name"
           aria-required={needed.has('last_name') || undefined}
@@ -192,39 +242,43 @@ function DetailsForm({ details, check }: { details: OfferDetails; check: number 
           error={errors.last_name}
           onChange={(event) => set('last_name')(event.target.value)}
         />
-      </div>
-      <TextField
-        label={label('father_name')}
-        name="father_name"
-        aria-required={needed.has('father_name') || undefined}
-        maxLength={32}
-        value={values.father_name}
-        error={errors.father_name}
-        onChange={(event) => set('father_name')(event.target.value)}
-      />
-      <DigitField
-        label={label('national_id')}
-        name="national_id"
-        aria-required={needed.has('national_id') || undefined}
-        maxDigits={10}
-        placeholder="0012345678"
-        value={values.national_id}
-        error={errors.national_id}
-        hint={badCode ? t('offer.details.codeCheck') : undefined}
-        onChange={set('national_id')}
-      />
-      <TextAreaField
-        label={label('address')}
-        name="address"
-        aria-required={needed.has('address') || undefined}
-        rows={3}
-        maxLength={200}
-        value={values.address}
-        error={errors.address}
-        onChange={(event) => set('address')(event.target.value)}
-      />
-      <div className="grid gap-4 sm:grid-cols-2">
         <TextField
+          size="sm"
+          label={label('father_name')}
+          name="father_name"
+          aria-required={needed.has('father_name') || undefined}
+          maxLength={32}
+          value={values.father_name}
+          error={errors.father_name}
+          onChange={(event) => set('father_name')(event.target.value)}
+        />
+        <DigitField
+          size="sm"
+          label={label('national_id')}
+          name="national_id"
+          aria-required={needed.has('national_id') || undefined}
+          maxDigits={10}
+          placeholder="0012345678"
+          value={values.national_id}
+          error={errors.national_id}
+          hint={badCode ? t('offer.details.codeCheck') : undefined}
+          onChange={set('national_id')}
+        />
+        <div className="col-span-2">
+          <TextField
+            size="sm"
+            label={label('address')}
+            name="address"
+            aria-required={needed.has('address') || undefined}
+            autoComplete="street-address"
+            maxLength={200}
+            value={values.address}
+            error={errors.address}
+            onChange={(event) => set('address')(event.target.value)}
+          />
+        </div>
+        <TextField
+          size="sm"
           label={label('language_score')}
           name="language_score"
           aria-required={needed.has('language_score') || undefined}
@@ -242,12 +296,17 @@ function DetailsForm({ details, check }: { details: OfferDetails; check: number 
           onChange={set('language_deadline')}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-3 pt-1">
-        <Button type="submit" disabled={save.isPending || !dirty}>
-          {t('offer.detailsSave')}
-        </Button>
-        {dirty && <span className="text-caption text-warn">{t('offer.detailsUnsaved')}</span>}
-      </div>
+      <p
+        role="status"
+        className="m-0 flex min-h-11 items-center gap-2 border-t border-hair px-4 text-caption text-text-2 lg:px-5"
+      >
+        {state === 'saved' && <Icon name="check" size={14} className="text-good" />}
+        {state === 'saving'
+          ? t('offer.details.saving')
+          : state === 'saved'
+            ? t('offer.details.autoSaved')
+            : t('offer.details.text')}
+      </p>
     </form>
   );
 }

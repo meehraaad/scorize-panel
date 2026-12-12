@@ -231,9 +231,10 @@ describe('contract page', () => {
     // Her details are fields already filled; agreeing first points at what is missing.
     const details = screen.getByRole('region', { name: 'اطلاعات شما' });
     expect(within(details).getByLabelText('نام *')).toHaveValue('مریم');
-    const [agree] = screen.getAllByRole('button', { name: 'موافقم با نسخه‌ی ۲' });
-    if (!agree) throw new Error('No agree button');
-    await user.click(agree);
+    // While details are missing the main button submits them: it shows what is missing.
+    const [submit] = screen.getAllByRole('button', { name: 'ثبت اطلاعات' });
+    if (!submit) throw new Error('No submit button');
+    await user.click(submit);
     const father = within(details).getByLabelText('نام پدر *');
     expect(father).toHaveFocus();
     expect(within(details).getAllByText('این را پر کنید.')).toHaveLength(2);
@@ -241,8 +242,8 @@ describe('contract page', () => {
     await user.type(father, 'رضا');
     await user.type(within(details).getByLabelText('کد ملی *'), '0012345678');
     await user.type(within(details).getByLabelText('آدرس'), 'تهران');
-    await user.click(within(details).getByRole('button', { name: 'ذخیره اطلاعات' }));
-    expect(await toasts().findByText('اطلاعات شما ذخیره شد.')).toBeInTheDocument();
+    // It saves itself; then the button agrees.
+    expect(await within(details).findByText('ذخیره شد')).toBeInTheDocument();
 
     // A question: whom to call.
     const [ask] = screen.getAllByRole('button', { name: 'سؤال یا درخواست تغییر' });
@@ -254,7 +255,7 @@ describe('contract page', () => {
     expect(within(contact).getByText('۲۱۴')).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
-    const [open] = await screen.findAllByRole('button', { name: 'موافقم با نسخه‌ی ۲' });
+    const [open] = await screen.findAllByRole('button', { name: 'موافقم' });
     if (!open) throw new Error('No agree button');
     await user.click(open);
     expect(await toasts().findByText('موافقت شما ثبت شد.')).toBeInTheDocument();
@@ -303,9 +304,8 @@ describe('contract page', () => {
     const form = screen.getByRole('region', { name: 'اطلاعات شما' });
     await user.type(within(form).getByLabelText('نام پدر *'), 'رضا');
     await user.type(within(form).getByLabelText('کد ملی *'), '0012345678');
-    await user.click(within(form).getByRole('button', { name: 'ذخیره اطلاعات' }));
-    expect(await toasts().findByText('اطلاعات شما ذخیره شد.')).toBeInTheDocument();
-    const [agree] = await screen.findAllByRole('button', { name: 'موافقم با نسخه‌ی ۲' });
+    expect(await within(form).findByText('ذخیره شد')).toBeInTheDocument();
+    const [agree] = await screen.findAllByRole('button', { name: 'موافقم' });
     if (!agree) throw new Error('No agree button');
     await user.click(agree);
     expect(await toasts().findByText('موافقت شما ثبت شد.')).toBeInTheDocument();

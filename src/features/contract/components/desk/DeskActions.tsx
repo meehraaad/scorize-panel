@@ -79,7 +79,7 @@ export function DeskActions({
           className={`${MAIN} ${wide ? '' : 'flex-1'}`}
           disabled={locked || agree.isPending}
           onClick={() => {
-            // Agreeing waits for the details: the button takes them to the first one missing.
+            // Agreeing waits for the details: the button saves them, or shows what is missing.
             if (details) {
               onDetails();
               return;
@@ -95,8 +95,8 @@ export function DeskActions({
             });
           }}
         >
-          <Icon name={locked ? 'lock' : 'pen'} size={17} />
-          {locked ? t('offer.agree') : t('offer.agreeVersion', { n: version })}
+          <Icon name={locked ? 'lock' : details ? 'user' : 'pen'} size={17} />
+          {details ? t('offer.submitDetails') : t('offer.agree')}
         </button>
         <button type="button" className={SECOND} onClick={() => setAsking(true)}>
           {wide ? t('offer.ask') : t('offer.askShort')}

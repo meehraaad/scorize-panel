@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { GuestHeading } from '@/components/applicant/guest/GuestHeading';
@@ -13,7 +13,7 @@ import { keyOf, useClauseLabel, useClauseNames } from '@/lib/contractText';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { offerAgreementQuery } from '../../api';
 import { DeskActions } from './DeskActions';
-import { DetailsSection } from './Details';
+import { DetailsSection, type DetailsHandle } from './Details';
 import { InstalmentsSection } from './Instalments';
 import { SigningSection } from './Signing';
 import { HeroSeals, SideSeals } from './Seals';
@@ -77,15 +77,15 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
         : stage === 'turn' && waiting === 1
           ? t('offer.asideTurn', { n: f.number(agreed) })
           : t('offer.asideReading', { n: f.number(waiting) });
-  // Agreeing while details are missing points the details form at the first one (a new number each time).
-  const [check, setCheck] = useState(0);
+  // «ثبت اطلاعات» (details missing) saves the form or points at what is missing.
+  const detailsForm = useRef<DetailsHandle>(null);
   const { details } = agreement;
   const actions = (wide: boolean) => (
     <DeskActions
       agreement={agreement}
       stage={stage}
       wide={wide}
-      onDetails={() => setCheck((n) => n + 1)}
+      onDetails={() => detailsForm.current?.submit()}
     />
   );
 
@@ -123,7 +123,7 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
               details={details}
               number={number('details')}
               editable={stage !== 'mine' && stage !== 'done'}
-              check={check}
+              handle={detailsForm}
             />
           )}
           {plan && (

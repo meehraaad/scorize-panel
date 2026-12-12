@@ -686,7 +686,6 @@
     "eyebrow": "{{n}} signatures on one text",
     "asideTurn": "{{n}} signed, it's your turn",
     "asideReading": "{{n}} parties are still reading",
-    "agreeVersion": "I agree to version {{n}}",
     "askShort": "I have a question",
     "agreeNote": "Agreeing means you accept the text; signing and the first instalment come after it is final.",
     "lockedNote": "We answer your question first; then agreeing opens.",
@@ -731,8 +730,9 @@
       "tenDigits": "A national ID has 10 digits.",
       "codeCheck": "This national ID's check digit looks wrong; check it once more.",
       "scoreExample": "e.g. IELTS 6.5",
-      "saved": "Your details are saved.",
-      "requiredLabel": "{{name}} *"
+      "requiredLabel": "{{name}} *",
+      "saving": "Saving…",
+      "autoSaved": "Saved"
     },
     "plan": {
       "title": "Instalments",
@@ -800,7 +800,6 @@
       "call": "Call the office",
       "close": "Close"
     },
-    "detailsSave": "Save details",
-    "detailsUnsaved": "You have unsaved changes."
+    "submitDetails": "Submit my details"
   }
 }
