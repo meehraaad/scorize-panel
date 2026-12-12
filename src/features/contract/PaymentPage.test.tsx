@@ -436,7 +436,7 @@ describe('payment page', () => {
       'https://bank.example/pay/1',
     );
     await user.click(screen.getByRole('button', { name: 'خارج از ایران هستم: کارت‌به‌کارت' }));
-    expect(await screen.findByText('کد پرداخت شما')).toBeInTheDocument();
+    expect(await screen.findByText('شناسه‌ی واریز شما')).toBeInTheDocument();
   });
 
   it('pays by card transfer with its own amount, and goes back to the price', async () => {
@@ -449,12 +449,15 @@ describe('payment page', () => {
     ).toBeInTheDocument();
     // The amount with its own last digits, pointed out, to copy into the banking app.
     expect(screen.getByText('۳۴۷')).toBeInTheDocument();
-    expect(screen.getByText('کد پرداخت شما')).toBeInTheDocument();
+    expect(screen.getByText('شناسه‌ی واریز شما')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'کپی مبلغ' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'کپی شماره کارت' })).toBeInTheDocument();
-    // No receipt: the bank's SMS pays it, and the page waits for it.
-    expect(screen.getByRole('status')).toHaveTextContent('منتظر واریز شما هستیم');
     expect(screen.queryByLabelText('فایل رسید')).toBeNull();
+    // No receipt: once they say they've sent it, the page waits for the bank's SMS.
+    await user.click(screen.getByRole('button', { name: 'واریز کردم' }));
+    expect(screen.getByRole('status')).toHaveTextContent('در انتظار تأیید بانک');
+    await user.click(screen.getByRole('button', { name: 'دیدن مشخصات واریز' }));
+    expect(screen.getByRole('button', { name: 'کپی مبلغ' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'تغییر روش پرداخت' }));
     expect(await screen.findByRole('region', { name: 'مبلغ نهایی' })).toHaveTextContent(
