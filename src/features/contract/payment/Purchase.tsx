@@ -31,6 +31,16 @@ export type PayMethod = 'online' | 'receipt' | 'cash';
 type Stage = 'buy' | 'card' | 'receipt' | 'vpn';
 const METHODS = ['card', 'online', 'cash'] as const;
 type Method = (typeof METHODS)[number];
+/** Each way to pay has its own picture in the picker; a big card transfer is a bank deposit. */
+const methodIcon = (method: Method, cardWord: 'card' | 'deposit') =>
+  method === 'online'
+    ? 'shield'
+    : method === 'cash'
+      ? 'cash'
+      : cardWord === 'deposit'
+        ? 'building'
+        : 'card';
+
 /** Above this many tomans card transfer is called a bank deposit («واریز پول»). */
 const DEPOSIT_FROM = 20_000_000;
 
@@ -211,6 +221,12 @@ export function Purchase({
               aria-hidden="true"
               className="size-[22px] flex-none rounded-full shadow-[inset_0_0_0_1.5px_var(--line-3)] transition-shadow peer-checked:shadow-[inset_0_0_0_7px_var(--primary)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--focus)"
             />
+            <span
+              aria-hidden="true"
+              className="flex size-10 flex-none items-center justify-center rounded-xl bg-neutral-tint text-text-2 transition-colors peer-checked:bg-tint peer-checked:text-primary-text"
+            >
+              <Icon name={methodIcon(value, cardWord)} size={20} />
+            </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <span
                 id={`${pickerId}-${value}`}
