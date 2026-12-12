@@ -15,14 +15,16 @@ import { hasAnyPermission } from '@/lib/auth/roles';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { ACCOUNTS_PERMISSIONS, accountsQuery, type Currency } from './api';
-import { parseReserve, splitProfit, wholeShare } from './closeSplit';
+import { splitProfit, wholeShare } from './closeSplit';
 import { middleOf } from './monthValue';
 import { CURRENCY_TINT } from './currencyTint';
 import { financeError } from './errors';
 import { useFinanceFormat } from './format';
 import { closeQuery, type CloseData, type CloseItem, type Partner } from './nextApi';
 import { useCloseMonth, useReopenMonth, useSettleItem } from './nextMutations';
+import { parsePercent } from './percent';
 import { settingsQuery } from './settingsApi';
+import { useCloseDraftReview } from './useCloseDraftReview';
 
 /** The balance's two columns, and the close's «آخر ماه» rows. */
 const COLUMNS = [
@@ -329,9 +331,12 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
   const settings = useQuery(settingsQuery);
   const close = useCloseMonth(data.month);
   const figures = data.figures;
-  const [reserve, setReserve] = useState(String(Number(data.reserve_percent)));
+  const defaultReserve = String(Number(data.reserve_percent));
+  const [reserveOverride, setReserveOverride] = useState<string | null>(null);
+  const reserve = reserveOverride ?? defaultReserve;
   const main = figures?.currency ?? 'usd';
-  const percent = parseReserve(reserve);
+  const hundredths = parsePercent(reserve);
+  const percent = hundredths === null ? null : hundredths / 100;
   const original = Number(data.reserve_percent);
   const split =
     data.split && (percent === null || percent === original)
@@ -379,6 +384,10 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
     });
   });
   const [edits, setEdits] = useState<Record<string, Partial<Pick<Leg, 'wallet' | 'amount'>>>>({});
+  const review = useCloseDraftReview(
+    data,
+    reserveOverride !== null || Object.keys(edits).length > 0,
+  );
   const legs = computed.map((leg) => ({ ...leg, ...edits[leg.key] }));
   const open = (data.items ?? []).filter((item) => item.outcome === null).length;
   const perAccount = new Map<string, number>();
@@ -386,6 +395,7 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
     perAccount.set(leg.wallet, (perAccount.get(leg.wallet) ?? 0) + leg.amount);
   const ready =
     percent !== null &&
+    !review.needsReview &&
     open === 0 &&
     !figures?.missing_rates.length &&
     data.may_close &&
@@ -456,7 +466,10 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
                 disabled={!data.may_close}
                 error={percent === null ? t('monthClose.invalidReserve') : undefined}
                 onChange={(event) => {
-                  setReserve(event.target.value);
+                  review.beginEdit();
+                  setReserveOverride(
+                    event.target.value === defaultReserve ? null : event.target.value,
+                  );
                   setEdits({});
                 }}
                 trailing={<span className="px-2 text-text-2">٪</span>}
@@ -572,9 +585,10 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
                           hideLabel
                           value={leg.wallet}
                           disabled={!data.may_close}
-                          onChange={(wallet) =>
-                            setEdits((old) => ({ ...old, [leg.key]: { ...old[leg.key], wallet } }))
-                          }
+                          onChange={(wallet) => {
+                            review.beginEdit();
+                            setEdits((old) => ({ ...old, [leg.key]: { ...old[leg.key], wallet } }));
+                          }}
                           options={[
                             { value: '', label: '—' },
                             ...wallets
@@ -593,12 +607,13 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
                           dir="ltr"
                           value={leg.amount || null}
                           disabled={!data.may_close}
-                          onChange={(amount) =>
+                          onChange={(amount) => {
+                            review.beginEdit();
                             setEdits((old) => ({
                               ...old,
                               [leg.key]: { ...old[leg.key], amount: amount ?? 0 },
-                            }))
-                          }
+                            }));
+                          }}
                         />
                       </span>
                     </li>
@@ -627,18 +642,38 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
       )}
 
       <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-[24px] bg-money-hero px-5 py-4 text-on-hero shadow-lg">
-        <span className="flex flex-col">
-          <strong>
-            {open > 0 ? t('monthClose.openLeft', { n: f.number(open) }) : t('monthClose.ready')}
-          </strong>
-          <span className="text-[13px] text-on-hero-2">
-            {data.may_close
-              ? open > 0
-                ? t('monthClose.openLeftHint')
-                : t('monthClose.readyHint')
-              : t('monthClose.readOnly')}
+        {review.needsReview ? (
+          <div className="flex flex-1 flex-wrap items-center gap-3">
+            <Notice tone="warn">
+              {t('monthClose.draftChanged', { reserve: f.number(original) })}
+            </Notice>
+            <Button
+              variant="light"
+              onClick={() => {
+                const currentKeys = new Set(computed.map((leg) => leg.key));
+                setEdits((old) =>
+                  Object.fromEntries(Object.entries(old).filter(([key]) => currentKeys.has(key))),
+                );
+                review.acknowledge();
+              }}
+            >
+              {t('monthClose.draftReviewed')}
+            </Button>
+          </div>
+        ) : (
+          <span className="flex flex-col">
+            <strong>
+              {open > 0 ? t('monthClose.openLeft', { n: f.number(open) }) : t('monthClose.ready')}
+            </strong>
+            <span className="text-[13px] text-on-hero-2">
+              {data.may_close
+                ? open > 0
+                  ? t('monthClose.openLeftHint')
+                  : t('monthClose.readyHint')
+                : t('monthClose.readOnly')}
+            </span>
           </span>
-        </span>
+        )}
         <Button
           variant="light"
           size="lg"

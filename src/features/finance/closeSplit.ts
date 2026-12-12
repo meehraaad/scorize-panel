@@ -1,10 +1,3 @@
-import { toLatinNumber } from '@/lib/text';
-
-export function parseReserve(input: string) {
-  const value = toLatinNumber(input.trim());
-  return /^\d+(?:\.\d{1,2})?$/.test(value) && Number(value) <= 100 ? Number(value) : null;
-}
-
 /** Django stores percentages with two decimal places. Floor only after exact integer multiplication. */
 export function wholeShare(amount: number, percent: number) {
   const basisPoints = BigInt(Math.round(percent * 100));

@@ -253,7 +253,7 @@ export async function changeTask(id: number, change: TaskChange) {
     }
     case 'status':
       if (change.status === 'in_progress')
-        return api(`${TODOS}/${String(id)}/add_view/`, { method: 'PATCH' });
+        return api(`${TODOS}/${String(id)}/add_view/`, { method: 'PATCH', emptyStatus: 200 });
       if (change.status === 'rejected' && change.reason?.trim())
         await comment(id, change.reason.trim());
       return markDone(id);

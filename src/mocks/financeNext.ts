@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import type { Asset, AssetPrice, CloseData, CloseItem, Partner } from '@/features/finance/nextApi';
+import { parsePercent } from '@/features/finance/percent';
 import { forbidden, storage } from './session';
 
 /**
@@ -313,7 +314,13 @@ export const financeNextHandlers = [
       starts: string;
       shares: { partner: number; percent: string }[];
     };
-    if (body.shares.reduce((sum, share) => sum + Number(share.percent), 0) !== 100)
+    const percentages = body.shares.map(({ percent }) =>
+      /^\d+(?:\.\d{1,2})?$/.test(percent) ? parsePercent(percent) : null,
+    );
+    if (
+      percentages.some((value) => value === null) ||
+      percentages.reduce<number>((sum, value) => sum + (value ?? 0), 0) !== 10_000
+    )
       return HttpResponse.json({ shares: ['The shares must add up to 100%.'] }, { status: 400 });
     shares = [...body.shares.map((share) => ({ ...share, starts: '2026-11-22' })), ...shares];
     return new HttpResponse(null, { status: 201 });

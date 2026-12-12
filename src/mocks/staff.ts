@@ -1379,7 +1379,7 @@ export const staffHandlers = [
     const me = brief(meStaff()?.id ?? null);
     if (!todo || !me) return notFound();
     todo.views = [...(todo.views ?? []).filter((item) => item.id !== me.id), me];
-    return new HttpResponse(null, { status: 204 });
+    return new HttpResponse(null, { status: 200 });
   }),
   http.get(`${STAFF}/todos/:id/comments/`, ({ params, request }) => {
     const error = staffOrError();

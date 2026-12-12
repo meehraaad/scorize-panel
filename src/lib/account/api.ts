@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 
 /**
@@ -48,22 +48,15 @@ export type Referral = (typeof REFERRALS)[number];
 
 export const BASE = '/profile/v1';
 
-export const notificationsQuery = infiniteQueryOptions({
-  queryKey: [...ACCOUNT_KEY, 'notifications'],
-  queryFn: ({ pageParam, signal }) =>
-    api<NotificationPage>(
-      `${BASE}/notifications/${pageParam === null ? '' : `?before=${String(pageParam)}`}`,
-      { signal },
-    ),
-  initialPageParam: null as number | null,
-  getNextPageParam: (last) => (last.has_more ? (last.results.at(-1)?.id ?? null) : null),
+export const notificationsQuery = queryOptions({
+  queryKey: [...ACCOUNT_KEY, 'notifications', 'latest'],
+  queryFn: ({ signal }) => api<NotificationPage>(`${BASE}/notifications/`, { signal }),
   staleTime: 30_000,
 });
 
-/** The bell observes only the latest count from the list's shared first page. */
 export const unreadQuery = {
   ...notificationsQuery,
-  select: ({ pages }: { pages: NotificationPage[] }) => pages[0]?.unread ?? 0,
+  select: (page: NotificationPage) => page.unread,
 };
 
 export const accountQuery = queryOptions({

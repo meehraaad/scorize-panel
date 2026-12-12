@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -21,7 +21,7 @@ export default function BellPopover({ panel }: { panel: TasksPanel }) {
   const { t } = useTranslation('tasks');
   const [tab, setTab] = useState<InboxTab>('tasks');
   const { count } = useOpenTasks(panel);
-  const { data: unread = 0 } = useInfiniteQuery(unreadQuery);
+  const { data: unread = 0 } = useQuery(unreadQuery);
   const counts: Record<InboxTab, number> = { tasks: count, notifications: unread };
 
   return (

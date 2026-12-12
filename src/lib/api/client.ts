@@ -75,6 +75,8 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export interface RequestOptions {
   method?: Method;
+  /** Additional success status for actions where Django may omit the body. */
+  emptyStatus?: 200 | 202;
   body?: unknown;
   signal?: AbortSignal | undefined;
   /** Extra headers (an `Idempotency-Key`). */
@@ -94,9 +96,13 @@ export interface RawResponse {
   retryAfter: number | null;
 }
 
-/** Only creation and no-content endpoints may successfully return an empty body. */
-function responseData(status: number, text: string): unknown {
-  if (status === 204 || status === 205 || (status === 201 && !text)) return null;
+function responseData(
+  status: number,
+  text: string,
+  emptyStatus?: RequestOptions['emptyStatus'],
+): unknown {
+  if (status === 204 || status === 205 || (!text && (status === 201 || status === emptyStatus)))
+    return null;
   try {
     return JSON.parse(text) as unknown;
   } catch (error) {
@@ -109,7 +115,14 @@ function responseData(status: number, text: string): unknown {
 /** Sends a request and returns status + parsed JSON without throwing on HTTP errors. */
 export async function request(
   url: string,
-  { method = 'GET', body: sent, signal, headers: extra, timeoutMs }: RequestOptions = {},
+  {
+    method = 'GET',
+    body: sent,
+    signal,
+    headers: extra,
+    timeoutMs,
+    emptyStatus,
+  }: RequestOptions = {},
 ): Promise<RawResponse> {
   const body = sent instanceof FormData ? await lighter(sent) : sent;
   const headers = new Headers({
@@ -141,7 +154,7 @@ export async function request(
     throw new NetworkError(error);
   }
 
-  const data = responseData(response.status, text);
+  const data = responseData(response.status, text, emptyStatus);
   return {
     ok: response.ok,
     status: response.status,

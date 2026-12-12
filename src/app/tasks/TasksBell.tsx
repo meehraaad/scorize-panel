@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -32,7 +32,7 @@ export function TasksBell({ user, panel }: { user: SessionUser; panel: string })
   const f = useFormat();
   const staff = isActiveStaff(user);
   const tasksPanel = taskPanelOf(user, panel);
-  const { data: unread = 0 } = useInfiniteQuery(unreadQuery);
+  const { data: unread = 0 } = useQuery(unreadQuery);
   const { count } = useOpenTasks(tasksPanel, staff);
   const waiting = unread + (staff ? count : 0);
   const [open, setOpen] = useState(false);

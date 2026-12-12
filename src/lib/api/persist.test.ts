@@ -124,8 +124,30 @@ describe('query cache kept across a reload of the tab', () => {
     vi.advanceTimersByTime(1500);
 
     const second = await reload();
-    second.restoreCacheFor(8);
+    second.queryClient.setQueryData(['session'], { id: 8 });
+    expect(sessionStorage.getItem('scorize.cache')).toBeNull();
     expect(second.queryClient.getQueryData(['applicant', 'overview'])).toBeUndefined();
+  });
+
+  it('keeps the snapshot through a network error and removes it on confirmed sign-out', async () => {
+    const first = await reload();
+    first.restoreCacheFor(7);
+    first.queryClient.setQueryData(['account', 'details'], { name: 'previous owner' });
+    vi.advanceTimersByTime(1500);
+
+    const second = await reload();
+    await expect(
+      second.queryClient.query({
+        queryKey: ['session'],
+        queryFn: () => Promise.reject(new Error('offline')),
+        retry: false,
+      }),
+    ).rejects.toThrow('offline');
+    expect(sessionStorage.getItem('scorize.cache')).toContain('previous owner');
+    second.queryClient.setQueryData(['session'], null);
+    expect(sessionStorage.getItem('scorize.cache')).toBeNull();
+    second.restoreCacheFor(7);
+    expect(second.queryClient.getQueryData(['account', 'details'])).toBeUndefined();
   });
 
   it('drops live data before changing the cache owner', async () => {

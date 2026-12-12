@@ -26,6 +26,20 @@ describe('request', () => {
     await expect(uploadApi('/broken/', new FormData())).rejects.toBeInstanceOf(SyntaxError);
   });
 
+  it.each([200, 202] as const)(
+    'accepts empty %i only when declared by the action',
+    async (status) => {
+      vi.spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(new Response(null, { status }))
+        .mockResolvedValueOnce(new Response(null, { status }))
+        .mockResolvedValueOnce(new Response('{', { status }));
+      const options = { emptyStatus: status };
+      expect((await request('/action/', options)).data).toBeNull();
+      await expect(request('/required/')).rejects.toBeInstanceOf(SyntaxError);
+      await expect(request('/action/', options)).rejects.toBeInstanceOf(SyntaxError);
+    },
+  );
+
   it('preserves empty creation responses and non-JSON HTTP errors', async () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(null, { status: 201 }))

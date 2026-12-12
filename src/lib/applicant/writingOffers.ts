@@ -66,7 +66,7 @@ export function useStartWriting() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (kind: OfferedKind) =>
-      api(`/applicant/v1/writing/${kind}/start/`, { method: 'POST' }),
+      api(`/applicant/v1/writing/${kind}/start/`, { method: 'POST', emptyStatus: 200 }),
     onSuccess: () => client.invalidateQueries({ queryKey: APPLICANT_KEY }),
   });
 }

@@ -74,7 +74,7 @@ export function useSendCustomerMail(address: ServiceAddress) {
   const cache = useQueryClient();
   return useMutation({
     mutationFn: (draft: { recipient: string; subject: string; body: string; reply_to?: string }) =>
-      api(`${servicePath(address)}/mail/`, { method: 'POST', body: draft }),
+      api(`${servicePath(address)}/mail/`, { method: 'POST', body: draft, emptyStatus: 202 }),
     onSuccess: () => {
       void cache.invalidateQueries({ queryKey: toolKey(address) });
     },

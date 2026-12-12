@@ -106,6 +106,7 @@ export function startCachePersistence(reload = () => window.location.reload()) {
         discardAccount();
         if (session) reload();
       } else if (session && user === null) restoreCacheFor(session.id);
+      else if (!session && saved) removeSnapshot();
       return;
     }
     clearTimeout(timer);
@@ -121,6 +122,7 @@ export function startCachePersistence(reload = () => window.location.reload()) {
 export function restoreCacheFor(id: number) {
   if (user !== null && user !== id) discardAccount();
   user = id;
+  if (saved && saved.user !== id) removeSnapshot();
   const restore = saved;
   saved = null;
   // Older copies (saved before setup answers were kept out) may still hold bank samples.
@@ -140,8 +142,12 @@ export function clearPersistedCache() {
   void import('@/lib/supervisor/caseChats').then((chats) => chats.clearCaseChats());
   // Reports being built and files kept in memory for the tray (lib/jobs, loaded with the first job).
   void import('@/lib/jobs/jobs').then((jobs) => jobs.clearJobs());
-  saved = null;
   user = null;
+  removeSnapshot();
+}
+
+function removeSnapshot() {
+  saved = null;
   try {
     storage()?.removeItem(KEY);
   } catch {

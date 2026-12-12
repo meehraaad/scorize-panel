@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Notice } from '@/components/ui/Notice';
@@ -13,12 +13,11 @@ import { NotificationRow } from './NotificationsCard';
  */
 export function NotificationPeek({ limit = 5 }: { limit?: number }) {
   const { t } = useTranslation('account');
-  const { data, isPending, isError } = useInfiniteQuery(notificationsQuery);
+  const { data, isPending, isError } = useQuery(notificationsQuery);
   const markRead = useMarkRead();
   if (isPending) return <SkeletonRows rows={3} />;
   if (isError) return <Notice tone="error">{t('notifications.error')}</Notice>;
-  const first = data.pages[0];
-  const items = first?.results.slice(0, limit) ?? [];
+  const items = data.results.slice(0, limit);
   if (items.length === 0)
     return (
       <EmptyState title={t('notifications.emptyTitle')} icon="bell">
@@ -27,7 +26,7 @@ export function NotificationPeek({ limit = 5 }: { limit?: number }) {
     );
   return (
     <>
-      {(first?.unread ?? 0) > 0 && (
+      {data.unread > 0 && (
         <div className="flex justify-end px-4 pb-1">
           <button
             type="button"
