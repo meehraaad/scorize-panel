@@ -191,7 +191,10 @@ import { gzipSync } from 'node:zlib';
 // JS 218.6: `test` already measured 218.3 on CI (Node 24) before the sales money tab (#303) and 218.5
 // after it; the tab's rework (#305) brings it to 218.4. The tab's screens stay lazy; the first load
 // gains only shared chunks' module-map entries, so this records what `test` weighs (2026-12-12).
-const BUDGET_KB = { js: 218.6, css: 36.7 };
+// JS 218.8: the PhD mentorship landing's route (/services/self-apply) and its lazy chunks' module-map
+// entries; the page, its data and its dialogs stay lazy. 218.2 → 218.4 locally on test, CI (Node 24)
+// measured 218.7 (2026-12-12).
+const BUDGET_KB = { js: 218.8, css: 36.7 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
