@@ -18,10 +18,10 @@ import {
 } from '@/lib/applicant/access';
 import {
   firstCalendarQuery,
-  useBookSlot,
   type BookableType,
   type BookingCalendar,
 } from '@/lib/applicant/booking';
+import { useBookSlot } from '@/lib/applicant/useBookSlot';
 import { weekStart } from '@/lib/calendar';
 import { useCalendar } from '@/lib/i18n/useCalendar';
 import { useFormat } from '@/lib/i18n/useFormat';

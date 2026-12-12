@@ -1,4 +1,3 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Badge, SectionCard } from '@/components/ui/SectionCard';
@@ -6,7 +5,8 @@ import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { Notice } from '@/components/ui/Notice';
-import { notificationsQuery, type Notification } from '@/lib/account/api';
+import { type Notification } from '@/lib/account/api';
+import { useNotifications } from '@/lib/account/useNotifications';
 import { useMarkRead } from '@/lib/account/mutations';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { safeHref } from '@/lib/url';
@@ -17,11 +17,9 @@ const PANEL_BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 export function NotificationsCard() {
   const { t } = useTranslation('account');
   const f = useFormat();
-  const { data, isPending, isError, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useInfiniteQuery(notificationsQuery);
+  const { items, unread, isPending, isError, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useNotifications();
   const markRead = useMarkRead();
-  const items = data?.pages.flatMap((page) => page.results) ?? [];
-  const unread = data?.pages[0]?.unread ?? 0;
 
   return (
     <SectionCard

@@ -416,10 +416,17 @@ export const writerHandlers = [
   }),
 
   // ── The order's conversation (SopResumeTicket), seen by the writer ──
-  http.get(`${API}/orders/:id/tickets/`, ({ params }) => {
+  http.get(`${API}/orders/:id/tickets/`, ({ params, request }) => {
     const order = orderOr404(params);
     if (order instanceof Response) return order;
+    const wanted = new URL(request.url).searchParams.get('thread');
+    const thread = `writing/${order.data.type}`;
+    const rows = order.messages;
     return HttpResponse.json<TicketsOverview>({
+      messages:
+        wanted && thread
+          ? { thread, messages: rows.slice(-MESSAGES_PAGE), has_more: rows.length > MESSAGES_PAGE }
+          : null,
       threads: [
         {
           id: `writing/${order.data.type}`,

@@ -75,6 +75,8 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export interface RequestOptions {
   method?: Method;
+  /** Additional success status for actions where Django may omit the body. */
+  emptyStatus?: 200 | 202;
   body?: unknown;
   signal?: AbortSignal | undefined;
   /** Extra headers (an `Idempotency-Key`). */
@@ -94,10 +96,33 @@ export interface RawResponse {
   retryAfter: number | null;
 }
 
+function responseData(
+  status: number,
+  text: string,
+  emptyStatus?: RequestOptions['emptyStatus'],
+): unknown {
+  if (status === 204 || status === 205 || (!text && (status === 201 || status === emptyStatus)))
+    return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    // Preserve the status and request ID on a non-JSON error page.
+    if (status < 200 || status >= 300) return null;
+    throw error;
+  }
+}
+
 /** Sends a request and returns status + parsed JSON without throwing on HTTP errors. */
 export async function request(
   url: string,
-  { method = 'GET', body: sent, signal, headers: extra, timeoutMs }: RequestOptions = {},
+  {
+    method = 'GET',
+    body: sent,
+    signal,
+    headers: extra,
+    timeoutMs,
+    emptyStatus,
+  }: RequestOptions = {},
 ): Promise<RawResponse> {
   const body = sent instanceof FormData ? await lighter(sent) : sent;
   const headers = new Headers({
@@ -109,6 +134,7 @@ export async function request(
   if (body !== undefined && !isForm) headers.set('Content-Type', 'application/json');
   const timeout = AbortSignal.timeout(timeoutFor(body, timeoutMs));
   let response: Response;
+  let text: string;
   try {
     if (method !== 'GET') {
       await ensureCsrfCookie(timeout);
@@ -121,13 +147,14 @@ export async function request(
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       ...(body === undefined ? {} : { body: isForm ? body : JSON.stringify(body) }),
     });
+    text = await response.text();
   } catch (error) {
     // Cancelled by the caller (React Query, unmount): not a failure. A timeout is.
     if (signal?.aborted) throw error;
     throw new NetworkError(error);
   }
 
-  const data: unknown = response.status === 204 ? null : await response.json().catch(() => null);
+  const data = responseData(response.status, text, emptyStatus);
   return {
     ok: response.ok,
     status: response.status,
@@ -211,9 +238,12 @@ export async function uploadApi<T>(
       done();
       let data: unknown;
       try {
-        data = xhr.status === 204 || !xhr.responseText ? null : JSON.parse(xhr.responseText);
-      } catch {
-        data = null;
+        data = responseData(xhr.status, xhr.responseText);
+      } catch (error) {
+        reject(
+          error instanceof Error ? error : new Error('Invalid upload response', { cause: error }),
+        );
+        return;
       }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data as T);
       else reject(new ApiError(xhr.status, data, xhr.getResponseHeader(REQUEST_ID_HEADER)));

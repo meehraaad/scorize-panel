@@ -476,6 +476,7 @@ describe('HR panel', () => {
     expect(screen.getByRole('region', { name: 'تنظیمات همه' })).toBeInTheDocument();
     // A group, then its editor and back to the same group
     await user.click(screen.getByRole('button', { name: /^کارشناس فروش/ }));
+    await screen.findByRole('heading', { name: 'کارشناس فروش', level: 2 });
     expect(router.state.location.search).toContain('plan=position');
     await user.click(screen.getByRole('link', { name: 'ویرایش' }));
     expect(

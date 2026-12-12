@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { useSearchParams } from '@/lib/router/searchParams';
@@ -490,11 +490,21 @@ function OfferForm({
     setTried((current) => (current.includes(step) ? current : [...current, step]));
     focusField(here[0]?.field ?? '');
   };
+  // A URL change can take longer than a frame. Wait for the target step to mount.
+  const pendingFocus = useRef<Issue | null>(null);
+  useLayoutEffect(() => {
+    const issue = pendingFocus.current;
+    pendingFocus.current = null;
+    if (issue?.step === step) focusField(issue.field);
+  }, [step]);
+
   const goTo = (issue: Issue) => {
     setTried((current) => (current.includes(issue.step) ? current : [...current, issue.step]));
-    if (issue.step !== step) onStep(issue.step);
-    // After the step renders.
-    setTimeout(() => focusField(issue.field), 0);
+    if (issue.step === step) focusField(issue.field);
+    else {
+      pendingFocus.current = issue;
+      onStep(issue.step);
+    }
   };
 
   /** Django's 400 as issues on their steps and fields (a blank by its name). */

@@ -1,7 +1,8 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
+import { AmountField } from '@/components/ui/AmountField';
 import { Button } from '@/components/ui/Button';
 import { SelectField, TextAreaField } from '@/components/ui/Choices';
 import { Dialog } from '@/components/ui/Dialog';
@@ -14,14 +15,16 @@ import { hasAnyPermission } from '@/lib/auth/roles';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { ACCOUNTS_PERMISSIONS, accountsQuery, type Currency } from './api';
-import { splitProfit } from './closeSplit';
+import { splitProfit, wholeShare } from './closeSplit';
 import { middleOf } from './monthValue';
 import { CURRENCY_TINT } from './currencyTint';
 import { financeError } from './errors';
 import { useFinanceFormat } from './format';
 import { closeQuery, type CloseData, type CloseItem, type Partner } from './nextApi';
 import { useCloseMonth, useReopenMonth, useSettleItem } from './nextMutations';
+import { parsePercent } from './percent';
 import { settingsQuery } from './settingsApi';
+import { useCloseDraftReview } from './useCloseDraftReview';
 
 /** The balance's two columns, and the close's «آخر ماه» rows. */
 const COLUMNS = [
@@ -31,6 +34,7 @@ const COLUMNS = [
 const END_ROWS = ['assets', 'receivables', 'payables'] as const;
 
 interface Leg {
+  key: string;
   partner: number;
   currency: Currency;
   wallet: string;
@@ -68,7 +72,7 @@ export default function CloseMonthPage() {
       {data.state === 'closed' ? (
         <Closed data={data} name={name} full={full} />
       ) : (
-        <Draft data={data} name={name} />
+        <Draft key={data.month} data={data} name={name} />
       )}
     </PageStack>
   );
@@ -327,9 +331,17 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
   const settings = useQuery(settingsQuery);
   const close = useCloseMonth(data.month);
   const figures = data.figures;
-  const [reserve, setReserve] = useState(String(Number(data.reserve_percent)));
+  const defaultReserve = String(Number(data.reserve_percent));
+  const [reserveOverride, setReserveOverride] = useState<string | null>(null);
+  const reserve = reserveOverride ?? defaultReserve;
   const main = figures?.currency ?? 'usd';
-  const split = splitProfit(figures?.profit ?? 0, Number(reserve) || 0, data.shares ?? {});
+  const hundredths = parsePercent(reserve);
+  const percent = hundredths === null ? null : hundredths / 100;
+  const original = Number(data.reserve_percent);
+  const split =
+    data.split && (percent === null || percent === original)
+      ? data.split
+      : splitProfit(figures?.profit ?? 0, percent ?? original, data.shares ?? {});
   const partners = new Map(data.partners.map((partner) => [String(partner.id), partner]));
   /** Main-currency units → a currency's, at today's rate (null: no rate). */
   const fromMain = (amount: number, currency: Currency) => {
@@ -347,50 +359,58 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
         wallets.find((account) => account.currency === currency)
       )?.id ?? '',
     );
-  const splitKey = JSON.stringify(split.partners);
-  const computed = useMemo(
-    () =>
-      Object.entries(split.partners).flatMap(([id, share]) => {
-        // After a reopen, what the earlier close paid stays paid: only the rest is owed now.
-        const amount = share - (data.paid?.[id] ?? 0);
-        if (amount <= 0) return [];
-        const partner = partners.get(id);
-        const preference = partner?.preference.length
-          ? partner.preference
-          : [{ currency: main, share: 100 }];
-        let given = 0;
-        return preference.map((leg, index): Leg => {
-          const inMain =
-            index === preference.length - 1
-              ? amount - given
-              : Math.floor((amount * leg.share) / 100);
-          given += inMain;
-          return {
-            partner: Number(id),
-            currency: leg.currency,
-            wallet: defaultWallet(leg.currency),
-            amount: fromMain(inMain, leg.currency) ?? 0,
-          };
-        });
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed when the split or rates change
-    [splitKey, settings.data, accounts.data, data.wallets],
+  const computed = Object.entries(split.partners).flatMap(([id, share]) => {
+    // After a reopen, what the earlier close paid stays paid: only the rest is owed now.
+    const amount = share - (data.paid?.[id] ?? 0);
+    if (amount <= 0) return [];
+    const partner = partners.get(id);
+    const preference = partner?.preference.length
+      ? partner.preference
+      : [{ currency: main, share: 100 }];
+    let given = 0;
+    return preference.map((leg, index): Leg => {
+      const inMain =
+        index === preference.length - 1 ? amount - given : wholeShare(amount, leg.share);
+      given += inMain;
+      const wallet = defaultWallet(leg.currency);
+      const payout = fromMain(inMain, leg.currency) ?? 0;
+      return {
+        key: [id, index, leg.currency, wallet, payout, amount, leg.share].join('/'),
+        partner: Number(id),
+        currency: leg.currency,
+        wallet,
+        amount: payout,
+      };
+    });
+  });
+  const [edits, setEdits] = useState<Record<string, Partial<Pick<Leg, 'wallet' | 'amount'>>>>({});
+  const review = useCloseDraftReview(
+    data,
+    reserveOverride !== null || Object.keys(edits).length > 0,
   );
-  const [edits, setEdits] = useState<Record<number, Partial<Leg>>>({});
-  const legs = computed.map((leg, index) => ({ ...leg, ...edits[index] }));
+  const legs = computed.map((leg) => ({ ...leg, ...edits[leg.key] }));
   const open = (data.items ?? []).filter((item) => item.outcome === null).length;
   const perAccount = new Map<string, number>();
   for (const leg of legs)
     perAccount.set(leg.wallet, (perAccount.get(leg.wallet) ?? 0) + leg.amount);
   const ready =
+    percent !== null &&
+    !review.needsReview &&
     open === 0 &&
     !figures?.missing_rates.length &&
     data.may_close &&
-    legs.every((leg) => leg.wallet && leg.amount > 0);
-  const send = () =>
+    legs.every(
+      (leg) =>
+        leg.amount > 0 &&
+        wallets.some(
+          (wallet) => String(wallet.id) === leg.wallet && wallet.currency === leg.currency,
+        ),
+    );
+  const send = () => {
+    if (!ready) return;
     close.mutate(
       {
-        reserve_percent: String(Number(reserve) || 0),
+        reserve_percent: String(percent),
         legs: legs.map((leg) => ({
           partner: leg.partner,
           wallet: Number(leg.wallet),
@@ -402,6 +422,7 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
         onError: (error) => toast.error(t(financeError(error))),
       },
     );
+  };
 
   return (
     <>
@@ -443,7 +464,14 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
                 inputMode="decimal"
                 value={reserve}
                 disabled={!data.may_close}
-                onChange={(event) => setReserve(event.target.value)}
+                error={percent === null ? t('monthClose.invalidReserve') : undefined}
+                onChange={(event) => {
+                  review.beginEdit();
+                  setReserveOverride(
+                    event.target.value === defaultReserve ? null : event.target.value,
+                  );
+                  setEdits({});
+                }}
                 trailing={<span className="px-2 text-text-2">٪</span>}
               />
             </span>
@@ -540,10 +568,10 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
                 </span>
               </div>
               <ul className="m-0 flex flex-1 list-none flex-col gap-2 p-0">
-                {legs.map((leg, index) =>
+                {legs.map((leg) =>
                   leg.partner === partnerId ? (
                     <li
-                      key={index}
+                      key={leg.key}
                       className="flex flex-wrap items-end gap-2 rounded-[14px] bg-surface p-2.5"
                     >
                       <span
@@ -557,9 +585,10 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
                           hideLabel
                           value={leg.wallet}
                           disabled={!data.may_close}
-                          onChange={(wallet) =>
-                            setEdits((old) => ({ ...old, [index]: { ...old[index], wallet } }))
-                          }
+                          onChange={(wallet) => {
+                            review.beginEdit();
+                            setEdits((old) => ({ ...old, [leg.key]: { ...old[leg.key], wallet } }));
+                          }}
                           options={[
                             { value: '', label: '—' },
                             ...wallets
@@ -572,19 +601,19 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
                         />
                       </span>
                       <span className="w-44">
-                        <TextField
+                        <AmountField
                           label={t('monthClose.legAmount')}
                           hideLabel
                           dir="ltr"
-                          inputMode="numeric"
-                          value={String(leg.amount)}
+                          value={leg.amount || null}
                           disabled={!data.may_close}
-                          onChange={(event) =>
+                          onChange={(amount) => {
+                            review.beginEdit();
                             setEdits((old) => ({
                               ...old,
-                              [index]: { ...old[index], amount: Number(event.target.value) || 0 },
-                            }))
-                          }
+                              [leg.key]: { ...old[leg.key], amount: amount ?? 0 },
+                            }));
+                          }}
                         />
                       </span>
                     </li>
@@ -613,18 +642,38 @@ function Draft({ data, name }: { data: CloseData; name: string }) {
       )}
 
       <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-[24px] bg-money-hero px-5 py-4 text-on-hero shadow-lg">
-        <span className="flex flex-col">
-          <strong>
-            {open > 0 ? t('monthClose.openLeft', { n: f.number(open) }) : t('monthClose.ready')}
-          </strong>
-          <span className="text-[13px] text-on-hero-2">
-            {data.may_close
-              ? open > 0
-                ? t('monthClose.openLeftHint')
-                : t('monthClose.readyHint')
-              : t('monthClose.readOnly')}
+        {review.needsReview ? (
+          <div className="flex flex-1 flex-wrap items-center gap-3">
+            <Notice tone="warn">
+              {t('monthClose.draftChanged', { reserve: f.number(original) })}
+            </Notice>
+            <Button
+              variant="light"
+              onClick={() => {
+                const currentKeys = new Set(computed.map((leg) => leg.key));
+                setEdits((old) =>
+                  Object.fromEntries(Object.entries(old).filter(([key]) => currentKeys.has(key))),
+                );
+                review.acknowledge();
+              }}
+            >
+              {t('monthClose.draftReviewed')}
+            </Button>
+          </div>
+        ) : (
+          <span className="flex flex-col">
+            <strong>
+              {open > 0 ? t('monthClose.openLeft', { n: f.number(open) }) : t('monthClose.ready')}
+            </strong>
+            <span className="text-[13px] text-on-hero-2">
+              {data.may_close
+                ? open > 0
+                  ? t('monthClose.openLeftHint')
+                  : t('monthClose.readyHint')
+                : t('monthClose.readOnly')}
+            </span>
           </span>
-        </span>
+        )}
         <Button
           variant="light"
           size="lg"

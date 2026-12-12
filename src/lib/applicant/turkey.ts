@@ -1,7 +1,6 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api } from '@/lib/api/client';
+import { queryOptions } from '@tanstack/react-query';
+import { api } from '@/lib/api/client';
 import { APPLICANT_KEY } from '@/lib/applicant/approval';
-import { uploadFile, type UploadMessages } from '@/lib/upload';
 
 /**
  * The free Turkey application (canvas V7 section 3): the applicant answers a few questions, uploads
@@ -66,52 +65,10 @@ export interface TurkeyCase {
 export const TURKEY_UPLOAD_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;
 export const MAX_TURKEY_UPLOAD_BYTES = 10 * 1024 * 1024;
 
-const BASE = '/applicant/v1/turkey';
+export const BASE = '/applicant/v1/turkey';
 
 export const turkeyQuery = queryOptions({
   queryKey: [...APPLICANT_KEY, 'turkey'],
   queryFn: ({ signal }) => api<TurkeyCase>(`${BASE}/`, { signal }),
   staleTime: 30_000,
 });
-
-/** Every change refreshes the applicant panel: the home card and access follow the request. */
-function useTurkeyMutation<T, R = unknown>(mutationFn: (variables: T) => Promise<R>) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn,
-    onSuccess: () => client.invalidateQueries({ queryKey: APPLICANT_KEY }),
-  });
-}
-
-export function useStartTurkey() {
-  return useTurkeyMutation((answers: TurkeyAnswers) =>
-    api(`${BASE}/start/`, { method: 'POST', body: answers }),
-  );
-}
-
-/** Uploads a document; it goes straight to the team for review (backend item H75). */
-export function useUploadTurkeyDocument() {
-  return useTurkeyMutation(
-    ({ id, file, messages }: { id: number; file: File; messages?: UploadMessages }) => {
-      const body = new FormData();
-      body.append('file', file);
-      return uploadFile(`${BASE}/documents/${String(id)}/upload/`, body, file, messages);
-    },
-  );
-}
-
-/** Texts the pledge code; answers how long until it may be sent again. */
-export function useSendPledgeCode() {
-  return useMutation({
-    mutationFn: () => api<{ resend_in: number }>(`${BASE}/pledge/send-code/`, { method: 'POST' }),
-  });
-}
-
-/** Signs the pledge. A wrong or expired code is a 400 with `code`. */
-export function useSignPledge() {
-  return useTurkeyMutation(({ code, version }: { code: string; version: string }) =>
-    api(`${BASE}/pledge/sign/`, { method: 'POST', body: { code, version } }),
-  );
-}
-
-export const isWrongCode = (error: unknown) => error instanceof ApiError && error.status === 400;

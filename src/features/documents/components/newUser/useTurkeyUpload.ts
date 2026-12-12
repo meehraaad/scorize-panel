@@ -1,10 +1,10 @@
+import { useUploadTurkeyDocument } from '@/lib/applicant/turkeyMutations';
 import { useTranslation } from 'react-i18next';
 import { checkFile } from '@/lib/files';
 import { useFormat } from '@/lib/i18n/useFormat';
 import {
   MAX_TURKEY_UPLOAD_BYTES,
   TURKEY_UPLOAD_TYPES,
-  useUploadTurkeyDocument,
   type TurkeyDocument,
 } from '@/lib/applicant/turkey';
 import { toast } from '@/lib/toast';

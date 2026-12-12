@@ -19,6 +19,7 @@ import { CURRENCY_TINT } from './currencyTint';
 import { financeError } from './errors';
 import { partnersQuery, type Partner } from './nextApi';
 import { useEditPartner, useNewPartner, useNewShares } from './nextMutations';
+import { parsePercent } from './percent';
 
 const CURRENCIES: readonly Currency[] = ['usd', 'toman', 'eur', 'cad', 'pound'];
 const ROLES: readonly Partner['role'][] = ['founder', 'partner', 'investor'];
@@ -172,14 +173,22 @@ function NewShares({
       partners.map((partner) => [partner.id, String(Number(current(partner.id) ?? 0))]),
     ),
   );
-  const sum = Object.values(values).reduce((total, value) => total + (Number(value) || 0), 0);
+  const entries = partners.map((partner) => {
+    const value = values[partner.id] ?? '0';
+    return { partner, value, hundredths: parsePercent(value) };
+  });
+  const shares = entries.flatMap(({ partner, hundredths }) =>
+    hundredths === null ? [] : [{ partner: partner.id, hundredths }],
+  );
+  const sum = shares.reduce((total, share) => total + share.hundredths, 0);
+  const ready = shares.length === entries.length && sum === 10_000;
   return (
     <SideCard
       title={t('partners.newShares')}
       action={<MonthPill value={month} onChange={(value) => setMonth(value ?? thisMonth())} />}
     >
       <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-        {partners.map((partner) => (
+        {entries.map(({ partner, value, hundredths }) => (
           <li key={partner.id} className="flex items-center gap-3.5">
             <span className="flex-1 font-bold">{partner.name}</span>
             <span className="w-32">
@@ -188,7 +197,8 @@ function NewShares({
                 hideLabel
                 inputMode="decimal"
                 dir="ltr"
-                value={values[partner.id] ?? ''}
+                value={value}
+                error={hundredths === null ? t('partners.invalidShare') : undefined}
                 onChange={(event) =>
                   setValues((old) => ({ ...old, [partner.id]: event.target.value }))
                 }
@@ -200,11 +210,11 @@ function NewShares({
       </ul>
       <div
         className={`flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-bold ${
-          sum === 100 ? 'bg-good-tint text-good' : 'bg-warn-tint text-warn'
+          ready ? 'bg-good-tint text-good' : 'bg-warn-tint text-warn'
         }`}
       >
         <span>{t('partners.sum')}</span>
-        <span className="tabular-nums">{t('percent', { n: f.number(sum) })}</span>
+        <span className="tabular-nums">{t('percent', { n: f.number(sum / 100) })}</span>
       </div>
       <p className="m-0 text-[12px] leading-6 text-text-2">{t('partners.sumHint')}</p>
       <Button
@@ -212,22 +222,23 @@ function NewShares({
         size="lg"
         shape="rounded"
         className="w-full font-extrabold"
-        disabled={sum !== 100 || save.isPending}
-        onClick={() =>
+        disabled={!ready || save.isPending}
+        onClick={() => {
+          if (!ready) return;
           save.mutate(
             {
               starts: month,
-              shares: partners.map((partner) => ({
-                partner: partner.id,
-                percent: String(Number(values[partner.id]) || 0),
+              shares: shares.map(({ partner, hundredths }) => ({
+                partner,
+                percent: String(hundredths / 100),
               })),
             },
             {
               onSuccess: () => toast.success(t('partners.sharesSaved')),
               onError: (error) => toast.error(t(financeError(error))),
             },
-          )
-        }
+          );
+        }}
       >
         {t('partners.saveShares')}
       </Button>

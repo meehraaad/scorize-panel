@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { NetworkError } from '@/lib/api/client';
-import { clearPersistedCache } from '@/lib/api/persist';
+import { sessionChanged } from '@/lib/api/persist';
 import { START_PATH, sessionQuery } from '@/lib/auth/session';
 import { toast } from '@/lib/toast';
 import { authApi, type AuthResult, type Identifier, type RegistrationDetails } from './api';
@@ -68,7 +68,7 @@ export function useAuthFlow({
   const finish = async () => {
     // A different account may have been cached in this tab: start from a clean slate.
     queryClient.clear();
-    clearPersistedCache();
+    sessionChanged();
     await queryClient.query({ ...sessionQuery, staleTime: 0 });
     // No `next`: the router picks the user's panel (staff land in their work panel).
     if (!next) {

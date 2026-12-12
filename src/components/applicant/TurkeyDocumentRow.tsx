@@ -7,10 +7,10 @@ import { useFormat } from '@/lib/i18n/useFormat';
 import {
   MAX_TURKEY_UPLOAD_BYTES,
   TURKEY_UPLOAD_TYPES,
-  useUploadTurkeyDocument,
   type TurkeyDocument,
   type TurkeyDocumentStatus,
 } from '@/lib/applicant/turkey';
+import { useUploadTurkeyDocument } from '@/lib/applicant/turkeyMutations';
 
 const RULE = { types: TURKEY_UPLOAD_TYPES, maxBytes: MAX_TURKEY_UPLOAD_BYTES };
 

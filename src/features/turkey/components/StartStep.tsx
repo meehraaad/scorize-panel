@@ -5,7 +5,8 @@ import { SectionCard } from '@/components/ui/SectionCard';
 import { TextField } from '@/components/ui/TextField';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toLatinNumber } from '@/lib/text';
-import { TURKEY_DEGREES, useStartTurkey, type TurkeyDegree } from '@/lib/applicant/turkey';
+import { TURKEY_DEGREES, type TurkeyDegree } from '@/lib/applicant/turkey';
+import { useStartTurkey } from '@/lib/applicant/turkeyMutations';
 import { toast } from '@/lib/toast';
 
 const HOW = ['upload', 'review', 'sign'] as const;

@@ -5,12 +5,8 @@ import { Notice } from '@/components/ui/Notice';
 import { OtpInput } from '@/components/ui/OtpInput';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toLatinDigits } from '@/lib/text';
-import {
-  isWrongCode,
-  useSendPledgeCode,
-  useSignPledge,
-  type TurkeyCase,
-} from '@/lib/applicant/turkey';
+import { type TurkeyCase } from '@/lib/applicant/turkey';
+import { isWrongCode, useSendPledgeCode, useSignPledge } from '@/lib/applicant/turkeyMutations';
 
 type Problem = 'acceptFirst' | 'codeIncomplete' | 'wrongCode' | 'error' | 'sendError';
 

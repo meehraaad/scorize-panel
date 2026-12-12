@@ -102,7 +102,7 @@ export const writingOfferHandlers = [
     if (included(user))
       return HttpResponse.json({ detail: 'Included.', code: 'included' }, { status: 409 });
     const own = ordersOf.get(user) ?? new Map<Kind, OwnOrder>();
-    if (own.has(params.kind)) return HttpResponse.json({ kind: params.kind });
+    if (own.has(params.kind)) return new HttpResponse(null, { status: 200 });
     own.set(params.kind, {
       paid: false,
       payment_id: nextPayment++,
@@ -117,7 +117,7 @@ export const writingOfferHandlers = [
       messages: [],
     });
     ordersOf.set(user, own);
-    return HttpResponse.json({ kind: params.kind }, { status: 201 });
+    return new HttpResponse(null, { status: 201 });
   }),
 
   // A person's own order: its form, with what it costs until it is paid.

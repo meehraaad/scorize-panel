@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
@@ -9,7 +9,8 @@ import { Badge, SectionCard } from '@/components/ui/SectionCard';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { ChannelsCard } from '@/features/account/components/ChannelsCard';
 import { NotificationRow } from '@/features/account/components/NotificationsCard';
-import { accountQuery, notificationsQuery, type Notification } from '@/lib/account/api';
+import { accountQuery, type Notification } from '@/lib/account/api';
+import { useNotifications } from '@/lib/account/useNotifications';
 import { useMarkRead } from '@/lib/account/mutations';
 import { logout } from '@/lib/auth/logout';
 import { LOCALES, type Locale } from '@/lib/i18n/config';
@@ -47,11 +48,9 @@ function Notifications() {
   const { t } = useTranslation('account');
   const { t: tHr } = useTranslation('hr');
   const f = useFormat();
-  const { data, isPending, isError, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useInfiniteQuery(notificationsQuery);
+  const { items, unread, isPending, isError, fetchNextPage, hasNextPage, isFetchingNextPage } =
+    useNotifications();
   const markRead = useMarkRead();
-  const items = data?.pages.flatMap((page) => page.results) ?? [];
-  const unread = data?.pages[0]?.unread ?? 0;
   const now = new Date();
   const today = items.filter((item) => sameDay(new Date(item.created_at), now));
   const earlier = items.filter((item) => !sameDay(new Date(item.created_at), now));

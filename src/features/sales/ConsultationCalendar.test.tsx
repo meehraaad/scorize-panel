@@ -32,7 +32,7 @@ describe('sales: my consultations on a week calendar', () => {
 
   const open = async () => {
     renderApp('/sales/calendar');
-    return screen.findByRole('region', { name: 'مشاوره‌های من' });
+    return screen.findByRole('region', { name: 'مشاوره‌های من', busy: false });
   };
 
   it('shows the week: state, how it is held, the tablet form', async () => {

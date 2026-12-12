@@ -35,6 +35,7 @@ import { useMarkSeen } from '@/lib/tickets/mutations';
 import { orderTickets } from '@/lib/tickets/writing';
 import { caseTickets } from '../api';
 import { casePath } from '../paths';
+import { liveTicketsQuery } from './liveTickets';
 
 /** While a window is open, its messages refresh this often (Django has no push yet). */
 const LIVE_MS = 15_000;
@@ -127,7 +128,10 @@ function ChatWindow({ chat }: { chat: CaseChat }) {
   const { t } = useTranslation('supervisor');
   const { t: tt } = useTranslation('tickets');
   const config = staffConfig(chat);
-  const overview = useQuery({ ...ticketsQuery(config), refetchInterval: LIVE_MS });
+  const overview = useQuery({
+    ...liveTicketsQuery(config, chat.thread ?? ('order' in chat ? 'writing' : 'supervisor')),
+    refetchInterval: LIVE_MS,
+  });
   const threads = overview.data?.threads ?? [];
   // An old address may name a department ('writing') instead of a thread.
   const thread =
@@ -242,7 +246,7 @@ function ChatThread({
           </div>
         }
       >
-        <ThreadMessages config={config} thread={thread.id} compact refetchInterval={LIVE_MS} />
+        <ThreadMessages config={config} thread={thread.id} compact />
       </Suspense>
       <TicketComposer
         config={config}

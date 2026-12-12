@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 
 /**
@@ -48,25 +48,16 @@ export type Referral = (typeof REFERRALS)[number];
 
 export const BASE = '/profile/v1';
 
-export const notificationsQuery = infiniteQueryOptions({
-  queryKey: [...ACCOUNT_KEY, 'notifications'],
-  queryFn: ({ pageParam, signal }) =>
-    api<NotificationPage>(
-      `${BASE}/notifications/${pageParam === null ? '' : `?before=${String(pageParam)}`}`,
-      { signal },
-    ),
-  initialPageParam: null as number | null,
-  getNextPageParam: (last) => (last.has_more ? (last.results.at(-1)?.id ?? null) : null),
+export const notificationsQuery = queryOptions({
+  queryKey: [...ACCOUNT_KEY, 'notifications', 'latest'],
+  queryFn: ({ signal }) => api<NotificationPage>(`${BASE}/notifications/`, { signal }),
   staleTime: 30_000,
 });
 
-/** Just the unread count, for the bell: the newest page answers it. */
-export const unreadQuery = queryOptions({
-  queryKey: [...ACCOUNT_KEY, 'unread'],
-  queryFn: ({ signal }) =>
-    api<NotificationPage>(`${BASE}/notifications/`, { signal }).then((page) => page.unread),
-  staleTime: 60_000,
-});
+export const unreadQuery = {
+  ...notificationsQuery,
+  select: (page: NotificationPage) => page.unread,
+};
 
 export const accountQuery = queryOptions({
   queryKey: [...ACCOUNT_KEY, 'details'],

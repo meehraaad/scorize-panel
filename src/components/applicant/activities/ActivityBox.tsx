@@ -11,15 +11,13 @@ import { FloatingPanel } from '@/components/ui/FloatingPanel';
 import { Icon } from '@/components/ui/Icon';
 import { ProgressBar } from '@/components/ui/Progress';
 import { StarRating } from '@/components/ui/StarRating';
+import { sortActivities, type Activity, type ActivityResponse } from '@/lib/applicant/activities';
 import {
-  sortActivities,
   useDismissActivity,
   useRespondActivity,
   useSnoozeActivity,
   useUploadActivity,
-  type Activity,
-  type ActivityResponse,
-} from '@/lib/applicant/activities';
+} from '@/lib/applicant/activityMutations';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { safeHref } from '@/lib/url';

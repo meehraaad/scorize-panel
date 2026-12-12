@@ -14,25 +14,22 @@ const MAX_RATING = 5;
 
 /**
  * The thread's messages, oldest first, by day; earlier pages load on request.
- * `compact`: in a narrow box (a chat window). `refetchInterval`: new messages arrive while open.
+ * `compact`: in a narrow box (a chat window).
  */
 export function ThreadMessages({
   config,
   thread,
   compact = false,
-  refetchInterval,
 }: {
   config: TicketConversationConfig;
   thread: string;
   compact?: boolean;
-  refetchInterval?: number | undefined;
 }) {
   const { t } = useTranslation('tickets');
   const f = useFormat();
-  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery({
-    ...messagesQuery(config, thread),
-    ...(refetchInterval ? { refetchInterval } : {}),
-  });
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(
+    messagesQuery(config, thread),
+  );
   const rate = useRateMessage(config, thread);
   const messages = messagesOf(data.pages);
 

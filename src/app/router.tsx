@@ -25,10 +25,9 @@ import { ON_SERVER } from '@/lib/applicant/onServer';
 import { ApiError, api } from '@/lib/api/client';
 import type { SessionUser } from '@/lib/auth/session';
 import { safeNextPath, toRouterPath } from '@/features/auth/next';
-import { accountQuery, notificationsQuery, unreadQuery } from '@/lib/account/api';
+import { accountQuery, notificationsQuery } from '@/lib/account/api';
 import { openingTaskList, openTaskQueries, taskPanelOf, tasksQuery } from '@/lib/tasks/api';
 import { publicInvoiceQuery } from '@/lib/applicant/publicInvoice';
-import { restoreCacheFor } from '@/lib/api/persist';
 import { getRoles, isActiveStaff } from '@/lib/auth/roles';
 import { queryClient } from '@/lib/api/queryClient';
 import { START_PATH, loginHref, sessionQuery } from '@/lib/auth/session';
@@ -94,10 +93,8 @@ const hasOpenForm = (user: SessionUser) =>
  * sections), started with the page's own.
  */
 const prefetchFrame = (panel: PanelDefinition, user: SessionUser) => {
-  // Before the page renders: it opens from this tab's last answers, if they were this user's.
-  restoreCacheFor(user.id);
   const tasks = isActiveStaff(user) ? openTaskQueries(taskPanelOf(user, panel.id)) : [];
-  prefetchQueries([unreadQuery, ...tasks, ...(panel.data?.() ?? [])]);
+  prefetchQueries([notificationsQuery, ...tasks, ...(panel.data?.() ?? [])]);
 };
 
 const BASENAME = import.meta.env.BASE_URL.replace(/\/$/, '');
