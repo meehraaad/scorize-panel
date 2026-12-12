@@ -18,7 +18,11 @@ import type {
   TodayData,
 } from '@/features/sales/api';
 import type { MonthData } from '@/features/sales/api/month';
-import type { CustomerInstalment } from '@/features/sales/api/payments';
+import type {
+  CashBoxRow,
+  CustomerInstalment,
+  InstalmentTransfer,
+} from '@/features/sales/api/payments';
 import { type Degree, type LeadSource, type LeadStage, type LostReason } from '@/lib/sales/api';
 import { forbidden, notFound, pageOf, storage } from './session';
 import { staffData } from './staff';
@@ -554,6 +558,8 @@ export interface SalesState {
   instalmentReceipts: Map<number, 'review' | 'paid'>;
   /** Instalment invoices sent from the payments tab: when the SMS went (null: made, not sent). */
   instalmentInvoices: Map<number, string | null>;
+  /** Exact amounts made for one card transfer (`instalments/<id>/transfer/`), by instalment. */
+  instalmentTransfers: Map<number, InstalmentTransfer>;
 }
 
 const salesState = (): SalesState => ({
@@ -571,6 +577,7 @@ const salesState = (): SalesState => ({
   ],
   instalmentReceipts: new Map(),
   instalmentInvoices: new Map(),
+  instalmentTransfers: new Map(),
 });
 
 let state: SalesState | null = null;
@@ -1017,10 +1024,54 @@ export function customerInstalments(data: SalesState, customer: number): Custome
                   : new URL(`/panel/pay/TOKEN${String(9000 + row.id)}`, window.location.origin)
                       .href,
               sms: true,
+              cash: null,
+              transfer: data.instalmentTransfers.get(row.id) ?? null,
             }
           : null,
     };
   });
+}
+
+/** The cash boxes an instalment's cash goes to (lang `cash.boxes`): Nima's own first. */
+export const CASH_BOXES: CashBoxRow[] = [
+  { id: 31, name: 'صندوق نیما', holder: 'نیما رستمی', currency: 'IRT', mine: true },
+  { id: 32, name: 'صندوق دفتر مرکزی', holder: 'سارا محمدی', currency: 'IRT', mine: false },
+];
+
+/** Cash handed to a box (`instalments/<id>/cash/`): paid in the seller's own box, else in review. */
+export function recordInstalmentCash(
+  data: SalesState,
+  id: number,
+  box: number,
+): { status: 'paid' | 'review'; payment: number } | 404 | 409 | 'box' {
+  const row = customerInstalments(data, Math.floor(id / 10)).find((item) => item.id === id);
+  if (!row) return 404;
+  if (row.state === 'paid' || row.review) return 409;
+  const found = CASH_BOXES.find((item) => item.id === box);
+  if (!found) return 'box';
+  const status = found.mine ? 'paid' : 'review';
+  data.instalmentReceipts.set(id, status);
+  return { status, payment: 9000 + id };
+}
+
+/** An exact amount for one transfer (lang `card_transfer`): a tail of 1–999 toman, two days. */
+export function makeInstalmentTransfer(
+  data: SalesState,
+  id: number,
+  wallet: number,
+): InstalmentTransfer | 404 | 409 {
+  const row = customerInstalments(data, Math.floor(id / 10)).find((item) => item.id === id);
+  if (!row) return 404;
+  if (row.state === 'paid' || row.review || row.amount === null) return 409;
+  const tail = (id % 999) + 1;
+  const transfer = {
+    amount: row.amount + tail,
+    tail,
+    wallet,
+    until: new Date(Date.now() + 2 * DAY).toISOString(),
+  };
+  data.instalmentTransfers.set(id, transfer);
+  return transfer;
 }
 
 /** A seller sends an instalment's invoice (`instalments/<id>/invoice/`): made once, texted. */

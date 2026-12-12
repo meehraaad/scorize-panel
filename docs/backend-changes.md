@@ -814,3 +814,27 @@ Django session, with row and action permissions checked on the server.
   and `{updated}` on apply. The old bulk applicant upload upserts by applicant number and does
   not guarantee this assignment boundary. The current Supervisor import endpoint edits
   application results, which is a separate workflow.
+
+## Contract and instalments on the seller's money tab (CI1–CI2)
+
+The money tab shows the contract's path to active (lang docs/contract-activation.md: signed, and the
+first instalment paid) and pays each instalment online, by card transfer or in cash. It uses what
+lang's test branch already serves: `customers/<id>/agreement/` with `signing`, `agreement/signing/`,
+`customers/<id>/contract/` and `contract/scan/`, `instalments/<id>/invoice/`, `receipt/` and
+`cash/` (GET the boxes, POST `{box}`), and `payment.cash` on `customer_instalments`. Two parts wait
+for Django, each off in `src/lib/applicant/onServer.ts` until it ships:
+
+- **CI1** ☐ `salesSignCode`: `POST api/sales/v1/customers/<id>/agreement/sign/code/` texts the customer
+  the signing code (as `api/applicant/v1/offer/sign/code/` does: `{phone, seconds, resend}`, 429 with
+  `Retry-After`) and `POST …/agreement/sign/ {code}` signs with it for the seller or the manager while
+  the customer sits with them (400 `code`, 409 when it can't be signed: not the code method, signed,
+  not approved). The contract goes to the customer's email as the customer's own signature does, and
+  the change log names the seller. Until then a seller who picks the code waits for the customer to
+  sign in their panel.
+- **CI2** ☐ `instalmentShortcut`: `finance/card_transfer.py` for instalments. `POST
+api/sales/v1/instalments/<id>/transfer/ {wallet}` answers `{amount, tail, wallet, until}`: the
+  instalment's amount plus a 1–999 toman tail unique among that account's open transfers, matched from
+  the bank's SMS for **two days** (not the invoice page's one hour). `customer_instalments` carries it
+  as `payment.transfer` while it is watched, and `wallets[]` (`card_wallets`) add `shortcut: true` for
+  an account whose SMS are read. 409 `paid`, `in_review`, `wallet` (no SMS for that account). Until
+  then a card transfer is recorded with its receipt.

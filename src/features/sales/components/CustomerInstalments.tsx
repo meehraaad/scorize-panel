@@ -1,12 +1,17 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SellerBar } from '@/components/invoice/SellerBar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Chip, type ChipTone } from '@/components/ui/Chip';
-import { SelectField } from '@/components/ui/Choices';
+import { ChoiceGroup } from '@/components/ui/Choices';
+import { CopyButton } from '@/components/ui/CopyButton';
 import { FileDrop, PickedFile } from '@/components/ui/Files';
+import { Icon } from '@/components/ui/Icon';
 import { Notice } from '@/components/ui/Notice';
+import { ApiError } from '@/lib/api/client';
+import { ON_SERVER } from '@/lib/applicant/onServer';
 import { checkFile, extensionOf, type FileProblem } from '@/lib/files';
 import { TOMAN, useFormat } from '@/lib/i18n/useFormat';
 import { useSearchParams } from '@/lib/router/searchParams';
@@ -14,19 +19,21 @@ import { toast } from '@/lib/toast';
 import {
   MAX_RECEIPT_BYTES,
   RECEIPT_TYPES,
+  instalmentCashQuery,
   type CustomerInstalment,
   type PaymentsData,
 } from '../api';
 import {
+  useInstalmentCash,
   useInstalmentInvoice,
   useInstalmentReceipt,
+  useInstalmentShortcut,
   usePaymentAction,
 } from '../api/paymentsMutations';
 import { inFlight, useSalesFormat } from '../format';
 import { useCustomerId } from '../useCustomerId';
 
 const RULE = { types: RECEIPT_TYPES, maxBytes: MAX_RECEIPT_BYTES };
-const DEFAULT_WALLET = 'default';
 
 type Shown = CustomerInstalment['state'] | 'review';
 const TONE: Record<Shown, ChipTone> = {
@@ -37,15 +44,18 @@ const TONE: Record<Shown, ChipTone> = {
   review: 'warn',
 };
 
+type Method = 'online' | 'transfer' | 'cash';
+const METHODS: readonly Method[] = ['online', 'transfer', 'cash'];
+
 /**
- * The instalments of the customer's contract, and recording a receipt the customer sent the seller (by phone or a
- * messenger) on one: what the old site's "contract payments" page did. Paid at once for a seller who confirms
- * receipts, else it waits for their review.
+ * The instalments of the customer's contract, each paid one of three ways (canvas «قرارداد و اقساط»):
+ * the online invoice's link texted or copied, a card transfer to an account the seller picks (its
+ * receipt recorded here, or an exact amount the bank's SMS pays by itself where the account allows
+ * it), or cash handed to a cash box whose holder confirms it. Cash the customer declared in their
+ * panel stays cash: the seller only picks the box.
  */
 export function CustomerInstalments({ data }: { data: PaymentsData }) {
   const { t } = useTranslation('sales');
-  const f = useFormat();
-  const s = useSalesFormat();
   const [open, setOpen] = useState<number | null>(null);
   if (data.instalments.length === 0) return null;
 
@@ -64,59 +74,385 @@ export function CustomerInstalments({ data }: { data: PaymentsData }) {
         </p>
       </div>
       <ul className="m-0 list-none p-0 pb-2">
-        {data.instalments.map((item) => {
-          const shown: Shown = item.review ? 'review' : item.state;
-          const recordable = item.state !== 'paid' && !item.review;
-          return (
-            <li
-              key={item.id}
-              className="flex flex-col gap-3 px-5 py-4 shadow-[inset_0_1px_0_var(--hair)] lg:px-8"
-            >
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                <span className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
-                  <span className="text-base font-semibold">{item.title}</span>
-                  <span className="text-sm text-text-2">
-                    {item.due
-                      ? t('payments.instalments.due', { date: f.date(item.due) })
-                      : (item.condition ?? '')}
-                  </span>
-                </span>
-                <span className="text-base font-bold tabular-nums">
-                  {item.amount === null
-                    ? (item.amount_text ?? '')
-                    : s.exact(item.amount, item.currency)}
-                </span>
-                <Chip tone={TONE[shown]} small>
-                  {shown === 'review'
-                    ? t('payments.instalments.review')
-                    : t(`instalment.state.${shown}`)}
-                </Chip>
-                {recordable && open !== item.id && (
-                  <Button
-                    variant="outline"
-                    aria-label={t('payments.instalments.recordFor', { title: item.title })}
-                    onClick={() => setOpen(item.id)}
-                  >
-                    {t('payments.instalments.record')}
-                  </Button>
-                )}
-              </div>
-              {item.state !== 'paid' &&
-                !item.review &&
-                (item.payment || item.state !== 'waiting') && <InvoiceLink item={item} />}
-              {recordable && open === item.id && (
-                <ReceiptForm
-                  instalment={item}
-                  wallets={item.amount === null ? [] : data.wallets}
-                  confirms={data.confirms_receipts}
-                  onClose={() => setOpen(null)}
-                />
-              )}
-            </li>
-          );
-        })}
+        {data.instalments.map((item) => (
+          <InstalmentRow
+            key={item.id}
+            item={item}
+            data={data}
+            open={open === item.id}
+            onToggle={() => setOpen((current) => (current === item.id ? null : item.id))}
+            onDone={() => setOpen(null)}
+          />
+        ))}
       </ul>
     </Card>
+  );
+}
+
+function InstalmentRow({
+  item,
+  data,
+  open,
+  onToggle,
+  onDone,
+}: {
+  item: CustomerInstalment;
+  data: PaymentsData;
+  open: boolean;
+  onToggle: () => void;
+  onDone: () => void;
+}) {
+  const { t } = useTranslation('sales');
+  const f = useFormat();
+  const s = useSalesFormat();
+  const shown: Shown = item.review ? 'review' : item.state;
+  const payable = item.state !== 'paid' && !item.review;
+  const panel = `instalment-pay-${String(item.id)}`;
+  const declared = item.payment?.cash;
+
+  return (
+    <li className="flex flex-col gap-3 px-5 py-4 shadow-[inset_0_1px_0_var(--hair)] lg:px-8">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <span className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
+          <span className="text-base font-semibold">{item.title}</span>
+          <span className="text-sm text-text-2">
+            {item.due
+              ? t('payments.instalments.due', { date: f.date(item.due) })
+              : (item.condition ?? '')}
+          </span>
+        </span>
+        <span className="text-base font-bold tabular-nums">
+          {item.amount === null ? (item.amount_text ?? '') : s.exact(item.amount, item.currency)}
+        </span>
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Chip tone={TONE[shown]} small>
+            {shown === 'review' ? t('payments.instalments.review') : t(`instalment.state.${shown}`)}
+          </Chip>
+          {payable && declared && (
+            <Chip tone="info" small>
+              {t('payments.instalments.declaredChip')}
+            </Chip>
+          )}
+        </span>
+        {payable && (
+          <Button
+            variant={open ? 'quiet' : 'outline'}
+            aria-expanded={open}
+            aria-controls={panel}
+            aria-label={t(open ? 'payments.instalments.closeFor' : 'payments.instalments.payFor', {
+              title: item.title,
+            })}
+            onClick={onToggle}
+          >
+            {t(open ? 'payments.instalments.close' : 'payments.instalments.pay')}
+          </Button>
+        )}
+      </div>
+      {payable && open && (
+        <div id={panel}>
+          <PayPanel item={item} data={data} onDone={onDone} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** The three ways to pay one instalment; only cash when the customer declared it. */
+function PayPanel({
+  item,
+  data,
+  onDone,
+}: {
+  item: CustomerInstalment;
+  data: PaymentsData;
+  onDone: () => void;
+}) {
+  const { t } = useTranslation('sales');
+  const f = useFormat();
+  const s = useSalesFormat();
+  const declared = item.payment?.cash ?? null;
+  const [method, setMethod] = useState<Method>(
+    declared ? 'cash' : item.payment?.transfer ? 'transfer' : 'online',
+  );
+
+  return (
+    <div className="flex flex-col gap-4 rounded-2xl bg-canvas p-4">
+      {declared ? (
+        <Notice tone="info">
+          {t('payments.instalments.declared', {
+            amount: s.exact(declared.amount, declared.currency),
+            date: f.date(declared.at),
+          })}
+        </Notice>
+      ) : (
+        <ChoiceGroup<Method>
+          legend={t('payments.instalments.methodFor', { title: item.title })}
+          hideLegend
+          look="segmented"
+          value={method}
+          onChange={setMethod}
+          options={METHODS.map((value) => ({
+            value,
+            label: t(`payments.instalments.method.${value}`),
+          }))}
+        />
+      )}
+      {method === 'online' &&
+        (item.payment || item.state !== 'waiting' ? (
+          <InvoiceLink item={item} />
+        ) : (
+          <p className="m-0 text-sm leading-7 text-text-2">{t('payments.instalments.notDue')}</p>
+        ))}
+      {method === 'transfer' && (
+        <TransferPanel
+          instalment={item}
+          wallets={item.amount === null ? [] : data.wallets}
+          confirms={data.confirms_receipts}
+          onDone={onDone}
+        />
+      )}
+      {method === 'cash' && <CashPanel instalment={item} onDone={onDone} />}
+    </div>
+  );
+}
+
+/**
+ * A card transfer: the account it goes to, then its receipt, or (`ON_SERVER.instalmentShortcut`,
+ * an account whose bank SMS are read) an exact amount for the customer to transfer.
+ */
+function TransferPanel({
+  instalment,
+  wallets,
+  confirms,
+  onDone,
+}: {
+  instalment: CustomerInstalment;
+  wallets: PaymentsData['wallets'];
+  confirms: boolean;
+  onDone: () => void;
+}) {
+  const { t } = useTranslation('sales');
+  const [wallet, setWallet] = useState<string | null>(
+    String(instalment.payment?.transfer?.wallet ?? wallets[0]?.id ?? '') || null,
+  );
+  const [receipt, setReceipt] = useState(false);
+  const chosen = wallets.find((row) => String(row.id) === wallet);
+  const shortcut =
+    ON_SERVER.instalmentShortcut && Boolean(chosen?.shortcut) && instalment.amount !== null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {wallets.length > 0 && (
+        <ChoiceGroup
+          legend={t('payments.instalments.wallet')}
+          look="cards"
+          value={wallet}
+          onChange={(value) => {
+            setWallet(value);
+            setReceipt(false);
+          }}
+          options={wallets.map((row) => ({
+            value: String(row.id),
+            label: row.name,
+            hint:
+              row.bank && row.tail
+                ? t('payments.instalments.walletHint', { bank: row.bank, tail: row.tail })
+                : row.bank,
+            extra:
+              ON_SERVER.instalmentShortcut && row.shortcut ? (
+                <span className="mt-1 self-start">
+                  <Chip tone="primary" small>
+                    {t('payments.instalments.shortcut.badge')}
+                  </Chip>
+                </span>
+              ) : undefined,
+          }))}
+        />
+      )}
+      {shortcut && chosen && !receipt ? (
+        <ShortcutPanel
+          instalment={instalment}
+          wallet={chosen.id}
+          onReceipt={() => setReceipt(true)}
+        />
+      ) : (
+        <ReceiptForm
+          instalment={instalment}
+          wallet={chosen ? chosen.id : null}
+          confirms={confirms}
+          onClose={onDone}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The exact amount for one transfer (`instalments/<id>/transfer/`): the instalment's amount plus a
+ * tail no other open transfer has, so the bank's SMS of that amount pays this instalment. Its SMS
+ * are matched for two days; another amount still needs its receipt.
+ */
+function ShortcutPanel({
+  instalment,
+  wallet,
+  onReceipt,
+}: {
+  instalment: CustomerInstalment;
+  wallet: number;
+  onReceipt: () => void;
+}) {
+  const { t } = useTranslation('sales');
+  const f = useFormat();
+  const s = useSalesFormat();
+  const make = useInstalmentShortcut();
+  const current = instalment.payment?.transfer;
+  const transfer = current && current.wallet === wallet ? current : null;
+  // When the panel opened: a watch that ends while it is open still shows its amount.
+  const [now] = useState(Date.now);
+  const watching = transfer !== null && new Date(transfer.until).getTime() > now;
+
+  const create = () =>
+    make.mutate(
+      { instalment: instalment.id, wallet },
+      {
+        onSuccess: () => toast.success(t('payments.instalments.shortcut.made')),
+        onError: () => toast.error(t('error')),
+      },
+    );
+
+  if (!transfer || !watching)
+    return (
+      <div className="flex flex-col gap-3 rounded-2xl bg-row-highlight px-4 py-4">
+        <span className="text-[15px] leading-7">
+          {t(
+            transfer
+              ? 'payments.instalments.shortcut.ended'
+              : 'payments.instalments.shortcut.about',
+          )}
+        </span>
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={make.isPending} onClick={create}>
+            {t('payments.instalments.shortcut.make')}
+          </Button>
+          <Button variant="quiet" onClick={onReceipt}>
+            {t('payments.instalments.shortcut.receipt')}
+          </Button>
+        </div>
+      </div>
+    );
+
+  const exact = s.exact(transfer.amount, instalment.currency);
+  return (
+    <div
+      role="group"
+      aria-label={t('payments.instalments.shortcut.title')}
+      className="flex flex-col gap-3 rounded-2xl bg-tint px-4 py-4"
+    >
+      <span className="text-sm font-semibold text-text-2">
+        {t('payments.instalments.shortcut.title')}
+      </span>
+      <span className="flex flex-wrap items-center gap-2">
+        <span className="font-display text-[28px] leading-tight font-bold tabular-nums">
+          {exact}
+        </span>
+        <CopyButton
+          text={String(transfer.amount)}
+          label={t('payments.instalments.shortcut.copy')}
+        />
+      </span>
+      <span className="text-sm leading-7 text-text-2">
+        {t('payments.instalments.shortcut.tail', { tail: f.number(transfer.tail) })}
+      </span>
+      <span className="inline-flex items-center gap-2 text-sm leading-7">
+        <Icon name="clock" size={16} />
+        {t('payments.instalments.shortcut.watching', { date: f.dateTime(transfer.until) })}
+      </span>
+      <Button variant="quiet" className="self-start" onClick={onReceipt}>
+        {t('payments.instalments.shortcut.receipt')}
+      </Button>
+    </div>
+  );
+}
+
+const CASH_CONFLICTS = ['paid', 'in_review', 'box', 'currency', 'no_wallet'] as const;
+type CashConflict = (typeof CASH_CONFLICTS)[number];
+const isCashConflict = (code: string | undefined): code is CashConflict =>
+  CASH_CONFLICTS.some((known) => known === code);
+
+/**
+ * Cash handed to a cash box (lang `instalments/<id>/cash/`): its holder gets a task and confirms it,
+ * and only then is the instalment paid; a box the seller holds is confirmed at once.
+ */
+function CashPanel({ instalment, onDone }: { instalment: CustomerInstalment; onDone: () => void }) {
+  const { t } = useTranslation('sales');
+  const boxes = useQuery(instalmentCashQuery(instalment.id));
+  const hand = useInstalmentCash();
+  const [box, setBox] = useState<string | null>(null);
+  const rows = boxes.data ?? [];
+  const picked = rows.find((row) => String(row.id) === box) ?? rows[0];
+
+  if (boxes.isPending)
+    return <p className="m-0 text-sm text-text-2">{t('payments.instalments.cash.loading')}</p>;
+  if (boxes.isError) return <Notice tone="error">{t('error')}</Notice>;
+  if (rows.length === 0) return <Notice tone="warn">{t('payments.instalments.cash.none')}</Notice>;
+
+  const submit = () => {
+    if (!picked) return;
+    hand.mutate(
+      { instalment: instalment.id, box: picked.id },
+      {
+        onSuccess: (answer) => {
+          toast.success(
+            answer.status === 'paid'
+              ? t('payments.instalments.cash.paid')
+              : t('payments.instalments.cash.review', { holder: picked.holder }),
+          );
+          onDone();
+        },
+        onError: (error) => {
+          const code =
+            error instanceof ApiError && error.status === 409
+              ? (error.body as { code?: string } | null)?.code
+              : undefined;
+          toast.error(
+            isCashConflict(code) ? t(`payments.instalments.cash.conflict.${code}`) : t('error'),
+          );
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <ChoiceGroup
+        legend={t('payments.instalments.cash.box')}
+        look="cards"
+        value={picked ? String(picked.id) : null}
+        onChange={setBox}
+        options={rows.map((row) => ({
+          value: String(row.id),
+          label: row.name,
+          hint: row.mine
+            ? t('payments.instalments.cash.mine')
+            : t('payments.instalments.cash.holder', { holder: row.holder }),
+        }))}
+      />
+      {picked && (
+        <p className="m-0 text-sm leading-7 text-text-2">
+          {picked.mine
+            ? t('payments.instalments.cash.mineNote')
+            : t('payments.instalments.cash.holderNote', { holder: picked.holder })}
+        </p>
+      )}
+      <Button
+        className="self-start"
+        disabled={hand.isPending || !picked}
+        aria-label={t('payments.instalments.cash.submitFor', { title: instalment.title })}
+        onClick={submit}
+      >
+        {t('payments.instalments.cash.submit')}
+      </Button>
+    </div>
   );
 }
 
@@ -210,12 +546,13 @@ function InvoiceLink({ item }: { item: CustomerInstalment }) {
 
 function ReceiptForm({
   instalment,
-  wallets,
+  wallet,
   confirms,
   onClose,
 }: {
   instalment: CustomerInstalment;
-  wallets: PaymentsData['wallets'];
+  /** The account it went to; null: the server's default. */
+  wallet: number | null;
   confirms: boolean;
   onClose: () => void;
 }) {
@@ -223,7 +560,6 @@ function ReceiptForm({
   const f = useFormat();
   const upload = useInstalmentReceipt();
   const [file, setFile] = useState<File | null>(null);
-  const [wallet, setWallet] = useState(DEFAULT_WALLET);
   const [problem, setProblem] = useState<{ problem: FileProblem; size: number } | null>(null);
   const [pickFirst, setPickFirst] = useState(false);
   const inputId = `instalment-receipt-${String(instalment.id)}`;
@@ -242,7 +578,7 @@ function ReceiptForm({
       {
         instalment: instalment.id,
         file: picked,
-        wallet: wallet === DEFAULT_WALLET ? null : Number(wallet),
+        wallet,
         messages: {
           done: t(confirms ? 'payments.instalments.donePaid' : 'payments.instalments.doneReview'),
           failed: t('payments.instalments.failed'),
@@ -266,19 +602,8 @@ function ReceiptForm({
       noValidate
       onSubmit={submit}
       aria-label={t('payments.instalments.formLabel', { title: instalment.title })}
-      className="flex flex-col gap-3 rounded-2xl bg-canvas p-4"
+      className="flex flex-col gap-3 rounded-2xl bg-surface p-4"
     >
-      {wallets.length > 0 && (
-        <SelectField
-          label={t('payments.instalments.wallet')}
-          value={wallet}
-          onChange={setWallet}
-          options={[
-            { value: DEFAULT_WALLET, label: t('payments.instalments.walletDefault') },
-            ...wallets.map((item) => ({ value: String(item.id), label: item.name })),
-          ]}
-        />
-      )}
       <div className="flex flex-col gap-0.5">
         <label htmlFor={inputId} className="text-[15px] font-semibold">
           {t('payments.instalments.file')}
