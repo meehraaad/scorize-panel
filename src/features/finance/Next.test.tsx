@@ -8,7 +8,7 @@ import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 import { splitProfit } from './closeSplit';
-import { closeQuery, partnersQuery, type CloseData } from './nextApi';
+import { closeQuery, partnersQuery, type CloseData, type Partner } from './nextApi';
 import { parsePercent } from './percent';
 
 const AMIR = 6; // every key, a superuser (src/mocks/handlers.ts)
@@ -229,16 +229,21 @@ describe('the finance redesign’s next phases', () => {
     loginAs(AMIR);
     renderApp('/finance/settings/partners');
     const form = await screen.findByRole('region', { name: 'سهم‌های تازه از یک ماه به بعد' });
+    const thirdPartner: Partner = {
+      id: 3,
+      name: 'مینا',
+      role: 'partner',
+      user: null,
+      preference: [],
+      is_active: true,
+    };
     act(() => {
       queryClient.setQueryData(
         partnersQuery.queryKey,
         (data) =>
           data && {
             ...data,
-            partners: [
-              ...data.partners,
-              { id: 3, name: 'مینا', role: 'partner', user: null, preference: [], is_active: true },
-            ],
+            partners: [...data.partners, thirdPartner],
           },
       );
     });
