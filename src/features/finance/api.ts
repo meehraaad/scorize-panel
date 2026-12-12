@@ -11,6 +11,7 @@ import { monthRange, type CalendarKind } from '@/lib/calendar';
 /** finance.can_review_payment_receipt: the receipt queue and the deposits. */
 export const REVIEW_PERMISSION = 'can_review_payment_receipt';
 /** finance.can_generate_payment_reports: the received list. */
+export const CLOSE_PERMISSION = 'can_close_month';
 export const REPORTS_PERMISSION = 'can_generate_payment_reports';
 /** finance.can_manage_all_wallet: every account, the auto-settle switch, phones and templates. */
 export const ALL_ACCOUNTS_PERMISSION = 'can_manage_all_wallet';

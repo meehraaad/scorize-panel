@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@/lib/i18n';
 import { renderApp } from '@/test/renderApp';
@@ -36,15 +37,19 @@ describe('features by what Django serves', () => {
   it('offers the GPA calculator, webinar sign-up and package pages on the services page', async () => {
     loginAs(SARA);
     renderApp('/services');
-    const nav = await screen.findByRole('navigation', { name: 'بخش‌های این صفحه' });
-    expect(within(nav).getByRole('link', { name: /GPA/ })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /GPA/ })).toBeInTheDocument();
-    expect(
-      screen.getByRole('region', { name: 'اپلای کارشناسی ارشد کانادا ۲۰۲۷' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /آمادگی تافل ۱۲۰/ })).toHaveAttribute(
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /محاسبه‌ی آنلاین GPA/ }));
+    expect(await screen.findByRole('heading', { name: /GPA/ })).toBeInTheDocument();
+    const webinar = screen.getByRole('article', { name: 'اپلای کارشناسی ارشد کانادا ۲۰۲۷' });
+    expect(within(webinar).getByRole('link', { name: 'ثبت‌نام کرده‌اید' })).toHaveAttribute(
       'href',
-      expect.stringMatching(/\/services\/packages\/\d+$/),
+      '/services/events/31',
+    );
+    const openEvent = screen.getByRole('article', { name: /ویزای استارتاپ/ });
+    expect(within(openEvent).getByRole('button', { name: 'ثبت‌نام' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: 'تماشای آمادگی تافل ۱۲۰' })).toHaveAttribute(
+      'href',
+      '/services/packages/1',
     );
   });
 

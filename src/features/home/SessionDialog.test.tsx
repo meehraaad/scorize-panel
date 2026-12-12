@@ -47,16 +47,19 @@ describe('a session over the home', () => {
     expect(screen.getByRole('region', { name: 'جلسه‌های شما', hidden: true })).toBeInTheDocument();
   });
 
-  it('is linked from the services page', async () => {
+  it('opens upcoming and past bookings from Academy My Purchases', async () => {
+    const user = userEvent.setup();
     renderApp('/services');
-    const card = await screen.findByRole('region', { name: 'مشاوره‌های من' });
-    expect(within(card).getByRole('link', { name: /مشاوره‌ی تخصصی اپلای دکترا/ })).toHaveAttribute(
-      'href',
-      '/?session=41',
-    );
-    expect(within(card).getByRole('link', { name: 'همه‌ی رزروها (۴)' })).toHaveAttribute(
-      'href',
-      '/',
-    );
+    await user.click(await screen.findByRole('button', { name: /^خریدهای من/ }));
+    const bookings = await screen.findByRole('region', { name: 'مشاوره‌های من' });
+    expect(
+      within(bookings)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/?session=41', '/?session=42', '/?session=43', '/?session=44']);
+    await user.click(within(bookings).getByRole('link', { name: /^مشاوره‌ی اپلای کارشناسی ارشد/ }));
+    expect(
+      await screen.findByRole('dialog', { name: 'مشاوره‌ی اپلای کارشناسی ارشد' }),
+    ).toBeVisible();
   });
 });

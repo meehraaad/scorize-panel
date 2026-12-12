@@ -1,32 +1,14 @@
 import { ComingSoonPage } from '@/components/ComingSoonPage';
-import { applicationsQuery } from '@/features/applications/api';
 import { Navigate } from 'react-router';
 import {
   consultationQuery,
   consultationsQuery,
   sessionSummariesQuery,
 } from '@/features/consultations/api';
-import {
-  campaignQuery,
-  contractQuery,
-  offerAgreementQuery,
-  offerDocumentQuery,
-  openPaymentsQuery,
-  paymentQuery,
-} from '@/features/contract/api';
-import { billingQuery } from '@/features/contract/billing';
-import {
-  academyQuery,
-  eventQuery,
-  packageQuery,
-  productQuery,
-  servicesQuery,
-} from '@/features/services/api';
 import { turkeyQuery } from '@/lib/applicant/turkey';
 import { documentsQuery } from '@/features/documents/api';
 import { writingOffersQuery } from '@/lib/applicant/writingOffers';
 import { overviewQuery } from '@/features/home/api';
-import { writingQuery } from '@/features/writing/api';
 import { queryClient } from '@/lib/api/queryClient';
 import { accessQuery, useHiddenNav } from '@/lib/applicant/access';
 import { guestInterestsQuery } from '@/lib/applicant/documents';
@@ -177,7 +159,8 @@ export const applicantPanel: PanelDefinition = {
                 {
                   // With a case: its applications and research interests. Without one, the page that
                   // sells the service.
-                  data: () => {
+                  data: async () => {
+                    const { applicationsQuery } = await import('@/features/applications/api');
                     const state = queryClient.getQueryData(accessQuery.queryKey)?.state ?? 'guest';
                     const guest = state === 'guest';
                     return [
@@ -227,7 +210,9 @@ export const applicantPanel: PanelDefinition = {
                 {
                   // Without a contract the tab sells the next step: the two contracts and the research
                   // interests they can save already. A case with a contract doesn't read them.
-                  data: () => {
+                  data: async () => {
+                    const { contractQuery, offerAgreementQuery } =
+                      await import('@/features/contract/api');
                     const state = queryClient.getQueryData(accessQuery.queryKey)?.state ?? 'guest';
                     const guest = state === 'guest';
                     return [
@@ -246,7 +231,7 @@ export const applicantPanel: PanelDefinition = {
         {
           path: 'contract/print',
           ...lazyPage(() => import('@/features/contract/OfferPrintPage'), ['contract', 'sales'], {
-            data: () => [offerDocumentQuery],
+            data: async () => [(await import('@/features/contract/api')).offerDocumentQuery],
             skeleton: 'detail',
           }),
         },
@@ -254,14 +239,14 @@ export const applicantPanel: PanelDefinition = {
         {
           path: 'documents/sop',
           ...lazyPage(() => import('@/features/writing/SopFormPage'), ['writing', 'tickets'], {
-            data: () => [writingQuery('sop')],
+            data: async () => [(await import('@/features/writing/api')).writingQuery('sop')],
             skeleton: 'form',
           }),
         },
         {
           path: 'documents/cv',
           ...lazyPage(() => import('@/features/writing/CvFormPage'), ['writing', 'tickets'], {
-            data: () => [writingQuery('cv')],
+            data: async () => [(await import('@/features/writing/api')).writingQuery('cv')],
             skeleton: 'form',
           }),
         },
@@ -272,7 +257,9 @@ export const applicantPanel: PanelDefinition = {
             () => import('@/features/writing/RecommendationFormPage'),
             ['writing', 'tickets'],
             {
-              data: () => [writingQuery('recommendation')],
+              data: async () => [
+                (await import('@/features/writing/api')).writingQuery('recommendation'),
+              ],
               skeleton: 'form',
             },
           ),
@@ -280,7 +267,7 @@ export const applicantPanel: PanelDefinition = {
         {
           path: 'documents/pl',
           ...lazyPage(() => import('@/features/writing/PlFormPage'), ['writing', 'tickets'], {
-            data: () => [writingQuery('pl')],
+            data: async () => [(await import('@/features/writing/api')).writingQuery('pl')],
             skeleton: 'form',
           }),
         },
@@ -289,14 +276,14 @@ export const applicantPanel: PanelDefinition = {
         {
           path: 'documents/ps',
           ...lazyPage(() => import('@/features/writing/PsFormPage'), ['writing', 'tickets'], {
-            data: () => [writingQuery('ps')],
+            data: async () => [(await import('@/features/writing/api')).writingQuery('ps')],
             skeleton: 'form',
           }),
         },
         {
           path: 'documents/ds',
           ...lazyPage(() => import('@/features/writing/DsFormPage'), ['writing', 'tickets'], {
-            data: () => [writingQuery('ds')],
+            data: async () => [(await import('@/features/writing/api')).writingQuery('ds')],
             skeleton: 'form',
           }),
         },
@@ -327,7 +314,8 @@ export const applicantPanel: PanelDefinition = {
           // session, a campaign, a seller's invoice. Design: canvas "Scorize Payment States".
           path: 'payments/:id',
           ...lazyPage(() => import('@/features/contract/PaymentPage'), ['contract'], {
-            data: ({ params }) => {
+            data: async ({ params }) => {
+              const { paymentQuery } = await import('@/features/contract/api');
               const id = idParam(params.id);
               // A paid one lists the to-dos it left (the to-do box's list).
               return [id !== null && paymentQuery(id), ON_SERVER.activities && activitiesQuery];
@@ -344,7 +332,13 @@ export const applicantPanel: PanelDefinition = {
                   () => import('@/features/contract/BillingPage'),
                   ['billing', 'contract'],
                   {
-                    data: () => [billingQuery, contractQuery],
+                    data: async () => {
+                      const [{ billingQuery }, { contractQuery }] = await Promise.all([
+                        import('@/features/contract/billing'),
+                        import('@/features/contract/api'),
+                      ]);
+                      return [billingQuery, contractQuery];
+                    },
                     skeleton: 'dashboard',
                   },
                 ),
@@ -355,7 +349,7 @@ export const applicantPanel: PanelDefinition = {
         {
           path: 'payments',
           ...lazyPage(() => import('@/features/contract/OpenPaymentsPage'), ['contract'], {
-            data: () => [openPaymentsQuery],
+            data: async () => [(await import('@/features/contract/api')).openPaymentsQuery],
             skeleton: 'list',
           }),
         },
@@ -363,7 +357,10 @@ export const applicantPanel: PanelDefinition = {
         {
           path: 'campaigns/:slug',
           ...lazyPage(() => import('@/features/contract/CampaignPage'), ['contract'], {
-            data: ({ params }) => [campaignQuery(params.slug ?? '')],
+            data: async ({ params }) => {
+              const { campaignQuery } = await import('@/features/contract/api');
+              return [campaignQuery(params.slug ?? '')];
+            },
             skeleton: 'detail',
           }),
         },
@@ -373,24 +370,31 @@ export const applicantPanel: PanelDefinition = {
         {
           path: 'services',
           ...lazyPage(() => import('@/features/services/ServicesPage'), ['services'], {
-            data: () => [
-              servicesQuery,
-              academyQuery,
-              writingOffersQuery,
-              // The consultations shelf (a plain read on the page).
-              ON_SERVER.bookingCalendar &&
-                firstCalendarQuery(weekStart(calendarKind(i18n.language))),
-            ],
+            data: async ({ request }) => {
+              const { servicesQuery, academyQuery } = await import('@/features/services/api');
+              return [
+                new URL(request.url).searchParams.get('tab') === 'mine' && consultationsQuery,
+                servicesQuery,
+                academyQuery,
+                writingOffersQuery,
+                // The consultations shelf (a plain read on the page).
+                ON_SERVER.bookingCalendar &&
+                  firstCalendarQuery(weekStart(calendarKind(i18n.language))),
+              ];
+            },
             skeleton: 'dashboard',
           }),
-          // The tab and shelf live in the search: switching them reads nothing again.
-          shouldRevalidate: keepOnSearchChange,
+          shouldRevalidate: (args) =>
+            (args.nextUrl.searchParams.get('tab') === 'mine' &&
+              args.currentUrl.searchParams.get('tab') !== 'mine') ||
+            keepOnSearchChange(args),
         },
         // A bought package, an event. Design: canvas V6 section 13 (reached from services).
         {
           path: 'services/packages/:id',
           ...lazyPage(() => import('@/features/services/PackagePage'), ['services'], {
-            data: ({ params }) => {
+            data: async ({ params }) => {
+              const { packageQuery, academyQuery } = await import('@/features/services/api');
               const id = idParam(params.id);
               // The store's list gives the course its cover.
               return [id !== null && packageQuery(id), academyQuery];
@@ -402,7 +406,8 @@ export const applicantPanel: PanelDefinition = {
         {
           path: 'services/products/:id',
           ...lazyPage(() => import('@/features/services/ProductPage'), ['services'], {
-            data: ({ params }) => {
+            data: async ({ params }) => {
+              const { productQuery } = await import('@/features/services/api');
               const id = idParam(params.id);
               return [id !== null && productQuery(id)];
             },
@@ -412,7 +417,8 @@ export const applicantPanel: PanelDefinition = {
         {
           path: 'services/events/:id',
           ...lazyPage(() => import('@/features/services/EventPage'), ['services'], {
-            data: ({ params }) => {
+            data: async ({ params }) => {
+              const { eventQuery } = await import('@/features/services/api');
               const id = idParam(params.id);
               return [id !== null && eventQuery(id)];
             },

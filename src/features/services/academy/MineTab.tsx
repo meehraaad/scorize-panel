@@ -8,6 +8,7 @@ import { saveCalendarFile } from '@/lib/calendarFile';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { safeHref } from '@/lib/url';
 import type { Package } from '../api';
+import { Bookings } from './Bookings';
 import { mineCount, mineOf } from './model';
 import { CARD, SECTION_TITLE, SOFT_ACTION } from './parts';
 import { useStore } from './useStore';
@@ -366,6 +367,7 @@ export function MineTab({ wide }: { wide: boolean }) {
       <div className="flex flex-col gap-3.5 pb-24 lg:flex-row lg:flex-wrap lg:items-start lg:gap-7 lg:pb-28">
         <div className="flex min-w-0 flex-col gap-3.5 lg:flex-[999_1_560px] lg:gap-4">
           {hero}
+          {mine.bookings > 0 && <Bookings />}
           {goingSection}
         </div>
         <aside aria-label={t('mine.aside')} className="flex flex-col gap-4 lg:flex-[1_1_320px]">
