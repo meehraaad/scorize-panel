@@ -138,9 +138,12 @@ export function useApplyCode() {
  */
 export function useRenewPayment() {
   return useApplicantMutation((id: number) =>
-    api<{ payment_id: number | null; left_out?: string[] }>(`${BASE}/payments/${String(id)}/renew/`, {
-      method: 'POST',
-    }),
+    api<{ payment_id: number | null; left_out?: string[] }>(
+      `${BASE}/payments/${String(id)}/renew/`,
+      {
+        method: 'POST',
+      },
+    ),
   );
 }
 
