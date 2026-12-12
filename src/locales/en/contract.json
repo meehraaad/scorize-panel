@@ -56,6 +56,15 @@
     "invoiceOf": "Invoice of {{name}}",
     "listLabel": "Contract instalments",
     "onInvoice": "This contract's instalments",
+    "contractState": "Contract status",
+    "contractStep": {
+      "agree": {
+        "done": "You agreed the contract's text",
+        "todo": "The contract's text isn't agreed yet"
+      },
+      "sign": { "done": "You signed the contract", "todo": "The contract isn't signed yet" }
+    },
+    "contractNote": "Paying doesn't wait for the signature; this only shows where the contract stands.",
     "onInvoiceSub": "{{paid}} of {{count}} instalments paid."
   },
   "profile": {
@@ -180,9 +189,13 @@
       "sameDay": "Usually the same working day",
       "active": "Purchase activated, confirmation text",
       "cashTitle": "Cash payment noted",
-      "cashText": "Hand {{amount}} to {{holder}}. Once they confirm they have it, the instalment is marked paid and you get a text.",
+      "cashText": "You handed {{amount}} to {{holder}}. Once they accept it, the instalment is marked paid and you get a text.",
       "cashSaid": "You said you pay cash",
-      "cashHolder": "{{holder}} confirms they have it"
+      "cashToSeller": "You said you handed {{amount}} in cash to {{holder}}. They give it to a cash box, and once its holder confirms, the instalment is marked paid and you get a text.",
+      "cashSeller": "{{seller}} gives it to a cash box",
+      "theSeller": "Your adviser",
+      "holder": "The box's holder",
+      "cashHolder": "{{holder}} accepts the payment"
     },
     "buy": {
       "title": "Complete your purchase",
@@ -410,16 +423,16 @@
     "close": "Close",
     "cash": {
       "title": "Pay in cash",
-      "subtitle": "Hand the amount to one of our team in person, in the contract's currency or any other at today's rate.",
-      "whom": "Who do you pay?",
-      "boxLine": "{{box}} · {{amount}}",
-      "handOver": "You hand over {{amount}} to {{holder}}",
-      "note": "The instalment is marked paid once our colleague confirms they have it.",
-      "confirm": "Record cash payment",
+      "subtitle": "Hand the amount to your sales adviser in person, in the contract's currency or any other at today's rate.",
+      "handOver": "You hand {{holder}} {{amount}}",
+      "note": "Once recorded, your payment waits for your adviser to accept it; the instalment is marked paid when they do.",
+      "confirm": "I paid, record it",
       "sending": "Recording…",
       "error": "The cash payment wasn't recorded. Try again.",
-      "loadError": "The list didn't load. Open the page again.",
-      "none": "Nobody can take cash for this instalment yet. Pay another way or contact your adviser.",
+      "loadError": "The amounts didn't load. Open the page again.",
+      "none": "Cash isn't available for this instalment yet. Pay another way or contact your adviser.",
+      "takeBack": "I'll pay another way",
+      "takeBackError": "The cash payment wasn't taken back. Try again.",
       "currency": "Which currency do you pay in?",
       "toman": "tomans"
     }

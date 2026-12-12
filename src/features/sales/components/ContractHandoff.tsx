@@ -130,35 +130,29 @@ function HandoffCard({ customer, contract }: { customer: number; contract: Hando
             meta={f.timeAgo(scan.uploaded_at)}
           />
         ))}
-        {!active && (
-          <>
-            <span className="text-sm leading-7 text-text-2">
-              {t('handoff.scan.hint', { size: f.fileSize(MAX_SCAN_BYTES) })}
-            </span>
-            <FileDrop
-              id={INPUT_ID}
-              accept={SCAN_TYPES}
-              disabled={upload.isPending}
-              errorId={problem ? ERROR_ID : null}
-              chooseLabel={
-                contract.scans.length ? t('handoff.scan.more') : t('handoff.scan.choose')
-              }
-              inputLabel={t('handoff.scan.title')}
-              hint={t('handoff.scan.dropHint')}
-              touchHint={t('handoff.scan.dropHintTouch')}
-              onFile={choose}
-            />
-            {problem && (
-              <p id={ERROR_ID} className="m-0 text-sm leading-6 text-danger">
-                {problem.problem === 'tooBig'
-                  ? t('handoff.scan.tooBig', {
-                      size: f.fileSize(problem.size),
-                      max: f.fileSize(MAX_SCAN_BYTES),
-                    })
-                  : t('handoff.scan.badType')}
-              </p>
-            )}
-          </>
+        <span className="text-sm leading-7 text-text-2">
+          {t('handoff.scan.hint', { size: f.fileSize(MAX_SCAN_BYTES) })}
+        </span>
+        <FileDrop
+          id={INPUT_ID}
+          accept={SCAN_TYPES}
+          disabled={upload.isPending}
+          errorId={problem ? ERROR_ID : null}
+          chooseLabel={contract.scans.length ? t('handoff.scan.more') : t('handoff.scan.choose')}
+          inputLabel={t('handoff.scan.title')}
+          hint={t('handoff.scan.dropHint')}
+          touchHint={t('handoff.scan.dropHintTouch')}
+          onFile={choose}
+        />
+        {problem && (
+          <p id={ERROR_ID} className="m-0 text-sm leading-6 text-danger">
+            {problem.problem === 'tooBig'
+              ? t('handoff.scan.tooBig', {
+                  size: f.fileSize(problem.size),
+                  max: f.fileSize(MAX_SCAN_BYTES),
+                })
+              : t('handoff.scan.badType')}
+          </p>
         )}
       </div>
     </SectionCard>

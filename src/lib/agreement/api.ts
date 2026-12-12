@@ -125,7 +125,7 @@ export interface Agreement {
   customer_missing?: string[];
   /** The customer's side only (servers before it send none). */
   details?: OfferDetails;
-  /** The customer's side only. */
+  /** How the customer signs: on the customer's side, and on the seller's, who may choose for them. */
   signing?: OfferSigning;
   instalments?: OfferInstalment[];
   /** Django's currency code (`IRT`: toman). */

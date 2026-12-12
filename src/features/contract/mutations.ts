@@ -90,12 +90,15 @@ export function useCardTransfer() {
 }
 
 /**
- * Cash for a contract instalment: the customer hands it to `box`'s holder, and the invoice waits
- * for them to confirm it (lang `cash/`).
+ * Cash for a contract instalment: the customer says they handed `currency`'s amount to the
+ * invoice's seller, and the invoice waits for the seller to accept it (lang `cash/`).
  */
 export function usePayCash() {
-  return usePaymentWrite(({ id, box }: { id: number; box: number }) =>
-    api<PaymentData>(`${BASE}/payments/${String(id)}/cash/`, { method: 'POST', body: { box } }),
+  return usePaymentWrite(({ id, currency }: { id: number; currency: string }) =>
+    api<PaymentData>(`${BASE}/payments/${String(id)}/cash/`, {
+      method: 'POST',
+      body: { currency },
+    }),
   );
 }
 
@@ -129,6 +132,13 @@ export function useApplyCode() {
       ),
     onSuccess: ({ payment }) => client.setQueryData(paymentQuery(payment.id).queryKey, payment),
   });
+}
+
+/** The customer takes the cash they declared back, to pay another way (lang `DELETE cash/`). */
+export function useWithdrawCash() {
+  return usePaymentWrite((id: number) =>
+    api<PaymentData>(`${BASE}/payments/${String(id)}/cash/`, { method: 'DELETE' }),
+  );
 }
 
 /**

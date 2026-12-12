@@ -15,7 +15,7 @@ import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
 import { safeHref } from '@/lib/url';
 import { type PaymentData, type PaymentItem, type PaymentItemKind } from '../api';
-import { useRenewPayment, useStartOnlinePayment } from '../mutations';
+import { useRenewPayment, useStartOnlinePayment, useWithdrawCash } from '../mutations';
 import { ReceiptForm } from '../components/ReceiptForm';
 import { useMoney } from './money';
 import { Collapsible, Facts, Hero, ItemRows } from './parts';
@@ -447,13 +447,26 @@ export function InReview({ payment }: { payment: PaymentData }) {
   const { t } = useTranslation('contract');
   const f = useFormat();
   const money = useMoney(payment.currency);
+  const cashMoney = useMoney(payment.cash?.currency ?? null);
   const receipt = payment.receipt;
-  // Cash waits for the cash box's holder to say they have it, not for a receipt check.
-  const box = payment.method === 'cash' ? payment.cash_box : null;
-  const steps: [string, string | null, boolean][] = box
+  const withdraw = useWithdrawCash();
+  // Cash waits for people, not for a receipt check: first the seller puts it on a cash box, then that box's
+  // holder confirms it. Until the seller has, the customer can still take it back and pay another way.
+  const cash = payment.method === 'cash' ? payment.cash : null;
+  const toSeller = cash?.stage === 'seller';
+  const steps: [string, string | null, boolean][] = cash
     ? [
         [t('payment.review.cashSaid'), null, true],
-        [t('payment.review.cashHolder', { holder: box.holder }), null, false],
+        toSeller
+          ? [t('payment.review.cashSeller', { seller: cash.holder }), null, false]
+          : [t('payment.review.cashSeller', { seller: t('payment.review.theSeller') }), null, true],
+        [
+          t('payment.review.cashHolder', {
+            holder: toSeller ? t('payment.review.holder') : cash.holder,
+          }),
+          null,
+          false,
+        ],
         [t('payment.review.active'), null, false],
       ]
     : [
@@ -467,13 +480,13 @@ export function InReview({ payment }: { payment: PaymentData }) {
       <Hero
         icon="clock"
         tone="info"
-        title={box ? t('payment.review.cashTitle') : t('payment.review.title')}
+        title={cash ? t('payment.review.cashTitle') : t('payment.review.title')}
       >
         <p className="m-0 text-sm leading-7 text-text-2">
-          {box
-            ? t('payment.review.cashText', {
-                amount: money(payment.amount),
-                holder: box.holder,
+          {cash
+            ? t(toSeller ? 'payment.review.cashToSeller' : 'payment.review.cashText', {
+                amount: cashMoney(cash.amount),
+                holder: cash.holder,
               })
             : t('payment.review.text')}
         </p>
@@ -504,6 +517,19 @@ export function InReview({ payment }: { payment: PaymentData }) {
           >
             {t('payment.review.view')}
           </a>
+        )}
+        {toSeller && (
+          <Button
+            variant="outline"
+            disabled={withdraw.isPending}
+            onClick={() =>
+              withdraw.mutate(payment.id, {
+                onError: () => toast.error(t('payment.cash.takeBackError')),
+              })
+            }
+          >
+            {t('payment.cash.takeBack')}
+          </Button>
         )}
       </Card>
       <Collapsible title={t('payment.items')} amount={money(payment.amount)}>

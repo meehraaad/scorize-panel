@@ -13,7 +13,7 @@ import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api/client';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
-import { cashBoxesQuery, type DiscountResult, type PaymentData } from '../api';
+import { canTransfer, cashPricesQuery, type DiscountResult, type PaymentData } from '../api';
 import { useApplyCode, useCardTransfer, useStartOnlinePayment, useUseCredit } from '../mutations';
 import { ReceiptForm } from '../components/ReceiptForm';
 import { agreedOf, itemPrice, useItemNote, useMinutesLeft, useMoney } from './money';
@@ -36,7 +36,7 @@ const DEPOSIT_FROM = 20_000_000;
  * away; then the way to pay, a quiet choice above the one main button. Online goes to the bank (it
  * opens only from Iran, A6); card transfer shows the amount with its own last digits, and the bank's
  * SMS pays it by itself (`CardTransfer`); a receipt stays for accounts that can't do that. A
- * contract instalment can also be paid in cash to a cash box's holder (`CashForm`); a foreign one
+ * contract instalment can also be paid in cash to its seller, who then accepts it (`CashForm`); a foreign one
  * comes priced in tomans at today's rate (`exchange`), so the bank and card transfer take it.
  */
 export function Purchase({
@@ -59,7 +59,7 @@ export function Purchase({
   const start = useStartOnlinePayment();
   const transfer = useCardTransfer();
   const online = toman && payment.online_allowed;
-  const autoCard = toman && payment.transfer_allowed;
+  const autoCard = toman && canTransfer(payment);
   const canCard = autoCard || payment.receipt_allowed;
   const [stage, setStage] = useState<Stage>(
     payment.transfer_extra > 0 ? 'card' : openReceipt && canCard && !autoCard ? 'receipt' : 'buy',
@@ -73,15 +73,15 @@ export function Purchase({
   const [vpnTarget, setVpnTarget] = useState<string | null>(null);
   // Cash is priced in the currency it is handed over in: the contract's own by default, or any other
   // at today's rate (lang `cash/`); every other way pays the invoice's own amount.
-  const cashBoxes = useQuery({ ...cashBoxesQuery(payment.id), enabled: payment.cash_allowed });
+  const cashPrices = useQuery({ ...cashPricesQuery(payment.id), enabled: payment.cash_allowed });
   const [cashCurrency, setCashCurrency] = useState<string | null>(null);
   const own = payment.exchange ?? { amount: payment.amount, currency: payment.currency };
-  const cashCurrencies = [...new Set((cashBoxes.data ?? []).map((box) => box.currency))];
+  const cashCurrencies = [...new Set((cashPrices.data ?? []).map((row) => row.currency))];
   const currentCash =
     cashCurrency && cashCurrencies.includes(cashCurrency)
       ? cashCurrency
       : (cashCurrencies[0] ?? own.currency);
-  const cashPrice = cashBoxes.data?.find((box) => box.currency === currentCash) ?? own;
+  const cashPrice = cashPrices.data?.find((row) => row.currency === currentCash) ?? own;
   const price =
     shown === 'cash' ? cashPrice : { amount: payment.amount, currency: payment.currency };
   // A big amount goes by bank deposit (پایا/ساتنا), past what a card transfer takes in a day.
@@ -276,7 +276,7 @@ export function Purchase({
           ) : (
             <CashForm
               payment={payment}
-              boxes={cashBoxes}
+              prices={cashPrices}
               currency={currentCash}
               onCurrency={setCashCurrency}
             />

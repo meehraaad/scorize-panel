@@ -194,6 +194,10 @@ function view(desk: Desk, you: AgreementParty | null, customerOnly: boolean): Ag
     ...(customerOnly && desk.details
       ? { details: { ...desk.details, missing: missingOf(desk.details) } }
       : {}),
+    // The seller sees the signing too, to pick for the customer.
+    ...(!customerOnly && desk.signing
+      ? { signing: { ...desk.signing, can_sign: canSign(desk) } }
+      : {}),
     ...(customerOnly && desk.signing
       ? {
           signing: { ...desk.signing, can_sign: canSign(desk) },
@@ -279,6 +283,24 @@ async function addRemark(desk: Desk, party: AgreementParty, author: string, requ
   return HttpResponse.json({ id: nextRemark }, { status: 201 });
 }
 
+/** Django's `api/applicant/v1/signing.py`, which the seller's `agreement/signing/` shares. */
+async function chooseSigning(desk: Desk | undefined, request: Request) {
+  if (!desk?.signing) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
+  if (desk.signing.signed_at) return HttpResponse.json({ code: 'signed' }, { status: 409 });
+  const body = (await request.json()) as { method: OfferSigningMethod; address?: string };
+  if (body.method === 'post' && !body.address?.trim())
+    return HttpResponse.json(
+      { address: ['نشانی را بنویسید تا قرارداد به آن پست شود.'] },
+      { status: 400 },
+    );
+  desk.signing = {
+    ...desk.signing,
+    method: body.method,
+    address: body.method === 'post' ? (body.address ?? '').trim() : '',
+  };
+  return new HttpResponse(null, { status: 204 });
+}
+
 export const agreementHandlers = [
   http.get(`${SALES}/customers/:id/agreement/`, ({ params }) => {
     const user = storage.get();
@@ -299,6 +321,11 @@ export const agreementHandlers = [
       return new HttpResponse(null, { status: 204 });
     },
   ),
+  http.post(`${SALES}/customers/:id/agreement/signing/`, ({ params, request }) => {
+    const user = storage.get();
+    if (!user || !SELLERS.has(user)) return HttpResponse.json({}, { status: 403 });
+    return chooseSigning(all().get(Number(params.id)), request);
+  }),
   http.post(`${SALES}/customers/:id/agreement/remarks/`, ({ params, request }) => {
     const desk = all().get(Number(params.id));
     if (!desk) return HttpResponse.json({}, { status: 409 });
@@ -390,23 +417,9 @@ export const agreementHandlers = [
     return HttpResponse.json(body);
   }),
   // Django's `api/applicant/v1/signing.py`.
-  http.post(`${APPLICANT}/offer/signing/`, async ({ request }) => {
-    const desk = storage.get() === MARYAM ? all().get(MARYAM_DESK) : undefined;
-    if (!desk?.signing) return HttpResponse.json({ code: 'not_open' }, { status: 409 });
-    if (desk.signing.signed_at) return HttpResponse.json({ code: 'signed' }, { status: 409 });
-    const body = (await request.json()) as { method: OfferSigningMethod; address?: string };
-    if (body.method === 'post' && !body.address?.trim())
-      return HttpResponse.json(
-        { address: ['نشانی را بنویسید تا قرارداد به آن پست شود.'] },
-        { status: 400 },
-      );
-    desk.signing = {
-      ...desk.signing,
-      method: body.method,
-      address: body.method === 'post' ? (body.address ?? '').trim() : '',
-    };
-    return new HttpResponse(null, { status: 204 });
-  }),
+  http.post(`${APPLICANT}/offer/signing/`, async ({ request }) =>
+    chooseSigning(storage.get() === MARYAM ? all().get(MARYAM_DESK) : undefined, request),
+  ),
   http.post(`${APPLICANT}/offer/sign/code/`, () => {
     const desk = storage.get() === MARYAM ? all().get(MARYAM_DESK) : undefined;
     if (!desk?.signing || !canSign(desk))

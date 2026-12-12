@@ -307,49 +307,54 @@ function PaymentDetail({
           </div>
         )}
 
-        {payment.status === 'pending' && toman && (
-          <div className="flex flex-col gap-4">
-            <SelectField
-              label={t('payments.methodLabel')}
-              value={payment.method}
-              onChange={(method: PaymentMethod) =>
-                action.mutate(
-                  { payment: payment.id, action: { kind: 'method', method } },
-                  {
-                    onSuccess: () => toast.success(t('payments.done.method')),
-                    onError: () => toast.error(t('error')),
-                  },
-                )
-              }
-              options={(['online', 'receipt'] as const).map((value) => ({
-                value,
-                label: t(`payments.methodOption.${value}`),
-              }))}
-            />
-            {payment.method === 'receipt' && wallets.length > 0 && (
+        {payment.status === 'pending' && payment.instalment && payment.method === 'cash' && (
+          <Notice tone="info">{t('payments.cash.locked')}</Notice>
+        )}
+        {payment.status === 'pending' &&
+          toman &&
+          !(payment.instalment && payment.method === 'cash') && (
+            <div className="flex flex-col gap-4">
               <SelectField
-                label={t('payments.wallet')}
-                value={String(payment.wallet)}
-                onChange={(value) =>
+                label={t('payments.methodLabel')}
+                value={payment.method === 'cash' ? 'receipt' : payment.method}
+                onChange={(method: PaymentMethod) =>
                   action.mutate(
+                    { payment: payment.id, action: { kind: 'method', method } },
                     {
-                      payment: payment.id,
-                      action: { kind: 'wallet', wallet: Number(value) },
-                    },
-                    {
-                      onSuccess: () => toast.success(t('payments.done.wallet')),
+                      onSuccess: () => toast.success(t('payments.done.method')),
                       onError: () => toast.error(t('error')),
                     },
                   )
                 }
-                options={wallets.map((item) => ({
-                  value: String(item.id),
-                  label: item.name,
+                options={(['online', 'receipt'] as const).map((value) => ({
+                  value,
+                  label: t(`payments.methodOption.${value}`),
                 }))}
               />
-            )}
-          </div>
-        )}
+              {payment.method === 'receipt' && wallets.length > 0 && (
+                <SelectField
+                  label={t('payments.wallet')}
+                  value={String(payment.wallet)}
+                  onChange={(value) =>
+                    action.mutate(
+                      {
+                        payment: payment.id,
+                        action: { kind: 'wallet', wallet: Number(value) },
+                      },
+                      {
+                        onSuccess: () => toast.success(t('payments.done.wallet')),
+                        onError: () => toast.error(t('error')),
+                      },
+                    )
+                  }
+                  options={wallets.map((item) => ({
+                    value: String(item.id),
+                    label: item.name,
+                  }))}
+                />
+              )}
+            </div>
+          )}
 
         {paid && (
           <Notice tone="success">

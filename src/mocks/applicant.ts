@@ -831,7 +831,7 @@ const draftInvoice = (id: number, extra: Partial<PaymentData>): PaymentData => {
     online_allowed: true,
     // lang: a contract instalment can be paid in cash to a cash box's holder.
     cash_allowed: extra.installment !== undefined && extra.installment !== null,
-    cash_box: null,
+    cash: null,
     exchange: null,
     ...extra,
   };
@@ -860,9 +860,6 @@ const instalmentInvoice = (
     seller: null,
     ...extra,
   });
-
-/** The cash boxes an instalment's cash can go to (lang `Wallet(kind=CASH)`). */
-const CASH_BOXES = [{ id: 901, name: 'صندوق دفتر', holder: 'نیلوفر کریمی' }];
 
 /** Sara's wallet credit, for the purchase page's switch. */
 const SARA_WALLET = 50_000;
@@ -999,6 +996,7 @@ const served = (payment: PaymentData, state?: SaraState): PaymentData => ({
           paid_count: state.contract.installments.filter((row) => row.status === 'paid').length,
           count: state.contract.installments.length,
           instalments: state.contract.installments,
+          steps: { agreed: true, signed: state.contract.status === 'active' },
         },
   items: payment.items.map((row) => ({
     ...row,
@@ -2988,7 +2986,10 @@ export const applicantHandlers = [
     const payment = state.payments.find((row) => row.id === Number(params.id));
     if (!payment) return notFound();
     if (!payment.transfer_extra) {
-      if (!payment.transfer_allowed || payment.status !== 'unpaid')
+      if (
+        !(payment.transfer_allowed || payment.installment !== null) ||
+        payment.status !== 'unpaid'
+      )
         return HttpResponse.json({ detail: 'not_payable' }, { status: 409 });
       const extra = 347;
       Object.assign(payment, {
@@ -3025,13 +3026,7 @@ export const applicantHandlers = [
     const payment = state.payments.find((row) => row.id === Number(params.id));
     if (!payment) return notFound();
     if (!payment.cash_allowed) return HttpResponse.json([]);
-    return HttpResponse.json(
-      CASH_BOXES.map((box) => ({
-        ...box,
-        currency: payment.currency ?? 'IRT',
-        amount: payment.amount,
-      })),
-    );
+    return HttpResponse.json([{ currency: payment.currency ?? 'IRT', amount: payment.amount }]);
   }),
 
   http.post(`${BASE}/payments/:id/cash/`, async ({ params, request }) => {
@@ -3039,17 +3034,46 @@ export const applicantHandlers = [
     if (failed(state)) return state;
     const payment = state.payments.find((row) => row.id === Number(params.id));
     if (!payment) return notFound();
-    const { box } = (await request.json()) as { box: number };
-    const chosen = CASH_BOXES.find((row) => row.id === box);
-    if (!payment.cash_allowed || payment.status !== 'unpaid' || !chosen)
+    const { currency } = (await request.json()) as { currency: string };
+    if (
+      !payment.cash_allowed ||
+      payment.status !== 'unpaid' ||
+      !payment.seller ||
+      currency !== (payment.currency ?? 'IRT')
+    )
       return HttpResponse.json({ detail: 'not_payable', code: 'not_payable' }, { status: 409 });
     Object.assign(payment, {
       status: 'review',
       method: 'cash',
       cash_allowed: false,
-      cash_box: { id: chosen.id, name: chosen.name, holder: chosen.holder },
+      cash: {
+        stage: 'seller',
+        holder: payment.seller,
+        currency,
+        amount: payment.amount,
+        at: new Date().toISOString(),
+      },
       receipt_allowed: false,
       online_allowed: false,
+    });
+    return HttpResponse.json(served(payment));
+  }),
+
+  // The customer takes the declared cash back (only while it waits for the seller), to pay another way.
+  http.delete(`${BASE}/payments/:id/cash/`, ({ params }) => {
+    const state = caseOrError();
+    if (failed(state)) return state;
+    const payment = state.payments.find((row) => row.id === Number(params.id));
+    if (!payment) return notFound();
+    if (payment.cash?.stage !== 'seller')
+      return HttpResponse.json({ detail: 'not_declared', code: 'not_declared' }, { status: 409 });
+    Object.assign(payment, {
+      status: 'unpaid',
+      method: null,
+      cash: null,
+      cash_allowed: true,
+      receipt_allowed: true,
+      online_allowed: true,
     });
     return HttpResponse.json(served(payment));
   }),
