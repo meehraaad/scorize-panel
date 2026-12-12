@@ -33,9 +33,12 @@ import { fetchPurchases } from './legacy/purchases';
 import { faceOf, putFace } from './face';
 import {
   arrivalOf,
+  CASH_BOXES,
   customerInstalments,
   failed,
   listHolderOf,
+  makeInstalmentTransfer,
+  recordInstalmentCash,
   recordInstalmentReceipt,
   sendInstalmentInvoice,
   stateOrError,
@@ -578,6 +581,11 @@ export const salesStaffHandlers = [
     if (failed(data)) return data;
     return answer<PaymentsData>(async () => ({
       ...(await fetchPayments(id(params))),
+      // Django's `card_wallets`: the sellable accounts, masked; one's bank SMS are read.
+      wallets: [
+        { id: 1, name: 'حساب اصلی', bank: 'ملت', tail: '4521', shortcut: true },
+        { id: 2, name: 'حساب دوم', bank: 'سامان', tail: '8890' },
+      ],
       instalments: customerInstalments(data, id(params)),
       // Nima is a plain seller: a receipt he records waits for review.
       confirms_receipts: false,
@@ -613,6 +621,47 @@ export const salesStaffHandlers = [
       },
       sent: row.payment.sms,
     });
+  }),
+  // lang `InstalmentCashView`.
+  http.get(`${BASE}/instalments/:id/cash/`, ({ params }) => {
+    const data = stateOrError();
+    if (failed(data)) return data;
+    const row = customerInstalments(data, Math.floor(id(params) / 10)).find(
+      (item) => item.id === id(params),
+    );
+    return row ? HttpResponse.json(CASH_BOXES) : notFound();
+  }),
+  http.post(`${BASE}/instalments/:id/cash/`, async ({ params, request }) => {
+    const data = stateOrError();
+    if (failed(data)) return data;
+    const { box } = (await request.json()) as { box: number };
+    const result = recordInstalmentCash(data, id(params), box);
+    if (result === 404) return notFound();
+    if (result === 409)
+      return HttpResponse.json(
+        { detail: 'This instalment is already paid.', code: 'paid' },
+        { status: 409 },
+      );
+    if (result === 'box')
+      return HttpResponse.json(
+        { detail: 'There is no such cash box.', code: 'box' },
+        { status: 409 },
+      );
+    return HttpResponse.json(result, { status: 201 });
+  }),
+  // docs/backend-changes.md CI2 (not in Django yet: `ON_SERVER.instalmentShortcut`).
+  http.post(`${BASE}/instalments/:id/transfer/`, async ({ params, request }) => {
+    const data = stateOrError();
+    if (failed(data)) return data;
+    const { wallet } = (await request.json()) as { wallet: number };
+    const result = makeInstalmentTransfer(data, id(params), wallet);
+    if (result === 404) return notFound();
+    if (result === 409)
+      return HttpResponse.json(
+        { detail: 'This instalment can not be transferred now.', code: 'paid' },
+        { status: 409 },
+      );
+    return HttpResponse.json(result, { status: 201 });
   }),
   http.post(`${BASE}/instalments/:id/receipt/`, async ({ params, request }) => {
     const data = stateOrError();

@@ -71,11 +71,14 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const user = userEvent.setup();
     renderApp(`${ERFAN}/money`);
     const card = await screen.findByRole('region', { name: 'قسط‌های قرارداد' });
-    // The paid prepayment has nothing to record.
+    // The paid prepayment has nothing to pay.
     expect(
-      within(card).queryByRole('button', { name: 'ثبت رسید پیش‌پرداخت' }),
+      within(card).queryByRole('button', { name: 'پرداخت پیش‌پرداخت' }),
     ).not.toBeInTheDocument();
-    await user.click(within(card).getByRole('button', { name: 'ثبت رسید قسط دوم' }));
+    await user.click(within(card).getByRole('button', { name: 'پرداخت قسط دوم' }));
+    await user.click(within(card).getByRole('radio', { name: 'کارت‌به‌کارت' }));
+    // The account it went to: the first sellable account, picked.
+    expect(within(card).getByRole('radio', { name: /حساب اصلی/ })).toBeChecked();
     const form = within(card).getByRole('form', { name: 'رسید قسط دوم' });
     await user.click(within(form).getByRole('button', { name: 'ثبت رسید' }));
     expect(within(form).getByText('اول فایل رسید را انتخاب کنید.')).toBeInTheDocument();
@@ -86,22 +89,27 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     await user.click(within(form).getByRole('button', { name: 'ثبت رسید' }));
     expect(await toasts().findByText('رسید ثبت شد و منتظر تأیید مالی است.')).toBeInTheDocument();
     expect(await within(card).findByText('رسید منتظر بررسی')).toBeInTheDocument();
-    expect(
-      within(card).queryByRole('button', { name: 'ثبت رسید قسط دوم' }),
-    ).not.toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'پرداخت قسط دوم' })).not.toBeInTheDocument();
   });
 
   it("payments: sends a due instalment's invoice link, made by the system", async () => {
     const user = userEvent.setup();
     renderApp(`${ERFAN}/money`);
     const card = await screen.findByRole('region', { name: 'قسط‌های قرارداد' });
+    await user.click(within(card).getByRole('button', { name: 'پرداخت قسط دوم' }));
+    expect(within(card).getByRole('radio', { name: 'آنلاین' })).toBeChecked();
     expect(within(card).getByText('فاکتور خودکار ساخته شد')).toBeInTheDocument();
     expect(within(card).getByText('پیامک فرستاده نشده')).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'کپی لینک قسط دوم' })).toBeInTheDocument();
     // The instalment after admission isn't due: no invoice, nothing to send.
+    await user.click(within(card).getByRole('button', { name: 'پرداخت بعد از پذیرش' }));
+    expect(
+      within(card).getByText('این قسط هنوز سررسید نشده و فاکتورش ساخته نشده است.'),
+    ).toBeInTheDocument();
     expect(
       within(card).queryByRole('button', { name: 'فرستادن لینک بعد از پذیرش با پیامک' }),
     ).not.toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'پرداخت قسط دوم' }));
     await user.click(within(card).getByRole('button', { name: 'فرستادن لینک قسط دوم با پیامک' }));
     expect(await toasts().findByText('لینک قسط با پیامک فرستاده شد.')).toBeInTheDocument();
     expect(await within(card).findByText(/^پیامک .* فرستاده شد$/)).toBeInTheDocument();
@@ -121,6 +129,7 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const user = userEvent.setup();
     renderApp(`${ERFAN}/money`);
     const card = await screen.findByRole('region', { name: 'قسط‌های قرارداد' });
+    await user.click(await within(card).findByRole('button', { name: 'پرداخت قسط دوم' }));
     await user.click(
       await within(card).findByRole('button', { name: 'فرستادن لینک قسط دوم با پیامک' }),
     );
@@ -147,6 +156,7 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     const user = userEvent.setup();
     const router = renderApp(`${ERFAN}/money`);
     const card = await screen.findByRole('region', { name: 'قسط‌های قرارداد' });
+    await user.click(await within(card).findByRole('button', { name: 'پرداخت قسط دوم' }));
     const make = await within(card).findByRole('button', {
       name: /^(فرستادن لینک|ساختن لینک) قسط دوم/,
     });

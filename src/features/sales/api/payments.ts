@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
-import { SALES_API } from '@/lib/sales/api';
+import { SALES_API, SALES_KEY } from '@/lib/sales/api';
 
 import { customerKey } from './customer';
 import type { Instalment } from './month';
@@ -76,12 +76,53 @@ export interface InstalmentInvoice {
   link: string | null;
   /** It may go by SMS: toman only (the SMS says toman); otherwise the link is copied. */
   sms: boolean;
+  /**
+   * Cash the customer declared in their panel they handed the seller (lang `cash_declared_of`):
+   * the seller only puts it on a cash box; only the customer takes it back. Absent from an older
+   * server.
+   */
+  cash?: { currency: string; amount: number; at: string } | null;
+  /**
+   * A card transfer of its own exact amount (`instalments/<id>/transfer/`, behind
+   * `ON_SERVER.instalmentShortcut`): the bank's SMS of that amount pays it while it is watched.
+   */
+  transfer?: InstalmentTransfer | null;
+}
+
+/** An exact amount for one card transfer: the instalment's amount plus a tail no one else has now. */
+export interface InstalmentTransfer {
+  /** What the customer transfers, to the toman, in `currency`. */
+  amount: number;
+  /** The tail added to the instalment's amount (1–999). */
+  tail: number;
+  /** The account it goes to (one of `PaymentsData.wallets`). */
+  wallet: number;
+  /** Until when the bank's SMS are matched (two days after it was made). */
+  until: string;
+}
+
+/** A cash box an instalment's cash may be handed to (lang `InstalmentCashView`): yours first. */
+export interface CashBoxRow {
+  id: number;
+  name: string;
+  /** Its holder, who confirms the cash and gets the task to. */
+  holder: string;
+  currency: string;
+  /** The seller holds it: the cash is confirmed at once. */
+  mine: boolean;
 }
 
 export interface PaymentsData {
   /** Destination accounts for card transfers. */
   /** Sellable accounts, masked: the bank and the card's last 4 digits (lang `tabs.card_wallets`). */
-  wallets: { id: number; name: string; bank?: string; tail?: string }[];
+  wallets: {
+    id: number;
+    name: string;
+    bank?: string;
+    tail?: string;
+    /** Its bank SMS are read: a transfer of an exact amount pays by itself (`instalmentShortcut`). */
+    shortcut?: boolean;
+  }[];
   results: PaymentRow[];
   /** The customer's contract instalments, the prepayment first; empty without a contract. */
   instalments: CustomerInstalment[];
@@ -98,6 +139,14 @@ export const paymentsQuery = (id: number) =>
   });
 
 /** Django's PaymentViewSet (api/user_profile/staff): declining and the method stay there (S23). */
+/** The cash boxes an instalment's cash may go to; asked for when the seller picks cash. */
+export const instalmentCashQuery = (instalment: number) =>
+  queryOptions({
+    queryKey: [...SALES_KEY, 'instalment', instalment, 'cash'],
+    queryFn: ({ signal }) =>
+      api<CashBoxRow[]>(`${SALES_API}/instalments/${String(instalment)}/cash/`, { signal }),
+  });
+
 export const staffPayment = (customer: number, payment: number) =>
   `/profile/staff/v1/users/${String(customer)}/payments/${String(payment)}`;
 

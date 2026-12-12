@@ -5,6 +5,7 @@ import { ERFAN, failed, stateOrError } from './sales';
 import { finalText, valuesOf } from './contractText';
 import { STANDARD_CLAUSES } from './salesCustomer';
 import { forbidden, notFound, storage } from './session';
+import { signedByCode } from './signedByCode';
 import { SERVICE_STAFF, SUPERVISOR, unassignedServices } from './supervisor';
 
 /**
@@ -105,6 +106,7 @@ export function openHandoff(
 
 export function resetHandoffMocks() {
   handoffs = null;
+  signedByCode.clear();
   nextId = 700;
 }
 
@@ -113,7 +115,8 @@ function refresh(item: MockHandoff) {
   const { contract } = item;
   if (contract.state === 'active') return;
   const paid = contract.prepayment?.status === 'paid';
-  contract.state = !contract.scans.length ? 'signing' : paid ? 'supervisor' : 'payment';
+  const signed = contract.scans.length > 0 || signedByCode.has(item.customer);
+  contract.state = !signed ? 'signing' : paid ? 'supervisor' : 'payment';
 }
 
 /** Mock test helper: the customer paid the prepayment. */
@@ -138,7 +141,9 @@ export const handoffHandlers = [
   http.get(`${SALES}/customers/:id/contract/`, ({ params }) => {
     const data = stateOrError();
     if (failed(data)) return data;
-    return HttpResponse.json({ contract: all().get(Number(params.id))?.contract ?? null });
+    const item = all().get(Number(params.id));
+    if (item) refresh(item);
+    return HttpResponse.json({ contract: item?.contract ?? null });
   }),
 
   http.post(`${SALES}/customers/:id/contract/scan/`, async ({ params, request }) => {
