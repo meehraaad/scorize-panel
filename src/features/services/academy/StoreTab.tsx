@@ -5,6 +5,7 @@ import selfPicture from '@/assets/academy/story-cards/self-apply-cutout.webp?no-
 import { FilterTabs } from '@/components/ui/Filters';
 import { Icon } from '@/components/ui/Icon';
 import { ON_SERVER } from '@/lib/applicant/onServer';
+import { selfApplyHref } from '@/lib/applicant/selfApplyLink';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { useSearchParams } from '@/lib/router/searchParams';
 import { toast } from '@/lib/toast';
@@ -114,13 +115,13 @@ function Bento({ showConsultation }: { showConsultation: boolean }) {
           </p>
           <div className="mt-auto flex flex-wrap items-center gap-[18px] pt-5">
             <Link
-              to="/contract"
+              to={selfApplyHref('/contract')}
               className="flex h-[50px] items-center rounded-full bg-white px-[34px] text-[15px] font-bold text-academy-wine"
             >
               {t('store.self.start')}
             </Link>
             <Link
-              to="/contract"
+              to={selfApplyHref('/contract')}
               className="flex min-h-tap items-center text-sm font-semibold text-luxe-gold-light"
             >
               {t('store.self.how')}
@@ -167,7 +168,7 @@ function Paths() {
   const { t } = useTranslation('services');
   const paths = [
     { id: 'contract', level: 3, to: '/contract' },
-    { id: 'self', level: 2, to: '/contract' },
+    { id: 'self', level: 2, to: selfApplyHref('/contract') },
     { id: 'learn', level: 1, to: shelfLink('courses') },
   ] as const;
   return (

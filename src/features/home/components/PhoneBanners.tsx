@@ -9,6 +9,7 @@ import { Flag, QuizIcon, type QuizIconName } from '@/components/applicant/pathwa
 import { buttonClass } from '@/components/ui/buttonStyles';
 import { sessionHref, type Consultation } from '@/lib/applicant/consultations';
 import { useFormat } from '@/lib/i18n/useFormat';
+import { selfApplyHref } from '@/lib/applicant/selfApplyLink';
 
 // The words on the start side (as the finder's banner), the picture on the end side.
 // Glass: a soft light falling from the top, a hairline edge, a lift off the gradient.
@@ -294,7 +295,7 @@ export function SelfApplyBanner() {
         </>
       }
       action={t('guest.banner.selfApply.action')}
-      to="/services"
+      to={selfApplyHref('/services')}
     />
   );
 }

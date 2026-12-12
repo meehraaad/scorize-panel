@@ -390,5 +390,164 @@
     "related": "Similar courses",
     "close": "Close",
     "sheet": "Course details"
+  },
+  "selfApply": {
+    "title": "PhD application and mentorship",
+    "back": "Academy",
+    "toman": "toman",
+    "price": "{{amount}} toman",
+    "hero": {
+      "eyebrow": "Scorize PhD mentorship · six months",
+      "lead": "From choosing professors to deciding on an offer. We search and write, your mentor is beside you, and the decisions are yours.",
+      "priceLine": "{{price}}, paid at once",
+      "photo": "A university at night"
+    },
+    "start": "Start applying",
+    "ask": "I have a question",
+    "pack": {
+      "label": "In these six months",
+      "line1": "Six months.",
+      "line2": "Ten sessions with a mentor.",
+      "line3": "150 professors.",
+      "mentorTerm": "Mentor",
+      "mentor": "10 sessions of 45 minutes",
+      "professorsTerm": "Professors",
+      "professors": "150 professors matched to your CV and interests",
+      "emailsTerm": "Emails",
+      "emails": "150 personal emails, plus one general text",
+      "documentsTerm": "Documents",
+      "documents": "Written and reviewed for each destination",
+      "interviewTerm": "Interview",
+      "interview": "Practice with your mentor",
+      "groupTerm": "Group",
+      "group": "Six months of questions and answers with your mentor",
+      "videoTerm": "Videos",
+      "video": "30 episodes in 7 chapters, all from day one"
+    },
+    "mentor": {
+      "title": "Ten sessions, face to face with a mentor.",
+      "text": "You plan the path together, go over your documents and practise for interviews. Between sessions your mentor is there for six months in the Q&A group.",
+      "photo": "A consultation room"
+    },
+    "mail": {
+      "title": "Each email, for one professor.",
+      "text": "150 emails, each pointing to that professor's own research. We write and review them; you approve and send them.",
+      "to": "To",
+      "toValue": "Prof. [Name], [University]",
+      "subject": "Subject",
+      "subjectValue": "Prospective PhD student, [research area]",
+      "greeting": "Dear Professor [Name],",
+      "personal": "I read your recent paper on [topic], and your approach to [specific method] is close to what I explored in my master’s thesis on [thesis topic].",
+      "body": "I am applying for PhD positions starting in [term] and would be glad to know whether your group expects a funded opening. My CV is attached.",
+      "closing": "Kind regards,",
+      "signature": "[Your name]",
+      "caption": "This part is written separately for each professor. A sample.",
+      "label": "A sample email to a professor"
+    },
+    "path": {
+      "title": "Six months, four steps.",
+      "note": "This order is a suggestion; a deadline or an interview invitation can move the steps around.",
+      "steps": {
+        "discover": {
+          "when": "Week 1",
+          "title": "Getting to know the path",
+          "text": "You go over your CV, research interests, destinations and deadlines with your mentor."
+        },
+        "first": {
+          "when": "Week 2",
+          "title": "First delivery",
+          "text": "30 professors and 30 personal emails, with drafts of your CV and the general email."
+        },
+        "prepare": {
+          "when": "Weeks 3 to 8",
+          "title": "Preparing and applying",
+          "text": "Two more waves of 60, finishing your documents, writing to professors and applying."
+        },
+        "follow": {
+          "when": "Months 3 to 6",
+          "title": "Follow-up and decision",
+          "text": "Going over replies, practising interviews and weighing offers."
+        }
+      }
+    },
+    "roles": {
+      "ours": "Searching, writing and reviewing: us.",
+      "yours": "Approving, sending and applying: you."
+    },
+    "course": {
+      "title": "The self-apply video course",
+      "text": "30 episodes in 7 chapters, with this contract. It opens in your academy once the contract is active, all from day one.",
+      "count": "{{n}} episodes"
+    },
+    "proof": {
+      "title": "{{n}} PhD admissions before you.",
+      "titleNone": "PhD admissions before you.",
+      "text": "Admission letters, and the stories of people who took this same path.",
+      "play": "Play the story video",
+      "story": "A self-apply story",
+      "letter": "PhD in {{field}} · {{year}}",
+      "letterNoYear": "PhD in {{field}}",
+      "letterPhd": "PhD · {{year}}",
+      "letterAlt": "Admission letter from {{university}}",
+      "close": "Close the video"
+    },
+    "faq": {
+      "title": "Before you start",
+      "countriesQ": "Which countries?",
+      "countriesA": "It isn't limited to any country. You choose destinations with your mentor in the first session.",
+      "emailsQ": "Who sends the emails?",
+      "emailsA": "We write and review the texts. The final approval, sending the emails and submitting applications are yours.",
+      "courseQ": "Do I have to watch the whole course first?",
+      "courseA": "No. All videos are open from day one, and you watch each one when you need it.",
+      "startQ": "When does it start?",
+      "startA": "The day you agree to the contract text and pay. The contract becomes active and the course opens in your academy.",
+      "more": "Question not here? Ask"
+    },
+    "card": {
+      "meta": "Six months · PhD",
+      "includes": "Paid at once · mentorship, professor search, writing and the video course",
+      "note": "The contract isn't active until you agree and pay.",
+      "soon": "Online sale of this program opens soon. Ask your question and an advisor will call you.",
+      "label": "Buy"
+    },
+    "bar": {
+      "meta": "Paid at once · six months"
+    },
+    "sheet": {
+      "duration": "Duration",
+      "durationValue": "Six months",
+      "includes": "Includes",
+      "includesValue": "Mentorship, professor search, writing",
+      "with": "With the contract",
+      "withValue": "The self-apply video course",
+      "amount": "Amount, paid at once",
+      "make": "Make the contract and continue",
+      "making": "Making the contract…",
+      "note": "Next you read the contract text and pay. Nothing is active until then.",
+      "made": "Your contract is ready",
+      "madeText": "Read it and press «I agree»; then the payment page opens.",
+      "read": "Read the contract",
+      "later": "Later",
+      "close": "Close",
+      "error": "The contract wasn't made. Try again.",
+      "has_contract": "You already have an active or pending contract. Continue from the contract page.",
+      "has_case": "The case file of your earlier contract is still open. Ask support.",
+      "open_offer": "A sales advisor is preparing an offer for you. Arrange it with them.",
+      "no_price": "This program isn't on sale right now."
+    },
+    "askDialog": {
+      "title": "Ask your question",
+      "text": "About PhD application and mentorship. A Scorize advisor reads your question and calls you.",
+      "label": "Your question",
+      "placeholder": "For example: can I start with a GPA of 16 and no papers?",
+      "send": "Send the question",
+      "sending": "Sending…",
+      "book": "Or book a consultation",
+      "sent": "Your question arrived",
+      "sentText": "A Scorize advisor will call you soon on your account's number.",
+      "ok": "OK",
+      "error": "Your question wasn't sent. Try again.",
+      "throttled": "You sent several questions in a row. Send again a little later."
+    }
   }
 }

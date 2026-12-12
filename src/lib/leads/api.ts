@@ -55,6 +55,7 @@ export function renamedSource(rows: readonly LeadSourceRow[] | undefined, code: 
 export const SYSTEM_SOURCES = [
   'failed_purchase',
   'call_request',
+  'self_apply',
   'chance_estimate',
   'document_upload',
   'campaign',

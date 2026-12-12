@@ -63,7 +63,7 @@ describe('the academy', () => {
     expect(screen.queryByRole('tablist', { name: 'پیشنهادهای آکادمی' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'شروع کنید' })[0]).toHaveAttribute(
       'href',
-      '/contract',
+      '/services/self-apply',
     );
 
     const courses = screen.getByRole('region', { name: 'دوره‌ها' });

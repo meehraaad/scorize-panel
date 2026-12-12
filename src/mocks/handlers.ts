@@ -24,6 +24,7 @@ import { openExplanations, outgoingHandlers, resetOutgoingMocks } from './financ
 import { hrHandlers, openFormStatus, resetHrMocks } from './hr';
 import { marketingHandlers } from './marketing';
 import { leadSourceHandlers, resetLeadSourceMocks } from './leadSources';
+import { resetSelfApplyMocks, selfApplyHandlers } from './selfApply';
 import { marketingBoardHandlers, resetMarketingBoardMocks } from './marketingBoard';
 import { hrPayHandlers, resetHrPayMocks } from './hrPay';
 import { messagesHandlers, resetMessagesMocks } from './messages';
@@ -529,6 +530,7 @@ export const handlers = [
   ...marketingHandlers,
   ...marketingBoardHandlers,
   ...leadSourceHandlers,
+  ...selfApplyHandlers,
   ...hrPayHandlers,
   ...financeHandlers,
   ...outgoingHandlers,
@@ -587,6 +589,7 @@ export function resetMockSession() {
   resetHrMocks();
   resetMarketingBoardMocks();
   resetLeadSourceMocks();
+  resetSelfApplyMocks();
   resetHrPayMocks();
 }
 

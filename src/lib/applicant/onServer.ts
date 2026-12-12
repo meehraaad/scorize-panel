@@ -62,9 +62,18 @@ export type ServerFeature =
   | 'salesReport'
   | 'customerBilling'
   | 'salesSignCode'
-  | 'instalmentShortcut';
+  | 'instalmentShortcut'
+  | 'selfApplyLanding';
 
 const DEFAULTS: Record<ServerFeature, boolean> = {
+  /**
+   * The PhD mentorship landing at /services/self-apply (`GET /applicant/v1/self-apply/` and
+   * `POST self-apply/questions/`, lang `feat/apply-phd-mentorship-landing`): the academy's
+   * self-apply links and the home's self-apply banner open it. Deploy Django first (a new
+   * `SaleLead.Cause`: `makemigrations user_profile` + `migrate`). Off: those links keep their old
+   * targets.
+   */
+  selfApplyLanding: true,
   /** Voice messages in tickets: Django checks audio attachments (shamrad/lang `common/uploads.py`). */
   ticketVoice: true,
   /**

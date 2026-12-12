@@ -79,10 +79,11 @@ export function PanelLayout({ panel }: { panel: PanelDefinition }) {
 
   return (
     // --panel-top / --panel-bottom: the header's height and the room kept for the bottom tabs, so a
-    // page can fill the screen between them (PageFill: the tickets chat on phones).
+    // page can fill the screen between them (PageFill: the tickets chat on phones). A page marked
+    // data-page-ground="auth" (the PhD mentorship landing) puts the login page's ground under all of it.
     <div
       data-panel={panel.id}
-      className="group/panel flex min-h-dvh flex-col pb-(--panel-bottom) [--panel-bottom:calc(92px+env(safe-area-inset-bottom))] [--panel-top:calc(64px+env(safe-area-inset-top))] has-[[data-contract-focus]]:pb-0 has-[[data-workspace-fullscreen]]:pb-0 lg:[--panel-bottom:0px] lg:[--panel-top:92px] print:pb-0"
+      className="group/panel flex min-h-dvh flex-col pb-(--panel-bottom) [--panel-bottom:calc(92px+env(safe-area-inset-bottom))] [--panel-top:calc(64px+env(safe-area-inset-top))] has-[[data-contract-focus]]:pb-0 has-[[data-page-ground=auth]]:bg-auth has-[[data-workspace-fullscreen]]:pb-0 lg:[--panel-bottom:0px] lg:[--panel-top:92px] print:pb-0"
     >
       <NavigationProgress />
       <a
