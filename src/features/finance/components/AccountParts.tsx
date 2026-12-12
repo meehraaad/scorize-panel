@@ -266,7 +266,7 @@ export function SaleCard({ account, managesAll }: { account: Account; managesAll
 }
 
 /** A number shown masked as the board prints it: `IR•• •••• •••• 0981`. */
-const maskedIban = (iban: string) => `IR•• •••• •••• ${iban.slice(-4)}`;
+const maskedIban = (iban: string) => `${iban.slice(0, 2)}•• •••• •••• ${iban.slice(-4)}`;
 
 /**
  * «جزئیات»: the IBAN (masked), currency and the last change, «ویرایش», the change history (a
