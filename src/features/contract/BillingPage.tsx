@@ -318,7 +318,9 @@ function HistoryRow({ row }: { row: BillingRow }) {
       ? t('history.online')
       : row.method === 'receipt'
         ? t('history.receipt')
-        : null;
+        : row.method === 'cash'
+          ? t('history.cash')
+          : null;
 
   return (
     <li className="shadow-[inset_0_1px_0_var(--hair)] first:shadow-none">

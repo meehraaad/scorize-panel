@@ -89,6 +89,16 @@ export function useCardTransfer() {
   );
 }
 
+/**
+ * Cash for a contract instalment: the customer hands it to `box`'s holder, and the invoice waits
+ * for them to confirm it (lang `cash/`).
+ */
+export function usePayCash() {
+  return usePaymentWrite(({ id, box }: { id: number; box: number }) =>
+    api<PaymentData>(`${BASE}/payments/${String(id)}/cash/`, { method: 'POST', body: { box } }),
+  );
+}
+
 /** Takes one item out of the cart before the bank; the rest is priced again. */
 export function useRemoveItem() {
   const client = useQueryClient();

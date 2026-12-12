@@ -829,6 +829,10 @@ const draftInvoice = (id: number, extra: Partial<PaymentData>): PaymentData => {
     contract: null,
     preferred_method: null,
     online_allowed: true,
+    // lang: a contract instalment can be paid in cash to a cash box's holder.
+    cash_allowed: extra.installment !== undefined && extra.installment !== null,
+    cash_box: null,
+    exchange: null,
     ...extra,
   };
 };
@@ -856,6 +860,9 @@ const instalmentInvoice = (
     seller: null,
     ...extra,
   });
+
+/** The cash boxes an instalment's cash can go to (lang `Wallet(kind=CASH)`). */
+const CASH_BOXES = [{ id: 901, name: 'صندوق دفتر', holder: 'نیلوفر کریمی' }];
 
 /** Sara's wallet credit, for the purchase page's switch. */
 const SARA_WALLET = 50_000;
@@ -3007,6 +3014,43 @@ export const applicantHandlers = [
         method: null,
         editable: payment.seller === null && payment.installment === null,
       });
+    return HttpResponse.json(served(payment));
+  }),
+
+  // Cash for a contract instalment: the cash boxes (its currency, and tomans for a foreign one),
+  // then the chosen box's holder confirms it (lang `cash/`).
+  http.get(`${BASE}/payments/:id/cash/`, ({ params }) => {
+    const state = caseOrError();
+    if (failed(state)) return state;
+    const payment = state.payments.find((row) => row.id === Number(params.id));
+    if (!payment) return notFound();
+    if (!payment.cash_allowed) return HttpResponse.json([]);
+    return HttpResponse.json(
+      CASH_BOXES.map((box) => ({
+        ...box,
+        currency: payment.currency ?? 'IRT',
+        amount: payment.amount,
+      })),
+    );
+  }),
+
+  http.post(`${BASE}/payments/:id/cash/`, async ({ params, request }) => {
+    const state = caseOrError();
+    if (failed(state)) return state;
+    const payment = state.payments.find((row) => row.id === Number(params.id));
+    if (!payment) return notFound();
+    const { box } = (await request.json()) as { box: number };
+    const chosen = CASH_BOXES.find((row) => row.id === box);
+    if (!payment.cash_allowed || payment.status !== 'unpaid' || !chosen)
+      return HttpResponse.json({ detail: 'not_payable', code: 'not_payable' }, { status: 409 });
+    Object.assign(payment, {
+      status: 'review',
+      method: 'cash',
+      cash_allowed: false,
+      cash_box: { id: chosen.id, name: chosen.name, holder: chosen.holder },
+      receipt_allowed: false,
+      online_allowed: false,
+    });
     return HttpResponse.json(served(payment));
   }),
 

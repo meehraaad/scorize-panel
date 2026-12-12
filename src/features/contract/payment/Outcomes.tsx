@@ -441,16 +441,35 @@ export function InReview({ payment }: { payment: PaymentData }) {
   const f = useFormat();
   const money = useMoney(payment.currency);
   const receipt = payment.receipt;
-  const steps: [string, string | null, boolean][] = [
-    [t('payment.review.uploaded'), receipt ? f.dateTime(receipt.uploaded_at) : null, true],
-    [t('payment.review.team'), t('payment.review.sameDay'), false],
-    [t('payment.review.active'), null, false],
-  ];
+  // Cash waits for the cash box's holder to say they have it, not for a receipt check.
+  const box = payment.method === 'cash' ? payment.cash_box : null;
+  const steps: [string, string | null, boolean][] = box
+    ? [
+        [t('payment.review.cashSaid'), null, true],
+        [t('payment.review.cashHolder', { holder: box.holder }), null, false],
+        [t('payment.review.active'), null, false],
+      ]
+    : [
+        [t('payment.review.uploaded'), receipt ? f.dateTime(receipt.uploaded_at) : null, true],
+        [t('payment.review.team'), t('payment.review.sameDay'), false],
+        [t('payment.review.active'), null, false],
+      ];
 
   return (
     <>
-      <Hero icon="clock" tone="info" title={t('payment.review.title')}>
-        <p className="m-0 text-sm leading-7 text-text-2">{t('payment.review.text')}</p>
+      <Hero
+        icon="clock"
+        tone="info"
+        title={box ? t('payment.review.cashTitle') : t('payment.review.title')}
+      >
+        <p className="m-0 text-sm leading-7 text-text-2">
+          {box
+            ? t('payment.review.cashText', {
+                amount: money(payment.amount),
+                holder: box.holder,
+              })
+            : t('payment.review.text')}
+        </p>
       </Hero>
       <Card className="flex flex-col gap-3 p-5 lg:p-[26px]">
         <ol className="m-0 flex list-none flex-col gap-3 p-0">

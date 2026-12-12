@@ -39,7 +39,8 @@
     "status": {
       "review": "In review",
       "declined": "Declined"
-    }
+    },
+    "cash": "Cash"
   },
   "credit": "Wallet credit"
 }

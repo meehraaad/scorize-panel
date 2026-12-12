@@ -127,7 +127,8 @@
     "methodName": {
       "online": "Online payment",
       "receipt": "Bank transfer with receipt",
-      "credit": "Wallet credit"
+      "credit": "Wallet credit",
+      "cash": "Cash"
     },
     "created": "Created",
     "paidAt": "Paid on",
@@ -177,7 +178,11 @@
       "uploaded": "Receipt uploaded",
       "team": "Sales team review",
       "sameDay": "Usually the same working day",
-      "active": "Purchase activated, confirmation text"
+      "active": "Purchase activated, confirmation text",
+      "cashTitle": "Cash payment noted",
+      "cashText": "Hand {{amount}} to {{holder}}. Once they confirm they have it, the instalment is marked paid and you get a text.",
+      "cashSaid": "You said you pay cash",
+      "cashHolder": "{{holder}} confirms they have it"
     },
     "buy": {
       "title": "Complete your purchase",
@@ -205,7 +210,12 @@
       "online": "Online",
       "card": "Card transfer",
       "toCard": "Continue with card transfer",
-      "cardNote": "The card number and your own amount are on the next page"
+      "cardNote": "The card number and your own amount are on the next page",
+      "cash": "Cash",
+      "toCash": "Continue with cash",
+      "exchanged": "This instalment is {{amount}}. It is priced in tomans at today's rate ({{one}} = {{rate}}), so you can pay online or by card transfer.",
+      "exchangedNoRate": "This instalment is {{amount}}, priced in tomans at today's rate.",
+      "cashNote": "Pay one of our team in person"
     },
     "code": {
       "label": "Discount code",
@@ -395,7 +405,21 @@
       "error": "Automatic card transfer isn't available now. Pay with a receipt or online.",
       "backError": "Couldn't go back. Try again."
     },
-    "close": "Close"
+    "close": "Close",
+    "cash": {
+      "title": "Pay in cash",
+      "subtitle": "Hand the amount to one of our team in person.",
+      "back": "Another way",
+      "whom": "Who do you pay?",
+      "boxLine": "{{box}} · {{amount}}",
+      "handOver": "You hand over {{amount}} to {{holder}}",
+      "note": "The instalment is marked paid once our colleague confirms they have it.",
+      "confirm": "Record cash payment",
+      "sending": "Recording…",
+      "error": "The cash payment wasn't recorded. Try again.",
+      "loadError": "The list didn't load. Open the page again.",
+      "none": "Nobody can take cash for this instalment yet. Pay another way or contact your adviser."
+    }
   },
   "preview": {
     "holder": "Your name",

@@ -35,7 +35,7 @@ export interface BillingRow {
   /** Opens `/payments/<id>`. */
   id: number;
   status: Extract<PaymentStatus, 'paid' | 'review' | 'declined'>;
-  method: 'online' | 'receipt' | null;
+  method: 'online' | 'receipt' | 'cash' | null;
   labels: string[];
   /** The instalment it paid, if any. */
   installment_id: number | null;

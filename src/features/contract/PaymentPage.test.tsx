@@ -152,6 +152,39 @@ describe('payment page', () => {
     expect(screen.getByText('۲ از ۴ قسط پرداخت شد.')).toBeInTheDocument();
   });
 
+  it('pays an instalment in cash to a cash box holder', async () => {
+    const user = userEvent.setup();
+    await openPayment('/payments/501');
+
+    await user.click(screen.getByRole('radio', { name: 'نقدی' }));
+    await user.click(screen.getByRole('button', { name: 'ادامه با پرداخت نقدی' }));
+    expect(await screen.findByRole('radio', { name: /نیلوفر کریمی/ })).toBeChecked();
+    expect(screen.getByText(/مبلغی که می‌دهید: ۴۵٬۰۰۰٬۰۰۰ تومان/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'ثبت پرداخت نقدی' }));
+
+    expect(await screen.findByRole('heading', { name: 'پرداخت نقدی ثبت شد' })).toBeInTheDocument();
+    expect(screen.getByText('تأیید دریافت توسط نیلوفر کریمی')).toBeInTheDocument();
+  });
+
+  it("prices a euro instalment in tomans at today's rate", async () => {
+    server.use(
+      http.get('/api/applicant/v1/payments/501/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        const data = (await answer?.json()) as object;
+        return HttpResponse.json({
+          ...data,
+          amount: 62_400_000,
+          total: 62_400_000,
+          exchange: { currency: 'EUR', amount: 520, rate: 120_000, at: new Date().toISOString() },
+        });
+      }),
+    );
+    await openPayment('/payments/501');
+    expect(screen.getByText(/این قسط .*۵۲۰.* با نرخ امروز/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'پرداخت ۶۲٬۴۰۰٬۰۰۰ تومان' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'نقدی' })).toBeInTheDocument();
+  });
+
   it('never shows the toman card for a euro instalment with no euro account', async () => {
     server.use(
       http.get('/api/applicant/v1/payments/501/', async ({ request }) => {

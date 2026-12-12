@@ -150,7 +150,7 @@ export interface PaymentData {
   id: number;
   status: PaymentStatus;
   /** How it was (or is being) paid; null before the applicant chose. */
-  method: 'online' | 'receipt' | null;
+  method: 'online' | 'receipt' | 'cash' | null;
   /** The instalment it settles, when it is one (back link goes to the contract). */
   installment: number | null;
   items: PaymentItem[];
@@ -202,7 +202,16 @@ export interface PaymentData {
   /** The bank gateway can take it now (`online/`): toman, unpaid, at least the bank's minimum. */
   online_allowed: boolean;
   /** The tab the seller chose to show first; null: the person's own purchase. Both stay open. */
-  preferred_method: 'online' | 'receipt' | null;
+  preferred_method: 'online' | 'receipt' | 'cash' | null;
+  /** A contract instalment can be paid in cash to a cash box's holder now (`cash/`). */
+  cash_allowed: boolean;
+  /** The cash box a cash payment waits for (or was paid to); null for any other way. */
+  cash_box: { id: number; name: string; holder: string } | null;
+  /**
+   * A foreign instalment priced in tomans at today's rate, so the bank and card transfer take it:
+   * its own currency and amount, and the rate (tomans for one); null otherwise.
+   */
+  exchange: { currency: string; amount: number; rate: number | null; at: string | null } | null;
   /**
    * The card transfer's own tail (1–999 tomans), already in `amount`; 0: none. The person transfers
    * exactly `amount` and the bank's SMS settles it, no receipt needed (lang `finance/card_transfer.py`).
@@ -309,6 +318,23 @@ export const paymentQuery = (id: number) =>
       }
     },
     staleTime: 30_000,
+  });
+
+/** A cash box a contract instalment's cash can be handed to, and what to hand over there. */
+export interface CashBox {
+  id: number;
+  name: string;
+  holder: string;
+  /** The box's currency (`IRT` or the instalment's own). */
+  currency: string;
+  amount: number;
+}
+
+/** The cash boxes of an instalment's invoice (`cash/`): its own currency and tomans. */
+export const cashBoxesQuery = (id: number) =>
+  queryOptions({
+    queryKey: [...APPLICANT_KEY, 'payment', id, 'cash'],
+    queryFn: ({ signal }) => api<CashBox[]>(`${BASE}/payments/${String(id)}/cash/`, { signal }),
   });
 
 /** The person's open payments: unpaid, a receipt in review or declined (PAY7). */
