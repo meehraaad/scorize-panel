@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { type UseQueryResult } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
@@ -8,7 +8,7 @@ import { SectionCard } from '@/components/ui/SectionCard';
 import { SkeletonRows } from '@/components/ui/Skeleton';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
-import { cashBoxesQuery, type CashBox, type PaymentData } from '../api';
+import { type CashBox, type PaymentData } from '../api';
 import { usePayCash } from '../mutations';
 
 /**
@@ -17,15 +17,28 @@ import { usePayCash } from '../mutations';
  * cash box they hand it to, sees what to hand over there (a foreign instalment in its own currency
  * or in tomans at today's rate), and the invoice waits for that holder to confirm it.
  */
-export function CashForm({ payment }: { payment: PaymentData }) {
+export function CashForm({
+  payment,
+  boxes,
+  currency,
+  onCurrency,
+}: {
+  payment: PaymentData;
+  /** The page's `cashBoxesQuery`: the luxe card shows the picked currency's amount too. */
+  boxes: UseQueryResult<CashBox[]>;
+  /** The currency handed over: the contract's own first, any other at today's rate. */
+  currency: string | null;
+  onCurrency: (currency: string) => void;
+}) {
   const { t } = useTranslation('contract');
   const f = useFormat();
-  const boxes = useQuery(cashBoxesQuery(payment.id));
   const pay = usePayCash();
   const [picked, setPicked] = useState<string | null>(null);
   const amountOf = (box: CashBox) =>
     f.price(box.amount, box.currency, (value) => t('amount', { amount: value }));
-  const list = boxes.data ?? [];
+  const all = boxes.data ?? [];
+  const currencies = [...new Set(all.map((box) => box.currency))];
+  const list = all.filter((box) => box.currency === currency);
   const chosen =
     list.find((box) => String(box.id) === picked) ?? (list.length === 1 ? list[0] : undefined);
 
@@ -52,6 +65,21 @@ export function CashForm({ payment }: { payment: PaymentData }) {
         <Notice tone="warn">{t('payment.cash.none')}</Notice>
       ) : (
         <>
+          {currencies.length > 1 && (
+            <ChoiceGroup
+              legend={t('payment.cash.currency')}
+              look="pills"
+              value={currency}
+              onChange={(value) => {
+                setPicked(null);
+                onCurrency(value);
+              }}
+              options={currencies.map((code) => ({
+                value: code,
+                label: f.amountParts(1, code, t('payment.cash.toman')).unit,
+              }))}
+            />
+          )}
           <ChoiceGroup
             legend={t('payment.cash.whom')}
             look="cards"

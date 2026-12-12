@@ -100,14 +100,18 @@ function State({ payment }: { payment: PaymentData }) {
 
 /**
  * The method shown first: the one asked for in the link (`?method=`, kept through the login), else
- * the seller's choice, else online when the bank can take it. Only an open one is ever picked.
+ * cash for a contract instalment, else the seller's choice, else online when the bank can take it. Only an open one is ever picked.
  */
 function firstMethod(payment: PaymentData, toman: boolean, asked: string | null): PayMethod {
   const open = (method: string | null): method is PayMethod =>
     method === 'online'
       ? toman && payment.online_allowed
-      : method === 'receipt' && (payment.receipt_allowed || (toman && payment.transfer_allowed));
+      : method === 'cash'
+        ? payment.cash_allowed
+        : method === 'receipt' && (payment.receipt_allowed || (toman && payment.transfer_allowed));
   if (open(asked)) return asked;
+  // A contract instalment starts on cash (owner, 2026-12-12); the others stay a tap away.
+  if (open('cash')) return 'cash';
   if (open(payment.preferred_method)) return payment.preferred_method;
   return open('online') ? 'online' : 'receipt';
 }

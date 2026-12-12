@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -12,7 +13,7 @@ import { TextField } from '@/components/ui/TextField';
 import { ApiError } from '@/lib/api/client';
 import { useFormat } from '@/lib/i18n/useFormat';
 import { toast } from '@/lib/toast';
-import { type DiscountResult, type PaymentData } from '../api';
+import { cashBoxesQuery, type DiscountResult, type PaymentData } from '../api';
 import { useApplyCode, useCardTransfer, useStartOnlinePayment, useUseCredit } from '../mutations';
 import { ReceiptForm } from '../components/ReceiptForm';
 import { agreedOf, itemPrice, useItemNote, useMinutesLeft, useMoney } from './money';
@@ -20,12 +21,14 @@ import { CardTransfer } from './CardTransfer';
 import { CashForm } from './CashForm';
 import { Collapsible, Dock, ItemRows, Row } from './parts';
 
-export type PayMethod = 'online' | 'receipt';
+export type PayMethod = 'online' | 'receipt' | 'cash';
 
 type Stage = 'buy' | 'card' | 'receipt' | 'vpn';
 const METHODS = ['online', 'card', 'cash'] as const;
 type Method = (typeof METHODS)[number];
 const METHOD_ICON = { online: 'shield', card: 'card', cash: 'cash' } as const;
+/** Above this many tomans card transfer is called a bank deposit («واریز پول»). */
+const DEPOSIT_FROM = 20_000_000;
 
 /**
  * The purchase screen (canvas "Invoice redesign", before payment): the final amount on a luxe card
@@ -64,14 +67,25 @@ export function Purchase({
   const open = { online, card: canCard, cash: payment.cash_allowed };
   const methods = METHODS.filter((value) => open[value]);
   const [method, setMethod] = useState<Method>(
-    payment.preferred_method === 'cash' && open.cash
-      ? 'cash'
-      : initial === 'receipt' && canCard
-        ? 'card'
-        : 'online',
+    initial === 'cash' && open.cash ? 'cash' : initial === 'receipt' && canCard ? 'card' : 'online',
   );
   const shown: Method | null = open[method] ? method : (methods[0] ?? null);
   const [vpnTarget, setVpnTarget] = useState<string | null>(null);
+  // Cash is priced in the currency it is handed over in: the contract's own by default, or any other
+  // at today's rate (lang `cash/`); every other way pays the invoice's own amount.
+  const cashBoxes = useQuery({ ...cashBoxesQuery(payment.id), enabled: payment.cash_allowed });
+  const [cashCurrency, setCashCurrency] = useState<string | null>(null);
+  const own = payment.exchange ?? { amount: payment.amount, currency: payment.currency };
+  const cashCurrencies = [...new Set((cashBoxes.data ?? []).map((box) => box.currency))];
+  const currentCash =
+    cashCurrency && cashCurrencies.includes(cashCurrency)
+      ? cashCurrency
+      : (cashCurrencies[0] ?? own.currency);
+  const cashPrice = cashBoxes.data?.find((box) => box.currency === currentCash) ?? own;
+  const price =
+    shown === 'cash' ? cashPrice : { amount: payment.amount, currency: payment.currency };
+  // A big amount goes by bank deposit (پایا/ساتنا), past what a card transfer takes in a day.
+  const cardWord = toman && payment.amount > DEPOSIT_FROM ? 'deposit' : 'card';
   const [down, setDown] = useState(false);
   // Stays "redirecting" after success: the browser is leaving for the bank.
   const leaving = start.isPending || (start.isSuccess && stage === 'buy');
@@ -181,7 +195,7 @@ export function Purchase({
             className="sr-only"
           />
           <Icon name={METHOD_ICON[value]} size={16} />
-          {t(`payment.buy.${value}`)}
+          {t(`payment.buy.${value === 'card' ? cardWord : value}`)}
         </label>
       ))}
     </fieldset>
@@ -211,7 +225,7 @@ export function Purchase({
           )
         }
       />
-      {payment.exchange ? (
+      {shown === 'cash' ? null : payment.exchange ? (
         <Notice tone="info">
           {payment.exchange.rate
             ? t('payment.buy.exchanged', {
@@ -227,7 +241,7 @@ export function Purchase({
         !toman && <Notice tone="info">{t('payment.buy.foreign')}</Notice>
       )}
 
-      <PriceCard payment={payment} />
+      <PriceCard payment={payment} price={price} />
 
       <Collapsible
         title={t('payment.buy.details')}
@@ -260,7 +274,12 @@ export function Purchase({
           {inReceipt ? (
             <ReceiptForm payment={payment} onOnline={!picker && online ? back : undefined} />
           ) : (
-            <CashForm payment={payment} />
+            <CashForm
+              payment={payment}
+              boxes={cashBoxes}
+              currency={currentCash}
+              onCurrency={setCashCurrency}
+            />
           )}
         </>
       ) : (
@@ -285,7 +304,7 @@ export function Purchase({
                 {leaving
                   ? t('payment.redirecting')
                   : shown === 'card'
-                    ? t('payment.buy.toCard')
+                    ? t(cardWord === 'deposit' ? 'payment.buy.toDeposit' : 'payment.buy.toCard')
                     : down
                       ? t('payment.buy.retry')
                       : t('payment.buy.pay', { amount: money(payment.amount) })}
@@ -309,9 +328,17 @@ export function Purchase({
  * The final amount on the luxe card: the list price struck through, what was saved, the credit
  * this purchase gives back and the wallet switch.
  */
-function PriceCard({ payment }: { payment: PaymentData }) {
+function PriceCard({
+  payment,
+  price,
+}: {
+  payment: PaymentData;
+  /** What is paid the way picked: the invoice's amount, or cash in the currency it is handed over in. */
+  price: { amount: number; currency: string | null };
+}) {
   const { t } = useTranslation('contract');
   const money = useMoney(payment.currency);
+  const priceMoney = useMoney(price.currency);
   const saved = payment.admin_discount + (payment.code?.discount ?? 0);
   const balance = (payment.wallet ?? 0) + payment.credit_used;
 
@@ -327,7 +354,7 @@ function PriceCard({ payment }: { payment: PaymentData }) {
         {!agreedOf(payment) && payment.original > payment.amount && (
           <s className="text-small text-on-hero-2 tabular-nums">{money(payment.original)}</s>
         )}
-        <b className="text-display tabular-nums">{money(payment.amount)}</b>
+        <b className="text-display tabular-nums">{priceMoney(price.amount)}</b>
       </span>
       {(saved > 0 || payment.reward > 0) && (
         <span className="flex flex-wrap gap-2">

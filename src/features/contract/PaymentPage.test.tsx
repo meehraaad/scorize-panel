@@ -32,7 +32,8 @@ const details = () => screen.getByRole('button', { name: /^جزئیات فاکت
 
 /** Picks card transfer and goes on (the method choice above the main button). */
 const toCardTransfer = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(screen.getByRole('radio', { name: 'کارت‌به‌کارت' }));
+  // Above 20 million tomans it is called a bank deposit.
+  await user.click(screen.getByRole('radio', { name: /^(کارت‌به‌کارت|واریز پول)$/ }));
   // A card transfer with its own amount goes on from a button; a receipt shows its form at once.
   const next = screen.queryByRole('button', { name: 'ادامه با کارت‌به‌کارت' });
   if (next) await user.click(next);
@@ -50,6 +51,9 @@ describe('payment page', () => {
 
     expect(screen.getByRole('heading', { name: 'تکمیل خرید', level: 1 })).toBeInTheDocument();
     expect(details()).toHaveTextContent('قسط ۲ قرارداد ۱۲۴۰');
+    // A contract instalment starts on cash; online is a tap away.
+    expect(screen.getByRole('radio', { name: 'نقدی' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'درگاه آنلاین' }));
     expect(screen.getByRole('button', { name: 'پرداخت ۴۵٬۰۰۰٬۰۰۰ تومان' })).toBeInTheDocument();
     // An instalment never expires, and its price is the contract's: no code, no credit, no gift.
     expect(screen.queryByText(/دقیقه$/)).toBeNull();
@@ -181,8 +185,31 @@ describe('payment page', () => {
           exchange: { currency: 'EUR', amount: 520, rate: 120_000, at: new Date().toISOString() },
         });
       }),
+      // Its cash boxes: the contract's own currency first, tomans at today's rate.
+      http.get('/api/applicant/v1/payments/501/cash/', () =>
+        HttpResponse.json([
+          { id: 901, name: 'صندوق یورو', holder: 'نیلوفر کریمی', currency: 'EUR', amount: 520 },
+          {
+            id: 902,
+            name: 'صندوق دفتر',
+            holder: 'نیلوفر کریمی',
+            currency: 'IRT',
+            amount: 62_400_000,
+          },
+        ]),
+      ),
     );
+    const user = userEvent.setup();
     await openPayment('/payments/501');
+    // Cash first, in the contract's own currency; any other currency at today's rate.
+    expect(screen.getByRole('radio', { name: 'نقدی' })).toBeChecked();
+    expect(await screen.findByRole('radio', { name: /نیلوفر کریمی/ })).toBeChecked();
+    expect(amountCard()).toHaveTextContent('۵۲۰');
+    await user.click(screen.getByRole('radio', { name: 'تومان' }));
+    expect(amountCard()).toHaveTextContent('۶۲٬۴۰۰٬۰۰۰ تومان');
+    expect(screen.queryByText(/این قسط .* با نرخ امروز/)).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'درگاه آنلاین' }));
+    expect(amountCard()).toHaveTextContent('۶۲٬۴۰۰٬۰۰۰ تومان');
     expect(screen.getByText(/این قسط .*۵۲۰.* با نرخ امروز/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'پرداخت ۶۲٬۴۰۰٬۰۰۰ تومان' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'نقدی' })).toBeInTheDocument();
@@ -202,12 +229,13 @@ describe('payment page', () => {
         });
       }),
     );
+    const user = userEvent.setup();
     await openPayment('/payments/501');
+    // Without a toman rate: still the one screen, with card transfer and cash to choose from.
+    expect(screen.getByRole('radio', { name: 'نقدی' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'کارت‌به‌کارت' }));
     const form = screen.getByRole('region', { name: 'پرداخت با رسید' });
     expect(within(form).getByText('برای این واحد پول هنوز حسابی ثبت نشده')).toBeInTheDocument();
-    // Without a toman rate: still the one screen, with card transfer and cash to choose from.
-    expect(screen.getByRole('radio', { name: 'کارت‌به‌کارت' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'نقدی' })).toBeInTheDocument();
     expect(within(form).queryByRole('button', { name: /^کپی/ })).toBeNull();
     expect(within(form).queryByLabelText('فایل رسید')).toBeNull();
   });

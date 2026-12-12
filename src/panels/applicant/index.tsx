@@ -41,6 +41,7 @@ import { activitiesQuery } from '@/lib/applicant/activities';
 import { gatesQuery } from '@/lib/applicant/gates';
 import { backgroundQuery, reviewDocumentsQuery, startQuery } from '@/lib/applicant/journey';
 import { idParam, keepOnSearchChange, lazyPage } from '@/lib/router/lazyPage';
+import { prefetchCashBoxes } from '@/features/contract/prefetch';
 import { prefetchTickets } from '@/features/tickets/config';
 import type { PanelDefinition } from '../types';
 import { CampaignFormRedirect, CaseRedirect, SessionRedirect } from './SessionRedirect';
@@ -329,6 +330,7 @@ export const applicantPanel: PanelDefinition = {
           ...lazyPage(() => import('@/features/contract/PaymentPage'), ['contract'], {
             data: ({ params }) => {
               const id = idParam(params.id);
+              if (id !== null) prefetchCashBoxes(id);
               // A paid one lists the to-dos it left (the to-do box's list).
               return [id !== null && paymentQuery(id), ON_SERVER.activities && activitiesQuery];
             },

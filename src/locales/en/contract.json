@@ -213,7 +213,9 @@
       "cardNote": "The card number and your own amount are on the next page",
       "cash": "Cash",
       "exchanged": "This instalment is {{amount}}. It is priced in tomans at today's rate ({{one}} = {{rate}}), so you can pay online or by card transfer.",
-      "exchangedNoRate": "This instalment is {{amount}}, priced in tomans at today's rate."
+      "exchangedNoRate": "This instalment is {{amount}}, priced in tomans at today's rate.",
+      "deposit": "Bank deposit",
+      "toDeposit": "Continue with bank deposit"
     },
     "code": {
       "label": "Discount code",
@@ -406,7 +408,7 @@
     "close": "Close",
     "cash": {
       "title": "Pay in cash",
-      "subtitle": "Hand the amount to one of our team in person.",
+      "subtitle": "Hand the amount to one of our team in person, in the contract's currency or any other at today's rate.",
       "whom": "Who do you pay?",
       "boxLine": "{{box}} · {{amount}}",
       "handOver": "You hand over {{amount}} to {{holder}}",
@@ -415,7 +417,9 @@
       "sending": "Recording…",
       "error": "The cash payment wasn't recorded. Try again.",
       "loadError": "The list didn't load. Open the page again.",
-      "none": "Nobody can take cash for this instalment yet. Pay another way or contact your adviser."
+      "none": "Nobody can take cash for this instalment yet. Pay another way or contact your adviser.",
+      "currency": "Which currency do you pay in?",
+      "toman": "tomans"
     }
   },
   "preview": {
