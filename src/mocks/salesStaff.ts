@@ -633,6 +633,22 @@ export const salesStaffHandlers = [
       );
     return HttpResponse.json(result, { status: 201 });
   }),
+  // Cash the customer declared: the seller picks the box it went to; its holder confirms (lang `cash/`).
+  http.get(`${BASE}/instalments/:id/cash/`, () =>
+    HttpResponse.json([
+      { id: 901, name: 'صندوق دفتر', holder: 'نیلوفر کریمی', currency: 'IRT', mine: false },
+      { id: 902, name: 'صندوق من', holder: 'من', currency: 'IRT', mine: true },
+    ]),
+  ),
+  http.post(`${BASE}/instalments/:id/cash/`, async ({ request }) => {
+    const { box } = (await request.json()) as { box: number | null };
+    if (![901, 902].includes(box ?? 0))
+      return HttpResponse.json({ detail: 'box', code: 'box' }, { status: 409 });
+    return HttpResponse.json(
+      { status: box === 902 ? 'paid' : 'review', payment: 1 },
+      { status: 201 },
+    );
+  }),
   http.get(`${BASE}/customers/:id/info/`, ({ params }) =>
     answer<CustomerInfo>(() => fetchInfo(id(params))),
   ),

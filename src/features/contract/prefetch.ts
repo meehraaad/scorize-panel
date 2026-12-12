@@ -1,17 +1,17 @@
 import { queryClient } from '@/lib/api/queryClient';
 import { prefetchQueries } from '@/lib/router/lazyPage';
-import { cashBoxesQuery, paymentQuery } from './api';
+import { cashPricesQuery, paymentQuery } from './api';
 
 /**
- * A contract instalment opens on cash, which shows its cash boxes: they start as soon as the
+ * A contract instalment opens on cash, which shows its cash prices: they start as soon as the
  * invoice arrives and says it takes cash, not after the page renders.
  */
-export function prefetchCashBoxes(id: number) {
+export function prefetchCashPrices(id: number) {
   queryClient
     .query(paymentQuery(id))
     .then((payment) => {
       if (payment && 'cash_allowed' in payment && payment.cash_allowed)
-        prefetchQueries([cashBoxesQuery(id)]);
+        prefetchQueries([cashPricesQuery(id)]);
     })
     .catch(() => undefined);
 }

@@ -24,6 +24,7 @@ import {
 } from '../api/paymentsMutations';
 import { inFlight, useSalesFormat } from '../format';
 import { useCustomerId } from '../useCustomerId';
+import { CashHandOver } from './CashHandOver';
 
 const RULE = { types: RECEIPT_TYPES, maxBytes: MAX_RECEIPT_BYTES };
 const DEFAULT_WALLET = 'default';
@@ -47,6 +48,7 @@ export function CustomerInstalments({ data }: { data: PaymentsData }) {
   const f = useFormat();
   const s = useSalesFormat();
   const [open, setOpen] = useState<number | null>(null);
+  const [cashOpen, setCashOpen] = useState<number | null>(null);
   if (data.instalments.length === 0) return null;
 
   return (
@@ -66,7 +68,8 @@ export function CustomerInstalments({ data }: { data: PaymentsData }) {
       <ul className="m-0 list-none p-0 pb-2">
         {data.instalments.map((item) => {
           const shown: Shown = item.review ? 'review' : item.state;
-          const recordable = item.state !== 'paid' && !item.review;
+          // Cash the customer declared is put on a box, not replaced by a receipt: only they take it back.
+          const recordable = item.state !== 'paid' && !item.review && !item.payment?.cash;
           return (
             <li
               key={item.id}
@@ -100,7 +103,22 @@ export function CustomerInstalments({ data }: { data: PaymentsData }) {
                     {t('payments.instalments.record')}
                   </Button>
                 )}
+                {recordable && cashOpen !== item.id && (
+                  <Button
+                    variant="outline"
+                    aria-label={t('payments.cash.openFor', { title: item.title })}
+                    onClick={() => setCashOpen(item.id)}
+                  >
+                    {t('payments.cash.open')}
+                  </Button>
+                )}
               </div>
+              {recordable && cashOpen === item.id && (
+                <CashHandOver instalment={item} onClose={() => setCashOpen(null)} />
+              )}
+              {item.payment?.cash && !item.review && (
+                <CashHandOver instalment={item} cash={item.payment.cash} />
+              )}
               {item.state !== 'paid' &&
                 !item.review &&
                 (item.payment || item.state !== 'waiting') && <InvoiceLink item={item} />}

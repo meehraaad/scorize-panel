@@ -10,7 +10,7 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { InstalmentList } from '@/components/invoice/InstalmentList';
 import { SectionCard } from '@/components/ui/SectionCard';
 import { TOMAN, useFormat } from '@/lib/i18n/useFormat';
-import { paymentQuery, type InvoiceContract, type PaymentData } from './api';
+import { canTransfer, paymentQuery, type InvoiceContract, type PaymentData } from './api';
 import { currentRow, useInstalmentViews } from './components/instalmentViews';
 import { Purchase, type PayMethod } from './payment/Purchase';
 import { Checking, Declined, Expired, Failed, InReview, Result } from './payment/Outcomes';
@@ -108,7 +108,7 @@ function firstMethod(payment: PaymentData, toman: boolean, asked: string | null)
       ? toman && payment.online_allowed
       : method === 'cash'
         ? payment.cash_allowed
-        : method === 'receipt' && (payment.receipt_allowed || (toman && payment.transfer_allowed));
+        : method === 'receipt' && (payment.receipt_allowed || (toman && canTransfer(payment)));
   if (open(asked)) return asked;
   // A contract instalment starts on cash (owner, 2026-12-12); the others stay a tap away.
   if (open('cash')) return 'cash';
@@ -144,7 +144,36 @@ function ContractInstalments({
         current={currentRow(contract.instalments, payment.id)}
         label={t('installments.listLabel')}
       />
+      {contract.steps && <ContractSteps steps={contract.steps} />}
     </SectionCard>
+  );
+}
+
+/** The contract's own state under its instalments: agreed online, signed in person. Information only. */
+function ContractSteps({ steps }: { steps: { agreed: boolean; signed: boolean } }) {
+  const { t } = useTranslation('contract');
+  const rows = [
+    ['agree', steps.agreed],
+    ['sign', steps.signed],
+  ] as const;
+  return (
+    <div className="flex flex-col gap-2 border-t border-line-2 pt-3">
+      <b className="text-body">{t('installments.contractState')}</b>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {rows.map(([key, done]) => (
+          <li key={key} className="flex items-center gap-2.5 text-small">
+            <span
+              aria-hidden="true"
+              className={`flex size-6 flex-none items-center justify-center rounded-full ${done ? 'bg-good-tint text-good' : 'bg-neutral-tint text-text-2'}`}
+            >
+              <Icon name={done ? 'check' : 'clock'} size={14} />
+            </span>
+            <span>{t(`installments.contractStep.${key}.${done ? 'done' : 'todo'}`)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="m-0 text-small leading-6 text-text-2">{t('installments.contractNote')}</p>
+    </div>
   );
 }
 

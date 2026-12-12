@@ -158,19 +158,20 @@ describe('payment page', () => {
     expect(screen.getByText('۲ از ۴ قسط پرداخت شد.')).toBeInTheDocument();
   });
 
-  it('pays an instalment in cash to a cash box holder', async () => {
+  it('pays an instalment in cash to its seller', async () => {
     const user = userEvent.setup();
     await openPayment('/payments/501');
 
     await user.click(screen.getByRole('radio', { name: 'نقدی' }));
     // On the same screen: the amount card and the method choice stay.
     expect(amountCard()).toBeInTheDocument();
-    expect(await screen.findByRole('radio', { name: /نیلوفر کریمی/ })).toBeChecked();
-    expect(screen.getByText(/مبلغی که می‌دهید: ۴۵٬۰۰۰٬۰۰۰ تومان/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'ثبت پرداخت نقدی' }));
+    // No one to pick: the invoice's seller is who gets it.
+    expect(await screen.findByText(/مبلغی که به .* می‌دهید: ۴۵٬۰۰۰٬۰۰۰ تومان/)).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /نیلوفر کریمی/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'پرداخت کردم، ثبت شود' }));
 
     expect(await screen.findByRole('heading', { name: 'پرداخت نقدی ثبت شد' })).toBeInTheDocument();
-    expect(screen.getByText('تأیید دریافت توسط نیلوفر کریمی')).toBeInTheDocument();
+    expect(screen.getByText(/پذیرفتن پرداخت توسط/)).toBeInTheDocument();
   });
 
   it("prices a euro instalment in tomans at today's rate", async () => {
@@ -185,17 +186,11 @@ describe('payment page', () => {
           exchange: { currency: 'EUR', amount: 520, rate: 120_000, at: new Date().toISOString() },
         });
       }),
-      // Its cash boxes: the contract's own currency first, tomans at today's rate.
+      // Its cash amounts: the contract's own currency first, tomans at today's rate.
       http.get('/api/applicant/v1/payments/501/cash/', () =>
         HttpResponse.json([
-          { id: 901, name: 'صندوق یورو', holder: 'نیلوفر کریمی', currency: 'EUR', amount: 520 },
-          {
-            id: 902,
-            name: 'صندوق دفتر',
-            holder: 'نیلوفر کریمی',
-            currency: 'IRT',
-            amount: 62_400_000,
-          },
+          { currency: 'EUR', amount: 520 },
+          { currency: 'IRT', amount: 62_400_000 },
         ]),
       ),
     );
@@ -203,7 +198,7 @@ describe('payment page', () => {
     await openPayment('/payments/501');
     // Cash first, in the contract's own currency; any other currency at today's rate.
     expect(screen.getByRole('radio', { name: 'نقدی' })).toBeChecked();
-    expect(await screen.findByRole('radio', { name: /نیلوفر کریمی/ })).toBeChecked();
+    expect(await screen.findByText(/مبلغی که به .* می‌دهید: ۵۲۰/)).toBeInTheDocument();
     expect(amountCard()).toHaveTextContent('۵۲۰');
     await user.click(screen.getByRole('radio', { name: 'تومان' }));
     expect(amountCard()).toHaveTextContent('۶۲٬۴۰۰٬۰۰۰ تومان');

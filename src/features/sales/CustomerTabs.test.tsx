@@ -160,6 +160,48 @@ describe('sales panel, customer sub-tabs, sale and offer', () => {
     expect(Number(await made)).toBeGreaterThan(9000);
   });
 
+  it('payments: cash the customer declared is handed to a box, and its holder confirms', async () => {
+    server.use(
+      http.get('/api/sales/v1/customers/:id/payments/', async ({ request }) => {
+        const answer = await getResponse(handlers, request);
+        const data = (await answer?.json()) as {
+          instalments: { id: number; payment: object | null; review: boolean }[];
+        };
+        // The second instalment: the customer said they handed the seller cash.
+        return HttpResponse.json({
+          ...data,
+          instalments: data.instalments.map((row, index) =>
+            index === 1 && row.payment
+              ? {
+                  ...row,
+                  payment: {
+                    ...row.payment,
+                    cash: { currency: 'IRT', amount: 45_000_000, at: new Date().toISOString() },
+                  },
+                }
+              : row,
+          ),
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${ERFAN}/money`);
+    const card = await screen.findByRole('region', { name: 'قسط‌های قرارداد' });
+    expect(
+      await within(card).findByText(/مشتری می‌گوید .* پول نقد به شما داده است/),
+    ).toBeInTheDocument();
+    const send = within(card).getByRole('button', { name: 'تحویل دادم، ثبت شود' });
+    expect(send).toBeDisabled();
+    await user.selectOptions(
+      within(card).getByLabelText('پول را به کدام صندوق تحویل دادید؟'),
+      '901',
+    );
+    await user.click(send);
+    expect(
+      await toasts().findByText('ثبت شد و منتظر تأیید دارنده‌ی صندوق است.'),
+    ).toBeInTheDocument();
+  });
+
   it('payments: a euro invoice shows euros and goes by its link, not by SMS', async () => {
     server.use(
       http.get('/api/sales/v1/customers/:id/payments/', async ({ request }) => {

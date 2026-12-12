@@ -33,7 +33,8 @@ export interface PaymentRow {
   link: string | null;
   /** Which contract instalment it pays (number 0: the prepayment). */
   instalment: { id: number; number: number; count: number } | null;
-  method: PaymentMethod;
+  /** `cash`: a contract instalment paid in cash (the seller can't change it: lang `change_method`). */
+  method: PaymentMethod | 'cash';
   status: PaymentStatus;
   created_at: string;
   lines: { label: string; amount: number }[];
@@ -76,6 +77,11 @@ export interface InstalmentInvoice {
   link: string | null;
   /** It may go by SMS: toman only (the SMS says toman); otherwise the link is copied. */
   sms: boolean;
+  /**
+   * Cash the customer says they handed the seller (declared in their panel): it waits for the seller to
+   * put it on a cash box (lang `instalments/<id>/cash/`). Only the customer takes it back.
+   */
+  cash?: { currency: string; amount: number; at: string } | null;
 }
 
 export interface PaymentsData {

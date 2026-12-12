@@ -205,8 +205,19 @@ export interface PaymentData {
   preferred_method: 'online' | 'receipt' | 'cash' | null;
   /** A contract instalment can be paid in cash to a cash box's holder now (`cash/`). */
   cash_allowed: boolean;
-  /** The cash box a cash payment waits for (or was paid to); null for any other way. */
-  cash_box: { id: number; name: string; holder: string } | null;
+  /**
+   * A cash payment: what was handed over and who it waits for. `seller`: the customer said they handed it to their
+   * seller, who puts it on a cash box; `holder`: that box's holder confirms it. Null for any other way.
+   */
+  cash: {
+    stage: 'seller' | 'holder';
+    holder: string;
+    currency: string | null;
+    amount: number;
+    at: string | null;
+  } | null;
+  /** Who the customer says they hand cash to: the invoice's seller, else the contract's. */
+  cash_seller?: string | null;
   /**
    * A foreign instalment priced in tomans at today's rate, so the bank and card transfer take it:
    * its own currency and amount, and the rate (tomans for one); null otherwise.
@@ -245,7 +256,19 @@ export interface InvoiceContract {
   paid_count: number;
   count: number;
   instalments: Installment[];
+  /**
+   * Where the contract itself stands, shown beside the instalments (paying never waits for it):
+   * its text agreed online, signed in person (the scan is with the team). Absent from an older server.
+   */
+  steps?: { agreed: boolean; signed: boolean } | null;
 }
+
+/**
+ * A card transfer with its own amount can start: every instalment with a card to pay into takes it
+ * (no flag asked), any other invoice when Django says so (`transfer_allowed`).
+ */
+export const canTransfer = (payment: PaymentData) =>
+  payment.transfer_allowed || (payment.installment !== null && Boolean(payment.bank.card));
 
 /** An account in the invoice's currency takes transfers (a card or an IBAN to show). */
 export const hasAccount = (payment: PaymentData) => Boolean(payment.bank.card || payment.bank.iban);
@@ -320,21 +343,18 @@ export const paymentQuery = (id: number) =>
     staleTime: 30_000,
   });
 
-/** A cash box a contract instalment's cash can be handed to, and what to hand over there. */
-export interface CashBox {
-  id: number;
-  name: string;
-  holder: string;
-  /** The box's currency (`IRT` or the instalment's own). */
+/** What an instalment's cash comes to in one currency: the contract's own, or tomans at today's rate. */
+export interface CashPrice {
   currency: string;
   amount: number;
 }
 
-/** The cash boxes of an instalment's invoice (`cash/`): its own currency and tomans. */
-export const cashBoxesQuery = (id: number) =>
+/** The currencies an instalment's cash can be handed over in, and the amount in each (`cash/`). */
+export const cashPricesQuery = (id: number) =>
   queryOptions({
     queryKey: [...APPLICANT_KEY, 'payment', id, 'cash'],
-    queryFn: ({ signal }) => api<CashBox[]>(`${BASE}/payments/${String(id)}/cash/`, { signal }),
+    queryFn: ({ signal }) =>
+      api<CashPrice[]>(`${BASE}/payments/${String(id)}/cash/?currencies=1`, { signal }),
   });
 
 /** The person's open payments: unpaid, a receipt in review or declined (PAY7). */
