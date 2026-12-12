@@ -188,7 +188,7 @@
       "title": "Complete your purchase",
       "fromSeller": "Invoice from {{name}}, sales team",
       "minutesLeft": "{{minutes}} min",
-      "foreign": "This invoice isn't in toman and the bank gateway takes toman only. Transfer the amount to the account below and upload the receipt. To pay online, your adviser sends a toman invoice.",
+      "foreign": "This invoice isn't in toman and today's rate for its currency isn't set yet, so online payment isn't possible for now. Pay one of the ways below.",
       "taxed": "Taxed",
       "percentOff": "{{percent}}% off",
       "original": "List price",
@@ -212,10 +212,8 @@
       "toCard": "Continue with card transfer",
       "cardNote": "The card number and your own amount are on the next page",
       "cash": "Cash",
-      "toCash": "Continue with cash",
       "exchanged": "This instalment is {{amount}}. It is priced in tomans at today's rate ({{one}} = {{rate}}), so you can pay online or by card transfer.",
-      "exchangedNoRate": "This instalment is {{amount}}, priced in tomans at today's rate.",
-      "cashNote": "Pay one of our team in person"
+      "exchangedNoRate": "This instalment is {{amount}}, priced in tomans at today's rate."
     },
     "code": {
       "label": "Discount code",
@@ -409,7 +407,6 @@
     "cash": {
       "title": "Pay in cash",
       "subtitle": "Hand the amount to one of our team in person.",
-      "back": "Another way",
       "whom": "Who do you pay?",
       "boxLine": "{{box}} · {{amount}}",
       "handOver": "You hand over {{amount}} to {{holder}}",

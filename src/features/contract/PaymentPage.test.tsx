@@ -33,7 +33,9 @@ const details = () => screen.getByRole('button', { name: /^جزئیات فاکت
 /** Picks card transfer and goes on (the method choice above the main button). */
 const toCardTransfer = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getByRole('radio', { name: 'کارت‌به‌کارت' }));
-  await user.click(screen.getByRole('button', { name: 'ادامه با کارت‌به‌کارت' }));
+  // A card transfer with its own amount goes on from a button; a receipt shows its form at once.
+  const next = screen.queryByRole('button', { name: 'ادامه با کارت‌به‌کارت' });
+  if (next) await user.click(next);
 };
 
 describe('payment page', () => {
@@ -157,7 +159,8 @@ describe('payment page', () => {
     await openPayment('/payments/501');
 
     await user.click(screen.getByRole('radio', { name: 'نقدی' }));
-    await user.click(screen.getByRole('button', { name: 'ادامه با پرداخت نقدی' }));
+    // On the same screen: the amount card and the method choice stay.
+    expect(amountCard()).toBeInTheDocument();
     expect(await screen.findByRole('radio', { name: /نیلوفر کریمی/ })).toBeChecked();
     expect(screen.getByText(/مبلغی که می‌دهید: ۴۵٬۰۰۰٬۰۰۰ تومان/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'ثبت پرداخت نقدی' }));
@@ -202,6 +205,9 @@ describe('payment page', () => {
     await openPayment('/payments/501');
     const form = screen.getByRole('region', { name: 'پرداخت با رسید' });
     expect(within(form).getByText('برای این واحد پول هنوز حسابی ثبت نشده')).toBeInTheDocument();
+    // Without a toman rate: still the one screen, with card transfer and cash to choose from.
+    expect(screen.getByRole('radio', { name: 'کارت‌به‌کارت' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'نقدی' })).toBeInTheDocument();
     expect(within(form).queryByRole('button', { name: /^کپی/ })).toBeNull();
     expect(within(form).queryByLabelText('فایل رسید')).toBeNull();
   });
@@ -273,8 +279,12 @@ describe('payment page', () => {
 
     const before = requests.length;
     await user.click(within(how).getByRole('radio', { name: 'کارت‌به‌کارت' }));
-    expect(screen.getByRole('button', { name: 'ادامه با کارت‌به‌کارت' })).toBeInTheDocument();
-    await user.click(within(how).getByRole('radio', { name: 'درگاه آنلاین' }));
+    expect(screen.getByRole('region', { name: 'پرداخت با رسید' })).toBeInTheDocument();
+    await user.click(
+      within(screen.getByRole('group', { name: 'روش پرداخت' })).getByRole('radio', {
+        name: 'درگاه آنلاین',
+      }),
+    );
     expect(screen.queryByRole('region', { name: 'پرداخت با رسید' })).toBeNull();
     // Switching is the page's own: no request, no new invoice.
     expect(requests.slice(before).filter((line) => !line.startsWith('GET'))).toEqual([]);
@@ -292,7 +302,7 @@ describe('payment page', () => {
     sellerInvoice({ preferred_method: 'receipt' });
     await openPayment('/payments/502');
     expect(screen.getByRole('radio', { name: 'کارت‌به‌کارت' })).toBeChecked();
-    expect(screen.getByRole('button', { name: 'ادامه با کارت‌به‌کارت' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'پرداخت با رسید' })).toBeInTheDocument();
   });
 
   it("a method asked in the link wins over the seller's", async () => {

@@ -104,7 +104,14 @@ export function ContractCard({ customer }: { customer: number }) {
             ['edit', edit],
           ]
         : [
-            [state === 'returned' ? 'fix' : state === 'sent' || state === 'shared' ? 'edit' : 'continue', edit],
+            [
+              state === 'returned'
+                ? 'fix'
+                : state === 'sent' || state === 'shared'
+                  ? 'edit'
+                  : 'continue',
+              edit,
+            ],
             ['preview', preview],
           ];
   const way = WAY[state];

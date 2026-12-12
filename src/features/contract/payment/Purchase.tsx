@@ -22,7 +22,7 @@ import { Collapsible, Dock, ItemRows, Row } from './parts';
 
 export type PayMethod = 'online' | 'receipt';
 
-type Stage = 'buy' | 'card' | 'receipt' | 'vpn' | 'cash';
+type Stage = 'buy' | 'card' | 'receipt' | 'vpn';
 const METHODS = ['online', 'card', 'cash'] as const;
 type Method = (typeof METHODS)[number];
 const METHOD_ICON = { online: 'shield', card: 'card', cash: 'cash' } as const;
@@ -59,11 +59,7 @@ export function Purchase({
   const autoCard = toman && payment.transfer_allowed;
   const canCard = autoCard || payment.receipt_allowed;
   const [stage, setStage] = useState<Stage>(
-    payment.transfer_extra > 0
-      ? 'card'
-      : (openReceipt || !online) && canCard && !autoCard
-        ? 'receipt'
-        : 'buy',
+    payment.transfer_extra > 0 ? 'card' : openReceipt && canCard && !autoCard ? 'receipt' : 'buy',
   );
   const open = { online, card: canCard, cash: payment.cash_allowed };
   const methods = METHODS.filter((value) => open[value]);
@@ -153,7 +149,6 @@ export function Purchase({
         }}
       />
     );
-  if (stage === 'cash') return <CashForm payment={payment} onBack={() => setStage('buy')} />;
   if (stage === 'card' && payment.transfer_extra > 0)
     return (
       <CardTransfer
@@ -163,6 +158,35 @@ export function Purchase({
         onReceipt={() => setStage('receipt')}
       />
     );
+
+  const choose = (value: Method) => {
+    setMethod(value);
+    if (stage === 'receipt') setStage('buy');
+  };
+  // One screen for every way to pay: the choice stays on top, and what each way needs comes under it.
+  const picker = methods.length > 1 && (
+    <fieldset
+      className={`m-0 grid gap-1 rounded-[14px] border-0 bg-track p-1 ${methods.length > 2 ? 'grid-cols-3' : 'grid-cols-2'}`}
+    >
+      <legend className="sr-only">{t('payment.buy.method')}</legend>
+      {methods.map((value) => (
+        <label key={value} className={`relative ${segment} gap-1.5`}>
+          <input
+            type="radio"
+            name="payment-method"
+            value={value}
+            checked={shown === value}
+            disabled={busy}
+            onChange={() => choose(value)}
+            className="sr-only"
+          />
+          <Icon name={METHOD_ICON[value]} size={16} />
+          {t(`payment.buy.${value}`)}
+        </label>
+      ))}
+    </fieldset>
+  );
+  const inReceipt = stage === 'receipt' || (shown === 'card' && !autoCard);
 
   const several = payment.items.length > 1;
   const subtotal =
@@ -228,10 +252,17 @@ export function Purchase({
         <Breakdown payment={payment} />
       </Collapsible>
 
-      {stage === 'receipt' ? (
-        <ReceiptForm payment={payment} onOnline={online ? back : undefined} />
-      ) : shown === null ? (
+      {shown === null ? (
         <Notice tone="warn">{t('payment.choose.none')}</Notice>
+      ) : inReceipt || shown === 'cash' ? (
+        <>
+          {picker && <Card className="p-3 lg:p-4">{picker}</Card>}
+          {inReceipt ? (
+            <ReceiptForm payment={payment} onOnline={!picker && online ? back : undefined} />
+          ) : (
+            <CashForm payment={payment} />
+          )}
+        </>
       ) : (
         <>
           {down && (
@@ -244,54 +275,27 @@ export function Purchase({
           )}
           <Dock>
             <Card className="flex flex-col gap-3 p-3 lg:p-4">
-              {methods.length > 1 && (
-                <fieldset
-                  className={`m-0 grid gap-1 rounded-[14px] border-0 bg-track p-1 ${methods.length > 2 ? 'grid-cols-3' : 'grid-cols-2'}`}
-                >
-                  <legend className="sr-only">{t('payment.buy.method')}</legend>
-                  {methods.map((value) => (
-                    <label key={value} className={`relative ${segment} gap-1.5`}>
-                      <input
-                        type="radio"
-                        name="payment-method"
-                        value={value}
-                        checked={shown === value}
-                        disabled={busy}
-                        onChange={() => setMethod(value)}
-                        className="sr-only"
-                      />
-                      <Icon name={METHOD_ICON[value]} size={16} />
-                      {t(`payment.buy.${value}`)}
-                    </label>
-                  ))}
-                </fieldset>
-              )}
+              {picker}
               <Button
                 size="lg"
                 shape="rounded"
                 disabled={busy}
-                onClick={
-                  shown === 'cash' ? () => setStage('cash') : shown === 'card' ? toCard : pay
-                }
+                onClick={shown === 'card' ? toCard : pay}
               >
                 {leaving
                   ? t('payment.redirecting')
-                  : shown === 'cash'
-                    ? t('payment.buy.toCash')
-                    : shown === 'card'
-                      ? t('payment.buy.toCard')
-                      : down
-                        ? t('payment.buy.retry')
-                        : t('payment.buy.pay', { amount: money(payment.amount) })}
+                  : shown === 'card'
+                    ? t('payment.buy.toCard')
+                    : down
+                      ? t('payment.buy.retry')
+                      : t('payment.buy.pay', { amount: money(payment.amount) })}
               </Button>
               <span className="text-center text-small text-text-2">
                 {leaving
                   ? t('payment.buy.dontClose')
-                  : shown === 'cash'
-                    ? t('payment.buy.cashNote')
-                    : shown === 'card'
-                      ? t('payment.buy.cardNote')
-                      : t('payment.gateway')}
+                  : shown === 'card'
+                    ? t('payment.buy.cardNote')
+                    : t('payment.gateway')}
               </span>
             </Card>
           </Dock>

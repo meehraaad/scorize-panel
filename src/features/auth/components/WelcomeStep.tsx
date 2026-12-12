@@ -23,7 +23,7 @@ export function WelcomeStep({ firstName, pending, onContinue }: Props) {
   return (
     <div className="flex flex-col gap-7">
       {/* A small luxe seal: plum with a gold rim and a gold check. */}
-      <span className="flex size-[68px] items-center justify-center rounded-full bg-luxe-soft text-luxe-gold-light shadow-luxe">
+      <span className="flex size-[68px] items-center justify-center rounded-full text-luxe-gold-light shadow-luxe bg-luxe-soft">
         <Icon name="check" size={28} />
       </span>
       <StepHeader title={t('welcome.title', { name: firstName })}>{t('welcome.body')}</StepHeader>
