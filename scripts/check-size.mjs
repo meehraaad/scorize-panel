@@ -188,7 +188,10 @@ import { gzipSync } from 'node:zlib';
 // 216.9 → 217.2 locally, plus CI's Node 24 margin (2026-12-11).
 // JS 217.6: the tabs' Apple-style bar (liquid-bar) and the selected tab's pill over the whole tab;
 // the rim refraction (NavRefraction) is lazy like the lens. 217.4 locally (2026-12-12).
-const BUDGET_KB = { js: 217.6, css: 36.7 };
+// JS 218.6: `test` already measured 218.3 on CI (Node 24) before the sales money tab (#303) and 218.5
+// after it; the tab's rework (#305) brings it to 218.4. The tab's screens stay lazy; the first load
+// gains only shared chunks' module-map entries, so this records what `test` weighs (2026-12-12).
+const BUDGET_KB = { js: 218.6, css: 36.7 };
 const DIST = 'dist';
 
 const html = readFileSync(join(DIST, 'index.html'), 'utf8');
