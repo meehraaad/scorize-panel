@@ -27,20 +27,17 @@ describe('sales customer, signing with the code and exact transfers', () => {
   it('signs with the code the customer reads out, beside the seller', async () => {
     const user = userEvent.setup();
     renderApp(`${KIAN}/money`);
-    const signing = await screen.findByRole('region', { name: 'امضای قرارداد' });
-    await user.click(within(signing).getByRole('radio', { name: /امضا با کد پیامکی/ }));
-    await user.click(within(signing).getByRole('button', { name: 'ثبت روش امضا' }));
-    await user.click(
-      await within(signing).findByRole('button', { name: 'امضا با کد، کنار مشتری' }),
-    );
-    const dialog = await screen.findByRole('dialog', { name: 'امضا با کد پیامکی' });
-    await user.click(within(dialog).getByRole('button', { name: /فرستادن کد به/ }));
-    await user.type(await within(dialog).findByLabelText(/کدی که به/), SIGN_CODE);
-    await user.click(within(dialog).getByRole('button', { name: 'امضای قرارداد' }));
+    const contract = await screen.findByRole('region', { name: 'ایتالیا' });
+    await user.click(within(contract).getByRole('radio', { name: 'امضا با کد پیامکی' }));
+    expect(await toasts().findByText('روش امضا ثبت شد.')).toBeInTheDocument();
+    await user.click(within(contract).getByRole('button', { name: /فرستادن کد به/ }));
+    await user.type(await within(contract).findByLabelText(/کدی که به/), SIGN_CODE);
+    await user.click(within(contract).getByRole('button', { name: 'امضای قرارداد' }));
     expect(await toasts().findByText('قرارداد امضا شد.')).toBeInTheDocument();
     expect(
-      await screen.findByRole('region', { name: 'قرارداد امضا شد و منتظر پیش‌پرداخت است' }),
+      await within(contract).findByRole('heading', { name: 'قرارداد امضا شد' }),
     ).toBeInTheDocument();
+    expect(within(contract).getByText(/با کد پیامکی ·/)).toBeInTheDocument();
   });
 
   it('makes an exact amount for a transfer to an account whose bank SMS are read', async () => {

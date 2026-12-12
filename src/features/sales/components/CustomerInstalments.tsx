@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState, type SubmitEvent } from 'react';
+import { useEffect, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SellerBar } from '@/components/invoice/SellerBar';
 import { Button } from '@/components/ui/Button';
@@ -32,6 +32,7 @@ import {
 } from '../api/paymentsMutations';
 import { inFlight, useSalesFormat } from '../format';
 import { useCustomerId } from '../useCustomerId';
+import { RichChoices } from './RichChoices';
 
 const RULE = { types: RECEIPT_TYPES, maxBytes: MAX_RECEIPT_BYTES };
 
@@ -56,25 +57,93 @@ const METHODS: readonly Method[] = ['online', 'transfer', 'cash'];
  */
 export function CustomerInstalments({ data }: { data: PaymentsData }) {
   const { t } = useTranslation('sales');
+  const f = useFormat();
+  const s = useSalesFormat();
+  const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState<number | null>(null);
-  if (data.instalments.length === 0) return null;
+  const rows = data.instalments;
+  // «Record the prepayment» on the contract card: open the prepayment here and bring it in view.
+  const prepayment = rows.find((row) => row.number === 0 && payable(row));
+  const asked = params.get('pay') === 'prepayment';
+  const [answered, setAnswered] = useState(false);
+  if (asked !== answered) {
+    setAnswered(asked);
+    if (asked && prepayment) setOpen(prepayment.id);
+  }
+  useEffect(() => {
+    if (!asked) return;
+    if (prepayment)
+      document
+        .getElementById(`instalment-${String(prepayment.id)}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setParams(
+      (current) => {
+        current.delete('pay');
+        return current;
+      },
+      { replace: true },
+    );
+  }, [asked, prepayment, setParams]);
+  if (rows.length === 0) return null;
+
+  const currencies = new Set(rows.map((row) => row.currency));
+  const one = currencies.size === 1 && rows.every((row) => row.amount !== null);
+  const sum = (pick: (row: CustomerInstalment) => boolean) =>
+    rows.filter(pick).reduce((total, row) => total + (row.amount ?? 0), 0);
+  const currency = rows[0]?.currency ?? TOMAN;
+  const totals = [
+    { key: 'paid', rows: (row: CustomerInstalment) => row.state === 'paid', tone: 'text-good' },
+    {
+      key: 'pending',
+      rows: (row: CustomerInstalment) => row.state !== 'paid' && row.review,
+      tone: 'text-info',
+    },
+    { key: 'left', rows: (row: CustomerInstalment) => payable(row), tone: '' },
+  ] as const;
 
   return (
     <Card aria-labelledby="instalments-title">
-      <div className="flex flex-col gap-1 px-5 pt-5 pb-3 lg:px-8 lg:pt-7">
-        <h2 id="instalments-title" className="m-0 font-display text-xl font-bold">
-          {t('payments.instalments.title')}
-        </h2>
-        <p className="m-0 text-sm leading-7 text-text-2">
-          {t(
-            data.confirms_receipts
-              ? 'payments.instalments.subtitlePaid'
-              : 'payments.instalments.subtitleReview',
-          )}
-        </p>
+      <div className="flex flex-col gap-4 px-5 pt-5 pb-4 lg:px-8 lg:pt-7">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-1">
+            <h2 id="instalments-title" className="m-0 font-display text-xl font-bold">
+              {t('payments.instalments.title')}
+            </h2>
+            <p className="m-0 text-sm leading-7 text-text-2">
+              {t(
+                data.confirms_receipts
+                  ? 'payments.instalments.subtitlePaid'
+                  : 'payments.instalments.subtitleReview',
+              )}
+            </p>
+          </div>
+          <dl className="m-0 flex gap-6">
+            {totals.map((total) => (
+              <div key={total.key} className="flex flex-col gap-0.5">
+                <dt className="text-xs text-text-2">
+                  {t(`payments.instalments.totals.${total.key}`)}
+                </dt>
+                <dd className={`m-0 text-lg font-extrabold tabular-nums ${total.tone}`}>
+                  {one
+                    ? s.exact(sum(total.rows), currency)
+                    : f.number(rows.filter(total.rows).length)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div
+          aria-hidden="true"
+          className="grid gap-1.5"
+          style={{ gridTemplateColumns: `repeat(${String(rows.length)}, minmax(0, 1fr))` }}
+        >
+          {rows.map((row) => (
+            <span key={row.id} className={`h-2 rounded-full ${BAR[shownOf(row)]}`} />
+          ))}
+        </div>
       </div>
       <ul className="m-0 list-none p-0 pb-2">
-        {data.instalments.map((item) => (
+        {rows.map((item) => (
           <InstalmentRow
             key={item.id}
             item={item}
@@ -88,6 +157,16 @@ export function CustomerInstalments({ data }: { data: PaymentsData }) {
     </Card>
   );
 }
+
+const payable = (item: CustomerInstalment) => item.state !== 'paid' && !item.review;
+const shownOf = (item: CustomerInstalment): Shown => (item.review ? 'review' : item.state);
+const BAR: Record<Shown, string> = {
+  paid: 'bg-good',
+  review: 'bg-info',
+  overdue: 'bg-danger',
+  due: 'bg-warn',
+  waiting: 'bg-track',
+};
 
 function InstalmentRow({
   item,
@@ -105,57 +184,79 @@ function InstalmentRow({
   const { t } = useTranslation('sales');
   const f = useFormat();
   const s = useSalesFormat();
-  const shown: Shown = item.review ? 'review' : item.state;
-  const payable = item.state !== 'paid' && !item.review;
+  const shown = shownOf(item);
+  const canPay = payable(item);
   const panel = `instalment-pay-${String(item.id)}`;
   const declared = item.payment?.cash;
 
+  const content = (
+    <>
+      <span
+        aria-hidden="true"
+        className={`flex size-10 flex-none items-center justify-center rounded-[13px] text-[15px] font-extrabold ${
+          shown === 'paid' ? 'bg-good-tint text-good' : 'bg-tint text-primary-text'
+        }`}
+      >
+        {shown === 'paid' ? <Icon name="check" size={18} /> : f.number(item.number)}
+      </span>
+      <span className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
+        <span className="text-base font-bold">{item.title}</span>
+        <span className="text-sm text-text-2">
+          {item.due
+            ? t('payments.instalments.due', { date: f.date(item.due) })
+            : (item.condition ?? '')}
+        </span>
+      </span>
+      {canPay && declared && (
+        <Chip tone="neutral" small>
+          {t('payments.instalments.declaredChip')}
+        </Chip>
+      )}
+      <span className="text-base font-extrabold tabular-nums">
+        {item.amount === null ? (item.amount_text ?? '') : s.exact(item.amount, item.currency)}
+      </span>
+      <Chip tone={TONE[shown]} small>
+        {shown === 'review' ? t('payments.instalments.review') : t(`instalment.state.${shown}`)}
+      </Chip>
+    </>
+  );
+
   return (
-    <li className="flex flex-col gap-3 px-5 py-4 shadow-[inset_0_1px_0_var(--hair)] lg:px-8">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <span className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
-          <span className="text-base font-semibold">{item.title}</span>
-          <span className="text-sm text-text-2">
-            {item.due
-              ? t('payments.instalments.due', { date: f.date(item.due) })
-              : (item.condition ?? '')}
-          </span>
-        </span>
-        <span className="text-base font-bold tabular-nums">
-          {item.amount === null ? (item.amount_text ?? '') : s.exact(item.amount, item.currency)}
-        </span>
-        <span className="flex flex-wrap items-center gap-1.5">
-          <Chip tone={TONE[shown]} small>
-            {shown === 'review' ? t('payments.instalments.review') : t(`instalment.state.${shown}`)}
-          </Chip>
-          {payable && declared && (
-            <Chip tone="info" small>
-              {t('payments.instalments.declaredChip')}
-            </Chip>
-          )}
-        </span>
-        {payable && (
-          <Button
-            variant={open ? 'quiet' : 'outline'}
-            aria-expanded={open}
-            aria-controls={panel}
-            aria-label={t(open ? 'payments.instalments.closeFor' : 'payments.instalments.payFor', {
-              title: item.title,
-            })}
-            onClick={onToggle}
+    <li id={`instalment-${String(item.id)}`} className="shadow-[inset_0_1px_0_var(--hair)]">
+      {canPay ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={panel}
+          aria-label={t(open ? 'payments.instalments.closeFor' : 'payments.instalments.payFor', {
+            title: item.title,
+          })}
+          onClick={onToggle}
+          className="flex w-full flex-wrap items-center gap-x-5 gap-y-2 bg-transparent px-5 py-4 text-start text-text hover:bg-row-highlight focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus lg:px-8"
+        >
+          {content}
+          <span
+            aria-hidden="true"
+            className={`text-text-2 transition-transform ${open ? 'rotate-180' : ''}`}
           >
-            {t(open ? 'payments.instalments.close' : 'payments.instalments.pay')}
-          </Button>
-        )}
-      </div>
-      {payable && open && (
-        <div id={panel}>
+            <Icon name="chevronDown" size={18} />
+          </span>
+        </button>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-4 lg:px-8">
+          {content}
+        </div>
+      )}
+      {canPay && open && (
+        <div id={panel} className="px-5 pb-5 lg:px-8">
           <PayPanel item={item} data={data} onDone={onDone} />
         </div>
       )}
     </li>
   );
 }
+
+const METHOD_ICON = { online: 'arrowUpRight', transfer: 'card', cash: 'cash' } as const;
 
 /** The three ways to pay one instalment; only cash when the customer declared it. */
 function PayPanel({
@@ -176,27 +277,28 @@ function PayPanel({
   );
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl bg-canvas p-4">
-      {declared ? (
-        <Notice tone="info">
+    <div className="flex flex-col gap-4 rounded-[22px] bg-canvas p-4 lg:p-5">
+      {declared && (
+        <Notice tone="warn">
           {t('payments.instalments.declared', {
             amount: s.exact(declared.amount, declared.currency),
             date: f.date(declared.at),
           })}
         </Notice>
-      ) : (
-        <ChoiceGroup<Method>
-          legend={t('payments.instalments.methodFor', { title: item.title })}
-          hideLegend
-          look="segmented"
-          value={method}
-          onChange={setMethod}
-          options={METHODS.map((value) => ({
-            value,
-            label: t(`payments.instalments.method.${value}`),
-          }))}
-        />
       )}
+      <RichChoices<Method>
+        legend={t('payments.instalments.methodFor', { title: item.title })}
+        hideLegend
+        value={method}
+        onChange={setMethod}
+        options={METHODS.map((value) => ({
+          value,
+          icon: METHOD_ICON[value],
+          label: t(`payments.instalments.method.${value}`),
+          hint: t(`payments.instalments.methodHint.${value}`),
+          disabled: declared !== null && value !== 'cash',
+        }))}
+      />
       {method === 'online' &&
         (item.payment || item.state !== 'waiting' ? (
           <InvoiceLink item={item} />
