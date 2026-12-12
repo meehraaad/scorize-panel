@@ -18,17 +18,17 @@ function useSealStatus() {
 }
 
 /**
- * The parties' seals on the dark hero (phones): one row, a dashed gold thread between them, each
- * seal gold when agreed, a dashed ring while reading, a gold ring on the customer's turn.
+ * The parties' seals under the intro (phones): one row on a fine dashed thread, each seal a soft
+ * plum tint when agreed, ink on the customer's turn, a dashed ring while reading.
  */
 export function HeroSeals({ seals }: { seals: Seal[] }) {
   const { t } = useTranslation('contract');
   const status = useSealStatus();
   return (
-    <div className="relative pt-5 shadow-[inset_0_1px_0_var(--luxe-line)]">
+    <div className="relative border-t border-hair pt-5">
       <span
         aria-hidden="true"
-        className="absolute inset-x-[16%] top-[38px] border-t border-dashed border-[var(--luxe-rim)]"
+        className="absolute inset-x-[16%] top-[38px] border-t border-dashed border-line-2"
       />
       <ol
         aria-label={t('offer.parties')}
@@ -41,10 +41,10 @@ export function HeroSeals({ seals }: { seals: Seal[] }) {
               aria-hidden="true"
               className={`flex size-9 items-center justify-center rounded-full ${
                 seal.state === 'done'
-                  ? 'bg-luxe-gold'
+                  ? 'bg-tint text-primary-text'
                   : seal.state === 'turn'
-                    ? 'bg-hero text-luxe-gold-light shadow-[inset_0_0_0_1.5px_var(--luxe-gold-light)]'
-                    : 'bg-hero text-luxe-gold-light outline outline-1 -outline-offset-1 outline-[var(--luxe-rim)] outline-dashed'
+                    ? 'bg-text text-canvas'
+                    : 'bg-surface text-text-2 outline outline-1 -outline-offset-1 outline-line-3 outline-dashed'
               }`}
             >
               <Icon name={ICON[seal.state]} size={15} />
@@ -53,7 +53,7 @@ export function HeroSeals({ seals }: { seals: Seal[] }) {
               <span className="text-caption font-semibold">{t(`offer.party.${seal.party}`)}</span>
               <span
                 className={`text-caption ${
-                  seal.state === 'done' ? 'text-luxe-gold-light' : 'text-on-luxe-2'
+                  seal.state === 'done' ? 'text-primary-text' : 'text-text-2'
                 }`}
               >
                 {status(seal)}
@@ -77,7 +77,7 @@ export function SideSeals({ seals }: { seals: Seal[] }) {
     <ol aria-label={t('offer.parties')} className="relative m-0 flex list-none flex-col p-0">
       <span
         aria-hidden="true"
-        className="absolute inset-y-7 start-[23px] border-s border-dashed border-academy-rim"
+        className="absolute inset-y-7 start-[23px] border-s border-dashed border-line-2"
       />
       {seals.map((seal) => (
         <li key={seal.party} className="relative flex items-center gap-3.5 py-2">
@@ -85,10 +85,10 @@ export function SideSeals({ seals }: { seals: Seal[] }) {
             aria-hidden="true"
             className={`flex size-12 flex-none items-center justify-center rounded-full shadow-[0_0_0_3px_var(--surface)] ${
               seal.state === 'done'
-                ? 'bg-luxe-gold'
+                ? 'bg-tint text-primary-text'
                 : seal.state === 'turn'
-                  ? 'bg-hero text-luxe-gold-light'
-                  : 'bg-surface text-academy-bronze outline outline-1 -outline-offset-1 outline-academy-rim outline-dashed'
+                  ? 'bg-text text-canvas'
+                  : 'bg-surface text-text-2 outline outline-1 -outline-offset-1 outline-line-3 outline-dashed'
             }`}
           >
             <Icon name={ICON[seal.state]} size={20} />
@@ -100,7 +100,7 @@ export function SideSeals({ seals }: { seals: Seal[] }) {
           <span
             className={`text-caption font-bold ${
               seal.state === 'done'
-                ? 'text-academy-bronze'
+                ? 'text-primary-text'
                 : seal.state === 'turn'
                   ? 'text-primary-text'
                   : 'text-text-2'

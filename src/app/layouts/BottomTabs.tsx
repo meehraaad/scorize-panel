@@ -71,7 +71,7 @@ export function BottomTabs({ panel }: Props) {
         ref={bar}
         aria-label={t(panel.navLabel)}
         // A pill of frosted glass floating over the page, a little above the screen's bottom edge.
-        className={`fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+1.125rem)] z-30 mx-auto flex h-16 max-w-lg items-stretch rounded-full ${GLASS ? `liquid-bar ${REFRACT ? 'liquid-bar-refract' : ''}` : 'glass-bar'} px-1.5 group-has-[[data-workspace-fullscreen]]/panel:hidden lg:hidden print:hidden`}
+        className={`fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+1.125rem)] z-30 mx-auto flex h-16 max-w-lg items-stretch rounded-full ${GLASS ? `liquid-bar ${REFRACT ? 'liquid-bar-refract' : ''}` : 'glass-bar'} px-1.5 group-has-[[data-contract-focus]]/panel:hidden group-has-[[data-workspace-fullscreen]]/panel:hidden lg:hidden print:hidden`}
       >
         {REFRACT && (
           <Suspense fallback={null}>

@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from 'react';
+import { useEffect, useImperativeHandle, useState, type Ref, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GuestHeading } from '@/components/applicant/guest/GuestHeading';
 import { Button } from '@/components/ui/Button';
@@ -88,15 +88,22 @@ const CODE_LENGTH = 6;
  * emailed to them. A code is asked for once the offer is final and they agreed; once signed, the
  * section says when and where the copy went. Not shown for a kind signed by agreeing alone.
  */
+/** What the contract's «امضای قرارداد» button does: open the texted code, or show the ways to sign. */
+export interface SigningHandle {
+  start: () => void;
+}
+
 export function SigningSection({
   signing,
   address,
   number,
+  handle,
 }: {
   signing: OfferSigning;
   /** The customer's address from their details, to start the postal address from. */
   address: string;
   number: string;
+  handle?: Ref<SigningHandle>;
 }) {
   const { t } = useTranslation('contract');
   const f = useFormat();
@@ -106,6 +113,19 @@ export function SigningSection({
   const [mailError, setMailError] = useState<string>();
   const [signingOpen, setSigningOpen] = useState(false);
   const signed = signing.signed_at !== null;
+  useImperativeHandle(handle, () => ({
+    start: () => {
+      if (signing.method === 'otp' && signing.can_sign) {
+        setSigningOpen(true);
+        return;
+      }
+      const section = document.getElementById('offer-signing-ways');
+      section?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      section
+        ?.querySelector<HTMLInputElement>('input[type="radio"]')
+        ?.focus({ preventScroll: true });
+    },
+  }));
 
   const save = (method: OfferSigningMethod, to?: string) =>
     choose.mutate(
@@ -156,7 +176,10 @@ export function SigningSection({
       ) : (
         <>
           <p className="m-0 text-small leading-8 text-text-2">{t('offer.sign.text')}</p>
-          <fieldset className="m-0 grid gap-3 border-0 p-0 sm:grid-cols-3">
+          <fieldset
+            id="offer-signing-ways"
+            className="m-0 grid scroll-mt-24 gap-3 border-0 p-0 sm:grid-cols-3"
+          >
             <legend className="sr-only">{t('offer.sign.title')}</legend>
             {signing.options.map((method) => (
               <MethodCard

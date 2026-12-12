@@ -3,7 +3,6 @@ import { useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { GuestHeading } from '@/components/applicant/guest/GuestHeading';
-import { useHeroBackdrop } from '@/components/applicant/guest/useHeroBackdrop';
 import { Chip } from '@/components/ui/Chip';
 import { DiffText } from '@/components/ui/DiffText';
 import { Icon } from '@/components/ui/Icon';
@@ -11,81 +10,110 @@ import { Logo } from '@/components/ui/Logo';
 import type { Agreement, AgreementParty } from '@/lib/agreement/api';
 import { keyOf, useClauseLabel, useClauseNames } from '@/lib/contractText';
 import { useFormat } from '@/lib/i18n/useFormat';
+import { useBrowserChrome } from '@/lib/theme/useBrowserChrome';
 import { offerAgreementQuery } from '../../api';
 import { DeskActions } from './DeskActions';
 import { DetailsSection, type DetailsHandle } from './Details';
 import { InstalmentsSection } from './Instalments';
-import { SigningSection } from './Signing';
+import { SigningSection, type SigningHandle } from './Signing';
 import { HeroSeals, SideSeals } from './Seals';
 import {
   articlesOf,
   changesSincePrevious,
   deskStage,
+  detailsOpen,
+  nextStep,
   sealsOf,
   type DeskStage,
+  type NextStep,
+  type PrepaymentState,
   type Seal,
 } from './deskState';
 
-/** The glass bar pinned above the phone's tabs (as the guest page's action bar). */
-const BAR =
-  'fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-20 mx-auto flex max-w-lg flex-col gap-1.5 rounded-[28px] glass-bar p-2 lg:hidden print:hidden';
+/**
+ * The phone's sticky bar for the contract's next step: frosted, at the foot of the screen (the
+ * panel's tabs step aside while the contract waits, `data-contract-focus`).
+ */
+export const FOCUS_BAR =
+  'fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-20 mx-auto flex max-w-lg flex-col gap-1.5 rounded-[30px] glass-bar p-2 lg:hidden print:hidden';
 
 /**
- * State 2 of the contract tab, «قرارداد روی میز» (canvas «قرارداد روی میز (حالت ۲)», boards
- * «موبایل» and «دسکتاپ»): the offer the seller sent, on the table until every party agrees (S62).
- * The dark hero says where it stands (who agreed, who is still reading, whose turn it is), then the
- * terms, the clauses written for this customer against the standard text, the whole contract by
- * article, their questions, what we promise at this step and what comes after agreeing. The one
- * action (agree, ask, or locked until a question is answered) sits in the side card on wide
- * screens and in a bar above the tabs on phones (`pinned`), or under the hero when the page goes
- * on below it (an approved contract waiting for its prepayment). Renders `fallback` when nothing
- * waits for the customer's agreement; `header` makes it the whole page.
+ * The page's ground while the contract waits: the login page's soft light (bg-auth), fixed behind
+ * the whole screen, the browser's bars in its edge colour.
+ */
+export function ContractGround() {
+  useBrowserChrome('--auth-edge');
+  return <span aria-hidden="true" className="pointer-events-none fixed inset-0 -z-1 bg-auth" />;
+}
+
+/**
+ * State 2 of the contract tab, «قرارداد روی میز» (canvas «قرارداد روی میز (حالت ۲)»): the offer
+ * the seller sent, on the table until every party agrees (S62), and after that until the case
+ * starts. It sits on the login page's light ground: the intro says where it stands and the total,
+ * then the terms, the customer's details (open until the contract is signed), the plan, the
+ * clauses written for them, their questions, the whole contract and the signing. The one next step
+ * (complete the details, agree, sign, pay the first instalment) and «سؤال دارم» sit in the side
+ * card on wide screens; on phones the panel's tabs step aside, the header (logo, PDF, close) stays
+ * fixed on top and the step is a sticky bar at the foot. Renders `fallback` when nothing waits for
+ * the customer's agreement; `header` makes it the whole page; `prepayment` and `contractSigned`
+ * come from the contract waiting to start, when there is one.
  */
 export function OfferDesk({
-  pinned = false,
   fallback = null,
   header = null,
+  prepayment = null,
+  contractSigned = false,
 }: {
-  pinned?: boolean;
   fallback?: ReactNode;
   /** The page's (hidden) heading, when the desk is the whole page. */
   header?: ReactNode;
+  prepayment?: PrepaymentState | null;
+  contractSigned?: boolean;
 }) {
   const { data } = useSuspenseQuery(offerAgreementQuery);
   if (!data) return fallback;
   return (
     <>
       {header}
-      <Desk agreement={data} pinned={pinned} />
+      <Desk agreement={data} prepayment={prepayment} contractSigned={contractSigned} />
     </>
   );
 }
 
-function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) {
+function Desk({
+  agreement,
+  prepayment,
+  contractSigned,
+}: {
+  agreement: Agreement;
+  prepayment: PrepaymentState | null;
+  contractSigned: boolean;
+}) {
   const { t, i18n } = useTranslation('contract');
   const f = useFormat();
   const stage = deskStage(agreement);
   const seals = sealsOf(agreement, stage);
+  const next = nextStep(agreement, prepayment);
   const total = f.number(agreement.parties.length);
   const agreed = agreement.parties.filter((row) => row.agreed_at).length;
   const waiting = agreement.parties.length - agreed;
-  const asideTitle =
-    stage === 'done'
-      ? t('offer.titleDone', { n: total })
-      : stage === 'mine'
-        ? t('offer.mineTitle')
-        : stage === 'turn' && waiting === 1
-          ? t('offer.asideTurn', { n: f.number(agreed) })
-          : t('offer.asideReading', { n: f.number(waiting) });
-  // «ثبت اطلاعات» (details missing) saves the form or points at what is missing.
+  const asideTitle = asideTitleOf(next, stage, t, {
+    total,
+    agreed: f.number(agreed),
+    waiting,
+    waitingN: f.number(waiting),
+  });
+  // «تکمیل اطلاعات» saves the form or points at what is missing; «امضای قرارداد» opens the signing.
   const detailsForm = useRef<DetailsHandle>(null);
+  const signingRef = useRef<SigningHandle>(null);
   const { details } = agreement;
   const actions = (wide: boolean) => (
     <DeskActions
       agreement={agreement}
-      stage={stage}
+      next={next}
       wide={wide}
       onDetails={() => detailsForm.current?.submit()}
+      onSign={() => signingRef.current?.start()}
     />
   );
 
@@ -107,22 +135,25 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
     (order.indexOf(section) + 1).toLocaleString(i18n.language, { minimumIntegerDigits: 2 });
 
   return (
-    // data-offer-desk: the panel's header and the case switch step aside (PanelLayout, CaseLayout).
-    <div
-      data-offer-desk
-      className={`flex flex-col gap-7 lg:gap-10 ${pinned ? 'max-lg:pb-40' : ''}`}
-    >
+    // data-offer-desk: the panel's header and the case switch step aside (PanelLayout, CaseLayout);
+    // data-contract-focus: so do the phone's tabs (BottomTabs).
+    <div data-offer-desk data-contract-focus className="flex flex-col gap-9 max-lg:pb-28 lg:gap-12">
+      <ContractGround />
       <Hero agreement={agreement} stage={stage} seals={seals} />
-      {!pinned && <div className="flex flex-col gap-1.5 lg:hidden">{actions(false)}</div>}
 
-      <div className="flex flex-wrap items-start gap-7 lg:gap-10">
-        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-8 lg:gap-10">
+      <div className="flex flex-wrap items-start gap-9 lg:gap-12">
+        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-10 lg:gap-12">
           <Summary agreement={agreement} number={number('summary')} />
           {details && (
             <DetailsSection
               details={details}
               number={number('details')}
-              editable={stage !== 'mine' && stage !== 'done'}
+              editable={detailsOpen(agreement, contractSigned)}
+              account={
+                agreement.signing
+                  ? { email: agreement.signing.email, phone: agreement.signing.phone }
+                  : undefined
+              }
               handle={detailsForm}
             />
           )}
@@ -141,6 +172,7 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
               signing={signing}
               address={details?.address ?? ''}
               number={number('signing')}
+              handle={signingRef}
             />
           )}
         </div>
@@ -149,12 +181,12 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
           aria-label={t('offer.side')}
           className="flex min-w-0 flex-[1_1_340px] flex-col gap-8 max-lg:hidden lg:sticky lg:top-6"
         >
-          <div className="flex flex-col gap-5 rounded-[28px] bg-surface p-6 shadow-[0_0_0_0.8px_var(--academy-rim),0_30px_60px_-40px_rgb(70_30_50/0.45)]">
+          <div className="flex flex-col gap-5 rounded-[28px] bg-surface/75 p-6 shadow-[0_0_0_1px_var(--hair),0_30px_60px_-44px_rgb(70_30_50/0.35)] backdrop-blur-xl">
             <div className="flex flex-col gap-1">
-              <span className="text-caption tracking-[2px] text-academy-bronze">
+              <span className="text-caption font-semibold tracking-[1.5px] text-text-2">
                 {t('offer.eyebrow', { n: total })}
               </span>
-              <h2 className="m-0 text-section font-bold">{asideTitle}</h2>
+              <h2 className="m-0 font-display text-section font-bold">{asideTitle}</h2>
             </div>
             <SideSeals seals={seals} />
             {actions(true)}
@@ -162,9 +194,24 @@ function Desk({ agreement, pinned }: { agreement: Agreement; pinned: boolean }) 
         </aside>
       </div>
 
-      {pinned && <div className={BAR}>{actions(false)}</div>}
+      <div className={FOCUS_BAR}>{actions(false)}</div>
     </div>
   );
+}
+
+/** The side card's title: the next step when one is the customer's, else where the agreement stands. */
+function asideTitleOf(
+  next: NextStep,
+  stage: DeskStage,
+  t: ReturnType<typeof useTranslation<'contract'>>['t'],
+  n: { total: string; agreed: string; waiting: number; waitingN: string },
+) {
+  if (next.kind === 'sign') return t('offer.next.signTitle');
+  if (next.kind === 'pay' || next.kind === 'paying') return t('offer.next.payTitle');
+  if (stage === 'done') return t('offer.titleDone', { n: n.total });
+  if (stage === 'mine') return t('offer.mineTitle');
+  if (stage === 'turn' && n.waiting === 1) return t('offer.asideTurn', { n: n.agreed });
+  return t('offer.asideReading', { n: n.waitingN });
 }
 
 /** The roles of the parties (other than the customer) who haven't agreed yet, as one phrase. */
@@ -175,6 +222,49 @@ function useWaitingOn(agreement: Agreement) {
     .filter((row) => !row.agreed_at && row.party !== 'customer')
     .map((row) => t(`offer.party.${row.party as Exclude<AgreementParty, 'customer'>}`));
   return roles.length ? f.list(roles) : '';
+}
+
+/**
+ * The contract screen's header: the logo home, the PDF and the way out. Phones: a frosted capsule
+ * fixed at the top of the screen (the panel's own header steps aside); wide screens: the intro's
+ * first row.
+ */
+export function ContractTopBar({ pdf = true }: { pdf?: boolean }) {
+  const { t } = useTranslation('contract');
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        className="h-[calc(env(safe-area-inset-top)+3.75rem)] lg:hidden print:hidden"
+      />
+      <div className="flex items-center justify-between gap-3 max-lg:fixed max-lg:inset-x-3 max-lg:top-[calc(env(safe-area-inset-top)+0.5rem)] max-lg:z-30 max-lg:mx-auto max-lg:h-14 max-lg:max-w-lg max-lg:rounded-full max-lg:glass-bar max-lg:ps-4 max-lg:pe-1.5 print:hidden">
+        <Link to="/" aria-label={t('offer.home')} className="flex min-h-11 items-center">
+          <Logo className="text-[15px] sm:text-xl" />
+        </Link>
+        <div className="flex items-center gap-1.5">
+          {pdf && (
+            <Link
+              to="/contract/print"
+              aria-label={t('offer.pdf')}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-label font-semibold text-text shadow-[inset_0_0_0_1px_var(--line-2)] transition-shadow hover:shadow-[inset_0_0_0_1px_var(--line-3)]"
+            >
+              <Icon name="download" size={16} />
+              <span className="lg:hidden">{t('offer.pdfShort')}</span>
+              <span className="max-lg:hidden">{t('offer.pdf')}</span>
+            </Link>
+          )}
+          {/* The panel's header and tabs step aside for the contract: the way out. */}
+          <Link
+            to="/"
+            aria-label={t('offer.close')}
+            className="inline-flex size-11 items-center justify-center rounded-full text-text shadow-[inset_0_0_0_1px_var(--line-2)] transition-shadow hover:shadow-[inset_0_0_0_1px_var(--line-3)]"
+          >
+            <Icon name="close" size={18} />
+          </Link>
+        </div>
+      </div>
+    </>
+  );
 }
 
 function Hero({
@@ -214,72 +304,33 @@ function Hero({
             ? t('offer.text.turnReading', { who })
             : t('offer.text.turn', { n: f.number(agreed) });
 
-  const { ref, style } = useHeroBackdrop<HTMLElement>();
-
   return (
-    <section
-      ref={ref}
-      style={style}
-      aria-labelledby="offer-title"
-      className="relative isolate flex flex-col gap-[22px] pt-5 pb-8 text-on-hero lg:gap-8 lg:pt-8 lg:pb-14"
-    >
-      {/* The academy's night, edge to edge and from the very top of the screen. */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-[calc(50%-50vw)] top-(--hero-top) bottom-0 -z-1 bg-academy-night"
-      />
-      <div className="flex items-center justify-between gap-3">
-        <Link
-          to="/"
-          aria-label={t('offer.home')}
-          className="flex min-h-11 items-center text-on-hero *:text-on-hero"
-        >
-          <Logo className="text-[15px] sm:text-xl" />
-        </Link>
-        <div className="flex items-center gap-2">
-          <Link
-            to="/contract/print"
-            className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-label font-semibold text-luxe-gold-light shadow-[inset_0_0_0_0.8px_var(--luxe-rim)] print:hidden"
+    // The intro on the light ground: words and the total, no panel behind them.
+    <section aria-labelledby="offer-title" className="flex flex-col gap-7 lg:gap-12">
+      <ContractTopBar />
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-7 lg:pt-6">
+        <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-3.5 lg:gap-4">
+          <span className="flex items-center gap-3 text-caption font-semibold text-text-2">
+            <span aria-hidden="true" className="w-7 border-t border-primary-text/40" />
+            <span>{t('offer.version', { n: f.number(agreement.version) })}</span>
+            <span aria-hidden="true">·</span>
+            <span>{t('offer.live', { done: f.number(agreed), total: f.number(total) })}</span>
+          </span>
+          <h2
+            id="offer-title"
+            className="m-0 font-display text-title leading-normal font-bold text-text"
           >
-            <Icon name="download" size={16} />
-            {t('offer.pdf')}
-          </Link>
-          {/* The panel's header and the case switch step aside for the desk: the way out. */}
-          <Link
-            to="/"
-            aria-label={t('offer.close')}
-            className="inline-flex size-11 items-center justify-center rounded-full text-luxe-gold-light shadow-[inset_0_0_0_0.8px_var(--luxe-rim)] print:hidden"
-          >
-            <Icon name="close" size={18} />
-          </Link>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-end justify-between gap-x-7 gap-y-[22px]">
-        <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <span className="inline-flex h-7 items-center rounded-full px-3 text-label font-semibold text-luxe-gold-light shadow-[inset_0_0_0_0.8px_var(--luxe-rim)]">
-              {t('offer.version', { n: f.number(agreement.version) })}
-              <span className="max-lg:hidden">
-                {' · '}
-                {t('offer.live', { done: f.number(agreed), total: f.number(total) })}
-              </span>
-            </span>
-            <span className="text-caption text-on-luxe-2 lg:hidden">
-              {t('offer.live', { done: f.number(agreed), total: f.number(total) })}
-            </span>
-          </div>
-          <h2 id="offer-title" className="m-0 font-display text-title leading-normal font-bold">
             {title}
           </h2>
-          <p className="m-0 text-lead leading-8 text-on-luxe-2">{text}</p>
+          <p className="m-0 max-w-[560px] text-lead leading-8 text-text-2">{text}</p>
         </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-label text-on-luxe-2 max-lg:hidden">{t('offer.total')}</span>
+        <div className="flex flex-col gap-1 lg:items-end">
+          <span className="text-label text-text-2">{t('offer.total')}</span>
           <span className="flex items-baseline gap-2">
-            <span className="text-display font-light tracking-tight tabular-nums lg:font-extralight">
+            <span className="text-display font-extralight tracking-tight text-text tabular-nums">
               {f.number(agreement.amount)}
             </span>
-            {unit && <span className="text-small text-luxe-gold-light">{unit}</span>}
+            {unit && <span className="text-small font-semibold text-primary-text">{unit}</span>}
           </span>
         </div>
       </div>
@@ -403,7 +454,10 @@ function Questions({ agreement, number }: { agreement: Agreement; number: string
       </GuestHeading>
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {agreement.remarks.map((remark) => (
-          <li key={remark.id} className="flex flex-col gap-2 rounded-2xl bg-surface p-4">
+          <li
+            key={remark.id}
+            className="flex flex-col gap-2 rounded-2xl bg-surface/80 p-4 shadow-[0_0_0_1px_var(--hair)]"
+          >
             {remark.clause && (
               <span className="text-caption font-semibold text-text-2">
                 {nameOf(remark.clause)}

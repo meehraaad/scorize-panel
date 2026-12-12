@@ -29,7 +29,7 @@ const FAQ = ['turkey', 'why', 'both', 'price'] as const;
 
 /**
  * "Contract & payment" without a contract, for someone who knows nothing yet (mockup «صفحهٔ قرارداد
- * برای کاربر سرد»): first the feeling (a sunrise through an arch, on the home's gradient from the
+ * برای کاربر سرد»): first the feeling (a sunrise through an arch, on the login page's soft light from the
  * top of the screen on phones), then what Scorize does, where and how (information, nothing to
  * choose), then one action: upload the documents or ask for a call, always on screen (above the
  * tabs on phones, at the foot of the window on laptops).
@@ -41,38 +41,41 @@ export function GuestContract({ access }: { access: ApplicantAccess }) {
   const number = (n: number) => n.toLocaleString(i18n.language, { minimumIntegerDigits: 2 });
   return (
     <div data-guest-hero className="flex flex-col pb-24 lg:pb-28">
-      {/* I. The feeling */}
+      {/* I. The feeling: a sunrise through an arch on the login page's soft light (bg-auth), from
+          the top of the screen on phones, a quiet rounded panel on laptops. */}
       <section
         ref={hero}
         aria-labelledby="contract-cold-title"
-        data-stories-over={over || undefined}
-        data-mobile-chrome={over ? '--guest-hero-top' : undefined}
+        data-mobile-chrome={over ? '--auth-edge' : undefined}
         style={heroStyle}
-        className="relative text-on-hero"
+        className="relative text-text"
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 bg-[radial-gradient(60%_40%_at_50%_80%,rgb(233_150_190/0.32),transparent_70%),radial-gradient(70%_55%_at_6%_90%,rgb(222_178_102/0.22),transparent_70%),linear-gradient(180deg,var(--guest-hero-top)_0%,#4f0b39_45%,#7d1458_100%)] max-lg:top-(--hero-top) max-lg:left-1/2 max-lg:w-screen max-lg:-translate-x-1/2 lg:inset-x-0 lg:top-0 lg:rounded-[32px] lg:bg-[radial-gradient(40%_60%_at_22%_85%,rgb(233_150_190/0.32),transparent_70%),radial-gradient(50%_60%_at_95%_100%,rgb(222_178_102/0.18),transparent_70%),linear-gradient(180deg,var(--guest-hero-top)_0%,#4f0b39_50%,#7d1458_100%)]"
+          className="pointer-events-none absolute bottom-0 bg-auth max-lg:top-(--hero-top) max-lg:left-1/2 max-lg:w-screen max-lg:-translate-x-1/2 lg:inset-x-0 lg:top-0 lg:rounded-[32px] lg:shadow-[0_0_0_1px_var(--hair)]"
         />
         <div className="relative flex flex-col items-center lg:flex-row lg:items-end lg:gap-10 lg:px-14">
-          <div className="flex flex-col items-center gap-2 pt-7 text-center lg:flex-1 lg:items-start lg:gap-4 lg:pt-20 lg:pb-24 lg:text-start">
-            <span className="flex items-center gap-3 text-xs font-medium text-[#e9c98f] lg:text-[13px]">
-              <span aria-hidden="true" className="w-7 border-t border-[#e9c98f] max-lg:hidden" />
+          <div className="flex flex-col items-center gap-2.5 pt-8 text-center lg:flex-1 lg:items-start lg:gap-4 lg:pt-20 lg:pb-24 lg:text-start">
+            <span className="flex items-center gap-3 text-caption font-semibold text-primary-text">
+              <span
+                aria-hidden="true"
+                className="w-7 border-t border-current opacity-50 max-lg:hidden"
+              />
               {t('guest.cold.eyebrow')}
             </span>
             <h2 id="contract-cold-title" className="m-0 flex flex-col font-display">
-              <span className="text-[30px] leading-[1.5] font-light lg:text-[52px] lg:leading-[1.45]">
+              <span className="text-[30px] leading-[1.5] font-extralight lg:text-[52px] lg:leading-[1.45]">
                 {t('guest.cold.title1')}
               </span>
               <span className="text-[22px] leading-[1.7] font-bold lg:text-[36px]">
                 {t('guest.cold.title2')}
               </span>
             </h2>
-            <p className="m-0 max-w-[420px] text-base leading-loose font-light text-white/75 max-lg:hidden">
+            <p className="m-0 max-w-[420px] text-body leading-loose text-text-2 max-lg:hidden">
               {t('guest.cold.line')}
             </p>
           </div>
-          <picture className="mt-3 -mb-px block w-[220px] max-w-full lg:mt-0 lg:w-[420px] lg:flex-none">
+          <picture className="mt-4 -mb-px block w-[220px] max-w-full lg:mt-0 lg:w-[400px] lg:flex-none">
             <source media="(min-width: 64rem)" srcSet={dawnArch} />
             <img
               src={dawnArchMobile}
@@ -85,8 +88,8 @@ export function GuestContract({ access }: { access: ApplicantAccess }) {
         </div>
       </section>
 
-      {/* II. Information: on phones a sheet over the gradient's foot */}
-      <div className="relative flex flex-col gap-[26px] bg-canvas pt-6 max-lg:-mx-4 max-lg:-mt-6 max-lg:rounded-t-[26px] max-lg:px-[22px] lg:gap-16 lg:pt-[72px]">
+      {/* II. Information: on phones a sheet over the light's foot */}
+      <div className="relative flex flex-col gap-[26px] bg-canvas pt-6 max-lg:-mx-4 max-lg:-mt-6 max-lg:rounded-t-[26px] max-lg:px-[22px] max-lg:shadow-[0_-1px_0_var(--hair)] lg:gap-16 lg:pt-[72px]">
         <p className="m-0 text-center text-[13px] leading-[1.9] font-light text-text-2 lg:hidden">
           {t('guest.cold.line')}
         </p>
